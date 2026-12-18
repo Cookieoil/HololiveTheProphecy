@@ -12,6 +12,8 @@ Pins:
 
 from __future__ import annotations
 
+import json
+import os
 import shutil
 import subprocess
 import sys
@@ -43,13 +45,17 @@ if not PWSH:
     raise SystemExit(0)
 
 
-def make_stub_repo(name: str, quick_exit: int = 0) -> Path:
+def make_stub_repo(name: str, quick_exit: int = 0, with_health: bool = False) -> Path:
     root = WORK / name
     if root.exists():
         shutil.rmtree(root)
     tools = root / "Tools"
     tools.mkdir(parents=True)
     shutil.copy2(TASKS, tools / "task_progress.py")
+    if with_health:
+        # WHY: devloop finds the guard in the stub's Tools, so one case copies the module and its reader.
+        for helper in ("session_health.py", "transcript_search.py"):
+            shutil.copy2(Path(__file__).with_name(helper), tools / helper)
     (tools / "quick_check.ps1").write_text(
         f"param([switch]$Changed, [switch]$Compile, [string]$Godot = 'godot')\n"
         f"Write-Output 'stub quick_check exit={quick_exit}'\n"
@@ -84,7 +90,30 @@ def make_stub_repo(name: str, quick_exit: int = 0) -> Path:
     return root
 
 
-def run_devloop(root: Path, *args: str) -> tuple[int, str]:
+def make_loop_session(store: Path, root: Path) -> None:
+    """One recorded session that replaced its window three times without keeping a summary file."""
+    folder = store / "looping"
+    folder.mkdir(parents=True, exist_ok=True)
+    messages: list[dict[str, object]] = [
+        {"role": "user", "content": [{"type": "text", "text": f"work in {root}"}]},
+    ]
+    for _ in range(3):
+        for tokens in (90_000, 30_000):
+            messages.append({
+                "role": "assistant",
+                "modelInfo": {"id": "stub-model"},
+                "metrics": {"inputTokens": tokens, "outputTokens": 1, "cacheReadTokens": 0,
+                            "cacheWriteTokens": 0, "cost": 0.0},
+            })
+    (folder / "looping.messages.json").write_text(
+        json.dumps({"version": 1, "messages": messages}), encoding="utf-8"
+    )
+
+
+def run_devloop(root: Path, *args: str, env: dict[str, str] | None = None) -> tuple[int, str]:
+    environment = os.environ.copy()
+    if env:
+        environment.update(env)
     completed = subprocess.run(
         [PWSH, "-NoProfile", "-NonInteractive", "-File", str(SCRIPT), "-Root", str(root), *args],
         capture_output=True,
@@ -92,6 +121,7 @@ def run_devloop(root: Path, *args: str) -> tuple[int, str]:
         encoding="utf-8",
         errors="replace",
         check=False,
+        env=environment,
     )
     return completed.returncode, (completed.stdout + completed.stderr).replace("\r\n", "\n")
 
@@ -105,6 +135,18 @@ check("passing -Edit blueprint exits 0", code == 0 and "DEVLOOP EDIT PASSED" in 
 check("...printing the active criteria recitation card", "Keep recitation visible" in out, out)
 check("...and writing reports/.gdignore when creating reports state",
       (repo_ok / "reports" / ".gdignore").is_file(), "")
+
+repo_loop = make_stub_repo("looping", quick_exit=0, with_health=True)
+sessions = WORK / "sessions"
+make_loop_session(sessions, repo_loop)
+code, out = run_devloop(
+    repo_loop, "-Edit", "-SkipTests",
+    env={"CLINE_SESSIONS_DIR": str(sessions), "CLINE_TASK_DIR": str(WORK / "no-tasks")},
+)
+check("a looping session prints the loop guard in the edit blueprint",
+      code == 0 and "Session health (loop guard)" in out, out)
+check("...and the compaction line is among the first lines the blueprint prints",
+      "compaction(s)" in out, out)
 
 code, out = run_devloop(repo_ok, "-Ready")
 check("passing -Ready blueprint runs preflight + verify_done and exits 0",

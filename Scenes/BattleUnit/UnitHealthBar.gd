@@ -50,7 +50,6 @@ var _hit_flash_timer: float = 0.0
 var _shield_flash_timer: float = 0.0
 
 var _pending_hits: Array[Dictionary] = []
-# Sum of pending losses. Added back so the bar keeps showing pre-hit values.
 var _withheld_hp: float = 0.0
 var _withheld_shield: float = 0.0
 
@@ -201,8 +200,6 @@ func _step_death_timer(delta: float, unit: Unit, delays: Dictionary, canvas_size
 	return true
 
 
-# A revived unit refills from empty, so the refill reads as a heal rather than as a bar
-# that was never drained.
 func _step_revival(unit: Unit) -> void:
 	if unit.is_dead:
 		return
@@ -218,9 +215,6 @@ func _step_revival(unit: Unit) -> void:
 	_chip_hold_timer = 0.0
 
 
-# Lands every pending hit whose delay has elapsed, oldest first. The withheld sums are
-# dropped to exactly zero once the queue empties, so float drift cannot leave the bar a
-# fraction of a point off. Returns whether anything landed this frame.
 func _land_matured_hits(delta: float) -> bool:
 	var landed: bool = false
 	for hit: Dictionary in _pending_hits:
@@ -243,8 +237,6 @@ func _land_matured_hits(delta: float) -> bool:
 	return landed
 
 
-# A landed hit turns everything just lost (shield + HP) into one chip and snaps the bar
-# down to the post-hit values, so the loss reads as one event.
 func _arm_damage_chip() -> void:
 	_chip_total = maxf(_chip_total, _display_hp + _display_shield)
 	_chip_hold_timer = CHIP_HOLD_TIME
@@ -276,8 +268,6 @@ func _step_shatter(delta: float) -> bool:
 	return true
 
 
-# HP fills upward and snaps down; shield grows with a flash and shrinks on expiry,
-# which is not a hit and so never becomes a chip.
 func _step_hp_and_shield(delta: float) -> void:
 	if _display_hp < _target_hp:
 		_display_hp = _approach(_display_hp, _target_hp, HEAL_FILL_SPEED, delta)
@@ -296,9 +286,6 @@ func _step_hp_and_shield(delta: float) -> void:
 		_display_shield = _approach(_display_shield, _target_shield, SHIELD_DECAY_SPEED, delta)
 
 
-# One exponential approach step: `display` eases toward `target` at `speed` and snaps
-# onto it once the gap is under a twentieth of a point, so a bar never crawls forever
-# after a value it can no longer be distinguished from.
 func _approach(display: float, target: float, speed: float, delta: float) -> float:
 	var next: float = lerpf(target, display, exp(-speed * delta))
 	if absf(target - next) < 0.05:
@@ -322,9 +309,7 @@ func _step_chip_and_cap(delta: float, max_hp: float) -> void:
 	_display_max_cap = lerpf(target_cap, _display_max_cap, exp(-cap_speed * delta))
 
 
-# One shard of the shattered bar: a small irregular polygon at a jittered cell centre,
-# thrown away from the middle and falling as it fades. `rng` is the shatter's own
-# generator, so the scatter is reproducible.
+# SHARD: jittered polygon, thrown outward, falls+fades; rng makes it reproducible.
 func _make_shard(
 	rng: RandomNumberGenerator,
 	row: int,
@@ -468,7 +453,6 @@ func _draw_bar_segments(canvas: Control, unit: Unit, inner: Rect2, px: float) ->
 			top_bevel, true
 		)
 
-	# Heal lead: the part of the bar that is filling toward the real HP.
 	if _target_hp > _display_hp + 0.01:
 		canvas.draw_rect(
 			_bar_rect(inner, px, _display_hp, _target_hp), Color(0.55, 1.0, 0.48, 0.92), true
@@ -477,19 +461,16 @@ func _draw_bar_segments(canvas: Control, unit: Unit, inner: Rect2, px: float) ->
 	if _display_shield > 0.001:
 		_draw_shield_segment(canvas, inner, px, hp_end, sh_disp_end)
 
-	# Shield gain lead: the shield still growing toward its real value.
 	if _target_shield > _display_shield + 0.01:
 		canvas.draw_rect(
 			_bar_rect(inner, px, sh_disp_end, sh_end), Color(0.65, 0.95, 1.0, 0.85), true
 		)
 
-	# Damage chip: everything just lost (shield + HP), which drains after a hold.
 	if _chip_total > sh_end + 0.01:
 		var flash_t := clampf(_hit_flash_timer / HIT_FLASH_TIME, 0.0, 1.0)
 		var chip_col := Color(0.92, 0.25, 0.18, 0.95).lerp(Color(1.0, 0.92, 0.75, 1.0), flash_t)
 		canvas.draw_rect(_bar_rect(inner, px, sh_end, _chip_total), chip_col, true)
 
-	# The divider where HP ends and shield begins.
 	if _display_shield > 0.001 and hp_end > 0.0:
 		var dx: float = inner.position.x + hp_end * px
 		canvas.draw_line(

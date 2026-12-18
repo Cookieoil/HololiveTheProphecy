@@ -43,8 +43,6 @@ static func _as_int(value: Variant) -> int:
 		var float_value: float = value
 		return int(float_value)
 	return int(str(value))
-# Removes the BBCode tags the formatter emits, so a stray token bracket like the
-# leftover "[13 ...]" from a mis-consumed [N + Highest Card] shows up in a check.
 static func _strip_bbcode(text: String) -> String:
 	var rx := RegEx.new()
 	rx.compile("\\[/?(?:color|font_size|b|i)(?:=[^\\]]*)?\\]")
@@ -66,7 +64,6 @@ func test_normal_enemy_odd_gate_is_reachable_on_turn_one() -> void:
 	var db: GameDatabase = _db()
 	var first_die: int = _as_int(db.config.get("dice_progression", [6])[0])
 	var unit: UnitData = db.enemies["normal_enemy"]
-	# An Odd skill gated at 5 fires on a d6; a gate of 6 would be impossible.
 	assert_int(unit.skill_1.condition_threshold).is_equal(5)
 	assert_bool(unit.skill_1.condition_threshold <= first_die).is_true()
 #endregion
@@ -95,7 +92,6 @@ func test_shielded_ally_survives_one_max_single_target_hit() -> void:
 	for ally_id: String in db.allies.keys():
 		var ally: UnitData = db.allies[ally_id]
 		weakest_hp = mini(weakest_hp, ally.max_hp)
-	# boss_enemy_1 deals [Value + 2]; the +3 unshielded bonus is skipped when shielded.
 	var shielded_worst: int = max_odd + 2
 	assert_int(shielded_worst).is_less(weakest_hp)
 
@@ -188,7 +184,6 @@ func test_utility_block_preserves_cached_targets() -> void:
 		var arr: Array[Unit] = [enemy]
 		return arr
 
-	# merged block: pick + reduce the enemy's roll (caches the target)
 	var mod: EffectBlock = EffectBlock.new()
 	mod.action_type = EffectBlock.Action.APPLY_MODIFIER
 	mod.target_mode = EffectBlock.TargetMode.PICK_N_ENEMY
@@ -206,7 +201,6 @@ func test_utility_block_preserves_cached_targets() -> void:
 	bonus.fixed_amount = 0
 	await bonus.execute(ctx)
 
-	# base damage block: must reuse the cached target (no second prompt)
 	var strike: EffectBlock = EffectBlock.new()
 	strike.action_type = EffectBlock.Action.DEAL_DAMAGE
 	strike.target_mode = EffectBlock.TargetMode.CACHED_OR_PICK_ENEMY

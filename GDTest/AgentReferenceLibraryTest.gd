@@ -26,13 +26,10 @@ const RESERVED_WORKFLOW_NAMES: Array[String] = [
 	"deep-planning",
 ]
 const RULE_DIR: String = "res://.cline/rules"
-# Cline's native skill layer: a directory per skill whose only content is the frontmatter that
-# lets a matching prompt trigger it. The procedure itself stays in the library, never here.
 const SKILL_DIR: String = "res://.cline/skills"
 const SKILL_FILE: String = "SKILL.md"
 const LIBRARY_SKILL_DIR: String = "res://.agents/skills"
 const LIBRARY_SKILL_INDEX: String = "README.md"
-# Cline truncates a longer description, and the trigger is the whole point of the file.
 const MAX_SKILL_DESCRIPTION: int = 1024
 const TOOL_PREFIX: String = "Tools/"
 ## A backticked recipe may name a path (`Tools/preflight.ps1`) or a command that contains one
@@ -73,15 +70,11 @@ func _exists(path_value: String) -> bool:
 	return DirAccess.open(path_value) != null
 
 
-# The opening `---` line, checked on the line rather than on the raw prefix: the checks out
-# and the files they read do not agree on CRLF versus LF.
 func _has_frontmatter(text_value: String) -> bool:
 	var lines: PackedStringArray = text_value.split("\n")
 	return lines.size() > 1 and lines[0].strip_edges() == "---"
 
 
-# The value after `key:` in the frontmatter, or "" when the key is absent. Only the shapes Cline
-# reads are supported: one `key: value` per line, which is all a skill header should be.
 func _frontmatter_value(text_value: String, key: String) -> String:
 	var prefix: String = key + ":"
 	for line_value: String in text_value.split("\n"):
@@ -106,8 +99,6 @@ func _markdown_files() -> PackedStringArray:
 	return found
 
 
-# The markdown files of the Cline layer, walked in one place so a new workflow, rule or skill is
-# covered by the pointer case the moment it lands rather than when someone remembers.
 func _cline_documents() -> PackedStringArray:
 	var found: PackedStringArray = PackedStringArray()
 	_collect_markdown(WORKFLOW_DIR, found)
@@ -128,8 +119,6 @@ func _collect_markdown(dir_path: String, found: PackedStringArray) -> void:
 		_collect_markdown(dir_path.path_join(entry_name), found)
 
 
-# A link target as an absolute `res://` path, or "" for an external URL, a bare anchor or a
-# blank target: only a relative file path is this test's business.
 func _resolve(base_dir: String, target: String) -> String:
 	var clean: String = target.split("#")[0].strip_edges()
 	if clean.is_empty() or clean.contains("://") or clean.begins_with("mailto:"):
@@ -137,9 +126,6 @@ func _resolve(base_dir: String, target: String) -> String:
 	return base_dir.path_join(clean).simplify_path()
 
 
-# A backticked token as an absolute `res://` path when it names the library, the Cline
-# layer, a tool or a root document, or "" when it is prose (`Docs/map/`, `Scenes/`) this
-# test does not own.
 func _pointer_target(token: String) -> String:
 	var trimmed: String = token.strip_edges()
 	for marker: String in UNRESOLVABLE_MARKERS:

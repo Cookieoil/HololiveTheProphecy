@@ -9,6 +9,8 @@ Pins:
   * a launch hands back its job id before the job ends even when the caller captures stdout to EOF and the
     shell exports `OS=Linux` - the platform comes from the runtime, and the Windows detach keeps the pipe,
   * a live pid with no exit-code file reports RUNNING (exit 3) and its real code once one lands,
+  * a running job whose log has stopped moving reports a stall naming its pid, where one that is still
+    writing never does - a live pid read as a busy job for 13 minutes on a sweep wedged in one gate,
   * `-Run` keeps a leading-dash argument (`-Summary`) that pwsh's -File binder would reject,
   * a job whose exit-code file never appears reads as LOST (exit 1), never as a silent pass, and its
     report carries the runner's own stderr - the only place a crash before that file can be explained,
@@ -24,7 +26,12 @@ Pins:
     sent the launcher down the Unix branch on Windows and hung every pipe-capturing caller,
   * every poll line it prints is numbered (`-PollSeq`) and a running report numbers the one after it, so
     following the hint cannot reproduce the call that printed it - a call repeated five times in a row is
-    what stopped a turn on a 292 s sweep that was green throughout.
+    what stopped a turn on a 292 s sweep that was green throughout,
+  * a `-Quiet` launch keeps its job id and drops every `pwsh -File Tools/bg_run.ps1` line, because
+    `repo_bg_run` reads that answer and its caller cannot type a shell poll,
+  * a launcher handed `PATHEXT=.CPL` and no `ComSpec` restores both before it spawns the runner, so a job
+    still resolves a bare command name - that truncation is what made a whole sweep report `node`, `deno`
+    and `git` missing over a machine that runs all three.
 """
 
 from __future__ import annotations
@@ -210,11 +217,20 @@ ENV_OS_READ = re.compile(r"(?i)\$env:OS\b(?!\s*=)")
 env_os_reads = [line for line in source.splitlines()
                 if ENV_OS_READ.search(line) and not line.lstrip().startswith("#")]
 check("the launcher never reads $env:OS to pick a branch", not env_os_reads, str(env_os_reads))
+# WHY: match the guard's body, not its one-line shape; a pin on the shape broke when it grew.
+WINDOWS_GUARD = re.compile(r"if \(\$onWindows\) \{(?P<body>.*?)^\}", re.S | re.M)
+guarded = WINDOWS_GUARD.search(source)
+windows_body = guarded.group("body") if guarded else ""
 check(
     "...and writes the runtime's answer for the job's own command",
-    bool(re.search(r"if \(\$onWindows\) \{ \$env:OS = 'Windows_NT' \}", source)),
+    "$env:OS = 'Windows_NT'" in windows_body,
     "the normalising line is gone, so a job launched under OS=Linux misleads its children",
 )
+# WHY: a launcher handing PATHEXT=.CPL and no ComSpec made every gate read node/git as missing.
+check("the launcher restores PATHEXT before a job inherits it",
+      "$env:PATHEXT =" in windows_body, "no PATHEXT repair in the launcher")
+check("...and a ComSpec, so a `.cmd` shim can run at all",
+      "$env:ComSpec =" in windows_body, "no ComSpec repair in the launcher")
 
 started = time.time()
 code, out = run("-Root", str(root), "-Command", "Write-Output 'hello-bg'")
@@ -260,6 +276,9 @@ check("a launch returns its job id before a 4s job ends, with OS=Linux exported 
 code, out = run("-Root", str(root), "-Status", "-Job", live_id)
 check("a job with a live pid and no exit code reports RUNNING and exits 3",
       code == 3 and "RUNNING" in out, out)
+# WHY: a detached-job report hides its exit code, so a bare read of a live job names -Poll.
+check("...and a bare read of a live job says which spelling answers 0",
+      "with -Poll" in out and "-Poll" in out, out)
 code, out = wait_for(live_id)
 check("...and turns PASS exit=0 once its exit code lands", code == 0 and "PASS exit=0" in out, out)
 check("...with the job's own stdout in its log", "woke" in read_log(bg_dir / f"{live_id}.log"), out)
@@ -278,6 +297,31 @@ code, out = wait_for(poll_id)
 check("...and the job still reports PASS once it lands", code == 0 and "PASS exit=0" in out, out)
 code, out = run("-Root", str(root), "-Status", "-Job", fail_id, "-Poll")
 check("-Poll does not soften a finished FAIL into a success", code == 1 and "FAIL" in out, out)
+
+# ALIVE != BUSY: the 12-12 freeze read RUNNING 13 min with its log unmoved since the first gate.
+STALL_ENV = dict(os.environ, BG_RUN_STALL_SECS="1")
+check("the stall threshold defaults to two minutes of log silence",
+      bool(re.search(r"\$stallSeconds\s*=\s*120", source)), "the default is gone from Tools/bg_run.ps1")
+code, out = run("-Root", str(root), "-Command", "Write-Output 'quiet'; Start-Sleep 6", env=STALL_ENV)
+stuck_id = launched(out)
+time.sleep(2.5)
+code, out = run("-Root", str(root), "-Status", "-Job", stuck_id, "-Poll", env=STALL_ENV)
+check("a running job whose log stopped moving reports a stall, not a bare RUNNING",
+      code == 0 and "stall: no log output for" in out, out)
+stuck_pid = json.loads((bg_dir / f"{stuck_id}.json").read_text(encoding="utf-8"))["pid"]
+check("...naming the pid that ends it, because the job's own exit code is not there yet",
+      f"Stop-Process -Id {stuck_pid} -Force" in out, out)
+code, out = run("-Root", str(root), "-Command",
+                "1..20 | ForEach-Object { Write-Output ('tick ' + $_); Start-Sleep -Milliseconds 300 }",
+                env=STALL_ENV)
+busy_id = launched(out)
+time.sleep(2.5)
+code, out = run("-Root", str(root), "-Status", "-Job", busy_id, "-Poll", env=STALL_ENV)
+check("...but a job that is still writing is never reported as stalled",
+      code == 0 and "stall:" not in out, out)
+code, out = wait_for(busy_id)
+check("...and a chatty job still lands PASS", code == 0 and "PASS exit=0" in out, out)
+wait_for(stuck_id)
 
 # A poll repeated five times is what stopped a turn: a 292 s sweep left nothing else to do between the
 # calls, and the same command five times in a row is what the harness's loop breaker reads. So the
@@ -317,6 +361,15 @@ check("...and forgetting the counter does not restart the numbering",
       code == 0 and forgotten_hint.isdigit() and int(forgotten_hint) == int(third_hint) + 1, out)
 code, out = wait_for(seq_id)
 check("...a finished job hands back no poll line at all", code == 0 and not poll_seq(out), out)
+
+# WHY: `-Quiet` is the MCP launch shape, and that caller cannot type a `pwsh -File` poll.
+code, out = run("-Root", str(root), "-Run", "Tools/stub.ps1", "-Quiet")
+quiet_id = launched(out)
+check("a -Quiet launch still names its job", code == 0 and bool(quiet_id), out)
+check("...and prints none of the shell lines an MCP caller cannot type",
+      "poll:" not in out and "status:" not in out and "tail:" not in out
+      and "pwsh -File Tools/bg_run.ps1" not in out, out)
+wait_for(quiet_id)
 
 # `-Run` takes the script a job runs, not the shell command that would run it - the spelling the docs'
 # `-Command` examples suggest. Naming the wanted shape is what keeps the next agent from reading
@@ -372,6 +425,21 @@ if os.name == "nt" and " " not in str(WORK):
           all(path.exists() for path in unix_logs), str(unix_logs))
 else:
     print("note: the Unix detach branch is left to CI here (non-Windows host, or a path with a space).")
+
+# WHY: launch with the stripped env this suite's shell hides, so the repair is the thing proved.
+if os.name == "nt":
+    stripped = {key: value for key, value in os.environ.items()
+                if key.upper() not in ("PATHEXT", "COMSPEC")}
+    stripped["PATHEXT"] = ".CPL"
+    probe = ("Write-Output ('resolved=' + [string]((@(Get-Command git, pwsh "
+             "-ErrorAction SilentlyContinue) | Select-Object -First 1).Source))")
+    code, out = run("-Root", str(root), "-Command", probe, env=stripped)
+    stripped_job = launched(out)
+    code, out = wait_for(stripped_job)
+    stripped_log = read_log(root / "reports" / "bg" / f"{stripped_job}.log")
+    resolved = stripped_log.split("resolved=", 1)[-1].strip()
+    check("a job launched from a shell with PATHEXT=.CPL still resolves a bare command name",
+          code == 0 and resolved.lower().endswith(".exe"), stripped_log)
 
 lost_id = "bg-19700101-000000-999999"
 (bg_dir / f"{lost_id}.log").write_text("partial output\n", encoding="utf-8")

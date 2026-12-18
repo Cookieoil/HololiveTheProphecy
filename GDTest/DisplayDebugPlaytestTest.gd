@@ -92,8 +92,6 @@ func before_test() -> void:
 
 func after_test() -> void:
 	Engine.time_scale = 1.0
-	# The tools really move the window, so the runner's own window is put back: a suite that
-	# left it screen-shaped would change what every later capture sees.
 	get_tree().root.size = _window_size
 	get_tree().root.position = _window_position
 	get_tree().root.oversampling_override = 0.0
@@ -210,7 +208,6 @@ func _open() -> BattleScene:
 	scene.consent_path_override = CONSENT_PATH
 	scene.audio_settings_path_override = AUDIO_PATH
 	scene.display_settings_dir_override = DISPLAY_DIR
-	# Redirected so a stored pace or language on the developer's machine cannot reach this run.
 	scene.language_settings_path_override = DISPLAY_DIR.path_join("language.json")
 	add_child(scene)
 	auto_free(scene)
@@ -251,7 +248,6 @@ func _frames(count: int) -> void:
 		await get_tree().process_frame
 
 
-# The canvas scale the readout shows, read back the way the readout reads it.
 func _canvas_scale(display: DisplayOptionBinding) -> float:
 	var raw: Variant = display.display_snapshot().get("canvas_scale")
 	if raw is float:
@@ -260,8 +256,6 @@ func _canvas_scale(display: DisplayOptionBinding) -> float:
 	return 0.0
 
 
-# The real button the Screen tab built for a factor, so the test clicks what a tester clicks
-# instead of reconstructing one from the payload.
 func _oversampling_button(popup: DebugMenuPopup, factor: float) -> Button:
 	var raw: Variant = popup.oversampling_buttons.get(factor)
 	if raw is Button:

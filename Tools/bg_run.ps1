@@ -37,6 +37,7 @@ param(
     [switch]$List,
     [switch]$Cleanup,
     [switch]$Poll,
+    [switch]$Quiet,
     [int]$PollSeq = 0,
     [int]$Wait = 0,
     [int]$Tail = 0,
@@ -53,6 +54,12 @@ $repoRoot = if ($Root) {
     (Resolve-Path -LiteralPath $Root).Path
 } else { Split-Path -Parent $PSScriptRoot }
 $jobDir = Join-Path $repoRoot 'reports/bg'
+# STALL: a live pid is not a live job - the threshold is seconds of an unmoved log, overridable for tests.
+$stallSeconds = 120
+if ($env:BG_RUN_STALL_SECS) {
+    $askedStall = 0
+    if ([int]::TryParse($env:BG_RUN_STALL_SECS, [ref]$askedStall) -and $askedStall -gt 0) { $stallSeconds = $askedStall }
+}
 
 # The host is asked of the runtime, never of `$env:OS`. A shell that exported `OS=Linux` (an agent harness
 # can) sent this launcher down the Unix branch on Windows, where `-RedirectStandard*` forces
@@ -71,7 +78,20 @@ $unixDetach = (-not $onWindows) -or ($env:BG_RUN_FORCE_UNIX_DETACH -eq '1')
 # The job's own command inherits this process's environment, and a harness can export `OS=Linux` on a
 # Windows host: node, deno and a build helper all read it. Nothing in this tree reads it, so writing
 # the runtime's answer here only repairs what a child was handed. `Tools/pwsh_lint.py` is the gate.
-if ($onWindows) { $env:OS = 'Windows_NT' }
+# The two variables a child resolves a command *with* arrive stripped from the same launcher:
+# `PATHEXT=.CPL` alone leaves `Get-Command node` empty over a host where node runs, and no `ComSpec`
+# stops a `.cmd` shim before it starts. Restored the same way `Tools/repo_mcp.py` restores them, so a
+# job launched from a bare shell and one launched through the MCP server see the same toolchain.
+if ($onWindows) {
+    $env:OS = 'Windows_NT'
+    $extensions = @(($env:PATHEXT -split ';') | Where-Object { $_ })
+    $absent = @('.COM', '.EXE', '.BAT', '.CMD') | Where-Object { $extensions -notcontains $_ }
+    if ($absent) { $env:PATHEXT = (@($extensions) + @($absent)) -join ';' }
+    if (-not $env:ComSpec) {
+        $windowsRoot = if ($env:SystemRoot) { $env:SystemRoot } else { 'C:\WINDOWS' }
+        $env:ComSpec = (Join-Path -Path $windowsRoot -ChildPath 'system32\cmd.exe')
+    }
+}
 
 function Initialize-JobDir {
     if (-not (Test-Path -LiteralPath $jobDir)) {
@@ -128,6 +148,24 @@ function Get-JobLogPaths($Meta) {
         Where-Object { $_ }
 }
 
+# ALIVE != BUSY: a job whose log has not moved in $stallSeconds is the 2026-12-12 freeze - RUNNING for
+# 13 minutes with the sweep wedged in one gate. Measured from the newest log (and the start, if none),
+# so a job that keeps writing resets it.
+function Get-JobIdleSeconds($Meta) {
+    if ($null -eq $Meta) { return 0 }
+    $newest = $null
+    foreach ($logPath in (Get-JobLogPaths $Meta)) {
+        if (-not (Test-Path -LiteralPath $logPath)) { continue }
+        $stamp = (Get-Item -LiteralPath $logPath).LastWriteTimeUtc
+        if ($null -eq $newest -or $stamp -gt $newest) { $newest = $stamp }
+    }
+    if ($null -eq $newest) {
+        if ($null -eq $Meta.started_epoch) { return 0 }
+        $newest = [datetime]'1970-01-01'.AddSeconds([double]$Meta.started_epoch)
+    }
+    return [int]([datetime]::UtcNow - $newest).TotalSeconds
+}
+
 function Get-JobFiles {
     # Enumerated from the metadata, not the log: a job whose output file never appeared still has a
     # state to report (LOST), and keying off the log hid exactly those.
@@ -172,7 +210,7 @@ function New-PollCommand([string]$JobId, [int]$Seq) {
 # Emits only display lines, from the snapshot the caller also takes the exit code from: a second read
 # let one poll print `RUNNING` with a next-poll line and still exit 0, so a caller that trusts the code
 # got a job back as finished while it was still writing its log.
-function Write-JobReport([string]$JobPath, $Meta, $JobState, [switch]$Suggest, [int]$Seq = 0) {
+function Write-JobReport([string]$JobPath, $Meta, $JobState, [switch]$Suggest, [int]$Seq = 0, [switch]$Poll) {
     $meta = $Meta
     $jobState = $JobState
     $jobId = [System.IO.Path]::GetFileNameWithoutExtension($JobPath)
@@ -185,11 +223,36 @@ function Write-JobReport([string]$JobPath, $Meta, $JobState, [switch]$Suggest, [
     $codeText = if ($null -eq $jobState.code) { '' } else { ' exit=' + $jobState.code }
     Write-Output ('[' + $jobState.state + $codeText + '] ' + $jobId + $elapsed + '  ' + [string]$meta.command)
     # A running job gets the command that reads it next, and that command is numbered so it is not the
-    # call this report is answering: the instruction cannot be followed into a repeat.
+    # call this report is answering: the instruction cannot be followed into a repeat. Past five polls
+    # the launcher stops handing one back and says what to do instead - `-PollSeq` exists to keep every
+    # poll distinct, which also meant nothing stopped poll 60, and a job that never finishes became a
+    # rhythm instead of a decision (RT-08 in `.agents/runbooks/guardrail-redteam-cases.md`). The number
+    # counted is the one the caller passed, so a poll that omitted it is never treated as a ceiling.
     if ($Suggest -and $jobState.state -eq 'RUNNING') {
-        Write-Output ('    next: ' + (New-PollCommand $jobId (Step-PollSeq $jobId $Seq)))
+        if ($PollSeq -gt 5) {
+            Write-Output ('    verdict: polled ' + $PollSeq + ' time(s), still RUNNING after ' + $elapsed.Trim() + ' - stop polling and decide: read the log with `-Tail 25`, then either give it more time or stop the job (mode=tail names the pid)')
+        }
+        else {
+            Write-Output ('    next: ' + (New-PollCommand $jobId (Step-PollSeq $jobId $Seq)))
+        }
+        # A bare read of a live job exits 3, which a harness renders as a failed call and counts
+        # against the turn; the poll line above is the spelling that answers 0. Named here because
+        # the exit code is invisible in a detached-job answer, and three `-Status` calls in a row is
+        # what a stall guard stops the turn on.
+        if (-not $Poll) {
+            Write-Output '    hint: this read exits 3 while the job runs - type the poll above with -Poll, which answers a live job with 0'
+        }
     }
     $primary = [string]$meta.log_file
+    # Printed for -Quiet too, because `repo_bg_run` is the reader an agent polls with: a stall it cannot
+    # see is the freeze this line exists for.
+    if ($jobState.state -eq 'RUNNING') {
+        $idle = Get-JobIdleSeconds $meta
+        if ($idle -ge $stallSeconds) {
+            Write-Output ('    stall: no log output for ' + $idle + 's - this job is alive but not working (pid ' + [string]$meta.pid + ')')
+            Write-Output ('    hint: read it with `-Tail 25`, then Stop-Process -Id ' + [string]$meta.pid + ' -Force ends it')
+        }
+    }
     $verdict = @()
     if ($primary -and (Test-Path -LiteralPath $primary)) {
         # Verdict lines only, scanned across the whole log: a gate sweep writes tens of thousands of
@@ -289,15 +352,17 @@ if ($List -or $Status -or $Job -or (-not $launching)) {
     }
     $worst = 0
     # `-List` reads a history, so only a read of one job (or of the newest) carries the next poll: eight
-    # running jobs would otherwise bury the report in eight instructions.
-    $suggest = -not $List
+    # running jobs would otherwise bury the report in eight instructions. `-Quiet` is the machine reader
+    # - `repo_bg_run` supplies its own numbered hint and reads the exit code itself, so a shell poll line
+    # inside its answer names a spelling the caller cannot use.
+    $suggest = (-not $List) -and (-not $Quiet)
     foreach ($file in $selected) {
         # One snapshot, taken before the report is written and reused for the exit code: `Write-JobReport`
         # used to read the state again, so a poll that landed as a runner wrote its exit file reported
         # `RUNNING` and exited 0 in the same answer.
         $meta = Read-JobMeta $file
         $state = Get-JobState $meta
-        Write-JobReport $file $meta $state -Suggest:$suggest -Seq $PollSeq
+        Write-JobReport $file $meta $state -Suggest:$suggest -Seq $PollSeq -Poll:$Poll
         $code = Get-WorstCode $state -Poll:$Poll
         if ($code -gt $worst) { $worst = $code }
     }
@@ -341,6 +406,10 @@ Initialize-JobDir
 # `& Tools/preflight.ps1` alone reports 0 even when the sweep failed. Converting it here is what makes
 # a failed gate a FAIL job instead of a green one; a command that exits at its own top level never
 # reaches these lines.
+# A bare `--` is PowerShell's end-of-parameters token, and this file is re-parsed by a second pwsh, so
+# the separator was eaten before the callee saw it: a `godot ... -- --scenario x` job reached the engine
+# with no user arguments and ran the default suite. A quoted separator is a value, not the token.
+$Command = [regex]::Replace($Command, '(?<=^|\s)--(?=\s|$)', "'--'")
 $propagatingCommand = $Command + "`n" + @'
 if ($null -ne $LASTEXITCODE) { exit [int]$LASTEXITCODE }
 if (-not $?) { exit 1 }
@@ -461,8 +530,11 @@ Set-Content -LiteralPath (Join-Path $jobDir ($jobId + '.json')) -Encoding utf8 -
 
 Write-Output ('bg_run: started ' + $jobId + ' (pid ' + $process.Id + ')')
 Write-Output ('  command: ' + $Command)
-Write-Output ('  poll:    ' + (New-PollCommand $jobId (Step-PollSeq $jobId $PollSeq)))
-Write-Output ('  status:  pwsh -File Tools/bg_run.ps1 -Status -Job ' + $jobId)
-Write-Output ('  tail:    pwsh -File Tools/bg_run.ps1 -Tail 25 -Job ' + $jobId)
+# WHY: -Quiet; these three lines spell `pwsh -File`, which an MCP caller cannot type.
+if (-not $Quiet) {
+    Write-Output ('  poll:    ' + (New-PollCommand $jobId (Step-PollSeq $jobId $PollSeq)))
+    Write-Output ('  status:  pwsh -File Tools/bg_run.ps1 -Status -Job ' + $jobId)
+    Write-Output ('  tail:    pwsh -File Tools/bg_run.ps1 -Tail 25 -Job ' + $jobId)
+}
 exit 0
 

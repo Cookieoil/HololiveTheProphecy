@@ -26,8 +26,10 @@ import tempfile
 from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("session_context.ps1")
+REPO = SCRIPT.parent.parent
 PROGRESS_MARKER = "=== Task progress (checklist in PLAN.md / HANDOFF.md) ==="
 HANDOFF_MARKER = "=== Handoff (HANDOFF.md) ==="
+BRANCH_MARKER = "=== Branch ==="
 
 results: list[tuple[str, bool, str]] = []
 
@@ -55,6 +57,15 @@ def progress_block(output: str) -> str:
         return ""
     end = output.find(HANDOFF_MARKER, start)
     return output[start:end if end >= 0 else len(output)]
+
+
+def branch_block(output: str) -> str:
+    """Only the branch section, for the same reason as `progress_block`."""
+    start = output.find(BRANCH_MARKER)
+    if start < 0:
+        return ""
+    end = output.find("\n=== ", start + len(BRANCH_MARKER))
+    return output[start:end if end > 0 else len(output)]
 
 
 def git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -95,7 +106,10 @@ def run(
     ceiling: str = "",
     arguments: tuple[str, ...] = (),
     extra_env: dict[str, str] | None = None,
+    script: Path | None = None,
 ) -> tuple[int, str]:
+    """`(exit code, stdout+stderr)` for one invocation; `script` defaults to the real tool."""
+    target = script or SCRIPT
     environment = dict(os.environ)
     if extra_env:
         environment.update(extra_env)
@@ -105,7 +119,7 @@ def run(
         # the "outside a repository" case into a report about somebody else's tree.
         environment["GIT_CEILING_DIRECTORIES"] = ceiling
     completed = subprocess.run(
-        [PWSH, "-NoProfile", "-NonInteractive", "-File", str(SCRIPT), *arguments],
+        [PWSH, "-NoProfile", "-NonInteractive", "-File", str(target), *arguments],
         cwd=str(root),
         capture_output=True,
         text=True,
@@ -213,11 +227,29 @@ check("...nor does it reach the progress section at all",
       "example inside a fence" not in progress_block(out), progress_block(out))
 
 # ------------------------------------------------------- outside a repository
+# A *loose* copy of the script: the real one anchors to the repository it belongs to, so "outside a
+# repository" now means the copy has none either - the refusal still has to fire there, because a
+# handoff note read from somebody's home directory is not a session state.
+loose = WORK / "loose" / "Tools"
+loose.mkdir(parents=True, exist_ok=True)
+loose_script = loose / "session_context.ps1"
+shutil.copy2(SCRIPT, loose_script)
 outside = WORK / "outside"
-outside.mkdir(parents=True)
-code, out = run(outside, ceiling=str(WORK))
+outside.mkdir(parents=True, exist_ok=True)
+code, out = run(outside, ceiling=str(WORK), script=loose_script)
 check("outside a repository it refuses instead of reporting an empty session",
       code == 1 and "not inside a git repository" in out, tail(out))
+
+# The other direction, and the failure an MCP server hit: the caller's directory is not a repository
+# but the script's own tree is, and `repo_session` answered "not inside a git repository" over a
+# checkout where every gate runs. The boot card must read the repository the script belongs to.
+code, out = run(outside, ceiling=str(WORK))
+check("a foreign working directory still reads the script's own repository",
+      code == 0 and "=== Branch ===" in out, tail(out))
+# WHY: the note's "Branch / commit" line satisfied the old whole-output form over no branch.
+real_branch = (git(REPO, "rev-parse", "--abbrev-ref", "HEAD").stdout or "").strip()
+check("...and the branch it prints is that repository's, not HEAD of nowhere",
+      bool(real_branch) and real_branch in branch_block(out), tail(out))
 
 # ------------------------------------------------- the compaction anchor (summary evidence)
 # -ForCompaction is what `.cline/workflows/compress.md` hands to `/smol`, so these cases pin
@@ -509,10 +541,52 @@ check("...counting the same approach once however its reason was worded, and not
       "a tool, not a hook" not in out, tail(out))
 check("...and the summary probe that keeps failing, with the count beside the runs",
       "probes: artifact 2x of 2 summary check(s) failed" in out, tail(out))
+check("...and the date of the newest check, so old evidence cannot read as a live alarm",
+      "newest 2026-01-02" in out, tail(out))
 check("...naming the command that turns each repeat into a rule",
       "Tools/session_lessons.py --report" in out and "verify_summary.py --stats" in out, tail(out))
 check("...while a one-off failure stays off the card",
       "recall 1x" not in out, tail(out))
+
+# WINDOW: the eval's last-10 rule, so six pre-fix FAILs from Dec 11 stop alarming the Dec 14 card.
+aged = repo("friction-aged", "# Handoff\n")
+(aged / "reports").mkdir(parents=True)
+aged_rows = [
+    '{"when": "2026-01-01T00:00:00", "passed": false, "probes": {"preservation": "FAIL"}}',
+    '{"when": "2026-01-02T00:00:00", "passed": false, "probes": {"preservation": "FAIL"}}',
+]
+aged_rows += [
+    '{"when": "2026-02-%02dT00:00:00", "passed": true, "probes": {"preservation": "PASS"}}' % day
+    for day in range(1, 11)
+]
+(aged / "reports" / "summary_history.jsonl").write_text("\n".join(aged_rows) + "\n", encoding="utf-8")
+code, out = run(aged, arguments=("-Resume",))
+check("a failure the keep-list has since fixed ages out of the card's window",
+      "probes:" not in out, tail(out))
+
+# AGE: the date names the newest failing check; a later NOTE must not re-date a stale FAIL.
+failed_date = repo("friction-failed-date", "# Handoff\n")
+(failed_date / "reports").mkdir(parents=True)
+(failed_date / "reports" / "summary_history.jsonl").write_text(
+    '{"when": "2026-01-01T00:00:00", "passed": false, "probes": {"preservation": "FAIL"}}\n'
+    '{"when": "2026-01-02T00:00:00", "passed": false, "probes": {"preservation": "FAIL"}}\n'
+    '{"when": "2026-01-09T00:00:00", "passed": true, "probes": {"preservation": "NOTE"}}\n',
+    encoding="utf-8",
+)
+code, out = run(failed_date, arguments=("-Resume",))
+check("the date on the friction line is the newest failing check, not the newest check",
+      "newest 2026-01-02" in out and "newest 2026-01-09" not in out, tail(out))
+
+intent_friction = repo("friction-intent", "# Handoff\n")
+(intent_friction / "reports").mkdir(parents=True)
+(intent_friction / "reports" / "summary_history.jsonl").write_text(
+    '{"when": "2026-01-01T00:00:00", "passed": false, "probes": {"intent": "FAIL"}}\n'
+    '{"when": "2026-01-02T00:00:00", "passed": false, "probes": {"intent": "FAIL"}}\n',
+    encoding="utf-8",
+)
+code, out = run(intent_friction, arguments=("-Resume",))
+check("...and the intent probe the card used to skip is counted too",
+      "probes: intent 2x of 2 summary check(s) failed" in out, tail(out))
 
 # The store holds decisions beside the dead ends, and a decision repeated is a convention being
 # followed rather than an approach that failed: counting it would print "already failed twice" about
@@ -994,6 +1068,73 @@ nowhere = repo("trim-empty")
 code, out = run(nowhere, arguments=("-TrimHandoff",))
 check("...while a checkout with no note has nothing to trim and says so",
       code == 1 and "to trim" in out, tail(out))
+
+# WHY: the doctor points at -TrimHandoff, so its default must reach the cap the snapshot guard does.
+over_pad = "  a reason long enough to spend a summary's window on a finished task\n" * 10
+over_trim = repo(
+    "trim-over-cap",
+    "# Handoff\n\n## Dead ends (do not retry)\n"
+    + "".join(f"- spent {index} fails - why {index}\n{over_pad}" for index in range(10))
+    + "\n## Decisions\n"
+    + "".join(f"- chose {index} - because {index}\n" for index in range(10))
+    + "\n## Verified\n- a command passed - it proved something\n",
+)
+(over_trim / "Tools").mkdir(parents=True, exist_ok=True)
+shutil.copy2(SCRIPT.parent / "session_lessons.py", over_trim / "Tools" / "session_lessons.py")
+over_trim_bytes = (over_trim / "HANDOFF.md").stat().st_size
+code, out = run(over_trim, arguments=("-TrimHandoff",))
+over_trim_after = (over_trim / "HANDOFF.md").stat().st_size
+over_trim_note = (over_trim / "HANDOFF.md").read_text(encoding="utf-8")
+over_trim_store = over_trim / "reports" / "session_lessons.jsonl"
+over_trim_rows = over_trim_store.read_text(encoding="utf-8").splitlines() if over_trim_store.is_file() else []
+check("TrimHandoff with no -Keep trims an over-cap note to the snapshot guard's floor",
+      over_trim_bytes > 6000 and over_trim_after <= 6000 and code == 0 and "- spent 9 fails" in over_trim_note
+      and "- spent 0 fails" not in over_trim_note and len(over_trim_rows) == 14, tail(out, 700))
+check("...leaving ## Verified alone, because nothing archives that section",
+      "- a command passed - it proved something" in over_trim_note, over_trim_note[-400:])
+check("...and naming the budget it kept", "keeping the newest 3 per section" in out, tail(out, 500))
+
+under_trim = repo(
+    "trim-under-cap",
+    "# Handoff\n\n## Dead ends (do not retry)\n"
+    + "".join(f"- small {index} fails - why {index}\n" for index in range(10))
+    + "\n## Verified\n- a command passed\n",
+)
+(under_trim / "Tools").mkdir(parents=True, exist_ok=True)
+shutil.copy2(SCRIPT.parent / "session_lessons.py", under_trim / "Tools" / "session_lessons.py")
+under_trim_bytes = (under_trim / "HANDOFF.md").stat().st_size
+code, out = run(under_trim, arguments=("-TrimHandoff",))
+under_trim_note = (under_trim / "HANDOFF.md").read_text(encoding="utf-8")
+check("TrimHandoff with no -Keep keeps the proactive eight on a note under the cap",
+      under_trim_bytes < 6000 and code == 0 and "- small 9 fails" in under_trim_note
+      and "- small 2 fails" in under_trim_note and "- small 1 fails" not in under_trim_note,
+      tail(out, 700))
+
+# WHY: the trim reaches only ## Dead ends and ## Decisions, so ## Verified can keep it over cap.
+still_over = repo(
+    "trim-still-over",
+    "# Handoff\n\n## Dead ends (do not retry)\n"
+    + "".join(f"- spent {index} fails - why {index}\n{over_pad * 8}" for index in range(5))
+    + "\n## Verified\n"
+    + "".join(f"- a command passed - it proved something worth a line on the screen {index}\n" for index in range(80)),
+)
+(still_over / "Tools").mkdir(parents=True, exist_ok=True)
+shutil.copy2(SCRIPT.parent / "session_lessons.py", still_over / "Tools" / "session_lessons.py")
+still_over_bytes = (still_over / "HANDOFF.md").stat().st_size
+code, out = run(still_over, arguments=("-TrimHandoff", "-Keep", "8"))
+check("TrimHandoff with an explicit -Keep above the floor names the budget, not ## Verified",
+      still_over_bytes > 6000 and code == 0 and "nothing to move" in out
+      and "above the 3 floor" in out and "the rest is ## Verified" not in out, tail(out, 700))
+code, out = run(still_over, arguments=("-TrimHandoff",))
+still_over_after = (still_over / "HANDOFF.md").stat().st_size
+check("TrimHandoff that moved bullets and left the note over its cap says so",
+      still_over_after > 6000 and code == 0
+      and "moved 2 older bullet(s)" in out and "still over its 6000 B cap" in out
+      and "the rest is ## Verified" in out, tail(out, 700))
+code, out = run(still_over, arguments=("-TrimHandoff",))
+check("...and a second run with nothing left to move names the same cap and the reset",
+      code == 0 and "nothing to move" in out and "still over its 6000 B cap" in out
+      and "-ResetSession" in out, tail(out, 700))
 
 # The rewrite is the destructive half, so an archive that failed stops the trim exactly as it stops
 # `-ResetSession`: the note keeps its bullets and the caller gets a refusal, not a warning above
@@ -1527,6 +1668,43 @@ code, out = run(lost, arguments=("-ResetSession", "-Force"))
 note_forced = (lost / "HANDOFF.md").read_text(encoding="utf-8")
 check("-Force still resets when the caller knows the copy is lost",
       code == 0 and note_forced.startswith("# Handoff") and "- a hook" not in note_forced, tail(out))
+
+# A launcher hands this script the PATH its own process had, and an MCP server started before Git was
+# installed answers `git not found on PATH` over a machine where `git` runs - which reads as "no
+# repository" on the card a resumed session trusts most. The fallback names the install instead.
+fallback_git = Path(os.environ.get("ProgramFiles", "")) / "Git" / "cmd" / "git.exe"
+empty_path = WORK / "empty-path"
+empty_path.mkdir(parents=True, exist_ok=True)
+if fallback_git.is_file():
+    code, out = run(repo("no-git-on-path"), arguments=("-Resume",), extra_env={"PATH": str(empty_path)})
+    check("a boot card still finds git when the launcher's PATH left it out",
+          code == 0 and "branch: " in out and "git not found" not in out, tail(out))
+else:
+    print("skipped: git at a well-known install path, so the fallback has nothing to find")
+
+# The loop a compaction starts is named on both cards, because the file it names is the one the summary
+# just dropped. Silent when the store holds no conversation for this checkout, which is every scratch
+# root above - that silence is why the case is written with a store that does hold one.
+loop_repo = repo("loop-guard")
+store = WORK / "loop-store"
+(store / "1797_loop").mkdir(parents=True, exist_ok=True)
+(store / "1797_loop" / "1797_loop.messages.json").write_text(json.dumps({"messages": [
+    {"role": "user", "content": [{"type": "text", "text": f"work in {loop_repo.as_posix()}"}]},
+    *[{"role": "assistant", "content": [{"type": "tool_use", "name": "read_files",
+                                        "input": {"files": [{"path": f"{loop_repo.as_posix()}/Core/Card.gd"}]}}]}
+      for _ in range(9)],
+]}), encoding="utf-8")
+(store / "no-tasks").mkdir(parents=True, exist_ok=True)
+loop_env = {"CLINE_SESSIONS_DIR": str(store), "CLINE_TASK_DIR": str(store / "no-tasks")}
+code, out = run(loop_repo, arguments=("-Resume",), extra_env=loop_env)
+check("the boot card names a session that keeps re-opening the same file",
+      code == 0 and "loop-guard: Card.gd 9x" in out, tail(out))
+code, out = run(loop_repo, arguments=("-Reanchor",), extra_env=loop_env)
+check("...and so does the card pasted right after a compaction",
+      code == 0 and "loop-guard: Card.gd 9x" in out, tail(out))
+code, out = run(repo("loop-guard-quiet"), arguments=("-Resume",), extra_env=loop_env)
+check("...while a checkout the store says nothing about gets no loop line",
+      code == 0 and "loop-guard" not in out, tail(out))
 
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]

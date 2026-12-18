@@ -26,6 +26,7 @@ import { createIngestHandler, INGEST_RPC, MAX_BATCH, MAX_BODY_BYTES } from "./ha
 import type { DbClient, IngestDeps } from "./handler.ts";
 import { SCHEMA_VERSION } from "./rows.ts";
 import type { Event, Row } from "./rows.ts";
+import { DEFAULT_GLOBAL_MAX_REQUESTS } from "./rate_limit.ts";
 
 const RUN_ID = "11111111-2222-3333-4444-555555555555";
 const URL = "https://fn.invalid/functions/v1/telemetry-ingest";
@@ -532,11 +533,21 @@ test("an unsupported content-encoding is refused", async () => {
   assert.equal(db.calls.length, 0);
 });
 
-test("an empty batch short-circuits with no writes", async () => {
+test("an empty batch short-circuits with the same all-zero shape the RPC returns", async () => {
   const db = new FakeDb();
   const response = await createIngestHandler(deps(db))(post([]));
   assert.equal(response.status, 200);
-  assert.deepEqual(await stored(response), { decisions: 0 });
+  // The same seven keys a stored batch reports, so a client never has to special-case the
+  // empty one.
+  assert.deepEqual(await stored(response), {
+    balance_versions: 0,
+    run_skeletons: 0,
+    run_starts: 0,
+    run_ends: 0,
+    turn_starts: 0,
+    turn_ends: 0,
+    decisions: 0,
+  });
   assert.equal(db.calls.length, 0);
 });
 
@@ -802,7 +813,10 @@ test("a body with no events array stores nothing and touches no table", async ()
   for (const body of [{}, { events: "nope" }, { events: null }]) {
     const response = await createIngestHandler(deps(db))(raw(body));
     assert.equal(response.status, 200);
-    assert.deepEqual(await stored(response), { decisions: 0 });
+    assert.deepEqual(Object.keys(await stored(response)).sort(), [
+      "balance_versions", "decisions", "run_ends", "run_skeletons", "run_starts",
+      "turn_ends", "turn_starts",
+    ]);
   }
   assert.equal(db.calls.length, 0);
 });
@@ -1124,6 +1138,28 @@ test("a request carrying the previous gateway secret is accepted mid-rotation", 
   assert.equal((await handler(withPrevious("wrong"))).status, 403);
 });
 
+test("a grace secret with no current one is logged as a half-finished rotation", async () => {
+  const db = new FakeDb();
+  // What a rotation looks like when the operator clears INGEST_GATEWAY_SECRET but leaves the
+  // previous one set: `gatewaySecretOk` answers true for an empty expected secret, so nothing is
+  // refused and the request is served - which is exactly why the misconfiguration is logged.
+  const env = { ...CONFIGURED, INGEST_GATEWAY_SECRET_PREVIOUS: "old" };
+  const logged: Record<string, unknown>[] = [];
+
+  const response = await createIngestHandler(deps(db, env, (event) => logged.push(event)))(
+    post([runStarted()]),
+  );
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(logged[0], {
+    stage: "rate_limit",
+    scope: "gateway",
+    outcome: "misconfigured",
+    reason: "previous_without_current",
+  });
+  assert.equal(logged.length, 2, "the batch is still stored after the warning");
+});
+
 test("a batch that drops events logs why, so a schema drift is visible", async () => {
   const db = new FakeDb();
   const logged: Record<string, unknown>[] = [];
@@ -1266,4 +1302,48 @@ test("every response is uncacheable and declares its own content type", async ()
   assert.equal(response.headers.get("cache-control"), "no-store");
   assert.equal(response.headers.get("x-content-type-options"), "nosniff");
 });
+test("a body that parses to null is refused, not thrown on", async () => {
+  // `JSON.parse("null")` succeeds; reading `.events` off it then threw a TypeError and left
+  // the caller with an unhandled 500 instead of a 400.
+  const db = new FakeDb();
+  const request = new Request(URL, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: "null",
+  });
+  const response = await createIngestHandler(deps(db))(request);
+  assert.equal(response.status, 400);
+  assert.equal(await errorOf(response), "invalid JSON body");
+  assert.equal(db.calls.length, 0);
+});
+
+test("a null element inside events is dropped and counted, never a 500", async () => {
+  const db = new FakeDb();
+  const logged: Record<string, unknown>[] = [];
+  const response = await createIngestHandler(deps(db, CONFIGURED, (event) => logged.push(event)))(
+    new Request(URL, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ events: [null, runStarted()] }),
+    }),
+  );
+
+  // The null is skipped at the door; the valid event still lands.
+  assert.equal(response.status, 200);
+  assert.equal((await stored(response)).run_starts, 1);
+  assert.equal(logged[0].dropped_malformed, 1);
+});
+
+test("an allowed batch still carries its remaining rate-limit budget", async () => {
+  const db = new FakeDb();
+  const env = { ...CONFIGURED, RATE_LIMIT_SALT: "pepper" };
+  const response = await createIngestHandler(deps(db, env))(postFrom([runStarted()], "203.0.113.7"));
+
+  assert.equal(response.status, 200);
+  // The limiter computed this header on the allowed path all along; it used to be discarded,
+  // so a client could only learn its budget by being refused. It reports the shared breaker's
+  // remaining budget, the number the RPC's allowed answer carries.
+  assert.equal(response.headers.get("x-ratelimit-remaining"), String(DEFAULT_GLOBAL_MAX_REQUESTS - 1));
+});
+
 

@@ -39,8 +39,6 @@ func _stone(blocks: Dictionary) -> Dictionary:
 	})
 
 
-# One finished item beside the fragment its recipe eats, so a case can assert what it meant to
-# assert instead of tripping over an unpaid recipe on the way.
 func _with_shard(entry: Dictionary) -> Dictionary:
 	return {"shard": _entry(), "x": entry}
 
@@ -436,7 +434,6 @@ func test_only_a_stone_may_declare_an_operator_block() -> void:
 	assert_str(_errors({"x": entry})).contains("only a stone may declare 'stone_effect'")
 
 
-# The shipped catalogue, parsed the way `DataLoader` reads it.
 func _shipped() -> Dictionary:
 	var text: String = FileAccess.get_file_as_string(DataLoader.ITEMS_PATH)
 	var parsed: Variant = JSON.parse_string(text)

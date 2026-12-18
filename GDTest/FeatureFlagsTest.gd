@@ -71,8 +71,6 @@ func test_a_flag_spreads_across_buckets() -> void:
 	for run_seed: int in range(1000):
 		if FeatureFlags.bucket_for(str(run_seed), "staged_half") < 50:
 			on += 1
-	# A 50% bucket over 1000 runs must land near half; a hash that collapsed to one
-	# bucket would show up here instead of only in the production numbers.
 	assert_bool(on >= 400 and on <= 600).is_true()
 
 
@@ -145,8 +143,6 @@ func test_a_typoed_key_is_rejected_instead_of_defaulting_to_full_rollout() -> vo
 		assert_bool(messages[0].contains("unknown key")).is_true()
 
 
-# The errors normalise() reports for one staged entry, as text, so a test can count them
-# without reaching into a Variant.
 func _errors_for(entry: Dictionary) -> PackedStringArray:
 	var normalized: Dictionary = FeatureFlags.normalize({"flags": {"staged": entry}})
 	var raw_errors: Variant = normalized.get("errors")
@@ -156,8 +152,6 @@ func _errors_for(entry: Dictionary) -> PackedStringArray:
 	return PackedStringArray()
 
 
-# The `rollout_percent` a normalise() call stored for one flag, or -1 when the flag
-# is missing. Typed so the test never calls int() on a Variant.
 func _stored_percent(normalized: Dictionary, flag_name: String) -> int:
 	var raw_flags: Variant = normalized.get("flags")
 	if not (raw_flags is Dictionary):
@@ -318,3 +312,24 @@ func test_a_non_string_description_is_rejected() -> void:
 		var messages: PackedStringArray = raw_errors
 		assert_int(messages.size()).is_equal(1)
 		assert_bool(messages[0].contains("must be a string")).is_true()
+
+
+## The run-independent question a tool asks before it forces a default: is this flag off for
+## every run alike? It has to agree with `resolve()`, the per-run answer, or a runner and the
+## registry disagree about the same entry.
+func test_is_switched_off_matches_the_kill_switch_and_a_zero_rollout() -> void:
+	var definitions: Dictionary = _definitions()
+	assert_bool(FeatureFlags.is_switched_off(definitions, "kill_switched")).is_true()
+	assert_bool(FeatureFlags.is_switched_off(definitions, "staged_none")).is_true()
+	assert_bool(FeatureFlags.is_switched_off(definitions, "staged_full")).is_false()
+	assert_bool(FeatureFlags.is_switched_off(definitions, "staged_half")).is_false()
+
+
+## A name the registry cannot judge is never a reason to drop a caller's override: an unknown
+## flag is already off, and a non-object entry is a data error the data gate reports.
+func test_is_switched_off_says_false_for_what_it_cannot_judge() -> void:
+	var definitions: Dictionary = _definitions()
+	assert_bool(FeatureFlags.is_switched_off(definitions, "never_declared")).is_false()
+	assert_bool(FeatureFlags.is_switched_off({}, "anything")).is_false()
+	assert_bool(FeatureFlags.is_switched_off({"broken": true}, "broken")).is_false()
+

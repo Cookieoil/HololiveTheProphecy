@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/EventBusContractTest.gd` — `class_name EventBusContractTest` extends `GdUnitTestSuite`
 
-`110` lines · [back to the map](../../CODEBASE_MAP.md)
+`107` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the global bus to signals something actually reads: every `EventBus` signal needs a shipped listener and a shipped emitter, and the bus may not re-declare…
 
@@ -13,15 +13,15 @@ Constants:
 - L17 `NON_SHIPPED_DIRS: PackedStringArray = [` — Directories whose scripts never ship, so a `connect(` there cannot serve a player.
 
 Public API:
-- L76-88 `test_every_bus_signal_has_a_shipped_listener() -> void`
-- L91-99 `test_every_bus_signal_has_a_shipped_emitter() -> void`
-- L102-108 `test_the_bus_does_not_duplicate_a_model_signal() -> void`
+- L74-85 `test_every_bus_signal_has_a_shipped_listener() -> void`
+- L88-96 `test_every_bus_signal_has_a_shipped_emitter() -> void`
+- L99-105 `test_the_bus_does_not_duplicate_a_model_signal() -> void`
 
 Private:
 - L24-27 `_shipped_sources`
 - L30-42 `_collect_scripts`
 - L45-59 `_signal_names`
-- L64-71 `_has_reference`
+- L62-69 `_has_reference`
 
 Uses: —
 Used by: —

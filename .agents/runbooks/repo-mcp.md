@@ -29,12 +29,10 @@ checkout's own:
       "timeout": 300,
       "autoApprove": [
         "repo_context",
-        "repo_hydrate",
         "repo_refs",
         "repo_search",
         "repo_data_lookup",
         "repo_read_symbol",
-        "repo_review_bundle",
         "repo_gate_ledger",
         "repo_diff_summary",
         "repo_diagnostics",
@@ -46,39 +44,33 @@ checkout's own:
 }
 ```
 
-`autoApprove` is the cheap read-only twelve. `repo_quick_check` runs gates, `repo_verify_edits`
+`autoApprove` is the cheap read-only ten. `repo_quick_check` runs gates, `repo_verify_edits`
 chains gates and can start the engine, `repo_ui_snapshot` starts the engine to render the real
-screens, `repo_verify_summary`
-writes the summary history under `reports/`, `repo_task_progress` can add/run/remove a task, and
-`repo_session` writes `HANDOFF.md`, so those stay behind a click: a write that happens unasked is
+screens, `repo_task_progress` can add/run/remove a task, and `repo_session` writes `HANDOFF.md`
+and runs the compaction probes, so those stay behind a click: a write that happens unasked is
 the one thing a session should have to mean. (`repo_diagnostics` is read-only for the same
 reason at one remove: the `--archive` write its `lessons` mode ranks is a deliberate handoff
 step, not a tool call.)
 `repo_log_tail` only reads a capture log under `reports/` and never writes, so it is safe to
 auto-approve; `repo_transcript_search` is the same bargain over the client's own task history, and
 the one call a turn makes right after `/smol` - a read that costs a click is a recovery that gets
-skipped. `repo_affected_tests` reads only, but a wrong `paths` list answers for the wrong diff,
-so it asks.
+skipped.
 
 ## The calls
 
 | Tool | Answers | Wraps |
 | --- | --- | --- |
 | `repo_context` | what is this, and what breaks if I change it (or the same block cut short with `concise`) | `Tools/context_pack.py` |
-| `repo_hydrate` | the whole pre-edit packet: feature-map rows, branch rules, ADRs and suites, in one call | `Tools/hydrate.py` |
 | `repo_refs` | who calls this symbol | `Tools/find_refs.py` |
 | `repo_search` | where does this text appear, capped at a screen | `Tools/search_bounded.py` |
 | `repo_data_lookup` | one entry of a `Data/json/` file, or the ids matching a field, not the file | `Tools/data_lookup.py` |
 | `repo_read_symbol` | the exact source lines of one symbol, not the whole file | `Docs/symbols.tsv` + a sliced read |
-| `repo_affected_tests` | which suites this diff can break | `Tools/affected_tests.py` |
 | `repo_bg_run` | launch the sweep that outlives the shell budget, or poll it: `run` · `wait` · `status` · `tail` · `list` (a job still running is a success, not an error) | `Tools/bg_run.ps1` |
-| `repo_review_bundle` | diff + suites + open checklist + red gates, for a review against the spec | `Tools/review_bundle.py` |
 | `repo_diff_summary` | the change as files, counts and the declarations each touched | `Tools/diff_summary.py` |
 | `repo_quick_check` | the inner loop for the files just edited | `Tools/quick_check.ps1` |
 | `repo_verify_edits` | one verdict for the edit: autofix first, then scoped lint + the suites it reaches, run when asked | `quick_check.ps1 -Changed -AutoFix` + `affected_tests.py` + `run_test.ps1 -Changed -Digest` |
 | `repo_session` | resume card · post-`/smol` re-anchor card · `after_compact`, the five probes and that card in one call · compaction keep-list · the `/smol` prompt · `compress_prep`, the snapshot and that prompt in one call · snapshot · the session's one-line intent · append a fact or a read finding (start the next task from a clean note with `Tools/session_context.ps1 -ResetSession`, which is a CLI mode and not a tool call) | `Tools/session_context.ps1` + `verify_summary.py` |
 | `repo_task_progress` | the verification-gated task list: read it, or add/run/remove one task | `Tools/task_progress.py` |
-| `repo_verify_summary` | are the five compaction probes kept by this summary - read out of the client's own transcript (JSON history or its session index) by default, so no clipboard copy | `Tools/verify_summary.py` + `Tools/transcript_search.py` |
 | `repo_transcript_search` | what the conversation `/smol` replaced actually said: a bounded regex over the client's own task history, so a fact the summary dropped costs one search instead of a re-exploration (`list` answers "is there a transcript at all") | `Tools/transcript_search.py` |
 | `repo_diagnostics` | the harness judging its own evidence, by `mode`: `lessons` ranks the dead ends and decisions that keep coming back · `retro` names the gate that fails most and the compaction probe that keeps losing evidence · `workflow` scores the harness itself (the suite picker's silent-empty direction, the probes, the steering budget, gate flakiness) | `Tools/session_lessons.py` · `Tools/gate_stats.py` + `verify_summary.py --stats` · `Tools/eval_workflow.py` |
 | `repo_gate_ledger` | the last sweep's verdicts and failing lines | `reports/last_gate_summary.txt` |
@@ -105,13 +97,21 @@ tool call, not a long one.
 answers a 282 s sweep in one or two calls instead of six. Without it the default 45 s still works — it
 just costs more.
 
+The registry itself has a byte budget: `python Tools/context_budget.py` measures the `tools/list`
+payload (not the file) against `MCP_CAP` in that module, and it printed `over` until the descriptions
+were trimmed. A new sentence in a tool description is charged on every request of every session, so
+trim a description somewhere else rather than raise the cap.
+
 `poll` is what makes even the cheap path safe. A running answer ends with the exact next call -
 `next: repo_bg_run {"mode":"wait","job":"bg-...","wait":45,"poll":2}` - and the counter keeps that call
 from being spelled like the one that printed it, because a harness stops a turn on the same call five
 times in a row. An agent with nothing else to do between polls therefore repeats a *hint* that differs
 each time instead of a command that does not. The wait is carried over as well: the budget the caller
 just proved it can hold is the one the hint asks for, clamped to its own transport's cap.
-`Tools/repo_mcp_test.py` pins all three, and `Tools/bg_run.ps1` prints the same numbered line as
+Past five polls the hint stops being a poll at all: the answer is a `verdict:` naming `mode=tail`, the
+same ceiling `Tools/bg_run.ps1` prints after its fifth `-PollSeq`. A numbered line that keeps coming
+would turn the guard's own instruction into the loop it exists to stop (RT-08, RT-23).
+`Tools/repo_mcp_test.py` pins all of it, and `Tools/bg_run.ps1` prints the same numbered line as
 `-PollSeq` for the shell path (`.agents/runbooks/windows-terminal.md`).
 
 ## What each tool says about itself
@@ -127,8 +127,9 @@ Three things exist for the caller being a model rather than a human at a termina
   second job rather than reading the first.
 - **A `next:` line on every error result**, naming the recovery instead of leaving the caller to
   re-derive it from an exit code: `repo_read_symbol` says to pass `path` when a name is declared
-  twice, `repo_gate_ledger` says to run the sweep, `repo_verify_summary` says a REDO means re-running
-  `/smol` with the keep-list. A handler that printed its own - `compress_prep` and `after_compact`
+  twice, `repo_gate_ledger` says to run the sweep, `repo_session` (mode=after_compact) says a REDO
+  means re-running `/smol` with the keep-list. A handler that printed its own - `compress_prep` and
+  `after_compact`
   both do, because the repair differs by failure - keeps it and the registry's generic line is
   withheld, so one error never reads as two different repairs. The success path carries one too
   where the next step is fixed:
@@ -195,6 +196,14 @@ head is returned, with the path in the pointer line. `reports/` is gitignored, s
 answer never becomes a committed artifact, and the full text stays one read away. Without the
 cap, one verbose call spends the context the call exists to protect - the same reason
 `Tools/digest.ps1` exists for the shell.
+
+## What deliberately is not a tool here
+
+`Tools/fetch_research.py` reaches the network, so it stays a shell command and does not join this
+registry. Two reasons, in that order: it would be the first `openWorldHint: true` tool in a set that
+currently promises the opposite (nothing here leaves the machine), and its schema would have to come
+out of a 16,000-byte registry already at 99.5% of that cap. The prose answer is Armin Ronacher's -
+`MCP` is for what a script cannot wrap, and a script that takes a URL and writes a file wraps itself.
 
 ## Checking it by hand
 

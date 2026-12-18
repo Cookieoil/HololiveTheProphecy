@@ -31,20 +31,14 @@ func _init() -> void:
 	set_anchors_preset(Control.PRESET_TOP_LEFT)
 	size = CARD_SIZE
 	custom_minimum_size = CARD_SIZE
-	# No pivot. The card is scaled about the corner it is drawn from, so
-	# `position` is always that corner and the centre maths below never has to
-	# guess how the engine folds a pivot into `global_position`.
+	# GODOT: no pivot; card scales about its drawn corner, centre maths needs no pivot.
 	pivot_offset = Vector2.ZERO
 
 
 func _ready() -> void:
-	# Set here rather than in `_init`, because a control can only be detached
-	# from its parent transform once it is in the tree.
 	top_level = true
 	if _rig != null:
 		_rig.apply_density()
-	# Connected from this Node, not from the rig: a plate is freed when its merge ends, and a
-	# Node frees its own connections instead of leaving one on the window.
 	var viewport: Viewport = get_viewport()
 	if viewport != null and not viewport.size_changed.is_connected(_on_viewport_resized):
 		viewport.size_changed.connect(_on_viewport_resized)

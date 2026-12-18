@@ -185,8 +185,7 @@ func test_the_shipped_flag_reaches_every_run() -> void:
 		assert_str(text.strip_edges()).is_not_empty()
 
 
-# JSON numbers arrive as `float`, and an integer cast of a Variant is a compile error under
-# the project's unsafe-call rule, so the two readers are typed out like FeatureFlags' own.
+# WARN: JSON numbers are float; int(Variant) is a compile error (unsafe-call).
 func _int_of(source: Dictionary, key: String, fallback: int) -> int:
 	var raw: Variant = source.get(key, fallback)
 	if raw is int:

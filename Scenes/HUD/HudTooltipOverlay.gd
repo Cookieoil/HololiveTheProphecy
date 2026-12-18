@@ -1,33 +1,18 @@
 class_name HudTooltipOverlay
 extends Control
-## Draws every hover tooltip in the game on the board's own canvas instead of inside the engine's
-## embedded tooltip popup.
+## Draws every hover tooltip in the game on the board's own canvas instead of inside the
+## engine's embedded tooltip popup.
 ##
-## `Viewport::_gui_show_tooltip()` puts a tooltip in a `PopupPanel` - an embedded Window with a
-## render target of its own - and then composites that target onto the board. Measured on the
-## real battle scene, the target is laid out at the canvas scale and resampled onto the board:
-## 238x65 at canvas scale 0.9375 and 380x104 at 1.5, against a 253x69 tooltip. Asking the popup
-## for a denser atlas does not help, because an explicit `oversampling_override` caps an embedded
-## window's render target at one atlas pixel per canvas pixel - both scales then produce the same
-## 253x69 target, upscaled 1.5x on the 1080p monitor. So the slab is drawn here instead, on the
-## host window's own canvas, where the window's oversampling already applies. It is the route
-## `SkillTooltipPopup` takes, and the reason that callout stays crisp.
+## `Viewport::_gui_show_tooltip()` uses a `PopupPanel` - an embedded Window whose render
+## target is laid out at the canvas scale and resampled onto the board (238x65 at 0.9375,
+## 380x104 at 1.5, against a 253x69 tooltip) - and an explicit `oversampling_override` only
+## caps it at one atlas pixel per canvas pixel. So the slab is drawn here, on the host
+## window's canvas where its oversampling already applies, the route SkillTooltipPopup takes.
 ##
-## The engine is kept out of the way for *every* control, not only the top bar. The Settings pages
-## and the tester palette build their rows in code, and a `Button` or an `HSlider` cannot answer
-## `_get_tooltip()` the way `HudTooltip` does, so the engine's own tooltip timer is parked far
-## beyond a session (`ENGINE_TOOLTIP_DELAY_SEC`, mirrored in `project.godot`). What is left is
-## this node following the pointer: whichever control is under it, the nearest ancestor carrying
-## `tooltip_text` gets the slab - the same walk `Viewport::_gui_show_tooltip()` performed.
-##
-## Following the pointer instead of connecting a listener to each widget is what lets one node
-## serve the top bar, the five Settings pages, the debug palette and anything added later, and it
-## is what Godot itself did on a timer. The comparison is a no-op while the pointer rests, and a
-## held mouse button closes the slab, so a slider being scrubbed or the Settings window being
-## dragged is never covered by the tooltip describing it.
-##
-## Only one slab is ever open: a second request replaces the first, which is what the engine's
-## own popup did.
+## The engine tooltip timer is parked beyond a session (`ENGINE_TOOLTIP_DELAY_SEC`, mirrored
+## in project.godot) for every control. This node follows the pointer: whichever control is
+## under it, the nearest ancestor carrying `tooltip_text` gets the slab. A held mouse button
+## closes it, and only one slab is ever open.
 
 #region Constants
 ## Node name the slab is given, so tooling can find it without knowing the child order.
@@ -57,14 +42,9 @@ const SCREEN_MARGIN: float = 8.0
 #region Private Variables
 var _slab: PanelContainer
 var _anchor: Control
-# Payload the open slab was built from, so a control that rewrites its own `tooltip_text` under the
-# pointer (Mute to Unmute) is redrawn instead of left saying the old thing.
 var _payload: String = ""
-# The left button, tracked from the events the viewport delivers: `Input`'s own button state is the
-# OS state, which a synthesised event never touches, so a test pressing a slider would read as idle.
 var _button_held: bool = false
-# The pointer, likewise from the delivered events: `Viewport.get_mouse_position()` asks the OS, which
-# knows nothing about a synthesised hover and sits wherever the real cursor is.
+var _suppressed: bool = false
 var _pointer: Vector2 = Vector2.ZERO
 #endregion
 
@@ -88,17 +68,12 @@ func _input(event: InputEvent) -> void:
 	if button.button_index != MOUSE_BUTTON_LEFT:
 		return
 	_button_held = button.pressed
-	# A held button is a gesture in progress: a slider being scrubbed, the Settings window being
-	# dragged by its header. The slab would be in the way of the very control it describes, and the
-	# `_process` below would put it back on the next frame.
 	if _button_held:
 		hide_tooltip()
 
 
-# The pointer is the trigger, so one node serves controls it has never seen - including every row
-# the Settings pages and the tester palette build at runtime.
 func _process(_delta: float) -> void:
-	if _button_held:
+	if _button_held or _suppressed:
 		return
 	var target: Control = _resolve_hovered()
 	if target == null:
@@ -114,6 +89,9 @@ func _process(_delta: float) -> void:
 ## a builder (`TOOLTIP_BUILDER_META`) is drawn from it instead of from the text.
 ## @param anchor - the widget the pointer is on
 func show_for(anchor: Control) -> void:
+	if _suppressed:
+		hide_tooltip()
+		return
 	if anchor == null or not is_instance_valid(anchor) or not anchor.is_visible_in_tree():
 		hide_tooltip()
 		return
@@ -122,11 +100,12 @@ func show_for(anchor: Control) -> void:
 	if payload.is_empty() and not builder.is_valid():
 		hide_tooltip()
 		return
-	# The pointer rests on a widget for many frames; rebuilding the same slab each one would
-	# throw away the node the player is looking at.
 	if is_open() and anchor == _anchor and payload == _payload:
 		return
 	var content: Control = _build_custom(builder)
+	if builder.is_valid() and content == null:
+		hide_tooltip()
+		return
 	if content == null and not payload.is_empty():
 		content = HudTooltip.build_tooltip_content(payload)
 	if content == null:
@@ -159,6 +138,22 @@ func hide_tooltip() -> void:
 	_payload = ""
 	if _slab != null and is_instance_valid(_slab) and _slab.visible:
 		_slab.visible = false
+
+
+## Holds every hover tooltip shut until the caller releases it: a piece in the hand has to travel
+## to its drop without a slab opening over the cells it aims at, and click-to-place never holds a
+## button down, so the press that lifts the piece cannot close it on its own.
+func set_suppressed(suppressed: bool) -> void:
+	if _suppressed == suppressed:
+		return
+	_suppressed = suppressed
+	if _suppressed:
+		hide_tooltip()
+
+
+## True while an owner keeps the slab shut, whatever the pointer is over.
+func is_suppressed() -> bool:
+	return _suppressed
 
 
 ## Whether a tooltip is on screen right now.
@@ -208,8 +203,7 @@ func _build_custom(builder: Callable) -> Control:
 	return content
 
 
-# The control under the pointer, or the nearest ancestor that carries a tooltip - the walk the
-# engine performed, so a cell inside a row still resolves to the row's own description.
+# WALK: hovered control or nearest tooltip ancestor; a cell resolves to its row.
 func _resolve_hovered() -> Control:
 	var node: Control = get_viewport().gui_get_hovered_control()
 	while node != null and is_instance_valid(node):
@@ -219,10 +213,6 @@ func _resolve_hovered() -> Control:
 	return null
 
 
-# Below the widget at the pointer's column, so a wide control (a slider track, a full-width row
-# caption) names itself where the pointer is instead of at its far left edge. A widget low on the
-# screen flips the slab above itself rather than pushing it off the bottom, and both axes are then
-# kept inside the window.
 func _place_near(anchor_rect: Rect2) -> void:
 	_slab.reset_size()
 	var slab_size: Vector2 = _slab.size

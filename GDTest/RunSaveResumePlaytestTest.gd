@@ -73,7 +73,6 @@ func _free_scene() -> void:
 	await _frames(3)
 
 
-# Mounts the battle scene the way the game does, with every answer file thrown away.
 func _open_scene(overrides: Dictionary = {}) -> BattleScene:
 	TelemetryConsent.reset_launch_flag()
 	TelemetryConsentPopup.reset_launch_flag()
@@ -167,8 +166,6 @@ func _hand_values(state: GameState) -> String:
 	return ",".join(parts)
 
 
-# Ends the turn from the top bar and waits for the board to come back to the player at a later
-# turn, so the checkpoint left behind is not just the opening position.
 func _end_turn_and_advance() -> void:
 	var manager: GameManager = _scene.game_manager
 	var before: int = manager.state.turn_number
@@ -182,7 +179,6 @@ func _end_turn_and_advance() -> void:
 		await get_tree().process_frame
 
 
-# Mounts the scene once, plays a turn and frees it, leaving a checkpoint one turn deep.
 func _seed_a_checkpoint() -> void:
 	var first: BattleScene = await _open_scene()
 	await _wait_for_player_action()
@@ -204,7 +200,6 @@ func test_the_offer_blocks_the_board_and_resumes_the_stored_run() -> void:
 	var prompt: ResumeRunPrompt = await _wait_for_prompt()
 
 	assert_object(prompt).is_not_null()
-	# Nothing behind the offer may be clickable: answering it is the only way forward.
 	var blocked: Dictionary = await _driver.interactable(_scene.end_turn_button)
 	assert_bool(UiInteractionDriver.report_ok(blocked)).is_false()
 

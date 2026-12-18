@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/Cards/CardUI.gd` — `class_name CardUI` extends `PanelContainer`
 
-`757` lines · [back to the map](../../../CODEBASE_MAP.md)
+`689` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Visual representation of one Card in hand. Drag source (play / merge) and drop target (merge only). The card is rendered into an offscreen SubViewport and that…
 
@@ -46,88 +46,88 @@ Exports:
 - L77 `value_change_delay: float = 0.35` — How long the value label waits before it re-renders after a runtime value change (e.g. an enemy card debuff), mirroring the unit hit-reaction delay so the numbe…
 
 Onready:
-- L104 `hover_visual: PanelContainer`
-- L105 `icon_row: HBoxContainer`
-- L106 `art: TextureRect`
-- L107 `value_label: Label`
-- L108 `merge_glow: Panel`
-- L109 `bounds: Control`
+- L100 `hover_visual: PanelContainer`
+- L101 `icon_row: HBoxContainer`
+- L102 `art: TextureRect`
+- L103 `value_label: Label`
+- L104 `merge_glow: Panel`
+- L105 `bounds: Control`
 
 State:
 - L79 `card: Card`
 - L80 `hand_bar: HandBar`
 - L82 `_slide_tween: Tween`
-- L85 `_hover_wanted: bool = false`
-- L86 `_pick_selectable: bool = false`
-- L87 `_flash_active: bool = false`
-- L89 `_flash_hostile: bool = false`
-- L90 `_keyboard_selected: bool = false`
-- L92 `_drag_in_progress: bool = false`
-- L93 `_is_consumed: bool = false`
-- L94 `_return_tween: Tween`
-- L95 `_return_layer: CanvasLayer`
-- L96 `_glow: OutlineGlow`
-- L97 `_value_tween: Tween`
-- L98 `_animator: CardAnimator = CardAnimator.new()`
-- L101 `_visual_root: Control`
-- L102 `_rig: CardSurfaceRig`
+- L83 `_hover_wanted: bool = false`
+- L84 `_pick_selectable: bool = false`
+- L85 `_flash_active: bool = false`
+- L86 `_flash_hostile: bool = false`
+- L87 `_keyboard_selected: bool = false`
+- L89 `_drag_in_progress: bool = false`
+- L90 `_is_consumed: bool = false`
+- L91 `_return_tween: Tween`
+- L92 `_return_layer: CanvasLayer`
+- L93 `_glow: OutlineGlow`
+- L94 `_value_tween: Tween`
+- L95 `_animator: CardAnimator = CardAnimator.new()`
+- L97 `_visual_root: Control`
+- L98 `_rig: CardSurfaceRig`
 
 Public API:
-- L184-190 `set_pick_selectable(active: bool) -> void` — Highlights this card while the game is asking the player to choose cards in hand. HandBar calls this for every candidate; candidates that have already been pick…
-- L196-198 `set_keyboard_selected(active: bool) -> void` — Lights this card while the keyboard is holding it (HandBar's `set_keyboard_selection`). Deliberately a separate flag from the pick prompt's highlight, so the tw…
-- L205-208 `set_flash_active(active: bool, hostile: bool = false) -> void` — Highlights this card while the game shows which cards it picked on its own (auto_top_n / auto_highest). HandBar times the flash and clears it again. `hostile` i…
-- L216-231 `mark_consumed() -> void` — Permanently locks this card against further interaction. Called by HandBar immediately before the removal tween starts, so nothing (drag start, drop target, hov…
-- L234-235 `is_consumed() -> bool`
-- L269-270 `frame_style() -> StyleBoxFlat` — The frame this card is drawn with. The same one for every card: a merge is something a card has been through, not something that makes it a new object.
-- L360-375 `slide_to(target: Vector2, duration: float) -> void` — Glides this card's layout slot to `target` (row-local), so the hand closes up or opens smoothly when another card leaves or arrives instead of snapping.
-- L391-392 `is_drawing() -> bool`
-- L395-396 `play_draw_animation(start_offset: Vector2, delay: float = 0.0, stagger_index: int = 0) -> void`
-- L429-430 `is_merging() -> bool`
-- L433-434 `centre() -> Vector2`
-- L437-438 `make_merge_plate() -> ForgePlate`
-- L441-448 `play_merge_animation(plate_a: ForgePlate, plate_b: ForgePlate, start_centre_a: Vector2, start_centre_b: Vector2, start_scale_a: float) -> void`
-- L481-484 `setup(p_card: Card, p_hand_bar: HandBar = null) -> void` — Binds this widget to its model and repaints the face from it.
+- L171-175 `set_pick_selectable(active: bool) -> void` — Highlights this card while the game is asking the player to choose cards in hand. HandBar calls this for every candidate; candidates that have already been pick…
+- L181-183 `set_keyboard_selected(active: bool) -> void` — Lights this card while the keyboard is holding it (HandBar's `set_keyboard_selection`). Deliberately a separate flag from the pick prompt's highlight, so the tw…
+- L190-193 `set_flash_active(active: bool, hostile: bool = false) -> void` — Highlights this card while the game shows which cards it picked on its own (auto_top_n / auto_highest). HandBar times the flash and clears it again. `hostile` i…
+- L201-216 `mark_consumed() -> void` — Permanently locks this card against further interaction. Called by HandBar immediately before the removal tween starts, so nothing (drag start, drop target, hov…
+- L219-220 `is_consumed() -> bool`
+- L253-254 `frame_style() -> StyleBoxFlat` — The frame this card is drawn with. The same one for every card: a merge is something a card has been through, not something that makes it a new object.
+- L327-342 `slide_to(target: Vector2, duration: float) -> void` — Glides this card's layout slot to `target` (row-local), so the hand closes up or opens smoothly when another card leaves or arrives instead of snapping.
+- L358-359 `is_drawing() -> bool`
+- L362-363 `play_draw_animation(start_offset: Vector2, delay: float = 0.0, stagger_index: int = 0) -> void`
+- L396-397 `is_merging() -> bool`
+- L400-401 `centre() -> Vector2`
+- L404-405 `make_merge_plate() -> ForgePlate`
+- L408-415 `play_merge_animation(plate_a: ForgePlate, plate_b: ForgePlate, start_centre_a: Vector2, start_centre_b: Vector2, start_scale_a: float) -> void`
+- L448-451 `setup(p_card: Card, p_hand_bar: HandBar = null) -> void` — Binds this widget to its model and repaints the face from it.
 
 Private:
-- L112-153 `_ready`
-- L156-163 `_process`
-- L166-178 `_refresh_glow`
-- L238-245 `_gui_input`
-- L248-258 `_exit_tree`
-- L261-264 `_style_card_panel`
-- L273-288 `_style_merge_glow`
-- L301-319 `_build_fake_3d_rig`
-- L324-333 `_on_card_mouse_entered`
-- L336-341 `_on_card_mouse_exited`
-- L346-347 `_animate_hover`
-- L352-353 `_reset_hover_immediate`
-- L378-381 `_stop_slide`
-- L384-386 `_on_viewport_resized`
-- L399-400 `_finish_draw_immediate`
-- L403-405 `_stop_pose_tweens`
-- L408-411 `_stop_hover_for_animation`
-- L414-416 `_restore_hover_if_wanted`
-- L419-420 `_apply_draw_pose`
-- L423-424 `_settle`
-- L451-452 `_finish_merge_immediate`
-- L455-456 `_mount_merge_plate`
-- L459-460 `_pose_converge`
-- L463-464 `_fold_visibility`
-- L467-468 `_pose_reveal`
-- L471-472 `_clear_merge_plates`
-- L487-488 `_refresh`
-- L495-528 `_get_drag_data`
-- L531-544 `_make_drag_preview`
-- L550-569 `_make_visual_copy`
-- L574-596 `_notification`
-- L599-605 `_restore_if_unconsumed`
-- L608-618 `_cancel_return_animation`
-- L621-663 `_animate_return_to_hand`
-- L666-677 `_on_return_finished`
-- L682-701 `_can_drop_data`
-- L704-725 `_drop_data`
-- L732-735 `_resolve_hand_bar`
-- L744-755 `_on_card_value_changed`
+- L108-141 `_ready`
+- L144-150 `_process`
+- L153-165 `_refresh_glow`
+- L223-230 `_gui_input`
+- L233-243 `_exit_tree`
+- L246-248 `_style_card_panel`
+- L257-272 `_style_merge_glow`
+- L277-292 `_build_fake_3d_rig`
+- L297-304 `_on_card_mouse_entered`
+- L307-312 `_on_card_mouse_exited`
+- L315-316 `_animate_hover`
+- L319-320 `_reset_hover_immediate`
+- L345-348 `_stop_slide`
+- L351-353 `_on_viewport_resized`
+- L366-367 `_finish_draw_immediate`
+- L370-372 `_stop_pose_tweens`
+- L375-378 `_stop_hover_for_animation`
+- L381-383 `_restore_hover_if_wanted`
+- L386-387 `_apply_draw_pose`
+- L390-391 `_settle`
+- L418-419 `_finish_merge_immediate`
+- L422-423 `_mount_merge_plate`
+- L426-427 `_pose_converge`
+- L430-431 `_fold_visibility`
+- L434-435 `_pose_reveal`
+- L438-439 `_clear_merge_plates`
+- L454-455 `_refresh`
+- L462-484 `_get_drag_data`
+- L487-499 `_make_drag_preview`
+- L501-520 `_make_visual_copy`
+- L525-545 `_notification`
+- L548-554 `_restore_if_unconsumed`
+- L557-567 `_cancel_return_animation`
+- L570-610 `_animate_return_to_hand`
+- L613-623 `_on_return_finished`
+- L628-647 `_can_drop_data`
+- L650-665 `_drop_data`
+- L668-671 `_resolve_hand_bar`
+- L676-687 `_on_card_value_changed`
 
 Uses: AccessibilityProfile, Card, CardAnimator, CardDrag, CardFace, CardIconCatalog, CardSurfaceRig, ForgePlate, GameState, HandBar, OutlineGlow
 Used by: GDTest/AccessibilityProfileCoverageTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/CardDrawAnimationTest.gd, GDTest/CardMergeAnimationTest.gd, GDTest/CardUITest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/PileViewerPlaytestTest.gd, GDTest/TooltipInspectionPlaytestTest.gd, Scenes/Cards/HandBar.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd, Tools/UiInteractionDriver.gd

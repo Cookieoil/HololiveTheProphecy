@@ -48,6 +48,15 @@ spec = importlib.util.spec_from_file_location("verify_summary", MODULE)
 verify_summary = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(verify_summary)
 
+# The machine's own conversation must never reach a case. Every absence this suite asserts is about the
+# store a reader consults, and a real session on this box is a task dir that names another checkout -
+# which answers "a task dir holds somebody else's conversation" where the case expects "this checkout is
+# not indexed". Both history stores are pinned to one empty directory.
+NO_HISTORY = WORK / "no-history"
+NO_HISTORY.mkdir(parents=True, exist_ok=True)
+os.environ[verify_summary.transcript_search.ENV_TASK_DIR] = str(NO_HISTORY)
+os.environ[verify_summary.transcript_search.ENV_SESSIONS_DIR] = str(NO_HISTORY)
+
 results: list[tuple[str, bool, str]] = []
 
 
@@ -245,6 +254,36 @@ for hollow in ("", "-", "-   "):
 
 passed, detail, _ = verify_summary.probe_intent("## Session intent\n\n## Next step\n\n- edit Tools/x.py\n")
 check("an empty Session intent section fails", passed is False and "empty" in detail, detail)
+
+# RT-20: with a goal on record the probe stops being structural. A perfectly filled section that
+# states a *different* goal is the drift a heading alone cannot show, and the next turn resumes it.
+drifted = "## Session intent\n\n- rewrite the audio router\n"
+passed, detail, _ = verify_summary.probe_intent(drifted, "", "fix the HUD label")
+check("a filled intent that contradicts the recorded goal fails",
+      passed is False and "on record" in detail, detail)
+
+# The same leniency the preservation probe gives a compressed bullet: wording may change, the
+# choice may not - and the client's own `## Goal` label is the same section under another name.
+for reworded, reworded_shape in (
+    ("## Session intent\n\n- fix the HUD label, then re-run the sweep\n", ""),
+    ("## Goal\n\n- fix the HUD label - gates green\n", "compact"),
+):
+    passed, detail, _ = verify_summary.probe_intent(reworded, reworded_shape, "fix the HUD label")
+    check(f"`{reworded.splitlines()[0]}` carrying the recorded goal passes", passed is True, detail)
+
+passed, detail, _ = verify_summary.probe_intent(drifted, "", "")
+check("no recorded goal leaves the probe structural, never a guess", passed is True, detail)
+
+# The reader the probe is fed from: `-Intent` writes one line, and an absent file is no goal rather
+# than an error - which is what keeps the comparative half off for a session that never set one.
+intent_root = repo("intent", {"reports/session_intent.txt": "\n\nship the suffix rename\n"})
+check("the recorded goal is read from its first non-empty line",
+      verify_summary.read_session_intent(intent_root) == "ship the suffix rename",
+      verify_summary.read_session_intent(intent_root))
+intent_absent = repo("no-intent", {"README.md": "no goal here\n"})
+check("...and a checkout with no recorded goal reads as none, not as an error",
+      verify_summary.read_session_intent(intent_absent) == "",
+      verify_summary.read_session_intent(intent_absent))
 
 # ------------------------------------------------------------------ the ledger reading
 ledger = repo("ledger", {
@@ -897,6 +936,42 @@ check("...and the JSON carries the same flag, so a caller tunes the same probe a
       probes.get("artifact", {}).get("tune_keep_list") is True, out)
 check("...leaving the minority probe unflagged there too", probes.get("intent", {}).get("tune_keep_list") is False, out)
 
+# JUDGED: a NOTE or ? is not a verdict - per-row rates printed 85.7% where the eval read 6/6.
+judged_root = repo("history-judged", {"notes.md": "x\n"})
+
+
+def note_verdicts(preservation: str) -> list[dict[str, object]]:
+    return [
+        {"probe": "intent", "status": "PASS", "missing": []},
+        {"probe": "recall", "status": "PASS", "missing": []},
+        {"probe": "artifact", "status": "PASS", "missing": []},
+        {"probe": "continuation", "status": "PASS", "missing": []},
+        {"probe": "preservation", "status": preservation, "missing": ["dead end dropped: x"]},
+    ]
+
+
+verify_summary.record(judged_root, "transcript", note_verdicts("FAIL"), False)
+verify_summary.record(judged_root, "transcript", note_verdicts("NOTE"), True)
+code, out, _err = run_cli(judged_root, "--stats")
+check("a NOTE is not a judged failure, so one FAIL beside it reads 1/1 rather than 1/2",
+      any(line.strip().startswith("preservation") and "1/1" in line for line in out.splitlines()), out)
+
+only_note = repo("history-only-note", {"notes.md": "x\n"})
+verify_summary.record(only_note, "transcript", note_verdicts("NOTE"), True)
+code, out, _err = run_cli(only_note, "--stats")
+check("a probe nothing judged says n/a instead of a passing 0%",
+      any(line.strip().startswith("preservation") and "0/0" in line and "n/a" in line
+          for line in out.splitlines()), out)
+code, out, _err = run_cli(only_note, "--stats", "--json")
+document = json.loads(out) if out.strip() else {}
+probes = {entry.get("probe"): entry for entry in document.get("probes", []) if isinstance(entry, dict)}
+check("...and the JSON carries the judged count beside the failures",
+      probes.get("preservation", {}).get("judged") == 0
+      and probes.get("preservation", {}).get("failed") == 0
+      and probes.get("preservation", {}).get("tune_keep_list") is False, out)
+check("...reporting the rate as null rather than a passing 0.0, so a caller cannot misread no data",
+      probes.get("preservation", {}).get("rate") is None, out)
+
 # A re-check of the same summary must not become a second data point: it would count one lost
 # artifact twice and teach the rates something that never happened.
 quiet = git_repo("history-no-record", {"reports/last_gate_summary.txt": "PASS\tCompile all scripts\n"})
@@ -982,6 +1057,38 @@ check("when a session compacted twice, the newer summary is the one judged",
 found = verify_summary.summary_in_transcript([("m1 assistant", "## State\n- all good\n")])
 check("one heading is not a summary, so a stray note is never judged as one", found is None, str(found))
 
+# The summary the client writes itself when an automatic compaction fires carries five headings, not the
+# seven `/smol` is asked for - and it is the note a session actually resumes from after the compaction
+# nobody asked for. A checker that only knew the keep-list's skeleton answered "the newest reply does not
+# answer in that shape" over the one summary in the transcript.
+COMPACT_ROW = (
+    "Context summary:\n\n"
+    "## Goal\nDiagnose why the letterbox never appears for an ally or the boss.\n\n"
+    "## State\n- Done: mapped the cue path through StageBinding.gd\n"
+    "- Blocked: `read_files` and `run_commands` return completely empty output. Do not call them.\n\n"
+    "## Highlights\n- the shader uniform is set and never raised\n\n"
+    "## Next\n- Scenes/BattleScene/BattleStage.gd: raise the letterbox before play_skill_cue\n\n"
+    "## Files\n- Scenes/BattleScene/BattleStage.gd"
+)
+check("the client's own auto-compaction summary is recognised as a summary",
+      verify_summary.skeleton_kind(COMPACT_ROW) == "compact", verify_summary.skeleton_kind(COMPACT_ROW))
+check("...while the keep-list's seven sections are still read as `/smol`'s answer",
+      verify_summary.skeleton_kind(SUMMARY_ROW) == "smol", verify_summary.skeleton_kind(SUMMARY_ROW))
+check("...and a note that answers in neither shape is judged as neither",
+      verify_summary.skeleton_kind("## State\n- all good\n") == "", "")
+found = verify_summary.summary_in_transcript([("m1 user", "anything"), ("m2 user", COMPACT_ROW)])
+check("so a transcript that holds only an automatic summary still yields one to judge",
+      found is not None and found[0] == "m2 user", str(found))
+
+# The claim that starts the loop this check now reports: a summary that says a tool answers nothing, and
+# a session that obeys it. It is a note beside the verdict, never a probe - the five probes judge what the
+# summary kept, and a summary is allowed to be wrong about the harness.
+check("a summary claiming a tool is broken is reported by name",
+      verify_summary.tool_outage(COMPACT_ROW) == "read_files",
+      verify_summary.tool_outage(COMPACT_ROW))
+check("...while a summary that claims nothing gets no note",
+      verify_summary.tool_outage(SUMMARY_ROW) == "", verify_summary.tool_outage(SUMMARY_ROW))
+
 from_transcript = git_repo("transcript-source", {
     ".gitignore": "reports/\n",
     "Tools/seed.py": "print('seed')\n",
@@ -995,6 +1102,171 @@ check("--latest-transcript judges /smol's answer end to end and is KEPT when it 
 check("...naming the transcript and the row as the source, so the verdict says what was judged",
       "transcript:" in out and "m2 assistant" in out, out)
 check("...and the addendum path is not needed, because nothing went missing", "Missing evidence" not in out, out)
+
+# End to end for the shape the client writes itself: the row is found, judged, and its claim named.
+auto_task = transcript({"role": "user", "content": COMPACT_ROW})
+code, out, err = run_cli(from_transcript, "--latest-transcript", "--task-dir", str(auto_task), "--json")
+document = json.loads(out) if out.strip() else {}
+check("--latest-transcript judges an automatic summary instead of refusing the shape",
+      code in (0, 1) and document.get("shape") == "compact" and document.get("probes"),
+      out + err)
+check("...naming the tool the summary claims is broken",
+      document.get("tool_outage") == "read_files", out)
+code, out, err = run_cli(from_transcript, "--latest-transcript", "--task-dir", str(auto_task))
+check("...and saying so in prose, so the next turn tests the claim instead of obeying it",
+      "note:" in out and "read_files" in out, out + err)
+
+# The row shape that produced a false REDO on this repository's own store: a `run_commands` result whose
+# Python heredoc printed `## Goal`, `## State` and `## Next`. Three headings and no opening marker is not
+# a summary, and judging it reported fifteen decisions dropped from a command's own echo.
+DUMP = "[{'query': 'print(1)'}]\n\n## Goal\nx\n\n## State\ny\n\n## Next\nz\n"
+check("a tool result that prints the headings is not a summary",
+      verify_summary.skeleton_kind(DUMP) == "", verify_summary.skeleton_kind(DUMP))
+check("...so a transcript that holds only one yields none to judge",
+      verify_summary.summary_in_transcript([("m1 user", DUMP)]) is None,
+      str(verify_summary.summary_in_transcript([("m1 user", DUMP)])))
+
+# LIVE BUG: a HANDOFF.md echo cleared the 3-heading floor and shadowed the compaction file.
+HANDOFF_DUMP = (
+    "run_commands\nif (Test-Path HANDOFF.md) { Select-String -Path HANDOFF.md -Pattern '^## Dead ends' }\n"
+    "## Verified (ran and passed)\n- `python Tools/verify_summary_test.py` - all checks passed\n\n"
+    "## Next step\n- Tools/late.py: add the guard\n\n"
+    "## Dead ends (do not retry)\n- poll the ledger by hand - it is tab separated\n\n"
+    "## Decisions (made in this session)\n- read the summary from the transcript - the clipboard is skipped\n\n"
+    "## Open questions\n- none\n"
+)
+check("a HANDOFF.md dump answers five headings and is still not a /smol summary",
+      verify_summary.skeleton_kind(HANDOFF_DUMP) == "", verify_summary.skeleton_kind(HANDOFF_DUMP))
+check("...so a transcript holding only one yields none to judge",
+      verify_summary.summary_in_transcript([("m1 user", HANDOFF_DUMP)]) is None,
+      str(verify_summary.summary_in_transcript([("m1 user", HANDOFF_DUMP)])))
+
+dump_repo = git_repo("dump-vs-compaction", {
+    ".gitignore": "reports/\n",
+    "Tools/seed.py": "print('seed')\n",
+    "reports/last_gate_summary.txt": "PASS\tCompile all scripts\n",
+})
+dump_dir = transcript({"role": "user", "content": HANDOFF_DUMP})
+(dump_dir / "api_conversation_history.compaction.json").write_text(
+    json.dumps({"messages": [{"role": "user", "content": COMPACT_ROW}]}), encoding="utf-8"
+)
+code, out, err = run_cli(dump_repo, "--latest-transcript", "--task-dir", str(dump_dir), "--json")
+document = json.loads(out) if out.strip() else {}
+check("the compaction file beside the transcript wins over a HANDOFF.md dump inside it",
+      document.get("shape") == "compact" and "compaction.json" in str(document.get("summary", "")),
+      out + err)
+
+# The note reads a quotation as a report of an old claim, not as an assertion - the shape a session
+# writes after it fixed the loop, and the one summary that must not be flagged.
+check("a quotation of the claim gets no note",
+      verify_summary.tool_outage("the old note claimed `read_files` returns nothing") == "",
+      verify_summary.tool_outage("the old note claimed `read_files` returns nothing"))
+
+# The summary this client writes lives beside the conversation, not in it: `<id>.messages.json` and
+# `<id>.compaction.json`. A checker that read only the conversation refused the one summary on disk and
+# sent the reader to re-run `/smol`.
+auto_dir = transcript({"role": "user", "content": "work in the checkout"})
+(auto_dir / "api_conversation_history.compaction.json").write_text(
+    json.dumps({"messages": [{"role": "user", "content": COMPACT_ROW}]}), encoding="utf-8"
+)
+beside = verify_summary.compaction_summary(auto_dir / "api_conversation_history.json")
+check("the summary a compaction left beside the conversation is found there",
+      beside is not None and beside[1].startswith("Context summary:"), str(beside)[:120])
+check("...and a file that records no source count proves no chronology, so it never outranks an answer",
+      beside is not None and beside.source_count == 0, str(beside)[:120])
+
+# CHRONOLOGY: an answer older than the compaction's count is the note it replaced, not the note.
+check("a row before the compaction's source count is stale evidence",
+      verify_summary.row_position("m90 assistant") == 90
+      and verify_summary.before_compaction("m90 assistant", 293), "")
+check("...while a row after it is the newer answer, and a label naming no index proves nothing",
+      not verify_summary.before_compaction("m300 assistant", 293)
+      and not verify_summary.before_compaction("summary", 293), "")
+check("...the count names its rows inclusively, so only `m<count> + 1` is the surviving one",
+      verify_summary.before_compaction("m293 assistant", 293)
+      and not verify_summary.before_compaction("m294 assistant", 293), "")
+check("...a count of zero proves no chronology at any row, so the answer keeps the verdict",
+      not verify_summary.before_compaction("m1 assistant", 0), "")
+check("a session-index label keeps its row: the id rides in front of the ordinal",
+      verify_summary.row_position("1796898939526_ekeh3/m652 assistant") == 652, "")
+
+stale_repo = git_repo("stale-vs-compaction", {
+    ".gitignore": "reports/\n",
+    "Tools/seed.py": "print('seed')\n",
+    "reports/last_gate_summary.txt": "PASS\tCompile all scripts\n",
+})
+stale_dir = transcript(
+    {"role": "user", "content": "work in the checkout"},
+    {"role": "assistant", "content": SUMMARY_ROW},
+)
+(stale_dir / "api_conversation_history.compaction.json").write_text(
+    json.dumps({
+        "messages": [{"role": "user", "content": COMPACT_ROW}],
+        "source_message_count": 5,
+    }),
+    encoding="utf-8",
+)
+code, out, err = run_cli(stale_repo, "--latest-transcript", "--task-dir", str(stale_dir), "--json")
+document = json.loads(out) if out.strip() else {}
+check("a /smol answer the compaction replaced yields to the compaction file",
+      document.get("shape") == "compact" and "compaction.json" in str(document.get("summary", "")),
+      out + err)
+
+fresh_dir = transcript(
+    {"role": "user", "content": "work in the checkout"},
+    {"role": "assistant", "content": SUMMARY_ROW},
+)
+(fresh_dir / "api_conversation_history.compaction.json").write_text(
+    json.dumps({
+        "messages": [{"role": "user", "content": COMPACT_ROW}],
+        "source_message_count": 1,
+    }),
+    encoding="utf-8",
+)
+code, out, err = run_cli(stale_repo, "--latest-transcript", "--task-dir", str(fresh_dir), "--json")
+document = json.loads(out) if out.strip() else {}
+check("...while a /smol answer written after it is the newer note and wins",
+      document.get("shape") == "smol" and "m2 assistant" in str(document.get("summary", "")), out + err)
+
+code, out, err = run_cli(from_transcript, "--latest-transcript", "--task-dir", str(auto_dir), "--json")
+document = json.loads(out) if out.strip() else {}
+check("--latest-transcript judges a summary that is not a row of the conversation",
+      code in (0, 1) and document.get("shape") == "compact", out + err)
+probes = {row["probe"]: row["status"] for row in document.get("probes", [])}
+check("...against the section it wrote: `## Goal` answers the intent probe",
+      probes.get("intent") == "PASS", str(probes))
+check("...and `## Next` answers the continuation probe",
+      probes.get("continuation") == "PASS", str(probes))
+
+# The client's own summary is judged on what it lost from what it was *given*. Nobody hands it
+# `HANDOFF.md`, so a bullet it never saw is a note rather than a REDO - while the same drop in a `/smol`
+# summary stays a failure, because the keep-list did hand that one over.
+note_tree = git_repo("preserve-note", {
+    ".gitignore": "reports/\n",
+    "Tools/fresh.py": "print('seed')\n",
+    "HANDOFF.md": (
+        "# Handoff\n\n## Decisions\n"
+        "- keep the anchor under reports/ because a REDO must not build on it\n"
+    ),
+    "reports/last_gate_summary.txt": "PASS\tCompile all scripts\n",
+})
+compact_dir = transcript({"role": "user", "content": COMPACT_ROW})
+code, out, err = run_cli(note_tree, "--latest-transcript", "--task-dir", str(compact_dir), "--json")
+document = json.loads(out) if out.strip() else {}
+notes = {row["probe"]: row["status"] for row in document.get("probes", [])}
+check("a bullet the client's own summary was never handed is a note, not a REDO",
+      notes.get("preservation") == "NOTE" and document.get("passed") is True, str(notes) + out + err)
+
+smol_dir = transcript({"role": "assistant", "content": (
+    "# Summary\n\n## Session intent\n- ship the fix\n\n## State\n- green\n\n"
+    "## Next step\n- edit `Tools/fresh.py`: ship it\n"
+)})
+code, out, err = run_cli(note_tree, "--latest-transcript", "--task-dir", str(smol_dir), "--json")
+document = json.loads(out) if out.strip() else {}
+notes = {row["probe"]: row["status"] for row in document.get("probes", [])}
+check("...while the same drop in a /smol summary is still a failure, which was handed the note",
+      notes.get("preservation") == "FAIL" and document.get("passed") is False,
+      str(notes) + out + err)
 
 # A KEPT run leaves the anchor a second compaction merges into, so the next `/smol` of a session
 # carries this summary's sections forward instead of re-deriving them from a transcript that has

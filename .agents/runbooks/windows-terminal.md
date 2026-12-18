@@ -5,12 +5,29 @@ The default integrated terminal is PowerShell 7 from `$env:USERPROFILE\Tools\Pow
 
 ## A freshly opened shell may have a stale PATH
 
-If `pwsh`, `rg`, `fd`, `uv`, `gh`, `node`, `gdformat` or `jq` are "not recognized", prepend
-the user-space toolchain:
+A shell that a harness, the Kanban board or a GUI launcher started inherits the `PATH` its launcher
+had, which can be a few system directories - so `pwsh`, `rg`, `fd`, `uv`, `gh`, `node`, `gdformat`
+or `jq` read as "not recognized" over a machine where each one runs. For interactive commands,
+prepend the user-space toolchain:
 
 ```powershell
 $env:Path = "$env:USERPROFILE\Tools\PowerShell7;$env:USERPROFILE\Tools\bin;$env:USERPROFILE\.local\bin;C:\Program Files\GitHub CLI;C:\Program Files\nodejs;C:\ffmpeg;" + [Environment]::GetEnvironmentVariable('Path','Machine')
 ```
+
+`Tools/preflight.ps1` no longer needs the prepend: it appends the persisted Machine and User `PATH`
+after the inherited entries (the same rule `Tools/repo_mcp.py` applies to its children), because
+node, deno, psql, gitleaks and actionlint installed after a launcher started were invisible to every
+gate - three `FAIL` and three `SKIP` over a host running all six. An explicit `PATH` still wins.
+
+Ask what the sweep itself resolves without running a gate:
+
+```powershell
+pwsh -File Tools/preflight.ps1 -Toolchain
+```
+
+One line per tool (`git`, `python`, `pwsh`, `godot`, `node`, `deno`, `psql`, `actionlint`,
+`gitleaks`, `ruff`), `MISSING` where the host has none, and exit 1 only when a tool every gate needs
+is absent; `Tools/preflight_test.py` pins the precedence.
 
 `gh` is installed and authenticated as `Cookieoil`, so `gh pr create`, `gh pr checks`,
 `gh pr merge`, `gh run list` and `gh api` work as-is; re-run `gh auth login` only if
@@ -38,6 +55,21 @@ if ($LASTEXITCODE -eq 0) { 'green' }
 ```
 
 Use it whenever you want one gate's output inline instead of the whole `preflight.ps1` sweep.
+
+## A new `class_name` needs one `--import` before anything can name it
+
+The engine reads `.godot/global_script_class_cache.cfg` at startup and only the editor scan
+rewrites it, so a `class_name` script created on disk is invisible to the very next headless run:
+`check_scripts.gd` fails with `Identifier "X" not declared in the current scope`, and
+`Tools/godot_lsp_check.py` reports the same thing as its stale-cache note (exit 2). One command
+fixes both:
+
+```powershell
+pwsh -File Tools/run_godot.ps1 --headless --path . --import
+```
+
+It is also what a CI runner does before its gates, so a cache the local editor happens to hold is
+never the thing a green sweep depends on.
 
 ## Keeping a long command's output out of the context window
 
@@ -124,7 +156,46 @@ a fresh clone wants that line too, or the shell hands the leak on); `Tools/prefl
 job even under a shell that was already wrong; and `Tools/pwsh_lint.py` is a gate that refuses any `.ps1`
 which *reads* the variable, while allowing the assignment.
 
+The same launcher truncates two more variables, and the cost is a phantom "tool not found" rather than a wrong
+branch. This workspace's Cline host handed the MCP server `PATHEXT=.CPL` and no `ComSpec`, so `Get-Command`
+searched exactly one extension: `node`, `deno`, `actionlint`, `gitleaks` and `psql` all read as absent over a
+machine that runs each one, and `git` reported the checkout as "not inside a git repository". `PATH` was
+intact throughout - the executable was reachable and its extension was not searched. Three layers repair this
+too: `Tools/repo_mcp.py` (`repaired_executable_resolution`, the environment every shell tool it spawns gets),
+`Tools/bg_run.ps1` and `Tools/preflight.ps1` (the same restore before they launch a child, so a job launched
+from a bare shell and one launched through the MCP server see the same toolchain). Diagnose it with
+`pwsh -File Tools/preflight.ps1 -Toolchain`, which prints `MISSING` per tool without running a gate.
 
+
+
+## A `git` command blocks on a pager nobody set
+
+`git log`, `git diff` and `git show` hand their output to `core.pager`, and with no pager configured on
+this host `less` starts and waits for a keypress that never comes. The call does not fail: it sits until
+the harness's own timeout (300 s in this client) and comes back as `proceeded while leaving it running`.
+Measured across forty sessions, 52 calls hung that way, nearly all of them an ordinary
+`git log -n 15 --oneline` or `git diff --stat`.
+
+The fix is one setting, and it belongs to the checkout rather than to each call:
+
+```powershell
+git config --local core.pager cat          # this repository; `--global` if you want it everywhere
+git --no-pager log -n 15 --oneline         # one command, no setting
+$env:GIT_PAGER = 'cat'                     # one shell session
+```
+
+`Tools/digest.ps1` already runs git with `--no-pager`. `python Tools/session_health.py` counts the hung
+results, so a session that keeps doing this says so on its own card (RT-23).
+
+## The model's context window is a setting in `~/.cline/data/settings/models.json`
+
+Cline reads a per-model `contextWindow` from its own settings store, and an entry there overrides what
+the upstream model would allow - so a window pinned far above what a task needs turns every audit into
+a cache miss billed on the whole prefix. Raise it only as far as the work justifies, and keep the
+direct-provider routes on their own entries. This is a tuning rather than an invariant: presets and
+prices change, so the number belongs in the settings store, not here. `python Tools/session_health.py`
+prints spend and cache-hit share per model, so a window that is too generous shows up as cost rather
+than as a mystery.
 
 ## The agent's command budget is 30 seconds
 
@@ -148,6 +219,8 @@ since a detached process inherits the session `PATH` (see the trap below). `-Com
 exists for a one-liner, and `-Cleanup` drops old job files. `-Wait` is a poll, so it is refused
 with exit `2` in the same call as `-Run`/`-Command`: a launch hands back a job id and a poll reads a
 job that already exists, and a dropped `-Wait` reads as a wait that found the job already finished.
+The launcher quotes a bare `--` separator itself, because PowerShell eats that token before the
+command it separates ever runs — a `record`-style playtest launched without it ran the default suite.
 
 **`-Poll` is not optional for an agent.** A coding harness renders any non-zero exit code as a
 *failed tool call*, so a bare poll answering `3` reads as a broken tool even though it read a healthy
@@ -173,7 +246,20 @@ a row ended the turn on a sweep that was green throughout. Both launchers now an
 a `next:` line that *is* the next call - `-PollSeq 2` where the last poll said `1`, plus the `-Job` it
 read, so a poll of "the newest running job" cannot pick the wrong one - and `repo_bg_run` does the same
 with `"poll": n` (see `.agents/runbooks/repo-mcp.md`). Type the line it hands back instead of a poll of
-your own, and the guard has nothing repeated to act on however long the sweep runs.
+your own, and the guard has nothing repeated to act on however long the sweep runs. Past the fifth poll
+both stop handing a poll back and print a `verdict:` naming `-Tail`/`mode=tail`, because a job still
+running after five reads is a decision.
+
+**A live pid is not a live job.** A poll's `[RUNNING]` only proves the runner process exists: the
+2026-12-12 freeze reported `RUNNING` for thirteen minutes while `pwsh` sat wedged in a gate and the
+log had not moved since it started, and each 3-4 minute wait read as a slow sweep. So a report for a
+running job whose newest log has been silent for two minutes (`BG_RUN_STALL_SECS` overrides it) adds a
+`stall:` line with the idle seconds and the runner pid, plus the `-Tail 25`/`Stop-Process` pair that
+ends it. A `stall:` is the one `RUNNING` that needs a decision rather than another poll.
+
+A bare `-Status`/`-List` on a live job is the third shape of the same stop: it exits `3` for a job that
+is fine, and a report carrying `RUNNING` without `-Poll` now says so on its own line. Two identical
+`-Status` calls in a row is already a loop the client is counting.
 
 Six habits keep the poll loop from becoming the thing that stalls a turn:
 
@@ -253,7 +339,7 @@ not installed — a skipped gate is not a passing gate, and CI runs all of them 
 
 | Tool | Gate | Install (Windows) |
 | --- | --- | --- |
-| `psql` + a server | Migration parity | `scoop install postgresql` |
+| `psql` + a server | Migration parity | `scoop install postgresql` — an installed but idle cluster is started for the gate and stopped after it |
 | `gitleaks` | Secret scan | `scoop install gitleaks` |
 | `actionlint` | Workflow lint | the checksum-verified recipe below — **not** `scoop install actionlint` |
 | `shellcheck` | (the shell inside those workflows) | `scoop install shellcheck` |
@@ -269,20 +355,22 @@ nothing about the shell — silently. That is the half CI fails on: an `SC2024`-
 now prints the missing half as a `SKIPPED` line, so a trimmed run cannot be read as a fully
 green one, but installing `shellcheck` is what actually closes the gap.
 
-### `actionlint` can hang on Windows with `shellcheck` installed
+### `actionlint` deadlocked on Windows: the 4,096-byte pipe, not the tool
 
-`actionlint` feeds each embedded `run:` script to `shellcheck` and waits for it. With
-`shellcheck 0.11.0` and the pinned `actionlint 1.7.12`, `.github/workflows/deploy_gateway.yml`
-never returns: the workflow-lint gate sat with no output instead of reporting, and the whole
-sweep looked stuck. It is one file, not the pair — the other workflows answer in under a
-second, and `actionlint '-shellcheck='` (the empty value turns the integration off) answers in
-0.1 s, which is also the way to check the YAML and the expressions by hand.
+`actionlint` feeds each embedded `run:` script to `shellcheck` and waits for the answer, and it
+writes the whole script into the pipe before reading one. A Windows pipe buffer is 4,096 bytes, so
+one `run:` block larger than that deadlocks the pair: `actionlint` blocks writing while `shellcheck`
+blocks reading, and neither ever returns. Measured on the block that renders `wrangler.toml` —
+4,095 bytes answered in 0.05 s, 4,200 bytes never came back. It was never the version pair, and
+`actionlint '-shellcheck='` (the empty value turns the integration off) is still the way to check
+the YAML and expressions by hand.
 
-`Tools/preflight.ps1` therefore gives that gate a 60-second clock: on a timeout it prints a
-warning, reports `Workflow lint (shellcheck)` as a **skipped** half, and re-runs with
-`-shellcheck=` so the YAML and the expression grammar are still checked. A skipped half is
-never silent, and CI runs the same pair on Linux where it works. If a workflow-lint gate
-ever hangs again, this pair is the reason.
+The fix belongs in the workflow, not the gate: `.github/workflows/deploy_gateway.yml` keeps that
+step's explanation in YAML comments above the step and its shell at ~3.5 KB, and the pair now
+answers in under a second on all eight workflows — `Workflow lint (shellcheck)` is a real check in a
+local sweep, recorded in the ledger as its own `PASS`. `Tools/preflight.ps1` keeps a 15-second clock
+as a backstop, so a workflow that grows back past the budget shows up as a skipped half instead of a
+stuck sweep. Keep a `run:` block's prose above it.
 
 `ruff` only runs its `EXE` rules on Unix, so on Windows nothing sees a `Tools/*.py` whose
 `#!` line git stores as `100644` — a permission error on any Unix checkout, and invisible
@@ -310,7 +398,8 @@ For `1.7.12` the `windows_amd64` digest is
 `6e7241b51e6817ea6a047693d8e6fed13b31819c9a0dd6c5a726e1592d22f6e9`.
 
 The PostgreSQL package initializes its cluster for the `postgres` role, not the Windows
-user, so a shell needs `$env:PGUSER = 'postgres'` before `psql` will connect. `pg_ctl -D
-"$env:USERPROFILE\scoop\apps\postgresql\current\data" start` also never returns — the server
-inherits the terminal — so launch it the detached way described above, or leave it to a
-shell you do not need back.
+user, so a shell needs `$env:PGUSER = 'postgres'` before `psql` will connect. A *piped*
+`pg_ctl -D ... start` never returns on Windows: the server it forks inherits the pipe's write end,
+so PowerShell keeps waiting for a close that never comes. `Tools/preflight.ps1` waits on the
+`pg_ctl` process instead. Do the same by hand — `Start-Process pg_ctl -ArgumentList ...` without
+`-Wait` (PowerShell's `-Wait` follows the daemon), or launch it from a shell you do not need back.

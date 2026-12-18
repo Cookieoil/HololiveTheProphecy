@@ -47,7 +47,6 @@ func test_every_signal_produces_its_task() -> void:
 	assert_bool(_kinds(tasks).has("roster_coverage_zero")).is_true()
 	assert_bool(_kinds(tasks).has("win_lift_outlier")).is_true()
 	assert_bool(_kinds(tasks).has("flag_decision")).is_true()
-	# 1 abandoned of 3 runs is under both the sample floor and the rate alert.
 	assert_bool(_kinds(tasks).has("abandon_rate")).is_false()
 
 
@@ -166,7 +165,6 @@ func test_the_list_is_ordered_by_severity_then_name() -> void:
 	assert_str(CodeIndexParser.dict_string(tasks[0], "severity")).is_equal(TriageParser.SEVERITY_HIGH)
 	var last: Dictionary = tasks[tasks.size() - 1]
 	assert_str(CodeIndexParser.dict_string(last, "severity")).is_equal(TriageParser.SEVERITY_LOW)
-	# Same severity sorts by kind, then subject: a.gd before b.gd.
 	var todo: Array[Dictionary] = []
 	for task: Dictionary in tasks:
 		if CodeIndexParser.dict_string(task, "kind") == "todo_marker":
@@ -187,7 +185,6 @@ func test_only_a_real_marker_counts() -> void:
 	assert_bool(TriageParser.marker_in_line("a.gd", 1, "## - `TODO:` markers become tasks").is_empty()).is_true()
 	assert_bool(TriageParser.marker_in_line("a.gd", 1, "\tvar text: String = \"TODO:\"").is_empty()).is_true()
 	assert_bool(TriageParser.marker_in_line("a.gd", 1, "\tpass").is_empty()).is_true()
-	# A comment introducer inside a literal is data, not a comment.
 	assert_bool(TriageParser.marker_in_line("a.gd", 1, "\tvar t: String = \"# TODO: x\"").is_empty()).is_true()
 	var fixme: Dictionary = TriageParser.marker_in_line("a.gd", 3, "## FIXME(soon): drop the shim")
 	assert_str(CodeIndexParser.dict_string(fixme, "marker")).is_equal("FIXME")

@@ -47,8 +47,7 @@ var high_contrast_check: CheckBox
 
 #region Private Variables
 var _source: AccessibilitySettings
-# True while `refresh()` is writing into the widgets: a programmatic move must not
-# echo back out as a player edit.
+# SYNC: refresh() writes widgets; a programmatic move must not echo as a player edit.
 var _syncing: bool = false
 #endregion
 
@@ -188,8 +187,6 @@ func _step_scale(direction: int) -> void:
 	settings_changed.emit(next.to_dict())
 
 
-# A control waiting on another setting has to look like it is waiting: an editable-looking
-# strength slider beside the mode "Off" invited a drag that changed nothing.
 func _apply_inactive(control: Control, inactive: bool) -> void:
 	control.modulate.a = SettingsRowChrome.INACTIVE_ALPHA if inactive else 1.0
 #endregion

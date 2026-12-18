@@ -13,7 +13,7 @@ extends SkillEffect
 ## How to pick targets for this effect:
 enum TargetMode {
 	NONE, # No unit targets needed
-	CASTER, # Caster only
+	CASTER,
 	CACHED, # reuse ctx.targets (empty -> no target)
 	PICK_N_ENEMY, # Pick N enemy (no duplicate)
 	PICK_N_ALLY, # Pick N allies (no duplicate)
@@ -25,7 +25,7 @@ enum TargetMode {
 ## Pre_condition check:
 enum Condition {
 	NONE, # Always execute
-	TARGET_NO_SHIELD, # target has 0 shield
+	TARGET_NO_SHIELD,
 }
 
 ## What the effect does:
@@ -62,7 +62,7 @@ enum ValueSource {
 enum CardSelectMode {
 	PICK_N_CARD, # Player chooses any card in hand
 	AUTO_HIGHEST, # Auto-select highest value card
-	AUTO_TOP_N, # uto-select top N cards by value
+	AUTO_TOP_N, # auto-select top N cards by value
 }
 
 ## Plus or minus card value (remains until discard, can merged)
@@ -74,8 +74,6 @@ enum CardModType {
 #endregion
 
 #region Exports
-# export_group is just for organize, doesn't do anything
-# no need to close tag. Godot handles this automatically
 @export_group("Targeting")
 @export var target_mode: TargetMode = TargetMode.NONE
 @export var target_count: int = 1
@@ -99,7 +97,7 @@ enum CardModType {
 @export var value_multiplier: int = 1
 @export var value_divisor: int = 1
 @export var value_offset: int = 0
-@export var value_cap: int  = -1 # -1 = no cap
+@export var value_cap: int  = -1 # a negative value disables the cap
 
 @export_group("Output")
 @export var store_resolved_value: bool = false
@@ -107,8 +105,6 @@ enum CardModType {
 #endregion
 
 #region Helpers
-# A unit's name in its side's colour. It stays here because it is the adapter that knows
-# a `Unit` (its display name and side); the colouring rule itself lives in ColorUtils.
 func _color_unit(unit: Unit) -> String:
 	return ColorUtils.unit_name(unit.data.display_name, unit.is_ally)
 #endregion
@@ -116,11 +112,7 @@ func _color_unit(unit: Unit) -> String:
 func _resolve_targets(ctx: SkillContext) -> Array[Unit]:
 	match target_mode:
 		TargetMode.NONE:
-			# A block that needs no unit targets must NOT erase targets cached by an
-			# earlier block in the same skill. A merged skill like healer_1 / buff_1
-			# picks an enemy first, then runs a utility block (add_bonus, target_mode
-			# none), then deals cached damage; clearing ctx.targets here would force a
-			# second target prompt. Leave the cache untouched.
+			# INV: target_mode=none keeps ctx.targets; merged utility block precedes cached damage.
 			return []
 			
 		TargetMode.CASTER:
@@ -138,6 +130,7 @@ func _resolve_targets(ctx: SkillContext) -> Array[Unit]:
 				target_count, filter
 			)
 			ctx.targets = results
+			ctx.camera_targets = results
 			return results
 			
 		TargetMode.PICK_N_ALLY:
@@ -148,18 +141,21 @@ func _resolve_targets(ctx: SkillContext) -> Array[Unit]:
 				target_count, filter
 			)
 			ctx.targets = results
+			ctx.camera_targets = results
 			return results
 			
 		TargetMode.ALL_ENEMIES:
 			var arr := ctx.game_state.get_living_enemies() if ctx.caster.is_ally \
 						else ctx.game_state.get_living_allies()
 			ctx.targets = arr
+			ctx.camera_targets = arr
 			return arr
 				
 		TargetMode.ALL_ALLIES:
 			var arr := ctx.game_state.get_living_allies() if ctx.caster.is_ally \
 						else ctx.game_state.get_living_enemies()
 			ctx.targets = arr
+			ctx.camera_targets = arr
 			return arr
 				
 		TargetMode.CACHED_OR_PICK_ENEMY:
@@ -169,6 +165,7 @@ func _resolve_targets(ctx: SkillContext) -> Array[Unit]:
 			var filter := func(u: Unit) -> bool:
 				return u.is_ally != is_ally and not u.is_dead
 			ctx.targets = await ctx.pick_n_target.call(target_count, filter)
+			ctx.camera_targets = ctx.targets
 			return ctx.targets
 	return []
 				
@@ -207,9 +204,7 @@ func compute_value_from_inputs(
 		ValueSource.CARD_VALUE:
 			base = card_val
 		ValueSource.CARD_VALUE_HALF:
-			# Halved the long way round: dividing two ints would raise the
-			# `integer_division` warning, and this repo fixes warnings instead of
-			# suppressing them.
+			# WARN: float() avoids integer_division error (warnings are errors).
 			base = maxi(1, int(float(card_val) / 2.0)) if card_val > 0 else 0
 		ValueSource.CARD_VALUE_DOUBLE:
 			base = card_val * 2
@@ -251,9 +246,6 @@ func _resolve_value(ctx: SkillContext) -> int:
 
 #region Phase 4: Execute Action
 func execute(ctx: SkillContext) -> void:
-	# A prior block in this same skill may have killed the caster (self-damage), or
-	# the caster died before the skill resolved. Never keep firing effects from
-	# beyond the grave.
 	if ctx.caster != null and ctx.caster.is_dead:
 		return
 	var targets: Array[Unit] = await _resolve_targets(ctx)
@@ -320,11 +312,9 @@ func _deal_damage(ctx: SkillContext, targets: Array[Unit], damage: int) -> void:
 		var lost_str: String = ColorUtils.stat_value(hp_lost)
 		var hp_str: String = ColorUtils.stat_value(target.current_hp)
 		
-		# Base message: "Goblin deals 5 damage to Warrior (HP lost: 4) → HP: 6"
 		var log_msg: String = "%s deals %s damage to %s (HP lost: %s) → HP: %s" % [
 			caster_name, dmg_str, target_name, lost_str, hp_str
 		]
-		# If the actual damage dealt (hp_lost) was different from the attempted amount, note it
 		if hp_lost != amount:
 			var attempted_str: String = ColorUtils.stat_value(amount)
 			log_msg += " [Attempted: %s]" % attempted_str
@@ -349,10 +339,8 @@ func _gain_shield(ctx: SkillContext, targets: Array[Unit], amount: int) -> void:
 		var gained_str: String = ColorUtils.stat_value(gained, "shield")
 		var shield_str: String = ColorUtils.colorize(str(target.shield) + " V", ColorUtils.COLOR_SHIELD)
 		
-		# Base message: "Enemy A gains 5 Shield (Total: 8 V)"
 		var log_msg: String = "%s gains %s Shield (Total: %s)" % [target_name, gained_str, shield_str]
 		
-		# Only append the attempted amount if it was modified/capped
 		if gained != granted:
 			var amt_str: String = ColorUtils.stat_value(granted, "shield")
 			log_msg += " [Attempted: %s]" % amt_str
@@ -370,7 +358,6 @@ func _reduce_shield(ctx: SkillContext, targets: Array[Unit], amount: int) -> voi
 		var rem_str: String = ColorUtils.stat_value(removed, "shield")
 		var shield_str: String = ColorUtils.colorize(str(target.shield) + " V", ColorUtils.COLOR_SHIELD)
 		
-		# Base message: "Reduced [Target]'s shield by 3 (Total: 5 V)"
 		var log_msg: String = "Reduced %s's shield by %s (Total: %s)" % [
 			target_name, rem_str, shield_str
 		]
@@ -393,7 +380,6 @@ func _heal(ctx: SkillContext, targets: Array[Unit], amount: int) -> void:
 		var rest_str: String = ColorUtils.stat_value(restored)
 		var hp_str: String = ColorUtils.colorize(str(target.current_hp) + " HP", ColorUtils.COLOR_HP)
 		
-		# Base message: "Priest heals Warrior for 8 (Total: 12 HP)"
 		var log_msg: String = "%s heals %s for %s (Total: %s)" % [
 			caster_name, target_name, rest_str, hp_str
 		]
@@ -415,7 +401,6 @@ func _deal_true_damage(ctx: SkillContext, targets: Array[Unit], amount: int) -> 
 		var dmg_str: String = ColorUtils.stat_value(true_damage)
 		var hp_str: String = ColorUtils.colorize(str(target.current_hp) + " HP", ColorUtils.COLOR_HP)
 		
-		# Base message: "Warrior loses 8 health (Total: 8 HP)"
 		var log_msg: String = "%s loses %s health (Total: %s)" % [
 			target_name, dmg_str, hp_str
 		]

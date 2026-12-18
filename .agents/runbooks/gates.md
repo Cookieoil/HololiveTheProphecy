@@ -2,8 +2,10 @@
 
 The exact command behind every gate `.clinerules` names, plus what a red one means. Run from the
 repo root: these are the same commands CI runs, so a local pass is the runner's pass modulo the
-tool being installed. `pwsh -File Tools/preflight.ps1` runs all of them in this order; reach for a
-single command only when you are diagnosing that one gate.
+tool being installed. `pwsh -File Tools/preflight.ps1` runs all of them in this order; `-Scoped`
+reports a domain this branch never touched as SKIP and records which domains it judged, and
+`Tools/verify_done.ps1` refuses a commit whose path sits in a domain that scope left out. Reach
+for a single command only when you are diagnosing that one gate.
 
 **Never commit past a red gate.** Fix the root cause; do not weaken the gate, add an ignore entry
 or narrow the scope. A gate that is wrong is fixed in the gate, with a case in its own
@@ -24,8 +26,12 @@ or narrow the scope. A gate that is wrong is fixed in the gate, with a case in i
    Every `GDTest/` suite. A UI change also needs a case driving real input through
    `Tools/UiInteractionDriver.gd` (`.agents/standards/testing.md`).
 5. **Anti-slop lint** — `python Tools/line_godot_slop.py --strict`
-   Comment shapes, member `##` docs (8-line cap), the file-header ratchet, size/branch ratchets, and
-   the byte caps on `AGENTS.md` and `.clinerules`. Then `python Tools/arch_lint.py` for the layer
+   Comment shapes, member `##` docs (8-line cap), the file-header ratchet, size/branch ratchets,
+   zero narrated comments per file (a numbered step, a change log, a code-shaped line, a label that
+   restates the code below it), the 4-line `#` block ratchet, and the byte caps on `AGENTS.md` and
+   `.clinerules`. `--diff` is the loop form of the same rule: it judges what a change *adds* against
+   `HEAD`, which a file's ratchet slack cannot absorb, and `quick_check.ps1 -Changed` and the
+   pre-commit hook run it. Then `python Tools/arch_lint.py` for the layer
    direction (`Core/` points only downward), held at zero findings. Then `python Tools/pwsh_lint.py`
    for the host: no `.ps1` may read `$env:OS` to decide its platform (a harness can export `OS=Linux`
    on a Windows machine), so `$IsWindows` is the answer and the assignment form stays legal.
@@ -48,10 +54,12 @@ or narrow the scope. A gate that is wrong is fixed in the gate, with a case in i
 11. **Seed replay** — `godot --headless --path . res://Tools/simulate_runs.tscn -- --seeds 3`
     The turn machine still produces a convergent battle from a fixed seed. A determinism break is
     invisible to a unit test that never plays two turns.
-12. **Migration parity** — `psql -v ON_ERROR_STOP=1 -d <scratch-db> -f Server/supabase/tests/migrations_test.sql`
-    Skipped when `psql` is absent, and the skip is recorded as `SKIP` rather than a pass. A view
-    change that only looks harmless can stop the chain here (`create or replace view` cannot add a
-    column in the middle), so the skip is a debt to pay in CI, never a green tick.
+12. **Migration parity** — `psql -v ON_ERROR_STOP=1 -w -d <scratch-db> -f Server/supabase/tests/migrations_test.sql`
+    Skipped when `psql` is absent, and the skip is recorded as `SKIP` rather than a pass. A cluster
+    that is installed but idle is started for the run and stopped after it (never one you started),
+    so an install is the only setup a local sweep needs. A view change that only looks harmless can
+    stop the chain here (`create or replace view` cannot add a column in the middle), so a skip is a
+    debt to pay in CI, never a green tick.
 13. **Real input** — `godot --audio-driver Dummy --position -4000,-4000 --fixed-fps 60 --path . res://Tools/playtest_runner.tscn`
     **Required for any change under `Scenes/` or `Shaders/`.** Green gates rasterise nothing and
     click nothing; the recipe and the scenario language are `.agents/runbooks/ui-proof.md`.

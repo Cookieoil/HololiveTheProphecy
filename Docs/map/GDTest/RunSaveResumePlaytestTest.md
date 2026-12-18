@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/RunSaveResumePlaytestTest.gd` — `class_name RunSaveResumePlaytestTest` extends `GdUnitTestSuite`
 
-`301` lines · [back to the map](../../CODEBASE_MAP.md)
+`296` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the player's own route back into a stored run: the offer appears when a checkpoint exists, it holds the board until it is answered, and the two buttons do…
 
@@ -24,31 +24,31 @@ State:
 Public API:
 - L33-38 `before_test() -> void`
 - L41-46 `after_test() -> void`
-- L197-219 `test_the_offer_blocks_the_board_and_resumes_the_stored_run() -> void`
-- L222-237 `test_new_run_starts_a_fresh_board() -> void`
-- L240-245 `test_no_offer_appears_without_a_stored_run() -> void`
-- L248-263 `test_the_palette_and_the_options_stay_shut_while_the_offer_is_up() -> void`
-- L266-272 `test_a_corrupt_checkpoint_starts_a_fresh_run() -> void`
-- L275-287 `test_a_resumed_run_is_flagged_when_the_numbers_moved() -> void`
-- L290-298 `test_no_offer_appears_when_the_flag_is_off() -> void`
+- L193-214 `test_the_offer_blocks_the_board_and_resumes_the_stored_run() -> void`
+- L217-232 `test_new_run_starts_a_fresh_board() -> void`
+- L235-240 `test_no_offer_appears_without_a_stored_run() -> void`
+- L243-258 `test_the_palette_and_the_options_stay_shut_while_the_offer_is_up() -> void`
+- L261-267 `test_a_corrupt_checkpoint_starts_a_fresh_run() -> void`
+- L270-282 `test_a_resumed_run_is_flagged_when_the_numbers_moved() -> void`
+- L285-293 `test_no_offer_appears_when_the_flag_is_off() -> void`
 
 Private:
 - L49-59 `_remove_tree`
 - L62-64 `_frames`
 - L67-73 `_free_scene`
-- L77-96 `_open_scene`
-- L99-103 `_dismiss_consent`
-- L106-113 `_prompt`
-- L116-123 `_wait_for_prompt`
-- L126-131 `_wait_for_player_action`
-- L134-138 `_wait_for_checkpoint`
-- L141-142 `_stored_snapshot`
-- L145-146 `_write_stored_snapshot`
-- L149-153 `_write_raw_save`
-- L156-160 `_restored_copy`
-- L163-167 `_hand_values`
-- L172-182 `_end_turn_and_advance`
-- L186-192 `_seed_a_checkpoint`
+- L76-95 `_open_scene`
+- L98-102 `_dismiss_consent`
+- L105-112 `_prompt`
+- L115-122 `_wait_for_prompt`
+- L125-130 `_wait_for_player_action`
+- L133-137 `_wait_for_checkpoint`
+- L140-141 `_stored_snapshot`
+- L144-145 `_write_stored_snapshot`
+- L148-152 `_write_raw_save`
+- L155-159 `_restored_copy`
+- L162-166 `_hand_values`
+- L169-179 `_end_turn_and_advance`
+- L182-188 `_seed_a_checkpoint`
 
 Uses: BattleScene, Card, DataLoader, GameDatabase, GameManager, GameState, HotkeySettings, ResumeRunPrompt, RunSaveBinding, RunSaveSerializer, RunSaveStore, TelemetryConsent, TelemetryConsentPopup, UiInteractionDriver
 Used by: —

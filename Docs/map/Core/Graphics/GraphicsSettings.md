@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Graphics/GraphicsSettings.gd` — `class_name GraphicsSettings` extends `RefCounted`
 
-`382` lines · [back to the map](../../../CODEBASE_MAP.md)
+`377` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The player's display preferences: fullscreen, monitor, resolution, aspect ratio, window resizing, VSync, frame cap and MSAA. Pure on purpose, like AudioSettings…
 
@@ -80,13 +80,13 @@ Private:
 - L292-296 `_cycle_int`
 - L299-304 `_title_for`
 - L307-311 `_read_bool`
-- L316-323 `_read_int`
-- L329-338 `_mode_value`
-- L341-349 `_read_resolution`
-- L352-357 `_read_aspect`
-- L360-365 `_read_vsync`
-- L368-372 `_read_fps`
-- L375-380 `_read_msaa`
+- L314-321 `_read_int`
+- L324-333 `_mode_value`
+- L336-344 `_read_resolution`
+- L347-352 `_read_aspect`
+- L355-360 `_read_vsync`
+- L363-367 `_read_fps`
+- L370-375 `_read_msaa`
 
 Uses: —
 Used by: Core/Graphics/DisplayModePlan.gd, GDTest/CanvasDropdownPlaytestTest.gd, GDTest/DisplayModePlanTest.gd, GDTest/DisplayOptionBindingTest.gd, GDTest/GraphicsSettingsTest.gd, GDTest/SettingsChromePlaytestTest.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/BattleScene/DisplayWindowBackend.gd, Scenes/HUD/GraphicsTabView.gd, Scenes/HUD/SettingsPopup.gd

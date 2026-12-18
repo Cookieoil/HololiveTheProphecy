@@ -56,9 +56,6 @@ const KNOWN_BUFF_PROPERTIES: Array[Dictionary] = [
 #endregion
 
 #region Lifecycle Methods
-# Registers the project's sample statuses, so a bare
-# `StatusIconCatalog.new()` already resolves icons. Values authored in a
-# .tres are assigned after _init(), so they always win.
 func _init() -> void:
 	register_default_icons()
 #endregion
@@ -104,7 +101,6 @@ func extract_unit_statuses(unit: Object) -> Array[Dictionary]:
 	if unit == null:
 		return result
 
-	# Dead units never keep badges around.
 	if _object_bool(unit, "is_dead", false):
 		return result
 
@@ -168,7 +164,6 @@ func _collect_from_known_properties(unit: Object, result: Array[Dictionary], see
 		var raw_val: Variant = unit.get(prop_name)
 		var one_shot: bool = entry["one_shot"]
 		var charges_prop: String = entry["charges_prop"]
-		# Next-attack buffs display "1" to mean one use left, not their value.
 		var display_count: int = 1 if one_shot else _variant_count(raw_val)
 		display_count = _charges_count(unit, charges_prop, display_count)
 		if _variant_active(raw_val):
@@ -230,8 +225,6 @@ func _collect_from_script_variables(unit: Object, result: Array[Dictionary]) -> 
 		})
 
 
-# Honors an explicit "is_debuff" flag on a status entry, otherwise falls back
-# to the id heuristics.
 func _entry_is_debuff(entry_raw: Variant, status_id: String) -> bool:
 	if entry_raw is Dictionary:
 		var entry: Dictionary = entry_raw

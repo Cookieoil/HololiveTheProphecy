@@ -31,8 +31,7 @@ enum CardTier { BASE, MERGED, DOUBLE_MERGED }
 #endregion
 
 #region Constants
-# Command ids. GameManager._handle_debug_command() is the matching half of this
-# contract; the two lists have to stay in sync.
+# SYNC: command ids must match GameManager._handle_debug_command().
 const CMD_SPAWN_RANDOM: String = "spawn_random"           # { count: int }
 const CMD_SPAWN_CUSTOM: String = "spawn_custom"           # { value: int, tier: int }
 const CMD_DRAW: String = "draw"                           # { count: int }
@@ -138,14 +137,9 @@ var _close_button: Button
 ## with a real pointer drag instead of poking its offsets.
 var header: HBoxContainer
 var _dragging: bool = false
-# Buttons that mutate battle state. They stay disabled while the turn loop is not
-# waiting for a player action, because that is the only moment it can accept one.
 var _gated_buttons: Array[Button] = []
 var _target_entries: Array[Dictionary] = []
-# Labels currently in `_target_selector`, so an unchanged unit list is not rebuilt.
 var _target_labels: PackedStringArray = PackedStringArray()
-# Flags tab: one toggle per staged flag (Core/FeatureFlags.gd), rebuilt only when the
-# flag set changes so a refresh does not churn the node tree.
 var _flags_hint: Label
 var _flags_list: VBoxContainer
 var _flag_labels: PackedStringArray = PackedStringArray()
@@ -158,13 +152,11 @@ func _init() -> void:
 	name = "DebugMenuPopup"
 	visible = false
 	custom_minimum_size = Vector2(PANEL_WIDTH, PANEL_HEIGHT)
-	# Opaque to clicks: the menu background must never let a click through to the
-	# hand cards behind it.
+	# CLICK: opaque; menu blocks the hand cards behind it.
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_seat_above_bottom_left()
 	_build_layout()
 	_apply_chrome()
-	# Nothing may mutate the battle before the first player turn starts.
 	set_gameplay_enabled(false)
 #endregion
 
@@ -275,9 +267,6 @@ func _seat_above_bottom_left() -> void:
 	offset_bottom = -SEAT_BOTTOM
 
 
-# Slides the panel by a mouse delta, clamped so it always stays inside the viewport.
-# The clamp runs in screen space: a bottom-anchored panel's offset is negative, so
-# clamping the raw offset would snap it to the edge on the very first drag.
 func _move_by(delta: Vector2) -> void:
 	var viewport_size: Vector2 = get_viewport_rect().size
 	var width: float = maxf(size.x, custom_minimum_size.x)
@@ -313,8 +302,6 @@ func _build_layout() -> void:
 
 	header = HBoxContainer.new()
 	header.add_theme_constant_override("separation", 6)
-	# The header doubles as the drag handle: it slides the whole panel, so a tester
-	# can push the menu clear of whatever they are inspecting instead of closing it.
 	header.mouse_filter = Control.MOUSE_FILTER_STOP
 	header.mouse_default_cursor_shape = Control.CURSOR_MOVE
 	header.tooltip_text = "Drag to move the debug menu"
@@ -350,8 +337,6 @@ func _build_layout() -> void:
 	_build_flags_tab(tabs)
 
 
-# Overflow stress: spawning ignores `max_hand_size` on purpose, so a tester can see
-# how the hand row lays out 10, 15 or 20+ cards.
 func _build_cards_tab(tabs: TabContainer) -> void:
 	var page := _make_tab(tabs, "Cards")
 
@@ -501,9 +486,6 @@ func _build_units_tab(tabs: TabContainer) -> void:
 	battle_row.add_child(_make_button("Clear wave", CMD_CLEAR_WAVE))
 
 
-# Screen-level tools: the result cutscene is otherwise only reachable by actually
-# winning or losing, so its previews live in their own tab instead of being buried
-# under the unit tools.
 func _build_screen_tab(tabs: TabContainer) -> void:
 	var page := _make_tab(tabs, "Screen")
 
@@ -539,9 +521,6 @@ func _build_screen_tab(tabs: TabContainer) -> void:
 		oversampling_buttons[factor] = button
 
 
-# Staged feature flags (Core/FeatureFlags.gd): flip one for this run to see what it
-# does. The flip travels as a normal debug command, so the run is flagged as
-# tester-touched and a manual experiment never lands in a balance view.
 func _build_flags_tab(tabs: TabContainer) -> void:
 	var page := _make_tab(tabs, "Flags")
 
@@ -553,8 +532,6 @@ func _build_flags_tab(tabs: TabContainer) -> void:
 	page.add_child(_flags_list)
 
 
-# One toggle per flag. The rows are rebuilt only when the flag *set* changes; a value
-# change just moves a check, so a refresh cannot steal a click mid-press.
 func _rebuild_flags(snapshot: Dictionary) -> void:
 	if _flags_list == null:
 		return
@@ -574,8 +551,6 @@ func _rebuild_flags(snapshot: Dictionary) -> void:
 
 
 func _build_flag_rows(names: Array, flags: Dictionary) -> void:
-	# Retire the old toggles from the gated list before freeing them, or the next
-	# set_gameplay_enabled() would poke at freed nodes.
 	for flag_name: String in _flag_toggles.keys():
 		_gated_buttons.erase(_flag_toggles[flag_name])
 	_flag_toggles.clear()
@@ -666,7 +641,6 @@ func _make_row() -> GridContainer:
 	return row
 
 
-# A button that mutates battle state, so `set_gameplay_enabled` gates it.
 func _make_gated_button(label: String, on_press: Callable) -> Button:
 	var button := Button.new()
 	button.text = label
@@ -736,8 +710,6 @@ func _current_target_args() -> Dictionary:
 	return _target_entries[index].duplicate()
 
 
-# Rebuilds the target list only when the labels actually changed, so a refresh
-# never steals the tester's selection or flickers an open dropdown.
 func _rebuild_targets(targets: Array[Dictionary]) -> void:
 	_target_entries = targets.duplicate()
 	var labels := PackedStringArray()
@@ -755,8 +727,6 @@ func _rebuild_targets(targets: Array[Dictionary]) -> void:
 		_target_selector.select(clampi(previous, 0, _target_selector.item_count - 1))
 
 
-# Reads an int out of the read-only snapshot the scene hands down. Values arrive
-# as Variants, so they are coerced instead of cast.
 func _snap_int(snapshot: Dictionary, key: String, fallback: int) -> int:
 	var raw: Variant = snapshot.get(key, fallback)
 	if raw is int:
@@ -796,8 +766,7 @@ func _snap_vec(snapshot: Dictionary, key: String) -> Vector2i:
 
 
 #region Signal Handlers
-# Header drag. Godot keeps routing motion to the control that was pressed while a
-# button is held, so the drag keeps working even when the cursor leaves the panel.
+# GODOT: motion routes to the pressed control; drag works outside the panel.
 func _on_header_gui_input(event: InputEvent) -> void:
 	var click: InputEventMouseButton = event as InputEventMouseButton
 	if click != null and click.button_index == MOUSE_BUTTON_LEFT:
@@ -820,8 +789,6 @@ func _on_display_tool_pressed(command: String, args: Dictionary) -> void:
 	display_tool_requested.emit(command, args.duplicate())
 
 
-# Stamps the selected target onto the payload. Without a selection the tool does
-# nothing, so a malformed payload can never fall back to "every unit".
 func _on_unit_action_pressed(command: String, args: Dictionary) -> void:
 	var payload: Dictionary = _current_target_args()
 	if payload.is_empty():

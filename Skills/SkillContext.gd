@@ -6,9 +6,15 @@ extends RefCounted
 ##   card_value     – mutable skill value (bonus damage adds here)
 ##   targets        – cached Unit targets shared across blocks
 ##   stored_value   – ephemeral int (e.g. discarded card value)
+## Plus `camera_targets`, which is presentation only: a trailing self-effect overwrites the
+## `targets` cache, and a camera reading that would frame the caster instead of the victim.
 
 var caster: Unit
 var targets: Array[Unit] = []
+## The last set of units this skill picked or reached, kept for the camera cue that frames the
+## action. Untouched by a `caster`/`none` block, so a shield gained after a hit cannot move the
+## shot off what the hit landed on.
+var camera_targets: Array[Unit] = []
 
 var card: Card ## Null for enemy skills (they use dices)
 var is_merged: bool = false 
@@ -41,6 +47,14 @@ func _init(p_caster: Unit, p_card: Card, p_state: GameState) -> void:
 func log(msg: String) -> void:
 	if log_message.is_valid():
 		log_message.call(msg)
+
+
+## The units a camera cue should frame: what this skill reached, falling back to the target
+## cache for a skill whose only targeting block was one of the cached modes.
+func camera_focus() -> Array[Unit]:
+	if not camera_targets.is_empty():
+		return camera_targets
+	return targets
 
 
 ## One combat number resolved through the run's modifier pipeline, with this skill's own

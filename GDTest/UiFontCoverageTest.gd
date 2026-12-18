@@ -23,8 +23,6 @@ const BASE_FACE_NAME: String = "Noto Sans"
 const SHARED_HANZI: int = 0x4F53
 
 
-# The saved theme, with a failed load reported as the assertion it is instead of a null
-# dereference in the next line.
 func _theme() -> Theme:
 	var theme: Theme = load(THEME_PATH) as Theme
 	assert_object(theme).is_not_null()
@@ -35,7 +33,6 @@ func _rich_text_font(theme: Theme, item: StringName) -> Font:
 	return theme.get_font(item, FontFallbackPlan.RICH_TEXT_TYPE)
 
 
-# The weight a theme item draws at, read back from the variation the generator saved.
 func _weight_of(theme: Theme, item: StringName) -> float:
 	var font: FontVariation = _rich_text_font(theme, item) as FontVariation
 	if font == null:
@@ -254,8 +251,6 @@ func test_the_ordered_copy_leads_with_the_locale_and_leaves_the_original_alone()
 	).is_equal(chain_before)
 
 
-# The platform scripts the chain tries, in order, with the bundled symbol layer left out - it
-# carries the star and the arrow, not a CJK script.
 func _chain_order(chain: FontVariation) -> String:
 	var order: PackedStringArray = PackedStringArray()
 	for layer: Font in chain.fallbacks:
@@ -279,8 +274,7 @@ func _layer_for(chain: FontVariation, script_id: String) -> Font:
 	return null
 
 
-# The script whose face would draw `code` first, which is the order the engine consults the
-# chain in.
+# ORDER: first face in the chain that draws the code; engine consult order.
 func _drawer_of(chain: FontVariation, code: int) -> StringName:
 	for layer: Font in chain.fallbacks:
 		if layer.has_char(code):

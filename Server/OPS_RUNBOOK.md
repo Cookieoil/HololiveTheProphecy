@@ -6,11 +6,56 @@ retention does, then act on the four things that actually go wrong. Every query 
 API roles on purpose (`008`/`012`), so a dashboard or `psql` needs the service role (or a
 dedicated role), never the shipped anon key.
 
+For a reader that only reads, connect as `analytics_reader` (`024`) instead: SELECT on every
+`v_*` view and on the tables behind them, no write privilege anywhere, a read-only transaction
+default with a 120 s statement timeout, and a 20-connection cap. It is `nologin` until an
+operator sets a password out of band, and `psql` is the route that keeps the secret out of every
+log: `\password` hashes it client-side, so neither the shell history nor the server log ever sees
+the cleartext.
+
+    psql "host=<direct host> dbname=postgres user=postgres"
+    \password analytics_reader
+    alter role analytics_reader login;
+
+`\password` and `alter role ... login` both need ADMIN OPTION on the role - `\password` issues
+an `ALTER ROLE` too - and `024`'s header states what to do when `postgres` holds none of it. The
+Dashboard SQL editor keeps every statement in a query history, so a `password '...'` typed there
+is a secret written down - and a `log_statement` of `ddl` copies it into the server log as well.
+
+The repository never holds that password. Ingest, purge and the health verdicts stay service-role
+only. Supabase's daily backups deliberately omit custom-role passwords, so set it again after a
+restore - and treat a `pg_dumpall` file as a secret in the other direction, because that tool does
+carry the password verifier.
+
+`noinherit` (`024`) makes a membership granted later inherit nothing, and the gate asserts the role
+holds no membership at all - but nothing a migration writes can stop what PostgreSQL grants to
+`PUBLIC`, which every role holds by definition. On a project where the `pg_net` extension is
+enabled, any role that can connect - this one included - can read `net.http_request_queue` (queued
+request headers, which carry API keys) and queue HTTP requests of its own, and Supabase's guidance
+is that those `PUBLIC` grants cannot be revoked without breaking platform services. This project
+does not use `pg_net`; if that ever changes, treat every `LOGIN` role it issues as carrying that
+exposure. Scope is the other limit to know: an invoker view resolves rows with the caller's
+privileges, so this role reads the base tables directly too - every run, developer builds
+included, not only what the views show.
+
+The username depends on the route: a direct connection takes the bare `analytics_reader`, while
+the shared pooler (Supavisor, the IPv4 address most networks reach) needs
+`analytics_reader.<project-ref>` and answers `Tenant or user not found` to the bare name. Pick
+the pooler mode for what the client needs: transaction mode (port 6543) drops session state
+between transactions and does not support prepared statements - turn them off in the client
+(`psql` is fine; for a JDBC driver, Metabase's among them, `prepareThreshold=0`) - while session
+mode (port 5432) keeps both and holds one backend for the whole session. The 20-connection cap
+counts server backends, and the pooler keeps one pool per user / database / mode it opens, so two
+modes in use can press on the same 20 slots: raise the cap in `024` and in its test together if a
+reader needs more. A role setting applies when a backend opens, so a pooled connection made
+before a change keeps the old value until it is recycled. Percent-encode a password's special
+characters before it goes into a connection URI.
+
 ## 1. After a deploy
 
 | check | how | expected |
 | --- | --- | --- |
-| the migrations applied | `supabase db push`, then `psql -f Server/supabase/tests/migrations_test.sql` | the test exits 0 (it rolls itself back) |
+| the migrations applied | `supabase db push`, then `supabase migration list --remote` | every local migration has a remote timestamp and no row is remote-only. `Server/supabase/tests/migrations_test.sql` asserts the same chain on a **scratch** database (CI and `Tools/preflight.ps1`), never against the project: it truncates every live table inside its transaction |
 | the function is live | `select count(*) from v_ops_ingest_daily;` | rows, not an error |
 | the edge limiter is on | look for `{"stage":"rate_limit","outcome":"misconfigured"}` in the function logs | absent — if present, `RATE_LIMIT_SALT` is unset and the limiter is **off** |
 | the edge counter is running | look for `{"stage":"edge_rate_limit","outcome":"misconfigured"}` in the Worker logs | absent — if present, `RATE_LIMIT_SALT` is unset, or no `[[ratelimits]]` / KV binding is configured, and the edge counter is **off** (the function and database layers still enforce every limit) |
@@ -139,6 +184,14 @@ redeployed one at a time:
 3. Once the gateway has been on the new value for a deploy, clear the grace value:
    `supabase secrets unset INGEST_GATEWAY_SECRET_PREVIOUS` and redeploy the function.
 
+Clearing `INGEST_GATEWAY_SECRET` while the grace value is still set is the half-finished version
+of that rotation, and it looks finished from the outside: `gatewaySecretOk` answers true for an
+empty expected secret, so nothing is refused — including a direct hit on the `*.supabase.co` URL
+that skips the gateway. The function serves the traffic and logs
+`{"stage":"rate_limit","scope":"gateway","outcome":"misconfigured","reason":"previous_without_current"}`
+on every request until the two are reconciled: either set the current value again or clear the
+grace value.
+
 **`RATE_LIMIT_SALT`** — a one-sided change per layer (it only keys the counter), so set the
 new value on both the function and the gateway; it starts a fresh window for every client (the
 bucket keys change), which is expected and harmless.
@@ -240,15 +293,15 @@ error to be decoded by hand.
 
 | check | severity | fires when |
 | --- | --- | --- |
-| `ingest_stalled` | critical | no run in the window while the window before it had some — the pipeline broke, not "nobody played" (a store that never had traffic stays quiet) |
-| `retention_scheduled` | critical | `pg_cron` is installed and there is no `telemetry-retention` job — the store is unbounded |
-| `retention_ran` | critical | the most recent `telemetry-retention` run **failed** — a scheduled-but-throwing prune leaves the store growing while every other check stays green (`016`) |
+| `ingest_stalled` | critical | no run in the window on a store that has ever received one — the pipeline broke, not "nobody played" (a store that never had traffic stays quiet). It stays critical for as long as the outage lasts: `023` removed `015`'s comparison with the previous window, which went quiet after one window |
+| `retention_scheduled` | critical | `pg_cron` is installed and there is no `telemetry-retention` job, or the job is **paused** (`active = false`) — the store is unbounded either way (`023`) |
+| `retention_ran` | critical | the most recent `telemetry-retention` run **failed**, or started more than two hours ago (the schedule is hourly) — a scheduled-but-throwing or stopped prune leaves the store growing while every other check stays green (`016`, `023`) |
 | `clock_skew` | warning | a run's client clock is more than `p_clock_skew_secs` (default 1 day) off the server's |
 | `debug_share` | warning | more than `p_debug_share_pct` (default 25%) of the window's runs are a developer build or tester-tainted |
 | `storage_growth` | warning | the telemetry relations hold more than `p_storage_bytes` (default 2 GiB) |
 | `storage_growth` | critical | they hold more than `p_storage_critical_bytes` (default 6 GiB) — the plan quota is close, and past it every insert fails while the client keeps retrying, so the store silently stops moving (`019`) |
 | `retention_backlog` | warning | more than `p_retention_backlog_rows` (default 25 000) rows on runs older than `p_raw_context_days` (default 60) still carry their verbose JSONB — the hourly sweep is **succeeding but not keeping up**, which `retention_ran` cannot see (`020`) |
-| `rate_limit_pressure` | warning | a per-IP bucket in the last hour reached `p_rate_limit_bucket_requests` (default 30, the function's own `RATE_LIMIT_MAX_REQUESTS`), so a real client is being handed `429`s (`020`) |
+| `rate_limit_pressure` | warning | the shared breaker reached `p_rate_limit_global_requests` (default 2000, `RATE_LIMIT_GLOBAL_MAX_REQUESTS`) or `p_rate_limit_global_events` (default 400 000, `RATE_LIMIT_GLOBAL_MAX_EVENTS`) — judged **first**, because a flood that trips an address and the breaker together is the whole endpoint being throttled; failing that, a per-IP bucket reached `p_rate_limit_bucket_requests` (default 30, `RATE_LIMIT_MAX_REQUESTS`) or `p_rate_limit_bucket_events` (default 6000, `RATE_LIMIT_MAX_EVENTS`) without reaching the request cap. Four playbooks: endpoint-wide by request, endpoint-wide by batch size, one address throttled, oversized batches (`020`, `023`, `025`) |
 
 Every check returns a row whether or not it fires, so the healthy picture is visible too — a check
 that only speaks when it is angry cannot be told apart from one that stopped running. Tune a
@@ -340,7 +393,12 @@ the value of that backup is entirely in whether it has been restored once.
 1. Restore the most recent backup into a **scratch project**. Never over the live one: a restore
    is destructive, and the live project is what clients are posting to while it runs.
 2. Apply `Server/supabase/tests/migrations_test.sql` to the restore. It rolls itself back, so a
-   backup that is missing a migration, a view or an ACL fails here instead of in production.
+   backup that is missing a migration, a view or an ACL fails here instead of in production. A
+   restored `analytics_reader` that can log in fails its section by design — the drill has no live
+   readers, so run `alter role analytics_reader nologin` first and carry on. A restore whose role
+   was recreated by `supabase_admin` fails every `alter role` on it with 42501, `nologin` included
+   (`024`'s header) - only a superuser can grant the ADMIN OPTION that fixes it, which on hosted
+   Supabase is a Support request, so restore into a project where this chain created the role.
 3. Run `select * from public.check_telemetry_health();` and `select * from v_ops_ingest_daily;`
    against it — the same calls the hourly poll makes, so a restore that cannot answer them is not
    a usable restore.
@@ -433,7 +491,7 @@ server, or expect the newer events to be missing from the store.
 **Staging rehearses what the `validate` job cannot.** The `staging` environment (§7) puts a
 change against a second project before `production` sees it: a schedule, a secret rotation (§3c)
 and a backup restore are tried there first. The `validate` job covers the schema half without a
-deploy — it applies `001`–`022` to a plain PostgreSQL and asserts every view and ACL
+deploy — it applies `001`–`027` to a plain PostgreSQL and asserts every view and ACL
 (`Server/supabase/tests/`), and the restore drill in §6 runs the same SQL against a copy of the
 real store. Anything that cannot be undone by one `wrangler rollback` or one `functions deploy`
 should be rehearsed on `staging` (or in that plain PostgreSQL) before it is merged.

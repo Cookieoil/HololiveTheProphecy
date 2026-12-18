@@ -1,13 +1,13 @@
 class_name InventoryPopup
 extends Control
 ## The shared inventory window: the grid the squad is packing, the stash of items that do not fit
-## yet, the inspector that explains whichever item the pointer is on, and the crafting bench.
+## yet, the item viewer beside it and the tray under both; tools live in the sidebar rail.
 ##
-## The layout follows the decision. The bag is the window's subject, so it takes the left half at
-## the largest cell size that fits; everything else is a column on the right - the inspector, the
-## stash, and the bench and squad bonus, which are `Scenes/HUD/FoldSection.gd` folds. The stash is
-## never folded: it is a drop target, and one that must be opened first is one a dragged piece
-## cannot find.
+## The layout follows the decision. The bag is the window's subject, so it takes the upper left at
+## the largest cell size the tray under it leaves; the item viewer is the column beside it, and the
+## tray spans the width under both, split between items and stones. Crafting and the squad bonus
+## live in a rail on the left (`Scenes/HUD/InventorySidebar.gd`) that opens over the bag, so neither
+## crowds it and the grid never reflows when one opens.
 ##
 ## A piece in hand is answered from the pointer, never from the control under it; the release that
 ## lands it is read in `_input()`, because Godot delivers a release to whichever control took the
@@ -26,33 +26,10 @@ signal inventory_changed()
 #endregion
 
 #region Constants
-const PANEL_WIDTH: float = 1180.0
-## The window takes the room a 720-high screen gives it: the item panel and the bench both grew, and
-## the bench's list is the one thing that has to show a recipe card without being scrolled first.
-const PANEL_HEIGHT: float = 688.0
-## Screen space the panel keeps clear on every edge when the screen is smaller than it is.
-const VIEWPORT_MARGIN: float = 16.0
-const PADDING: int = 14
-const ROW_SEPARATION: int = 8
-const COLUMN_SEPARATION: int = 16
-const CORNER_RADIUS: int = 0
-const BORDER_WIDTH: int = 2
 const BACKDROP_COLOR: Color = Color(0.0, 0.0, 0.0, 0.55)
-const TITLE_COLOR: Color = DebugMenuPopup.TITLE_COLOR
-const SECTION_COLOR: Color = DebugMenuPopup.SECTION_COLOR
-const READOUT_COLOR: Color = DebugMenuPopup.READOUT_COLOR
-
-const TITLE_FONT_SIZE: int = 14
-const HINT_FONT_SIZE: int = 12
-const ROW_FONT_SIZE: int = 11
-const SMALL_FONT_SIZE: int = 10
-const CLOSE_BUTTON_SIZE: Vector2 = Vector2(28.0, 24.0)
 const FADE_TIME: float = 0.12
-## How wide the bag column is; the inspector, the stash and the folds take the rest.
-const BAG_COLUMN_WIDTH: float = 540.0
-## The well the grid sits in is padded less than a text panel: the cells carry their own gap, and
-## every pixel here is a pixel the squares cannot use.
-const GRID_PAD: int = 8
+## The scrim that dims the bag behind an open sidebar drawer, so a covered surface reads as blocked.
+const SCRIM_COLOR: Color = Color(0.0, 0.0, 0.0, 0.45)
 ## How far the pointer has to travel before a press becomes a drag. Godot's own drag threshold is
 ## about this; a shorter one turns the tremor of a click into a drop somewhere else.
 const DRAG_THRESHOLD: float = 8.0
@@ -66,25 +43,13 @@ const SOURCE_TITLE: String = "INVENTORY"
 const KEY_HINT: String = "ui.inventory.hint"
 const SOURCE_HINT: String = "Placed items buff every ally. Stashed items grant nothing until they fit."
 const KEY_HOLDING: String = "ui.inventory.holding"
-const SOURCE_HOLDING: String = "Holding %s - click a cell to place it, right click or R to rotate, Escape to let go."
-const KEY_BAG: String = "ui.inventory.section.bag"
-const SOURCE_BAG: String = "ACTIVE INVENTORY"
-const KEY_ROTATE: String = "ui.inventory.rotate"
-const SOURCE_ROTATE: String = "Rotate"
-const KEY_ROTATE_HINT: String = "ui.inventory.rotate.hint"
-const SOURCE_ROTATE_HINT: String = "Turn the item in hand a quarter clockwise (R, or a right click on a cell)."
-const KEY_STASH: String = "ui.inventory.stash"
-const SOURCE_STASH: String = "STASH (%d)"
-const KEY_INSPECT: String = "ui.inventory.section.inspect"
-const SOURCE_INSPECT: String = "ITEM"
+const SOURCE_HOLDING: String = "Holding %s - click a cell to place it, right click or R to rotate, double click to lock it, Escape to let go."
 const KEY_CRAFTED: String = "ui.inventory.crafted"
 const SOURCE_CRAFTED: String = "%s built - %s"
 const KEY_CRAFTED_PLACED: String = "ui.inventory.crafted.placed"
 const SOURCE_CRAFTED_PLACED: String = "placed in the bag"
 const KEY_CRAFTED_STASHED: String = "ui.inventory.crafted.stashed"
 const SOURCE_CRAFTED_STASHED: String = "no room yet, so it is in the stash"
-const KEY_BONUS: String = "ui.inventory.section.bonus"
-const SOURCE_BONUS: String = "SQUAD BONUS"
 const KEY_CELLS: String = "ui.inventory.cells"
 const SOURCE_CELLS: String = "%d of %d cells used"
 const KEY_CLOSE: String = "ui.inventory.close"
@@ -105,14 +70,12 @@ var canvas: InventoryGridCanvas
 ## The tray the stashed items sit in. A press on it parks the item in hand; a piece dragged onto it
 ## lands there, which is why it is a view of its own rather than a row of chips.
 var stash_view: InventoryStashView
-## The panel that explains the item under the pointer.
+## The panel that explains the item under the pointer - and holds it while it is locked.
 var inspector: InventoryInspector
-## The bench, folded away until a player asks for it: most visits do not craft.
-var craft_fold: FoldSection
-## The squad bonus those placed items add, folded the same way.
-var bonus_fold: FoldSection
-## The numbers that bonus is drawn from, rebuilt on every refresh so it states the bag as it stands.
-var bonus_view: InventoryBonusView
+## The rail the crafting bench and the squad bonus fold into, so neither crowds the bag.
+var sidebar: InventorySidebar
+## The board's one hover slab, injected by the binding so a piece in the hand can hold it shut.
+var tooltip_overlay: HudTooltipOverlay
 ## The piece the player is carrying, drawn under the pointer so a player can still read what they
 ## hold while the pointer travels to the cells it is aiming at.
 var held_preview: InventoryHeldPreview
@@ -121,15 +84,17 @@ var held_preview: InventoryHeldPreview
 #region Private Variables
 var _backdrop: ColorRect
 var _panel: PanelContainer
-var _stash_title: Label
-var _bench: InventoryBenchView
+var _body: Control
+var _main: Control
+var _bag_column: Control
+var _bag_band: Control
+var _scrim: ColorRect
 var _held_instance_id: int = 0
 var _held_rotation: int = 0
 var _hover_cell: Vector2i = Vector2i(-1, -1)
 var _inspected_item_id: String = ""
 var _inspected_instance_id: int = 0
-# The last slotted item the panel described, so lifting a stone can put the panel back on the item
-# the stone is meant for instead of on the stone itself.
+var _locked_instance_id: int = 0
 var _last_slotted_instance_id: int = 0
 var _pointer: Vector2 = Vector2.ZERO
 var _pointer_valid: bool = false
@@ -150,8 +115,6 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	# `_input` is not enabled by defining it: Escape has to be asked for, or the press falls
-	# through to the board behind the window.
 	set_process_input(true)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var viewport: Viewport = get_viewport()
@@ -160,10 +123,12 @@ func _ready() -> void:
 	_fit_to_viewport()
 
 
-# Escape closes the window and R turns the item in hand, both before the board sees them - the
-# window is modal, so a press it spends must not also reach a drag or a hotkey behind it.
+# MODAL: `_input()` owns pointer/Escape/R; BattleScene.has_blocking_modal_open() gates keys/pad.
 func _input(event: InputEvent) -> void:
 	if not visible:
+		return
+	if _track_lock_gesture(event):
+		get_viewport().set_input_as_handled()
 		return
 	if _track_pointer(event):
 		return
@@ -173,42 +138,58 @@ func _input(event: InputEvent) -> void:
 	if key_event.keycode == KEY_ESCAPE:
 		if _held_instance_id > 0:
 			_let_go()
+		elif sidebar != null and sidebar.is_drawer_open():
+			sidebar.close_drawer()
 		else:
 			close_popup()
-		accept_event()
+		get_viewport().set_input_as_handled()
 		return
 	if key_event.keycode == KEY_R:
 		if _held_instance_id > 0:
 			rotate_held()
-		accept_event()
+		get_viewport().set_input_as_handled()
 #endregion
 
 
 #region Public Methods
-## Shows the window for `run` and redraws it from the bag as it stands.
+## Shows the window for `run` and redraws it from the bag as it stands. A run restarts instance ids,
+## so the item viewer starts on its prompt instead of on the last run's pick.
 func open_with(run: GameState) -> void:
 	state = run
 	_let_go()
+	unlock_inspected()
+	_last_slotted_instance_id = 0
+	_set_inspected("", 0)
+	if sidebar != null:
+		sidebar.close_drawer()
 	visible = true
+	_fit_to_viewport()
+	_sync_scrim()
 	canvas.setup(state.inventory, state.item_definitions())
-	_bench.setup(state)
+	sidebar.setup(state)
 	refresh()
 	modulate = Color(1.0, 1.0, 1.0, 0.0)
 	var tween: Tween = create_tween()
 	tween.tween_property(self, "modulate", Color.WHITE, AccessibilityProfile.motion_duration(FADE_TIME))
 
 
-## Redraws the grid, the stash, the bench, the inspector and the summary from the run's bag.
+## Redraws the grid, the tray, the sidebar's views, the item viewer and the summary from the bag.
 func refresh() -> void:
 	if state == null:
 		return
+	if _held_instance_id > 0 and state.inventory.find(_held_instance_id) == null:
+		_let_go()
+	if _locked_instance_id > 0 and state.inventory.find(_locked_instance_id) == null:
+		unlock_inspected()
+	if _inspected_instance_id > 0 and state.inventory.find(_inspected_instance_id) == null:
+		_set_inspected("", 0)
+	if _last_slotted_instance_id > 0 and state.inventory.find(_last_slotted_instance_id) == null:
+		_last_slotted_instance_id = 0
 	canvas.setup(state.inventory, state.item_definitions())
-	_bench.setup(state)
-	if craft_fold != null:
-		craft_fold.set_title(_bench.title_text())
+	sidebar.refresh()
 	_refresh_stash()
 	_refresh_inspector()
-	_refresh_summary()
+	_refresh_cells()
 	_refresh_hint()
 
 
@@ -217,6 +198,7 @@ func close_popup() -> void:
 	if not visible:
 		return
 	_let_go()
+	unlock_inspected()
 	visible = false
 	closed.emit()
 
@@ -248,7 +230,7 @@ func inspected_item_id() -> String:
 
 ## The crafting bench, so tooling can press a real Craft button through it.
 func bench_view() -> InventoryBenchView:
-	return _bench
+	return sidebar.bench_view if sidebar != null else null
 
 
 ## The stash chip for `instance_id`, so tooling can click it where a player would pick it up.
@@ -276,20 +258,25 @@ func _build_layout() -> void:
 	_panel = PanelContainer.new()
 	_panel.name = "Panel"
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	_panel.add_theme_stylebox_override("panel", _panel_box())
+	_panel.add_theme_stylebox_override(
+		"panel",
+		InventoryChrome.panel_box(
+			InventoryScreenFit.CORNER_RADIUS, InventoryScreenFit.BORDER_WIDTH
+		)
+	)
 	center.add_child(_panel)
 
 	var margin: MarginContainer = MarginContainer.new()
 	margin.name = "Margin"
-	margin.add_theme_constant_override("margin_left", PADDING)
-	margin.add_theme_constant_override("margin_right", PADDING)
-	margin.add_theme_constant_override("margin_top", PADDING)
-	margin.add_theme_constant_override("margin_bottom", PADDING)
+	margin.add_theme_constant_override("margin_left", InventoryScreenFit.PADDING)
+	margin.add_theme_constant_override("margin_right", InventoryScreenFit.PADDING)
+	margin.add_theme_constant_override("margin_top", InventoryScreenFit.PADDING)
+	margin.add_theme_constant_override("margin_bottom", InventoryScreenFit.PADDING)
 	_panel.add_child(margin)
 
 	var column: VBoxContainer = VBoxContainer.new()
 	column.name = "Column"
-	column.add_theme_constant_override("separation", ROW_SEPARATION)
+	column.add_theme_constant_override("separation", InventoryScreenFit.ROW_SEPARATION)
 	margin.add_child(column)
 	column.add_child(_build_header())
 	column.add_child(_build_body())
@@ -300,172 +287,54 @@ func _build_layout() -> void:
 
 
 func _build_header() -> Control:
-	var header: HBoxContainer = HBoxContainer.new()
-	header.name = "Header"
-	header.add_theme_constant_override("separation", ROW_SEPARATION)
-
-	var titles: VBoxContainer = VBoxContainer.new()
-	titles.name = "Titles"
-	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	titles.add_theme_constant_override("separation", 2)
-	titles.add_child(_build_title_row())
-	hint_label = InventoryItemVisuals.wrapped_label(
-		InventoryItemVisuals.copy(KEY_HINT, SOURCE_HINT), HINT_FONT_SIZE, SECTION_COLOR, "Hint"
+	var view: InventoryHeaderView = InventoryHeaderView.new()
+	view.build(
+		InventoryItemVisuals.copy(KEY_TITLE, SOURCE_TITLE),
+		InventoryItemVisuals.copy(KEY_HINT, SOURCE_HINT),
+		InventoryItemVisuals.copy(KEY_CLOSE, SOURCE_CLOSE)
 	)
-	titles.add_child(hint_label)
-	header.add_child(titles)
-
-	close_button = Button.new()
-	close_button.name = "CloseButton"
-	close_button.text = "X"
-	close_button.tooltip_text = InventoryItemVisuals.copy(KEY_CLOSE, SOURCE_CLOSE)
-	close_button.custom_minimum_size = CLOSE_BUTTON_SIZE
-	close_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	title_label = view.title_label
+	cells_label = view.cells_label
+	hint_label = view.hint_label
+	close_button = view.close_button
 	close_button.pressed.connect(_on_close_pressed)
-	header.add_child(close_button)
-	return header
-
-
-# The title and the one number that says how full the bag is, on one line: the count is the
-# readout a packing decision starts from, so it belongs beside the name rather than under the grid.
-func _build_title_row() -> Control:
-	var row: HBoxContainer = HBoxContainer.new()
-	row.name = "TitleRow"
-	row.add_theme_constant_override("separation", ROW_SEPARATION)
-	title_label = InventoryItemVisuals.label(
-		InventoryItemVisuals.copy(KEY_TITLE, SOURCE_TITLE), TITLE_FONT_SIZE, TITLE_COLOR
-	)
-	row.add_child(title_label)
-	cells_label = InventoryItemVisuals.label("", SMALL_FONT_SIZE, SECTION_COLOR)
-	cells_label.name = "Cells"
-	cells_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	row.add_child(cells_label)
-	return row
+	return view.header
 
 
 func _build_body() -> Control:
-	var body: HBoxContainer = HBoxContainer.new()
-	body.name = "Body"
-	body.add_theme_constant_override("separation", COLUMN_SEPARATION)
-	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_child(_build_bag_column())
-	body.add_child(_build_detail_column())
-	return body
-
-
-func _build_bag_column() -> Control:
-	var column: VBoxContainer = VBoxContainer.new()
-	column.name = "BagColumn"
-	column.custom_minimum_size = Vector2(BAG_COLUMN_WIDTH, 0.0)
-	column.add_theme_constant_override("separation", ROW_SEPARATION)
-	HudOptionsChrome.add_section(column, InventoryItemVisuals.copy(KEY_BAG, SOURCE_BAG))
-	column.add_child(_build_grid_well())
-	column.add_child(_build_grid_tools())
-	return column
-
-
-func _build_grid_well() -> Control:
-	var well: PanelContainer = PanelContainer.new()
-	well.name = "GridWell"
-	well.add_theme_stylebox_override("panel", InventoryChrome.well_box(GRID_PAD, CORNER_RADIUS, 1))
-	well.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var centre: CenterContainer = CenterContainer.new()
-	centre.name = "GridCentre"
-	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	well.add_child(centre)
-
-	canvas = InventoryGridCanvas.new()
-	canvas.name = "Grid"
+	var view: InventoryBodyView = InventoryBodyView.new()
+	_body = view.build(SCRIM_COLOR)
+	_main = view.main
+	_bag_column = view.bag_column
+	_bag_band = view.bag_band
+	_scrim = view.scrim
+	_scrim.gui_input.connect(_on_scrim_input)
+	rotate_button = view.rotate_button
+	canvas = view.canvas
+	stash_view = view.stash_view
+	inspector = view.inspector
+	sidebar = view.sidebar
+	rotate_button.pressed.connect(rotate_held)
 	canvas.cell_pressed.connect(_on_cell_pressed)
 	canvas.cell_hovered.connect(_on_cell_hovered)
 	canvas.item_pressed.connect(_on_item_pressed)
 	canvas.item_alt_pressed.connect(_on_item_alt_pressed)
 	canvas.item_hovered.connect(_on_instance_hovered)
 	canvas.rotate_requested.connect(rotate_held)
-	centre.add_child(canvas)
-	return well
-
-
-# The rotate control sits beside the grid, not in the header: it acts on the piece in hand, so it is
-# dead exactly when nothing is lifted and must be reachable without the pointer leaving the cells.
-func _build_grid_tools() -> Control:
-	var row: HBoxContainer = HBoxContainer.new()
-	row.name = "GridTools"
-	row.add_theme_constant_override("separation", ROW_SEPARATION)
-	rotate_button = Button.new()
-	rotate_button.name = "RotateButton"
-	rotate_button.text = InventoryItemVisuals.copy(KEY_ROTATE, SOURCE_ROTATE)
-	rotate_button.tooltip_text = InventoryItemVisuals.copy(KEY_ROTATE_HINT, SOURCE_ROTATE_HINT)
-	rotate_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	# The row is a box: a FILL child would stretch the button across half the column.
-	rotate_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	rotate_button.pressed.connect(rotate_held)
-	row.add_child(rotate_button)
-	return row
-
-
-func _build_stash_area() -> Control:
-	stash_view = InventoryStashView.new()
 	stash_view.instance_pressed.connect(_on_stash_instance_pressed)
 	stash_view.instance_hovered.connect(_on_instance_hovered)
 	stash_view.drop_pressed.connect(_on_stash_drop_pressed)
-	stash_view.drop_released.connect(_on_stash_drop_released)
-	return stash_view
-
-
-func _build_detail_column() -> Control:
-	var column: VBoxContainer = VBoxContainer.new()
-	column.name = "DetailColumn"
-	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	column.add_theme_constant_override("separation", ROW_SEPARATION)
-	HudOptionsChrome.add_section(column, InventoryItemVisuals.copy(KEY_INSPECT, SOURCE_INSPECT))
-	inspector = InventoryInspector.new()
-	inspector.name = "Inspector"
 	inspector.socket_pressed.connect(_on_socket_pressed)
-	column.add_child(inspector)
-	_stash_title = HudOptionsChrome.add_section(
-		column, InventoryItemVisuals.copy(KEY_STASH, SOURCE_STASH) % 0
-	)
-	_stash_title.name = "StashTitle"
-	column.add_child(_build_stash_area())
-	column.add_child(_build_craft_fold())
-	column.add_child(_build_bonus_fold())
-	return column
-
-
-func _build_craft_fold() -> Control:
-	_bench = InventoryBenchView.new()
-	_bench.name = "Bench"
-	_bench.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_bench.craft_requested.connect(_on_craft_pressed)
-	_bench.item_hovered.connect(_on_item_hovered)
-	var scroll: ScrollContainer = ScrollContainer.new()
-	scroll.name = "CraftScroll"
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.add_child(_bench)
-	craft_fold = FoldSection.new()
-	craft_fold.name = "CraftFold"
-	craft_fold.setup(_bench.title_text(), false)
-	craft_fold.header.name = "CraftHeader"
-	craft_fold.toggled.connect(_on_craft_fold_toggled)
-	craft_fold.body.add_child(scroll)
-	return craft_fold
-
-
-func _build_bonus_fold() -> Control:
-	bonus_fold = FoldSection.new()
-	bonus_fold.name = "BonusFold"
-	bonus_fold.setup(InventoryItemVisuals.copy(KEY_BONUS, SOURCE_BONUS), true)
-	bonus_fold.header.name = "BonusHeader"
-	bonus_view = InventoryBonusView.new()
-	bonus_view.name = "Bonus"
-	bonus_fold.body.add_child(bonus_view)
-	return bonus_fold
-
-
-func _panel_box() -> StyleBoxFlat:
-	return InventoryChrome.panel_box(CORNER_RADIUS, BORDER_WIDTH)
+	inspector.unlock_requested.connect(unlock_inspected)
+	inspector.lock_requested.connect(_lock_inspected)
+	sidebar.bench_view.craft_requested.connect(_on_craft_pressed)
+	sidebar.bench_view.item_hovered.connect(_on_item_hovered)
+	sidebar.section_changed.connect(_on_sidebar_section_changed)
+	_main.minimum_size_changed.connect(_sync_body_min_size)
+	canvas.tooltip_guard = _tooltip_is_redundant
+	stash_view.tooltip_guard = _tooltip_is_redundant
+	sidebar.bench_view.tooltip_guard = _tooltip_is_redundant
+	return _body
 
 
 func _fit_to_viewport() -> void:
@@ -474,10 +343,37 @@ func _fit_to_viewport() -> void:
 	var screen: Vector2 = get_viewport_rect().size
 	if screen.x <= 0.0 or screen.y <= 0.0:
 		return
-	var room: Vector2 = screen - Vector2(VIEWPORT_MARGIN, VIEWPORT_MARGIN) * 2.0
-	_panel.custom_minimum_size = Vector2(
-		minf(PANEL_WIDTH, room.x),
-		minf(PANEL_HEIGHT, room.y)
+	_apply_screen_fit(InventoryScreenFit.panel_size(screen))
+
+
+func _apply_screen_fit(panel_size: Vector2) -> void:
+	_panel.custom_minimum_size = panel_size
+	var bag: Vector2i = Vector2i(
+		state.inventory.width if state != null else GridInventory.DEFAULT_WIDTH,
+		state.inventory.height if state != null else GridInventory.DEFAULT_HEIGHT
+	)
+	var band: Vector2 = _bag_band.get_combined_minimum_size() if _bag_band != null else Vector2.ZERO
+	var inset: float = float(InventoryScreenFit.PADDING + InventoryScreenFit.BORDER_WIDTH) * 2.0
+	var layout: InventoryScreenFit.Fit = InventoryScreenFit.fit(
+		panel_size, bag, band, inset,
+		float(InventoryScreenFit.ROW_SEPARATION),
+		float(InventoryScreenFit.COLUMN_SEPARATION),
+		InventoryScreenFit.GRID_PAD
+	)
+	if stash_view != null:
+		stash_view.custom_minimum_size = Vector2(0.0, layout.stash_height)
+	if canvas != null:
+		canvas.set_cell_size(layout.cell_size)
+	if _bag_column != null:
+		_bag_column.custom_minimum_size = Vector2(layout.bag_width, 0.0)
+	_sync_body_min_size()
+
+
+func _sync_body_min_size() -> void:
+	if _body == null or _main == null:
+		return
+	_body.custom_minimum_size = InventoryScreenFit.body_minimum_size(
+		_main.get_combined_minimum_size(), float(InventoryScreenFit.COLUMN_SEPARATION)
 	)
 
 
@@ -485,22 +381,18 @@ func _refresh_stash() -> void:
 	if stash_view == null or state == null:
 		return
 	stash_view.setup(state)
-	_stash_title.text = InventoryItemVisuals.copy(KEY_STASH, SOURCE_STASH) % stash_view.count()
 
 
-# The inspector is its own panel (`Scenes/HUD/InventoryInspector.gd`); this window only tracks the id.
+func _set_tooltip_suppressed(suppressed: bool) -> void:
+	if tooltip_overlay != null and is_instance_valid(tooltip_overlay):
+		tooltip_overlay.set_suppressed(suppressed)
+
+
 func _refresh_inspector() -> void:
 	if inspector == null or state == null:
 		return
 	inspector.state = state
 	inspector.refresh()
-
-
-func _refresh_summary() -> void:
-	_refresh_cells()
-	if bonus_view == null:
-		return
-	bonus_view.setup(state)
 
 
 func _refresh_cells() -> void:
@@ -520,15 +412,28 @@ func _refresh_hint() -> void:
 	if rotate_button != null:
 		rotate_button.disabled = _held_instance_id <= 0
 	if _held_instance_id <= 0:
-		hint_label.text = InventoryItemVisuals.copy(KEY_HINT, SOURCE_HINT)
+		_set_hint(InventoryItemVisuals.copy(KEY_HINT, SOURCE_HINT))
 		return
 	var instance: PlacedItem = state.inventory.find(_held_instance_id)
 	var item_id: String = instance.item_id if instance != null else ""
-	hint_label.text = InventoryItemVisuals.copy(KEY_HOLDING, SOURCE_HOLDING) % \
-		InventoryItemVisuals.item_name(state.item_definitions(), item_id)
+	_set_hint(InventoryItemVisuals.copy(KEY_HOLDING, SOURCE_HOLDING) % \
+		InventoryItemVisuals.item_name(state.item_definitions(), item_id))
+
+
+func _set_hint(text: String) -> void:
+	hint_label.text = text
+	hint_label.tooltip_text = text
+
+
+func _sync_scrim() -> void:
+	if _scrim == null:
+		return
+	_scrim.visible = sidebar != null and sidebar.is_drawer_open()
 
 
 func _set_inspected(item_id: String, instance_id: int = 0) -> void:
+	if _locked_instance_id > 0 and instance_id != _locked_instance_id:
+		return
 	if _inspected_item_id == item_id and _inspected_instance_id == instance_id:
 		return
 	_inspected_item_id = item_id
@@ -538,6 +443,65 @@ func _set_inspected(item_id: String, instance_id: int = 0) -> void:
 		return
 	inspector.state = state
 	inspector.inspect(item_id, instance_id)
+
+
+func _tooltip_is_redundant(item_id: String, instance_id: int) -> bool:
+	return item_id == _inspected_item_id and instance_id == _inspected_instance_id
+
+
+func _stone_focus() -> int:
+	if _locked_instance_id > 0:
+		return _locked_instance_id
+	return InventorySockets.hold_focus(state, _inspected_instance_id, _last_slotted_instance_id)
+
+
+func _lock_inspected(instance_id: int) -> void:
+	if state == null:
+		return
+	var instance: PlacedItem = state.inventory.find(instance_id)
+	if instance == null:
+		return
+	if not InventorySockets.is_socket_target(state, instance_id):
+		return
+	if _held_instance_id == instance_id:
+		_let_go()
+	if _locked_instance_id == instance_id:
+		unlock_inspected()
+		return
+	_locked_instance_id = instance_id
+	_last_slotted_instance_id = instance_id
+	_set_inspected(instance.item_id, instance_id)
+	inspector.set_locked(true)
+	canvas.locked_instance_id = instance_id
+	canvas.rebuild()
+	_refresh_hint()
+
+
+## Releases the locked item, so the item viewer follows the pointer again.
+func unlock_inspected() -> void:
+	if _locked_instance_id <= 0:
+		return
+	_locked_instance_id = 0
+	if inspector != null:
+		inspector.set_locked(false)
+	if canvas != null:
+		canvas.locked_instance_id = 0
+		canvas.rebuild()
+	_refresh_hint()
+
+
+func _track_lock_gesture(event: InputEvent) -> bool:
+	var click: InputEventMouseButton = event as InputEventMouseButton
+	if click == null or not click.pressed or not click.double_click:
+		return false
+	if click.button_index != MOUSE_BUTTON_LEFT or _held_instance_id <= 0:
+		return false
+	if click.position.distance_to(_drag_origin) > DRAG_THRESHOLD:
+		return false
+	if not InventorySockets.is_socket_target(state, _held_instance_id):
+		return false
+	_lock_inspected(_held_instance_id)
+	return true
 
 
 func _hold(instance_id: int) -> void:
@@ -553,29 +517,26 @@ func _hold(instance_id: int) -> void:
 	stash_view.set_lifted(instance_id if _held_from_stash else 0)
 	var held_definition: ItemDefinition = state.item_definition(instance.item_id)
 	if held_definition != null and held_definition.is_stone():
-		var focus: int = InventorySockets.hold_focus(
-			state, _inspected_instance_id, _last_slotted_instance_id
-		)
+		var focus: int = _stone_focus()
 		_last_slotted_instance_id = focus
 		var host: PlacedItem = state.inventory.find(focus)
 		if host != null:
 			_set_inspected(host.item_id, focus)
 	else:
 		_set_inspected(instance.item_id, instance_id)
-	# The picked-up item's tiles stop taking clicks, so a press on its own footprint lands on the
-	# cell beneath and rotates or nudges it in place instead of picking the same item up again.
 	canvas.rebuild()
 	if not _pointer_valid:
-		_pointer = get_local_mouse_position()
+		_pointer = get_viewport().get_mouse_position()
 		_pointer_valid = true
-	# The drag starts where the press went down, so a click that never travels is not a drop.
 	_dragging = false
 	_drag_origin = _pointer
 	if held_preview != null:
 		held_preview.show_item(
-			canvas, state.item_definition(instance.item_id), _held_rotation, _pointer
+			canvas, state.item_definition(instance.item_id), _held_rotation, _to_local_point(_pointer)
 		)
 	_preview_at_pointer()
+	_sync_stash_drop()
+	_set_tooltip_suppressed(true)
 	_refresh_hint()
 
 
@@ -591,6 +552,7 @@ func _release_hand(keep_slot: bool = false) -> void:
 	_held_from_stash = false
 	_hover_cell = Vector2i(-1, -1)
 	_dragging = false
+	_set_tooltip_suppressed(false)
 	if canvas != null:
 		canvas.preview_ignore_id = -1
 		canvas.clear_preview()
@@ -604,23 +566,29 @@ func _release_hand(keep_slot: bool = false) -> void:
 func _track_pointer(event: InputEvent) -> bool:
 	var motion: InputEventMouseMotion = event as InputEventMouseMotion
 	if motion != null:
-		_move_pointer(motion.position)
+		_move_pointer(motion.position, (motion.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0)
 		return true
 	var click: InputEventMouseButton = event as InputEventMouseButton
 	if click == null:
 		return false
 	_move_pointer(click.position)
+	if click.pressed and click.button_index == MOUSE_BUTTON_RIGHT and _held_instance_id > 0:
+		rotate_held()
+		get_viewport().set_input_as_handled()
+		return true
 	if click.button_index == MOUSE_BUTTON_LEFT and not click.pressed and _dragging:
+		_dragging = false
 		_drop_at_pointer()
 	return false
 
 
-func _move_pointer(position: Vector2) -> void:
-	_pointer = position
+# DRAG: only a held button turns travel into a drag, so click-to-place never arms a drop.
+func _move_pointer(pointer_position: Vector2, button_held: bool = false) -> void:
+	_pointer = pointer_position
 	_pointer_valid = true
 	if _held_instance_id <= 0:
 		return
-	if not _dragging and _pointer.distance_to(_drag_origin) > DRAG_THRESHOLD:
+	if not _dragging and button_held and _pointer.distance_to(_drag_origin) > DRAG_THRESHOLD:
 		_dragging = true
 	_preview_at_pointer()
 	_sync_stash_drop()
@@ -633,6 +601,7 @@ func _preview_at_pointer() -> void:
 	if instance == null:
 		return
 	_hover_cell = _cell_under_pointer()
+	canvas.preview_force_valid = InventorySockets.can_fill_slot(state, _held_instance_id, _instance_under_pointer())
 	canvas.set_preview(instance.item_id, _held_rotation, _hover_cell)
 	_sync_held_preview()
 
@@ -641,20 +610,32 @@ func _cell_under_pointer() -> Vector2i:
 	if canvas == null or state == null or not _pointer_over(canvas):
 		return Vector2i(-1, -1)
 	var local: Vector2 = canvas.get_global_transform_with_canvas().affine_inverse() * _pointer
-	var step: float = InventoryGridCanvas.CELL_SIZE + InventoryGridCanvas.CELL_GAP
+	var step: float = canvas.cell_size + InventoryGridCanvas.CELL_GAP
 	var cell: Vector2i = Vector2i(int(floorf(local.x / step)), int(floorf(local.y / step)))
 	if not state.inventory.is_inside(cell):
 		return Vector2i(-1, -1)
 	var within: Vector2 = local - Vector2(float(cell.x) * step, float(cell.y) * step)
-	if within.x > InventoryGridCanvas.CELL_SIZE or within.y > InventoryGridCanvas.CELL_SIZE:
+	if within.x > canvas.cell_size or within.y > canvas.cell_size:
 		return Vector2i(-1, -1)
 	return cell
+
+
+func _instance_under_pointer() -> int:
+	if state == null or canvas == null or not _pointer_over(canvas):
+		return 0
+	var cell: Vector2i = _cell_under_pointer()
+	if cell.x < 0:
+		return 0
+	var instance: PlacedItem = state.inventory.item_at(cell)
+	if instance == null or instance.instance_id == _held_instance_id:
+		return 0
+	return instance.instance_id
 
 
 func _drop_at_pointer() -> void:
 	if _socket_at_drop():
 		return
-	if _pointer_over(stash_view):
+	if _pointer_over_stash_drop():
 		_stash_held()
 		return
 	var cell: Vector2i = _cell_under_pointer()
@@ -662,50 +643,63 @@ func _drop_at_pointer() -> void:
 		_on_cell_pressed(cell)
 
 
-# A stone let go over a socket button, or over a finished item's chip in the tray, fills that item's
-# slot. False for everything else, so the release carries on to the tray and then to the cells.
 func _socket_at_drop() -> bool:
+	if sidebar != null and sidebar.is_drawer_open():
+		return false
 	var slot: int = inspector.socket_at(_pointer) if inspector != null else -1
 	var host: int = _inspected_instance_id
 	if slot < 0:
 		host = stash_view.instance_at(_pointer) if stash_view != null else 0
+	if slot < 0 and host <= 0:
+		host = _instance_under_pointer()
 	if host <= 0:
 		return false
-	if not InventorySockets.socket(state, host, _held_instance_id, slot):
-		return false
-	_let_go()
-	_apply_change()
-	return true
+	return _socket_held_into(host, slot)
 
 
 func _sync_held_preview() -> void:
 	if held_preview == null or _held_instance_id <= 0:
 		return
-	held_preview.set_chip_mode(_held_from_stash and _pointer_over(stash_view))
+	held_preview.set_chip_mode(_held_from_stash and _pointer_over_stash_drop())
 	if canvas != null:
 		held_preview.set_placement_valid(canvas.preview_fits())
 	var cell: Control = null
 	if canvas != null and _hover_cell.x >= 0 and _hover_cell.y >= 0:
 		cell = canvas.cell_control(_hover_cell)
 	if cell == null:
-		held_preview.move_to(_pointer)
+		held_preview.move_to(_to_local_point(_pointer))
 		return
 	held_preview.snap_to(_to_local_point(cell.get_global_rect().position))
 
 
+# DROP: the pile switches on release; a switch in flight takes the aimed chip from the pointer.
 func _sync_stash_drop() -> void:
 	if stash_view == null or state == null:
 		return
 	var instance: PlacedItem = state.inventory.find(_held_instance_id)
 	var item_id: String = instance.item_id if instance != null else ""
-	var lands: bool = _held_instance_id > 0 and not _held_from_stash and _pointer_over(stash_view)
+	var over: bool = _pointer_over_stash_drop()
+	var host: int = stash_view.instance_at(_pointer) if over else 0
+	if InventorySockets.can_fill_slot(state, _held_instance_id, host):
+		stash_view.set_drop_preview("", false)
+		return
+	var lands: bool = _held_instance_id > 0 and not _held_from_stash and over
 	stash_view.set_drop_preview(item_id, lands)
 
 
 func _pointer_over(control: Control) -> bool:
 	if control == null or not control.is_visible_in_tree():
 		return false
+	if sidebar != null and sidebar.is_drawer_open():
+		return false
 	return control.get_global_rect().has_point(_pointer)
+
+
+# PILE: the header strip switches the tray's pile, so a drag that ends on it is not a drop.
+func _pointer_over_stash_drop() -> bool:
+	if not _pointer_over(stash_view):
+		return false
+	return not stash_view.header_rect().has_point(_pointer)
 
 
 func _to_local_point(canvas_point: Vector2) -> Vector2:
@@ -720,8 +714,11 @@ func _apply_change() -> void:
 func _socket_held_into(host_id: int, slot: int = -1) -> bool:
 	if state == null or _held_instance_id <= 0 or host_id == _held_instance_id:
 		return false
+	var displaced: PlacedItem = InventorySockets.displaced_by_socket(state, host_id, slot)
 	if not InventorySockets.socket(state, host_id, _held_instance_id, slot):
 		return false
+	if displaced != null and displaced.instance_id != _held_instance_id:
+		_reveal_in_stash(displaced.item_id)
 	_let_go()
 	_apply_change()
 	return true
@@ -736,16 +733,22 @@ func _stash_held() -> void:
 		return
 	if not state.stash_inventory_item(_held_instance_id):
 		return
+	_reveal_in_stash(instance.item_id)
 	_let_go()
 	_apply_change()
 
 
-# A stashed item let go over the tray it was lifted from has not moved: the piece travels back to the
-# chip it came from, the tray takes it back, and only when the piece has arrived does the slot fill.
+# PILE: a hidden chip is switched into view and faded back in; a flight would aim at an unlaid rect.
 func _return_held_to_stash() -> void:
 	var instance_id: int = _held_instance_id
+	var instance: PlacedItem = state.inventory.find(instance_id)
 	var chip: Control = stash_view.chip(instance_id) if stash_view != null else null
-	if chip == null or held_preview == null:
+	if chip == null:
+		if instance != null:
+			_reveal_in_stash(instance.item_id)
+		_let_go()
+		return
+	if held_preview == null:
 		_let_go()
 		return
 	var target: Vector2 = _to_local_point(chip.get_global_rect().position)
@@ -758,14 +761,9 @@ func _fill_stash_slot() -> void:
 		stash_view.set_lifted(0)
 
 
-func _on_craft_fold_toggled(open: bool) -> void:
-	var flags: int = Control.SIZE_EXPAND_FILL if open else Control.SIZE_FILL
-	craft_fold.size_flags_vertical = flags
-	craft_fold.body.size_flags_vertical = flags
+func _reveal_in_stash(item_id: String) -> void:
 	if stash_view != null:
-		stash_view.size_flags_vertical = (
-			Control.SIZE_FILL if open else Control.SIZE_EXPAND_FILL
-		)
+		stash_view.show_tab_for(item_id)
 
 
 func _announce_craft(crafted: PlacedItem) -> void:
@@ -777,12 +775,28 @@ func _announce_craft(crafted: PlacedItem) -> void:
 	hint_label.text = InventoryItemVisuals.copy(KEY_CRAFTED, SOURCE_CRAFTED) % [
 		InventoryItemVisuals.item_name(state.item_definitions(), crafted.item_id), where
 	]
+	hint_label.tooltip_text = hint_label.text
 #endregion
 
 
 #region Signal Handlers
+func _on_sidebar_section_changed(_section: int) -> void:
+	if sidebar != null and sidebar.is_drawer_open() and _held_instance_id > 0:
+		_let_go()
+	_sync_scrim()
+
+
 func _on_close_pressed() -> void:
 	close_popup()
+
+
+func _on_scrim_input(event: InputEvent) -> void:
+	var click: InputEventMouseButton = event as InputEventMouseButton
+	if click == null or not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if sidebar != null:
+		sidebar.close_drawer()
+	_scrim.accept_event()
 
 
 func _on_backdrop_input(event: InputEvent) -> void:
@@ -816,12 +830,12 @@ func _on_item_pressed(instance_id: int) -> void:
 
 
 func _on_item_alt_pressed(instance_id: int) -> void:
-	if state == null:
+	if state == null or _held_instance_id > 0:
 		return
-	if _held_instance_id == instance_id:
-		_let_go()
-	if not state.stash_inventory_item(instance_id):
+	var instance: PlacedItem = state.inventory.find(instance_id)
+	if instance == null or not state.stash_inventory_item(instance_id):
 		return
+	_reveal_in_stash(instance.item_id)
 	_apply_change()
 
 
@@ -829,18 +843,14 @@ func _on_stash_drop_pressed() -> void:
 	_stash_held()
 
 
-func _on_stash_drop_released() -> void:
-	if not _dragging:
-		return
-	_stash_held()
-
-
 func _on_stash_instance_pressed(instance_id: int) -> void:
+	if _held_instance_id > 0 and _socket_held_into(instance_id):
+		return
 	_hold(instance_id)
 
 
 func _on_instance_hovered(instance_id: int) -> void:
-	if state == null:
+	if state == null or _locked_instance_id > 0:
 		return
 	if InventorySockets.keeps_focus(state, _held_instance_id, _inspected_instance_id, instance_id):
 		return
@@ -853,6 +863,8 @@ func _on_instance_hovered(instance_id: int) -> void:
 
 
 func _on_item_hovered(item_id: String) -> void:
+	if _locked_instance_id > 0:
+		return
 	if InventorySockets.keeps_focus(state, _held_instance_id, _inspected_instance_id, 0):
 		return
 	_set_inspected(item_id, 0)
@@ -864,8 +876,11 @@ func _on_socket_pressed(slot: int) -> void:
 	if _held_instance_id > 0:
 		_socket_held_into(_inspected_instance_id, slot)
 		return
-	if InventorySockets.unsocket(state, _inspected_instance_id, slot) != null:
-		_apply_change()
+	var removed: PlacedItem = InventorySockets.unsocket(state, _inspected_instance_id, slot)
+	if removed == null:
+		return
+	_reveal_in_stash(removed.item_id)
+	_apply_change()
 
 
 func _on_craft_pressed(recipe_id: String) -> void:
@@ -875,6 +890,8 @@ func _on_craft_pressed(recipe_id: String) -> void:
 	if crafted == null:
 		return
 	_let_go()
+	if not crafted.is_placed():
+		_reveal_in_stash(crafted.item_id)
 	_apply_change()
 	_announce_craft(crafted)
 	_set_inspected(crafted.item_id, crafted.instance_id)

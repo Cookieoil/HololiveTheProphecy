@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/SettingsChromePlaytestTest.gd` — `class_name SettingsChromePlaytestTest` extends `GdUnitTestSuite`
 
-`149` lines · [back to the map](../../CODEBASE_MAP.md)
+`148` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the chrome the options window wears above and around its pages: the heading band that opens a group, the tab strip, the focus ring and the slider handle.…
 
@@ -26,8 +26,8 @@ Private:
 - L112-123 `_mount`
 - L126-128 `_frames`
 - L131-134 `_tabs_of`
-- L138-140 `_has_band`
-- L143-148 `_has_label_text`
+- L137-139 `_has_band`
+- L142-147 `_has_label_text`
 
 Uses: AccessibilitySettings, AudioSettings, ControllerSettings, ControllerTabView, GraphicsSettings, HotkeySettings, HotkeysTabView, HudOptionsChrome, SettingsPopup, UiInteractionDriver
 Used by: —

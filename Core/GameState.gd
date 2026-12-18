@@ -64,8 +64,6 @@ var _rng_streams: Dictionary = {}
 ## apply_config() from res://Data/json/features.json. Empty means no experiment is
 ## active, and an unknown flag is never active. See Core/FeatureFlags.gd.
 var flags: Dictionary = {}
-# The registry this run resolved from, and the overrides forced on it, kept so a
-# tester tool can re-resolve mid-run instead of only at setup.
 var _flag_definitions: Dictionary = {}
 var _flag_overrides: Dictionary = {}
 
@@ -177,9 +175,8 @@ func set_dice_progression(prog: Array[int]) -> void:
 
 #region Card Operations
 ## Draw cards in hand up to count. 
-## Returns the cards drawn.
-## Reshuffle when the deck runs out, then clear the discard pile.
-## Add the new drawn card into the draw list and hand.
+## Draws `count` cards into hand and returns them. A run-out deck is refilled from the
+## discard pile first; drawing stops early once both piles are empty.
 ## @param int - the amount of cards drawn
 ## @return Array[Card] - an array of drawn cards
 func draw_n_cards(count: int) -> Array[Card]:
@@ -187,14 +184,10 @@ func draw_n_cards(count: int) -> Array[Card]:
 	for i: int in count:
 		if deck.is_empty():
 			if discard.is_empty():
-				# Breaks the loop, no cards left in the game
 				break
-			# Copies the discard pile into the deck
 			deck = discard.duplicate()
 			discard.clear()
 			shuffle_cards(deck)
-		# pop_back is faster than pop_front
-		# draw one card at the end of the array list
 		var c: Card = deck.pop_back()
 		hand.append(c)
 		drawn.append(c)
@@ -274,27 +267,18 @@ func spawn_debug_card(value: int, merged: bool = false, double_merged: bool = fa
 #endregion
 
 #region Merge Operations
-## cross merge checker
-## Check two chosen cards if they're qualified to cross merge:
-## 1. a and b must be base cards
-## 2. a and b must be in hand
-## 3. a and b are two seperate cards
-## @param a - the first card to merged
-## @param b - the second card to merged
-## @return bool - true if can cross merged, false otherwise
+## True when two distinct unmerged cards are both in hand: the cross-merge precondition.
+## @param a - the first card to merge
+## @param b - the second card to merge
+## @return bool - true if can cross merge, false otherwise
 func can_cross_merge(a: Card, b: Card) -> bool:
-	# the backlash \ is the line continuation
 	return not a.is_merged and not b.is_merged \
 		and hand.has(a) and hand.has(b) and a != b
 		
-## double merge checker
-## Check two chosen cards if they're qualified to double merge:
-## 1. merged_card must be a merged card
-## 2. merged_card and other_card must be in hand
-## 3. merged_card and other_card are two seperate cards
+## True when one merged card and a distinct other card in hand share an effective value.
 ## @param merged_card - the merged card
 ## @param other_card - the merged or unmerged card
-## @return bool - true if can double merged, false otherwise
+## @return bool - true if can double merge, false otherwise
 func can_double_merge(merged_card: Card, other_card: Card) -> bool:
 	if not merged_card.is_merged:
 		return false
@@ -363,7 +347,6 @@ func double_merge(merged_card: Card, other_card: Card) -> Card:
 ## result takes the dropped-on card's slot (`b`), so a merge never teleports the result to
 ## the far right of hand.
 func try_merge(a: Card, b: Card) -> Card:
-	# Where the target sat, counted among the cards that survive the merge.
 	var slot: int = _merge_slot(a, b)
 
 	var merged: Card = null
@@ -377,7 +360,6 @@ func try_merge(a: Card, b: Card) -> Card:
 	if merged == null:
 		return null
 
-	# The merge helpers append their result; slide it back into the target slot.
 	hand.erase(merged)
 	hand.insert(clampi(slot, 0, hand.size()), merged)
 	return merged
@@ -468,8 +450,6 @@ func dispatch_hook(event: HookEvent) -> Array[Dictionary]:
 #endregion
 
 #region Helpers
-# Coerces a Variant into an int. JSON always parses numbers as floats, so this
-# is the safe way to feed JSON values into typed integer fields.
 static func _to_int(value: Variant, fallback: int = 0) -> int:
 	if value is int:
 		var int_value: int = value
@@ -533,33 +513,29 @@ func get_merge_error(a: Card, b: Card) -> String:
 	if merges_left <= 0:
 		return "You have no merges remaining this turn."
 	
-	# Check cross merge (both unmerged, distinct)
 	if not a.is_merged and not b.is_merged:
-		return ""  # valid – cross merge is allowed
+		return ""
 	
-	# At least one is merged – check double merge conditions
 	var a_val: int = a.get_effective_value()
 	var b_val: int = b.get_effective_value()
 	
-	# Exactly one is merged → the merged card's value must match the unmerged card's value
 	if a.is_merged != b.is_merged:
 		var merged: Card = a if a.is_merged else b
 		var unmerged: Card = b if a.is_merged else a
 		if merged.get_effective_value() == unmerged.get_effective_value():
-			return ""  # valid double merge
+			return ""
 		else:
 			return "Merged card value (%d) doesn't match unmerged card value (%d)." % [
 				merged.get_effective_value(), unmerged.get_effective_value()
 			]
 	
-	# Both are merged – they must have the same effective value
 	if a.is_merged and b.is_merged:
 		if a_val == b_val:
-			return ""  # valid double merge
+			return ""
 		else:
 			return "Both cards are merged but their values differ (%d vs %d)." % [a_val, b_val]
 	
-	return "Cannot merge these cards."  # fallback (should never be reached)
+	return "Cannot merge these cards."
 #endregion
 
 
@@ -590,8 +566,6 @@ func apply_config(config: Dictionary) -> void:
 		var mode_key: String = str(config["wave_transition_mode"]).strip_edges().to_lower()
 		wave_transition_mode = WAVE_MODE_MAP.get(mode_key, WaveTransition.FULL_TURN)
 
-	# Keep the registry and the overrides so the tester tools can re-resolve mid-run
-	# through the same code path a setup-time resolve uses.
 	_flag_definitions = _dict_from(config, "flag_definitions")
 	_flag_overrides = _dict_from(config, "flag_overrides")
 	refresh_flags()
@@ -683,8 +657,6 @@ static func seed_from_config(config: Dictionary) -> int:
 	return generator.randi()
 
 
-# Reads an int config entry. JSON always parses numbers as float, so the value is
-# coerced instead of assigned straight into a typed int field.
 func _config_int(config: Dictionary, key: String, fallback: int) -> int:
 	return _coerce_int(config.get(key, fallback), fallback)
 

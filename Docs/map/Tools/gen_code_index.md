@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/gen_code_index.gd` extends `SceneTree`
 
-`893` lines · [back to the map](../../CODEBASE_MAP.md)
+`873` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Headless symbol-index generator for this repository. Parses every first-party GDScript source and writes the navigation set that replaces reading the sources: D…
 
@@ -44,59 +44,59 @@ Private:
 - L125-126 `_map_path`
 - L129-130 `_symbols_path`
 - L133-134 `_map_dir`
-- L139-152 `_build_artifacts`
-- L155-174 `_collect`
-- L177-185 `_is_excluded`
-- L188-189 `_normalized_text`
-- L192-205 `_write_text`
-- L208-211 `_matches_artifact`
-- L216-224 `_orphan_pages`
-- L227-248 `_report_staleness`
-- L251-269 `_write_artifacts`
-- L272-273 `_script_page_path`
-- L276-277 `_scene_page_path`
-- L280-282 `_up_to_map_link`
-- L285-286 `_map_link`
-- L291-301 `_prune_empty_map_dirs`
-- L304-316 `_collect_dirs`
-- L319-324 `_find_info`
-- L327-355 `_render_symbols`
-- L358-364 `_append_entry_rows`
-- L367-387 `_append_function_rows`
-- L390-394 `_symbol_row`
-- L397-399 `_append_row`
-- L402-414 `_build_used_by`
-- L417-418 `_cell`
-- L421-424 `_join_paths`
-- L427-431 `_compact_regions`
-- L434-464 `_collect_global_signals`
-- L469-473 `_collect_scenes`
-- L476-483 `_collect_data_files`
-- L485-516 `_render_map`
-- L519-530 `_append_subsystem_table`
-- L533-550 `_subsystem_rows`
-- L553-555 `_area_of`
-- L558-567 `_render_scripts`
-- L570-577 `_render_signals`
-- L580-589 `_render_scenes`
-- L592-599 `_render_data`
-- L602-603 `_game_infos`
-- L606-607 `_test_infos`
-- L610-615 `_infos_with_tests`
-- L618-636 `_append_script_table`
-- L639-668 `_render_script_page`
-- L671-680 `_append_enum_lines`
-- L683-692 `_append_inner_class_lines`
-- L695-700 `_append_dependencies`
-- L705-739 `_render_scene_page`
-- L742-758 `_append_declarations`
-- L761-773 `_declaration_text`
-- L776-793 `_append_functions`
-- L798-813 `_public_function_line`
-- L818-824 `_append_section`
-- L828-844 `_append_signal_table`
-- L847-866 `_append_scene_table`
-- L869-891 `_append_data_table`
+- L137-150 `_build_artifacts`
+- L153-169 `_collect`
+- L172-178 `_is_excluded`
+- L181-182 `_normalized_text`
+- L185-198 `_write_text`
+- L201-204 `_matches_artifact`
+- L207-215 `_orphan_pages`
+- L218-239 `_report_staleness`
+- L242-260 `_write_artifacts`
+- L263-264 `_script_page_path`
+- L267-268 `_scene_page_path`
+- L271-273 `_up_to_map_link`
+- L276-277 `_map_link`
+- L280-289 `_prune_empty_map_dirs`
+- L292-304 `_collect_dirs`
+- L307-312 `_find_info`
+- L315-343 `_render_symbols`
+- L346-352 `_append_entry_rows`
+- L355-375 `_append_function_rows`
+- L378-382 `_symbol_row`
+- L385-387 `_append_row`
+- L390-402 `_build_used_by`
+- L405-406 `_cell`
+- L409-412 `_join_paths`
+- L415-419 `_compact_regions`
+- L422-452 `_collect_global_signals`
+- L455-459 `_collect_scenes`
+- L462-469 `_collect_data_files`
+- L471-502 `_render_map`
+- L505-516 `_append_subsystem_table`
+- L519-536 `_subsystem_rows`
+- L539-541 `_area_of`
+- L544-553 `_render_scripts`
+- L556-563 `_render_signals`
+- L566-575 `_render_scenes`
+- L578-585 `_render_data`
+- L588-589 `_game_infos`
+- L592-593 `_test_infos`
+- L596-601 `_infos_with_tests`
+- L604-622 `_append_script_table`
+- L625-654 `_render_script_page`
+- L657-666 `_append_enum_lines`
+- L669-678 `_append_inner_class_lines`
+- L681-686 `_append_dependencies`
+- L689-723 `_render_scene_page`
+- L726-742 `_append_declarations`
+- L745-757 `_declaration_text`
+- L760-777 `_append_functions`
+- L780-795 `_public_function_line`
+- L798-804 `_append_section`
+- L808-824 `_append_signal_table`
+- L827-846 `_append_scene_table`
+- L849-871 `_append_data_table`
 
 Uses: CodeIndexParser
 Used by: —

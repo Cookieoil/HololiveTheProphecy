@@ -12,7 +12,6 @@ extends GdUnitTestSuite
 ## generator is what has to print it back.
 
 #region Fixtures
-# A completed item whose mechanic is a growth: the Guinsoo's shape, a number that climbs.
 func _blade() -> ItemDefinition:
 	return ItemDefinition.from_data("blade", {
 		"display_name": "Blade",
@@ -28,7 +27,6 @@ func _blade() -> ItemDefinition:
 	})
 
 
-# A completed item whose mechanic is a reaction: the Bramble shape, a shield when the squad is hit.
 func _aegis() -> ItemDefinition:
 	return ItemDefinition.from_data("aegis", {
 		"display_name": "Aegis",
@@ -44,8 +42,6 @@ func _aegis() -> ItemDefinition:
 	})
 
 
-# A completed item that speaks for the other side, so the one clause that has to name its target is
-# covered by the same invariant.
 func _idol() -> ItemDefinition:
 	return ItemDefinition.from_data("idol", {
 		"display_name": "Idol",
@@ -114,8 +110,6 @@ func _row(stones: Array[ItemDefinition]) -> Array[ItemDefinition]:
 	return row
 
 
-# One entry of the shipped catalogue as a definition, so a case can read the pair the game actually
-# ships rather than a fixture that has drifted away from it.
 func _shipped(item_id: String, catalogue: Dictionary) -> ItemDefinition:
 	var raw: Variant = catalogue.get(item_id, null)
 	if not (raw is Dictionary):

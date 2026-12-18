@@ -45,6 +45,10 @@ const DISPLAY_DIR_NAME: String = "display"
 ## Throwaway run checkpoint, for the same reason as the answer files above: a capture must neither
 ## resume nor overwrite the developer's real run.
 const SAVE_FILE_NAME: String = "_snapshot_run_save.json"
+## Flags a shot needs whatever canary bucket the run's seed lands in. Empty because every flag
+## these shots reach has graduated to a full rollout, so the registry already turns it on; a new
+## canary adds its name here, and the kill switch still filters it.
+const FORCED_FLAGS: Dictionary = {}
 ## A fixed seed makes the dealt hand, the rolls and the enemy intents identical on
 ## every machine, so two captures of the same code are comparable.
 const SEED: int = 424242
@@ -133,8 +137,6 @@ func _capture() -> void:
 	scene.debug_menu.open_menu()
 	await _settle()
 	_shot("04_debug_menu.png")
-	# Same panel, on the Flags tab: the staged-flag toggles and their descriptions are
-	# the one tool that only makes sense visible.
 	if scene.debug_menu.show_tab("Flags"):
 		await _settle()
 		_shot("05_debug_flags.png")
@@ -157,9 +159,6 @@ func _capture() -> void:
 	await _capture_unsaved_settings(scene)
 	scene.settings_popup.cancel()
 
-	# The combat states a normal turn passes through too quickly to photograph. They are
-	# driven from here rather than played out, and they are captured on the live board
-	# because that is where the rails, the auras and the tooltip layer actually are.
 	await _capture_orb_states(scene)
 	await _capture_cast_effects(scene)
 	await _capture_card_flight(scene)
@@ -226,7 +225,6 @@ func _capture_graphics_tab(scene: BattleScene) -> void:
 		return
 	await _settle()
 	_shot("05f_settings_graphics.png")
-	# The list a page's dropdown draws on the board, captured open: it is judged by its type alone.
 	scene.settings_popup.graphics_view.aspect_option.open()
 	await _settle()
 	_shot("05h_settings_dropdown.png")
@@ -259,8 +257,6 @@ func _capture_orb_states(scene: BattleScene) -> void:
 
 	_fill_moxie(allies[0])
 	var enemy: UnitUI = enemies[0]
-	# Six short of the gauge, so the pending roll is what would fill it: the orb draws a
-	# preview segment and the character wears the warning aura.
 	enemy.unit.gain_moxie(maxi(0, enemy.unit.max_moxie - 6))
 	var orb: MoxieOrbUI = _orb_for(scene, enemy.unit)
 	if orb != null:
@@ -274,8 +270,6 @@ func _capture_orb_states(scene: BattleScene) -> void:
 func _capture_cast_effects(scene: BattleScene) -> void:
 	for orb: MoxieOrbUI in _orbs(scene):
 		orb.play_cast_burst()
-	# Placed by hand: the flip is a placement decision, and this is the only way to reach
-	# the other branch of it without moving the battle camera.
 	scene.battle_overlay.get_skill_tooltip().show_callout(
 		_callout_data(), Rect2(Vector2(1230.0, 300.0), Vector2(40.0, 40.0))
 	)
@@ -284,9 +278,6 @@ func _capture_cast_effects(scene: BattleScene) -> void:
 	scene.battle_overlay.get_skill_tooltip().hide_callout()
 
 
-# The deal, caught in the air. The stagger is the point: at this frame the cards are at
-# several different points of the flight, so one shot covers the pose math at once
-# instead of photographing the same instant twice.
 func _capture_card_flight(scene: BattleScene) -> void:
 	var cards: Array[CardUI] = []
 	for child: Node in scene.hand_bar.cards_row.get_children():
@@ -300,7 +291,6 @@ func _capture_card_flight(scene: BattleScene) -> void:
 		cards[i].play_draw_animation(Vector2(700.0, -40.0), FLIGHT_STAGGER * float(i), i)
 	await _wait_frames(FLIGHT_SETTLE_FRAMES)
 	_shot("08_card_flight.png")
-	# Let the deal land flat again, so the merge and cutscene below start from a settled hand.
 	await _settle()
 
 
@@ -350,7 +340,6 @@ func _capture_unit_bars(scene: BattleScene) -> void:
 		_drive_death_shatter(enemies[0])
 		await _wait_frames(SHATTER_SHOT_FRAMES)
 	_shot("11_unit_bars_and_badges.png")
-	# Let the shatter finish and the bars settle, so the cutscene below is clean.
 	await _settle()
 
 
@@ -391,8 +380,6 @@ func _drive_heal_and_badges(ui: UnitUI) -> void:
 	])
 
 
-# A hit that the model has already taken but the bar is still withholding, so the lost
-# chunk shows as the orange chip with the white flash on top of it.
 func _drive_damage_chip(ui: UnitUI) -> void:
 	if ui == null or ui.unit == null:
 		return
@@ -400,11 +387,6 @@ func _drive_damage_chip(ui: UnitUI) -> void:
 	ui.unit.take_damage(maxi(1, int(float(ui.unit.current_hp) / 4.0)))
 
 
-# Kills the model without going through `take_damage()`, so the battle scene never reacts
-# (no wave transition, no victory check): the bar only needs `is_dead`. The portrait's own
-# death delay is pinned to zero first, so the bar schedules the death visual itself and
-# starts the shatter on the very next frame - the same path, and the same frame, whatever
-# the bar is implemented with.
 func _drive_death_shatter(ui: UnitUI) -> void:
 	if ui == null or ui.unit == null:
 		return
@@ -430,12 +412,7 @@ func _open_scene() -> BattleScene:
 	scene.display_settings_dir_override = _output_abs.path_join(DISPLAY_DIR_NAME)
 	scene.language_settings_path_override = _fresh_scratch_path(LANGUAGE_FILE_NAME)
 	_fresh_scratch_path(GameplaySettings.FILE_NAME)
-	# The General page, the speed gauge and the pile viewer are staged: a capture cannot depend on the seed.
-	scene.flag_overrides = {
-		GeneralOptionBinding.FLAG_NAME: true,
-		GeneralOptionBinding.SPEED_FLAG: true,
-		PileViewerBinding.FLAG_NAME: true
-	}
+	scene.flag_overrides = PlaytestFlags.defer_to_kill_switch(FORCED_FLAGS, DataLoader.db().flags)
 	DirAccess.make_dir_recursive_absolute(scene.display_settings_dir_override)
 	scene.steam_input_override = 0
 	RunSaveStore.set_storage_override(RunSaveStore.clear_path(_fresh_scratch_path(SAVE_FILE_NAME)))
@@ -501,7 +478,6 @@ func _unit_uis(scene: BattleScene, allies: bool) -> Array[UnitUI]:
 	return found
 
 
-# Every orb on the board, found by class so the search does not depend on how the rails are built.
 func _orbs(scene: BattleScene) -> Array[MoxieOrbUI]:
 	var found: Array[MoxieOrbUI] = []
 	for node: Node in scene.battle_overlay.find_children("*", "MoxieOrbUI", true, false):
@@ -524,8 +500,6 @@ func _fill_moxie(ui: UnitUI) -> void:
 	ui.unit.gain_moxie(maxi(0, ui.unit.max_moxie - ui.unit.moxie))
 
 
-# Content for the flipped callout: the same shape the overlay builds for a skill, so the
-# shot shows a real panel rather than an empty one.
 func _callout_data() -> Dictionary:
 	return {
 		"header": "E1 · Normal Enemy",

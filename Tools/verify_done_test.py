@@ -221,6 +221,42 @@ check("generated Docs/ and a session HANDOFF.md cannot fail the gate", code == 0
 check("...because a gate that fires on its own output gets switched off",
       "changed after the sweep" not in out, out)
 
+# ------------------------------ a pending verification-gated task is not a verified tree
+# `Tools/task_progress.py` marks a task done only when its own Check exits 0, so a summary claiming
+# completion over a pending task is the false-completion failure RT-13 names. The stop gate is the
+# last moment to notice, and the file lives under `reports/`, so it cannot fail freshness as well.
+progress = repo("task-progress")
+progress_mtime = write_ledger(progress, FULL_HEADER + "".join(REQUIRED))
+task_file = progress / "reports" / "task_progress.json"
+task_file.write_text(
+    '{"items": ['
+    '{"id": 1, "description": "wire the intent probe",'
+    ' "check": "python Tools/verify_summary_test.py", "passes": false},'
+    '{"id": 2, "description": "pin RT-20",'
+    ' "check": "python Tools/redteam_guardrails_test.py", "passes": true}'
+    ']}',
+    encoding="utf-8",
+)
+dated(task_file, progress_mtime - 60)
+code, out = run(progress)
+check("a pending verification-gated task refuses the completion claim", code == 1, str(code))
+check("...naming the task and the Check that closes it",
+      "task not met: wire the intent probe (Check: python Tools/verify_summary_test.py)" in out, out)
+check("...while a task already proven does not appear", "pin RT-20" not in out, out)
+# The mirror: once every check has passed the same file is no obstacle, so the gate cannot be
+# turned off by leaving an old all-green list behind.
+task_file.write_text(
+    '{"items": ['
+    '{"id": 1, "description": "wire the intent probe",'
+    ' "check": "python Tools/verify_summary_test.py", "passes": true}'
+    ']}',
+    encoding="utf-8",
+)
+dated(task_file, progress_mtime - 60)
+code, out = run(progress)
+check("...and a task list whose checks all passed still verifies",
+      code == 0 and "VERIFIED:" in out, out)
+
 # ------------------------------------------------ a subset sweep is not a proof
 subset = repo("subset")
 write_ledger(subset, "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: fast (subset) - HEAD abc1234\n"
@@ -237,6 +273,128 @@ write_ledger(partial, FULL_HEADER + "PASS\tCompile all scripts\t\nPASS\tAnti-slo
 code, out = run(partial, ("-Strict",))
 check("-Strict refuses a full sweep that never names the data gate",
       code == 1 and '"Validate game data"' in out, out)
+
+# A scoped sweep only proves the domains its scope line names.
+scoped = repo("scoped")
+scoped_head = git(scoped, "rev-parse", "--short", "HEAD").stdout.strip()
+(scoped / ".github" / "workflows").mkdir(parents=True)
+(scoped / ".github" / "workflows" / "w.yml").write_text("# w\n", encoding="utf-8")
+write_ledger(scoped, "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: scoped - HEAD " + scoped_head + "\n"
+             "# scope: ci\n# scope-vs: origin/main - the domains above are what this sweep judged\n"
+             + "".join(REQUIRED))
+code, out = run(scoped, ("-Strict",))
+check("a scoped sweep satisfies -Strict while the branch sits inside its scope", code == 0, out)
+(scoped / "Tools").mkdir()
+(scoped / "Tools" / "t.py").write_text("# t\n", encoding="utf-8")
+git(scoped, "add", "Tools/t.py")
+code, out = run(scoped, ("-Staged",))
+check("...but a staged path in a domain the sweep skipped fails the stop gate",
+      code == 1 and "tools domain" in out, out)
+write_ledger(scoped, "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: scoped - HEAD " + scoped_head + "\n"
+             "# scope: tools\n# scope-vs: origin/main - the domains above are what this sweep judged\n"
+             + "".join(REQUIRED))
+code, out = run(scoped, ("-Staged",))
+check("...and the same commit rides a sweep that judged that domain", code == 0, out)
+
+# A malformed scope line is refused: absent, and `none` (every harness domain skipped).
+(scoped / "Core").mkdir()
+(scoped / "Core" / "g.gd").write_text("# g\n", encoding="utf-8")
+git(scoped, "add", "Core/g.gd")
+write_ledger(scoped, "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: scoped - HEAD " + scoped_head + "\n"
+             + "".join(REQUIRED))
+code, out = run(scoped, ("-Strict",))
+check("a scoped ledger with no # scope: line is refused, not read as whole-tree",
+      code == 1 and "no # scope:" in out, out)
+write_ledger(scoped, "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: scoped - HEAD " + scoped_head + "\n"
+             "# scope: none\n" + "".join(REQUIRED))
+code, out = run(scoped, ("-Staged",))
+check("...scope: none refuses the staged Tools/ edit it never judged",
+      code == 1 and "tools domain" in out, out)
+git(scoped, "rm", "--cached", "-q", "Tools/t.py")
+code, out = run(scoped, ("-Staged",))
+check("...while a game-only commit rides a sweep that judged no harness domain", code == 0, out)
+write_ledger(scoped, "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: fast (subset) - HEAD abc1234\n"
+             "# scope: tools\n" + "".join(REQUIRED))
+code, out = run(scoped, ("-Strict",))
+check("a # scope: line does not rescue a -Fast ledger", code == 1 and "subset" in out, out)
+
+# The scope loop ignores what the freshness loop ignores, or `supabase/.temp/` reads as `server`.
+ignored = repo("scoped-ignored")
+(ignored / "supabase" / ".temp").mkdir(parents=True)
+(ignored / "supabase" / ".temp" / "x.txt").write_text("scratch\n", encoding="utf-8")
+ignored_header = ("# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: scoped - HEAD "
+                  + git(ignored, "rev-parse", "--short", "HEAD").stdout.strip() + "\n# scope: none\n")
+write_ledger(ignored, ignored_header + "".join(REQUIRED))
+code, out = run(ignored, ("-Strict",))
+check("a path the freshness loop ignores is not a domain the scope loop demands", code == 0, out)
+(ignored / "Server").mkdir()
+(ignored / "Server" / "x.ts").write_text("// s\n", encoding="utf-8")
+git(ignored, "add", "Server/x.ts")
+write_ledger(ignored, ignored_header + "".join(REQUIRED))
+code, out = run(ignored, ("-Staged",))
+check("...while a staged server path still fails the same sweep",
+      code == 1 and "server domain" in out, out)
+
+# A commit leaves no mtime, so the commits since the ledger's HEAD are judged by scope too.
+moved = repo("scoped-moved")
+moved_head = git(moved, "rev-parse", "--short", "HEAD").stdout.strip()
+write_ledger(moved, "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: scoped - HEAD "
+             + moved_head + "\n# scope: none\n" + "".join(REQUIRED))
+(moved / "Tools").mkdir()
+(moved / "Tools" / "late.py").write_text("# late\n", encoding="utf-8")
+git(moved, "add", "Tools/late.py")
+git(moved, "-c", "user.name=t", "-c", "user.email=t@e", "commit", "-q", "-m", "late")
+code, out = run(moved, ("-Strict",))
+check("a commit after the sweep is judged, not hidden by a clean working tree",
+      code == 1 and "Tools/late.py" in out and "committed after the sweep" in out, out)
+moved_game = repo("scoped-moved-game")
+write_ledger(moved_game, "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: scoped - HEAD "
+             + git(moved_game, "rev-parse", "--short", "HEAD").stdout.strip()
+             + "\n# scope: none\n" + "".join(REQUIRED))
+(moved_game / "Core").mkdir()
+(moved_game / "Core" / "g.gd").write_text("# g\n", encoding="utf-8")
+git(moved_game, "add", "Core/g.gd")
+git(moved_game, "-c", "user.name=t", "-c", "user.email=t@e", "commit", "-q", "-m", "game")
+code, out = run(moved_game, ("-Strict",))
+check("...while a game-only commit after the sweep rides it", code == 0, out)
+
+# A rebase or gc can strand the ledger's HEAD: an empty diff must not read as "nothing landed".
+unreachable = repo("scoped-unreachable")
+write_ledger(unreachable, "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: scoped - HEAD deadbeef\n"
+             "# scope: none\n" + "".join(REQUIRED))
+code, out = run(unreachable, ("-Strict",))
+check("a scoped ledger whose HEAD git cannot diff is refused, not read as nothing-landed",
+      code == 1 and "cannot diff against this tree" in out, out)
+
+# One path can be committed after the sweep and then edited again: the scope loop must name it once.
+twice = repo("scoped-twice")
+twice_head = git(twice, "rev-parse", "--short", "HEAD").stdout.strip()
+write_ledger(twice, "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: scoped - HEAD "
+             + twice_head + "\n# scope: none\n" + "".join(REQUIRED))
+(twice / "Tools").mkdir()
+(twice / "Tools" / "late.py").write_text("# late\n", encoding="utf-8")
+git(twice, "add", "Tools/late.py")
+git(twice, "-c", "user.name=t", "-c", "user.email=t@e", "commit", "-q", "-m", "late")
+(twice / "Tools" / "late.py").write_text("# late again\n", encoding="utf-8")
+code, out = run(twice, ("-Strict",))
+scope_hits = [line for line in out.splitlines() if "was committed after the sweep and is in" in line]
+check("a path committed after the sweep and dirty again is reported once, not twice",
+      code == 1 and len(scope_hits) == 1 and "Tools/late.py" in scope_hits[0], out)
+
+# The proof block is pasted into a one-screen PR body: a scoped sweep's 48 skips must not fill it.
+proof = repo("scoped-proof")
+proof_head = git(proof, "rev-parse", "--short", "HEAD").stdout.strip()
+write_ledger(proof, "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: scoped - HEAD " + proof_head + "\n"
+             "# scope: none\n" + "".join(REQUIRED)
+             + "SKIP\tAnti-slop lint rules\tTools/ unchanged on this branch diff (-Scoped)\n"
+             + "SKIP\tBounded search\tTools/ unchanged on this branch diff (-Scoped)\n"
+             + "SKIP\tEdge gateway tests\tServer/ unchanged on this branch diff (-Scoped)\n"
+             + "SKIP\tWorkflow lint\tactionlint not found\n")
+code, out = run(proof, ("-Proof",))
+check("the proof block groups a scoped sweep's skips by reason",
+      code == 0 and "- SKIP (2 gates): Tools/ unchanged" in out and "- SKIP (1 gate): Server/" in out, out)
+check("...and still names a missing-tool skip on its own line",
+      "- SKIP: Workflow lint - actionlint not found" in out, out)
 
 # ----------------------------------- -Staged judges the index, not the whole tree
 staged = repo("staged")

@@ -48,8 +48,6 @@ static func without_items(modifiers: Array[CombatModifier]) -> Array[CombatModif
 #endregion
 
 #region Private Methods
-# True when any slot holds a stone definition. An item whose own numbers are empty but whose
-# socket runs a mechanic still has to reach the pipeline.
 static func _has_stone(stones: Array[ItemDefinition]) -> bool:
 	for stone: ItemDefinition in stones:
 		if stone != null:

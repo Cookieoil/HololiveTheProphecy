@@ -16,6 +16,9 @@ is pinned there:
   * the severity - `project.godot` raises warnings to errors, so severity 2 must fail the run
     exactly as it fails `check_scripts.gd`, while a hint changes nothing;
   * the absence - no server on the port is exit 2 naming the engine fallback, not a green tick;
+  * the stale cache - a `class_name` this checkout declares but the running editor has not indexed
+    is exit 2 naming the declaring file, never a red mark, while a name no file declares - or any
+    genuine error beside a stale one - still fails the run;
   * the budget - a `--timeout` that cannot be waited on is refused, never reported as an absent
     server, and a diagnostics body that is not a list is unanswered rather than an all-clear.
 
@@ -308,6 +311,65 @@ def case_absence() -> None:
     )
 
 
+def case_stale_class_cache() -> None:
+    """A declared-but-unindexed class is exit 2; a genuinely missing one is still a failure."""
+    root = scratch("stale", {
+        "NewThing.gd": "class_name NewThing\nextends Node\n",
+        "User.gd": "extends Node\n\n\nfunc _ready() -> void:\n\tvar thing: NewThing = null\n",
+    })
+    check(
+        "the declaring file is found on disk",
+        lsp.declared_class_names(root).get("NewThing") == root / "NewThing.gd",
+        str(lsp.declared_class_names(root)),
+    )
+    stale = [diagnostic(1, 'Could not find type "NewThing" in the current scope.', 4, 12)]
+    with FakeServer(lambda _uri: stale) as server:
+        code, out, err = run_cli(judge_cli(root, server.port, "User.gd"))
+    check("a class the editor has not indexed is exit 2", code == 2, f"{code} {out!r} {err!r}")
+    check(
+        "the note names the declaring file and the way out",
+        "NewThing.gd" in err and "has not indexed" in err and "--import" in err,
+        err,
+    )
+    check("nothing is reported as clean", "clean" not in out, out)
+    with FakeServer(lambda _uri: stale) as server:
+        code, out, _err = run_cli([*judge_cli(root, server.port, "User.gd"), "--json"])
+    check(
+        "the JSON names the stale cache instead of hiding it",
+        code == 2 and json.loads(out).get("stale_cache"),
+        out,
+    )
+
+    nowhere = [diagnostic(1, 'Could not find type "Nowhere" in the current scope.', 4, 12)]
+    with FakeServer(lambda _uri: nowhere) as server:
+        code, out, err = run_cli(judge_cli(root, server.port, "User.gd"))
+    check("a type no file declares is still a failing run", code == 1, f"{code} {out!r} {err!r}")
+    check("...and its diagnostic is printed", "Nowhere" in out, out)
+    check("...with no stale-cache excuse", "stale" not in err.lower(), err)
+
+    mixed = [
+        diagnostic(1, 'Could not find type "NewThing" in the current scope.', 4, 12),
+        diagnostic(1, 'Identifier "undefined_thing" not declared in the current scope.', 5, 18),
+    ]
+    with FakeServer(lambda _uri: mixed) as server:
+        code, _out, err = run_cli(judge_cli(root, server.port, "User.gd"))
+    check(
+        "one genuine error beside a stale name keeps the run failing",
+        code == 1 and "undefined_thing" in _out,
+        f"{code} {err!r}",
+    )
+
+    foreign = scratch("stale-addons", {
+        "addons/lib/Lib.gd": "class_name Lib\nextends Node\n",
+        "User.gd": "extends Node\n",
+    })
+    check(
+        "an addons/ class is not this checkout's to excuse",
+        "Lib" not in lsp.declared_class_names(foreign),
+        str(lsp.declared_class_names(foreign)),
+    )
+
+
 def case_bad_timeout() -> None:
     """A budget that cannot be waited on is refused, not blamed on the server."""
     root = scratch("timeout", {"Alone.gd": "extends Node\n"})
@@ -451,6 +513,7 @@ def main() -> int:
         case_silence()
         case_severity()
         case_absence()
+        case_stale_class_cache()
         case_bad_timeout()
         case_malformed_payload()
         case_duplicates()

@@ -72,8 +72,6 @@ func test_player_turns_the_pad_off_and_cancel_puts_it_back() -> void:
 	assert_bool(scene.controller_options.settings.controller_enabled).is_false()
 	var chip: Button = view.binding_for(ControllerSettings.ACTION_CONFIRM)
 	assert_bool(chip.disabled).is_true()
-	# The pad is off, not Steam-locked: the tooltip must point at the switch on this
-	# page, because the Steam configurator cannot turn the controller back on.
 	assert_str(chip.tooltip_text).contains(ControllerTabView.DISABLED_PROMPT)
 	assert_bool(chip.tooltip_text.contains(ControllerTabView.LOCKED_PROMPT)).is_false()
 
@@ -159,8 +157,7 @@ func test_the_ally_outline_goes_out_when_the_pad_cursor_returns_to_the_hand() ->
 	await _frames(4)
 	assert_int(int(pad.area())).is_equal(int(BattleControllerInput.Area.HAND))
 	assert_object(pad.glowing_ally()).is_null()
-	# The card stays in hand: moving the cursor is how the player picks a merge
-	# partner, it must never drop what they are carrying.
+	# INV: moving the cursor never drops the picked card (merge partner).
 	assert_object(pad.selected_card()).is_same(picked)
 
 
@@ -176,8 +173,7 @@ func test_the_pad_cancel_steps_back_from_the_give_up_card() -> void:
 	await _frames(SETTLE_FRAMES)
 	assert_bool(overlay.is_confirm_shown()).is_true()
 
-	# B steps the warning back to the stack, the way Escape does: a pad-only player must not lose
-	# the run to a Cancel that was meant to back out of a question they had not answered.
+	# INV: pad Cancel steps the warning back; a pad-only run must not be lost.
 	_driver.press_joy_button(JOY_BUTTON_B)
 	await _frames(SETTLE_FRAMES)
 	assert_bool(overlay.is_confirm_shown()).is_false()
@@ -202,8 +198,6 @@ func _open(steam_override: int) -> BattleScene:
 	scene.controller_settings_path_override = CONTROLLER_PATH
 	scene.language_settings_path_override = GENERAL_DIR.path_join("language.json")
 	scene.steam_input_override = steam_override
-	# Gamepad play stays behind a kill switch, so the test forces the flag on and
-	# plays the pad path deliberately instead of depending on a rollout bucket.
 	scene.flag_overrides = {BattleScene.CONTROLLER_FLAG: true}
 	add_child(scene)
 	auto_free(scene)
@@ -215,8 +209,6 @@ func _open(steam_override: int) -> BattleScene:
 	return scene
 
 
-# Opens the window the way a player does and clicks the Controller tab header, so a
-# page that cannot be reached with the pointer fails here rather than in the editor.
 func _open_controller_tab(scene: BattleScene) -> ControllerTabView:
 	var popup: SettingsPopup = scene.settings_popup
 	await _open_options(scene)
@@ -234,8 +226,6 @@ func _dismiss_consent() -> void:
 	await _frames(2)
 
 
-# The player's route into the options window: the top bar's icon raises the pause menu, and
-# the menu's own Settings row raises the window over it.
 func _open_options(scene: BattleScene) -> bool:
 	if not scene.pause_menu.is_open():
 		_driver.click_control(scene.settings_button)

@@ -8,9 +8,6 @@ extends GdUnitTestSuite
 ## lands on a new beat of the turn needs no line of combat code to run there.
 
 #region Fixtures
-# A catalogue of completed items whose mechanics sit on four different beats, plus the stones that
-# rewrite them - so "the same stone reads differently on two items" needs neither side to know the
-# other, and neither fixture helper grows past a screen.
 func _catalogue() -> Dictionary:
 	var catalogue: Dictionary = _equipment()
 	var stones: Dictionary = _stones()
@@ -140,7 +137,6 @@ func _bag() -> GridInventory:
 	return GridInventory.new(5, 5)
 
 
-# The host an item id is placed as, so a socket test can read back what the row compiled to.
 func _host(catalogue: Dictionary, bag: GridInventory, item_id: String) -> PlacedItem:
 	return bag.place(_def(catalogue, item_id), Vector2i(0, 0))
 
@@ -174,7 +170,6 @@ func _unit(unit_id: String, is_ally: bool, slot: int, max_hp: int = 20) -> Unit:
 	return Unit.new(data, slot)
 
 
-# A board with the pipeline on and the modifier under test installed where the pipeline reads it.
 func _board(modifier: CombatModifier) -> GameState:
 	var state: GameState = GameState.new()
 	state.flags = {HookPipeline.FLAG: true}
@@ -187,7 +182,6 @@ func _board(modifier: CombatModifier) -> GameState:
 	return state
 
 
-# A board carrying one socketed host, so a case only has to say which stones went where.
 func _board_with(catalogue: Dictionary, item_id: String, stones: Array[String]) -> GameState:
 	var bag: GridInventory = _bag()
 	var host: PlacedItem = _host(catalogue, bag, item_id)
@@ -199,7 +193,6 @@ func _board_with(catalogue: Dictionary, item_id: String, stones: Array[String]) 
 #endregion
 
 
-# The amount of healing a host's compiled row pays out, or 0 when it has no heal payload at all.
 func _heal_of(
 	catalogue: Dictionary, bag: GridInventory, host: PlacedItem, item_id: String
 ) -> int:
@@ -217,8 +210,6 @@ func _heal_of(
 	return 0
 
 
-# The shipped catalogue as definitions, so a case can read the pairs the game actually ships rather
-# than a fixture that has drifted away from it.
 func _shipped_catalogue() -> Dictionary:
 	var catalogue: Dictionary = {}
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(DataLoader.ITEMS_PATH))
@@ -233,8 +224,6 @@ func _shipped_catalogue() -> Dictionary:
 	return catalogue
 
 
-# What one item compiles to with `stone` in the primary slot and with the same stone in a support
-# slot, as one comparable string: the numbers it resolves with, then the sentence it draws.
 func _signature(host: ItemDefinition, stone: ItemDefinition, primary: bool) -> String:
 	var row: Array[ItemDefinition] = []
 	row.append(stone if primary else null)

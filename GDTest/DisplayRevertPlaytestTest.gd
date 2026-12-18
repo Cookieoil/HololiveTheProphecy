@@ -69,8 +69,6 @@ func test_a_fullscreen_change_covers_the_window_until_a_button_is_clicked() -> v
 	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(graphics.fullscreen_check))).is_true()
 	await _frames(SETTLE_FRAMES)
 	assert_bool(display.settings.fullscreen).is_true()
-	# A scratch record belongs to this runner, which pins its own window: the change lands on
-	# the record, and the real window on the test machine is left exactly as it was.
 	var mode: int = DisplayServer.window_get_mode()
 	assert_bool(mode == DisplayServer.WINDOW_MODE_FULLSCREEN).is_false()
 	var dialog: DisplayRevertDialog = display.revert_dialog
@@ -136,9 +134,6 @@ func test_an_unanswered_change_reverts_itself_when_the_countdown_runs_out() -> v
 	assert_object(dialog).is_not_null()
 	if dialog == null:
 		return
-	# One second of the countdown is one second fewer on the label the player reads. The clock
-	# has already been running while the frames settled, so the expected value is read back
-	# from it rather than assumed.
 	var seconds_before: float = dialog.remaining_seconds()
 	dialog.advance(1.0)
 	assert_str(dialog.countdown_label.text).is_equal("Reverting in %d s" % int(ceilf(seconds_before - 1.0)))
@@ -226,7 +221,6 @@ func _open() -> BattleScene:
 	scene.audio_settings_path_override = AUDIO_PATH
 	scene.hotkey_settings_path_override = HOTKEY_PATH
 	scene.display_settings_dir_override = DISPLAY_DIR
-	# Redirected so a stored pace or language on the developer's machine cannot reach this run.
 	scene.language_settings_path_override = DISPLAY_DIR.path_join("language.json")
 	add_child(scene)
 	auto_free(scene)
@@ -258,8 +252,6 @@ func _dismiss_consent() -> void:
 	await _frames(2)
 
 
-# The player's route into the options window: the top bar's icon raises the pause menu, and
-# the menu's own Settings row raises the window over it.
 func _open_options(scene: BattleScene) -> bool:
 	if not scene.pause_menu.is_open():
 		_driver.click_control(scene.settings_button)

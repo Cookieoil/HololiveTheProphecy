@@ -1,27 +1,16 @@
 class_name BattleResultOverlay
 extends Control
-## End-of-battle cutscene, staged like a big-budget result screen.
+## End-of-battle cutscene, staged like a big-budget result screen. Built in code and mounted
+## on its own CanvasLayer, like DebugMenuPopup, so no .tscn is hand-edited.
 ##
-## The battle scene is the only scene, so the result screen is built in code and
-## mounted on its own CanvasLayer (like DebugMenuPopup and SkillTooltipPopup) - no
-## .tscn has to be hand-edited for it.
+## Top to bottom: a screen-space grade over the live battlefield (colour drained, softly
+## vignetted, a feathered cinema band across the middle - BattleResultBackdrop.gdshader),
+## the emblem as an etched seal with the title lapped over its lower edge (and a ghost
+## imprint behind it), and one frameless action prompt.
 ##
-## Composition, top to bottom:
-##   - a screen-space grade over the live battlefield: colour drained, softly
-##     vignetted, with a full-width feathered cinema band across the middle
-##     (see res://Scenes/HUD/BattleResultBackdrop.gdshader),
-##   - the emblem as a low-contrast etched seal with the title lapped over its
-##     lower edge (see res://Scenes/HUD/BattleResultEmblem.gdshader), plus a wider
-##     ghost imprint of the same word drifting behind it,
-##   - and one frameless action prompt below the band.
-##
-## No boxes: no slab around the title, no tile around the emblem, no border on the
-## button. No neon either - every colour stays in SDR range and nothing glows, so
-## the scene's own WorldEnvironment glow cannot flare it.
-##
-## Both emblems are placeholder art until the hand-drawn icons land, so they are
-## exported and can be swapped from the inspector (set `raw_emblem_mode` to draw
-## finished art untouched).
+## No boxes, no neon: every colour stays in SDR so WorldEnvironment glow cannot flare it.
+## Both emblems are placeholder art, exported so the inspector can swap them
+## (`raw_emblem_mode` draws finished art untouched).
 
 #region Signals
 ## The player pressed "Play Again". The owner decides how to restart the battle
@@ -121,8 +110,7 @@ var _is_showing: bool = false
 func _init() -> void:
 	name = "BattleResultOverlay"
 	visible = false
-	# Opaque to clicks: the result screen must never let a click reach the board
-	# or the hand behind it.
+	# CLICK: opaque; result screen blocks the board and hand behind it.
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build_ui()
@@ -143,8 +131,6 @@ func play_cutscene(victory: bool) -> void:
 	_reset_cutscene_pose()
 	_sync_screen_size()
 
-	# Beat 1 - the hush: the grade settles over the battlefield and the band
-	# unfurls out of the middle of the frame.
 	_cutscene = create_tween()
 	_cutscene.set_parallel(true)
 	_cutscene.tween_property(
@@ -157,8 +143,6 @@ func play_cutscene(victory: bool) -> void:
 		_set_rule_wipe, 0.0, 1.0, AccessibilityProfile.motion_duration(RULE_WIPE_TIME)
 	).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
-	# Beat 2 - the stamp: the mark settles and the title's tracking condenses into
-	# lock, while the ghost imprint drifts out behind it.
 	var mark_in: float = AccessibilityProfile.motion_duration(MARK_IN_TIME)
 	_cutscene.set_parallel(false)
 	_cutscene.tween_interval(AccessibilityProfile.motion_delay(BEAT_GAP))
@@ -174,7 +158,6 @@ func play_cutscene(victory: bool) -> void:
 		mark_in
 	).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 
-	# Beat 3 - the prompt, once the banner has claimed the moment.
 	_cutscene.set_parallel(false)
 	_cutscene.tween_interval(AccessibilityProfile.motion_delay(PROMPT_GAP))
 	_cutscene.tween_property(
@@ -210,7 +193,6 @@ func _build_ui() -> void:
 	_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_center)
 
-	# No slab around the title: the mark and the prompt sit straight on the band.
 	_column = VBoxContainer.new()
 	_column.name = "Column"
 	_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -229,9 +211,6 @@ func _build_ui() -> void:
 	prompt_row.add_child(_prompt)
 
 
-# The emblem with the title lapped over its bottom edge, as one mark. The emblem
-# gets no tile of its own and the title no slab; the title is added last so it
-# draws on top, with the ghost imprint between the two.
 func _build_mark() -> Control:
 	_mark = VBoxContainer.new()
 	_mark.name = "Mark"
@@ -250,7 +229,6 @@ func _build_mark() -> Control:
 	_emblem.material = _emblem_mat
 	_mark.add_child(_emblem)
 
-	# Both labels fill the same rect, so the ghost sits exactly behind the title.
 	_title_stack = MarginContainer.new()
 	_title_stack.name = "TitleStack"
 	_title_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -298,8 +276,6 @@ func _configure(victory: bool) -> void:
 	_title_ghost.add_theme_color_override("font_color", title_color)
 
 
-# Puts every animated value back to its pre-reveal pose, so a second cutscene in
-# the same scene always starts from the same place.
 func _reset_cutscene_pose() -> void:
 	_backdrop.modulate.a = 0.0
 	_set_band_open(0.0)
@@ -312,9 +288,6 @@ func _reset_cutscene_pose() -> void:
 	_prompt.modulate.a = 0.0
 
 
-# The ghost imprint runs on its own tween: it appears with the mark, drifts
-# outward for much longer than the mark takes to settle, then thins away. Kept
-# apart from the main tween so the two never fight over the same property.
 func _start_ghost_tween() -> void:
 	_ghost_tween = create_tween()
 	_ghost_tween.set_parallel(true)
@@ -336,8 +309,6 @@ func _set_band_open(value: float) -> void:
 	_backdrop_mat.set_shader_parameter("band_open", value)
 
 
-# The backdrop blur is measured in pixels, so the shader needs the viewport size
-# (canvas_item shaders have no SCREEN_PIXEL_SIZE to read it from).
 func _sync_screen_size() -> void:
 	if _backdrop_mat != null:
 		_backdrop_mat.set_shader_parameter("screen_size", get_viewport_rect().size)

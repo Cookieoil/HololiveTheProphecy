@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Input/ControllerSettings.gd` — `class_name ControllerSettings` extends `RefCounted`
 
-`421` lines · [back to the map](../../../CODEBASE_MAP.md)
+`418` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The player's gamepad bindings, plus the switch that turns gamepad play on. Pure logic, exactly like Core/Input/HotkeySettings.gd: nothing here touches a node, a…
 
@@ -48,37 +48,37 @@ State:
 Public API:
 - L168-169 `get_button(action_id: String) -> JoyButton` — The button bound to `action_id`, or JOY_BUTTON_INVALID when it is unbound.
 - L173-174 `is_bound(action_id: String) -> bool` — True when `action_id` has a button.
-- L181-196 `bind_button(action_id: String, button: JoyButton) -> String` — Binds `button` to `action_id` and returns the id of the action it displaced (`""` when nothing moved). A button already in use is taken over rather than refused…
-- L200-202 `unbind(action_id: String) -> void` — Unbinds `action_id`, so its button does nothing until it is bound again.
-- L207-210 `action_for_event(event: InputEventJoypadButton) -> String` — The action a pressed pad button is bound to, or `""` when none is. Released buttons and echo are ignored, so holding a button fires once.
-- L215-216 `action_for_button(button: JoyButton) -> String` — The action a button is bound to, for a caller holding the code rather than an event (a replay, a test, or the pad controller's own dispatch).
-- L221-237 `nav_action_for_axis(event: InputEventJoypadMotion, deadzone: float = -1.0) -> String` — The navigation action a stick motion asks for, or `""` while the stick rests inside `deadzone`. Y is inverted because Godot reports up as negative.
-- L241-246 `restore_defaults() -> void` — Puts every binding, the on/off switch and the deadzone back where they shipped.
-- L251-259 `to_dict() -> Dictionary` — A plain snapshot of every value, so the scene can hold it while the player experiments and put it back on Cancel.
-- L264-266 `apply_dict(data: Dictionary) -> void` — Restores a snapshot taken by `to_dict()`. Missing keys keep the current value, so a file written by an older build still loads everything it does carry.
-- L271-284 `load_from_path(path: String = "") -> void` — Re-reads the record from disk. A missing or corrupt file leaves the current bindings alone, so a bad write can never leave the board unplayable.
-- L288-297 `save_to_path(path: String = "") -> bool` — Writes the record to disk. Returns true when the file could be written.
-- L303-310 `static format_button(button: JoyButton) -> String` — The label a chip shows for `button`: A/B/X/Y, LB/RB, D-Up and friends, or the dash for an action with no button.
-- L314-315 `static is_bindable(button: JoyButton) -> bool` — True when `button` may be bound: a real button that is not the Steam overlay's.
-- L319-320 `static is_navigation(action_id: String) -> bool` — True when the action moves the board cursor rather than submitting something.
-- L325-326 `static clamp_deadzone(value: float) -> float` — A deadzone clamped into the range the page offers, so a hand-edited file can never make the cursor drift (0.0) or refuse to move at all (1.0).
-- L330-331 `static action_title(action_id: String) -> String` — The options-window title of one action.
-- L335-336 `static action_short_label(action_id: String) -> String` — The short caption drawn under one action's chip.
-- L340-341 `static action_hint(action_id: String) -> String` — The second line of one action's chip tooltip.
-- L345-347 `static action_tooltip(action_id: String, button: JoyButton) -> String` — The chip's full hover text: title, what it does, and the button it currently has.
+- L181-193 `bind_button(action_id: String, button: JoyButton) -> String` — Binds `button` to `action_id` and returns the id of the action it displaced (`""` when nothing moved). A button already in use is taken over rather than refused…
+- L197-199 `unbind(action_id: String) -> void` — Unbinds `action_id`, so its button does nothing until it is bound again.
+- L204-207 `action_for_event(event: InputEventJoypadButton) -> String` — The action a pressed pad button is bound to, or `""` when none is. Released buttons and echo are ignored, so holding a button fires once.
+- L212-213 `action_for_button(button: JoyButton) -> String` — The action a button is bound to, for a caller holding the code rather than an event (a replay, a test, or the pad controller's own dispatch).
+- L218-234 `nav_action_for_axis(event: InputEventJoypadMotion, deadzone: float = -1.0) -> String` — The navigation action a stick motion asks for, or `""` while the stick rests inside `deadzone`. Y is inverted because Godot reports up as negative.
+- L238-243 `restore_defaults() -> void` — Puts every binding, the on/off switch and the deadzone back where they shipped.
+- L248-256 `to_dict() -> Dictionary` — A plain snapshot of every value, so the scene can hold it while the player experiments and put it back on Cancel.
+- L261-263 `apply_dict(data: Dictionary) -> void` — Restores a snapshot taken by `to_dict()`. Missing keys keep the current value, so a file written by an older build still loads everything it does carry.
+- L268-281 `load_from_path(path: String = "") -> void` — Re-reads the record from disk. A missing or corrupt file leaves the current bindings alone, so a bad write can never leave the board unplayable.
+- L285-294 `save_to_path(path: String = "") -> bool` — Writes the record to disk. Returns true when the file could be written.
+- L300-307 `static format_button(button: JoyButton) -> String` — The label a chip shows for `button`: A/B/X/Y, LB/RB, D-Up and friends, or the dash for an action with no button.
+- L311-312 `static is_bindable(button: JoyButton) -> bool` — True when `button` may be bound: a real button that is not the Steam overlay's.
+- L316-317 `static is_navigation(action_id: String) -> bool` — True when the action moves the board cursor rather than submitting something.
+- L322-323 `static clamp_deadzone(value: float) -> float` — A deadzone clamped into the range the page offers, so a hand-edited file can never make the cursor drift (0.0) or refuse to move at all (1.0).
+- L327-328 `static action_title(action_id: String) -> String` — The options-window title of one action.
+- L332-333 `static action_short_label(action_id: String) -> String` — The short caption drawn under one action's chip.
+- L337-338 `static action_hint(action_id: String) -> String` — The second line of one action's chip tooltip.
+- L342-344 `static action_tooltip(action_id: String, button: JoyButton) -> String` — The chip's full hover text: title, what it does, and the button it currently has.
 
 Private:
 - L160-163 `_init`
-- L351-358 `_apply_bindings`
-- L361-365 `_apply_options`
-- L368-373 `_text_of`
-- L376-382 `_action_for_button`
-- L385-386 `_default_button`
-- L389-396 `_to_button`
-- L399-406 `_to_float`
-- L409-419 `_to_bool`
+- L348-355 `_apply_bindings`
+- L358-362 `_apply_options`
+- L365-370 `_text_of`
+- L373-379 `_action_for_button`
+- L382-383 `_default_button`
+- L386-393 `_to_button`
+- L396-403 `_to_float`
+- L406-416 `_to_bool`
 
 Uses: —
-Used by: GDTest/BattleControllerPlaytestTest.gd, GDTest/ControllerSettingsTest.gd, GDTest/SettingsChromePlaytestTest.gd, Scenes/BattleScene/BattleControllerInput.gd, Scenes/BattleScene/ControllerOptionBinding.gd, Scenes/HUD/ControllerTabView.gd, Scenes/HUD/SettingsPopup.gd
+Used by: GDTest/BattleControllerPlaytestTest.gd, GDTest/ControllerSettingsTest.gd, GDTest/SettingsChromePlaytestTest.gd, GDTest/VendoredPluginsSmokeTest.gd, Scenes/BattleScene/BattleControllerInput.gd, Scenes/BattleScene/ControllerOptionBinding.gd, Scenes/HUD/ControllerTabView.gd, Scenes/HUD/SettingsPopup.gd
 Loads: —
 

@@ -43,9 +43,10 @@ const STRICT_RULES: Array[String] = [
 ]
 ## Comment shapes that always rot, mirrored from Tools/line_godot_slop.py (the gate)
 ## but reported on the exact added line: a divider banner, a file-path header, a doc
-## tag git already owns, a hack rationalisation, or code the author commented out
-## instead of deleting.
-const JUNK_COMMENT_PATTERN: String = "^#+\\s*(?:[=\\-*_]{3,}|[─━═]{2,})|^#+\\s*(?:res://)?[A-Za-z0-9_/.\\-]*\\.gd\\s*$|^##\\s*@(?:author|version)\\b|\\b(?:workaround|band-?aid|kludge)\\b|\\btemp(?:orary)?\\s+(?:fix|hack|workaround|patch|band-?aid)\\b|\\b(?:add|insert|put)\\s+this\\s+(?:to|into|in|before|after|at)\\b|\\breplace\\s+this\\s+with\\b|^#+\\s*(?:var|const|static var)\\s+[A-Za-z_]\\w*\\s*[:=]|^#+\\s*(?:static\\s+)?func\\s+[A-Za-z_]\\w*\\s*\\(|^#+\\s*EventBus\\.\\w+|^#+\\s*(?:print|push_error|push_warning)\\s*\\(|^#+\\s*await\\s+\\w"
+## tag git already owns, a hack rationalisation, commented-out code, a numbered step,
+## a change-log line or a pasted specimen of the output below. The gate also reads the
+## line below for a restatement.
+const JUNK_COMMENT_PATTERN: String = "^#+\\s*(?:[=\\-*_]{3,}|[─━═]{2,})|^#+\\s*(?:res://)?[A-Za-z0-9_/.\\-]*\\.gd\\s*$|^##\\s*@(?:author|version)\\b|\\b(?:workaround|band-?aid|kludge)\\b|\\btemp(?:orary)?\\s+(?:fix|hack|workaround|patch|band-?aid)\\b|\\b(?:add|insert|put)\\s+this\\s+(?:to|into|in|before|after|at)\\b|\\breplace\\s+this\\s+with\\b|^#+\\s*(?:var|const|static var)\\s+[A-Za-z_]\\w*\\s*[:=]|^#+\\s*(?:static\\s+)?func\\s+[A-Za-z_]\\w*\\s*\\(|^#+\\s*EventBus\\.\\w+|^#+\\s*(?:print|push_error|push_warning)\\s*\\(|^#+\\s*await\\s+\\w|^#(?!#)\\s*(?i:step|phase|part|stage)\\s*\\d+\\b|^#(?!#)\\s*\\d+[.)]\\s+\\S|^#(?!#)\\s*(?i:added|fixed|changed|updated|removed|deleted|introduced|renamed)\\s+(?:the|a|an|this|these|that|for|to|so|since|because|by|in|on|when|now|from)\\b|^#(?!#)\\s*(?i:previously)\\b|^#(?!#)\\s*(?i:new|old)\\s*:\\s|^#(?!#)\\s*(?i:note)\\s*:\\s*(?i:added|fixed|changed|updated|removed)\\b|^#(?!#)\\s*(?:if|elif|else|for|while|match)\\b[^,;]*:\\s*$|^#(?!#)\\s*[a-z_]\\w*(?:\\.[a-z_]\\w*)*\\([^)]*\\)\\s*;?\\s*$|^#(?!#)\\s*[a-z_]\\w*(?:\\.[a-z_]\\w*)*\\s*(?:\\+=|-=|\\*=|/=|=)\\s*[^=\\s]|^#(?!#)\\s*(?i:steps?|phases?|parts?|stages?)\\s*\\d+(?:\\s*[-–—]\\s*\\d+)?\\b|^#(?!#)\\s*\\(\\s*\\d+\\s*\\)\\s+\\S|^#(?!#)\\s*\\[\\s*\\d+\\s*\\]\\s+\\S|^#(?!#)\\s*(?i:fix|update|change|add|remove|refactor)\\s*[-:]\\s+\\S|^#(?!#)[A-Za-z ]{1,24}:\\s*\"|^#(?!#).*(?i:\\bsteps?\\s*\\d+\\b)"
 ## A `##` block that documents one of these is published nowhere: the generator drops
 ## a private function's doc (Tools/gen_code_index.gd, `_append_functions`), so the text
 ## can only rot unseen while still counting toward the file's size.
@@ -128,6 +129,13 @@ const FEATURE_GATE_MARKERS: Array[String] = [
 ## fan-in - and counting them would let writing more unit tests promote an isolated leaf
 ## widget to trunk.
 const NON_SHIPPED_PREFIXES: Array[String] = [TEST_DIR, TOOLS_DIR]
+## Vendored third-party code (`addons/`). It ships, so it is not "non-shipped", but its
+## shape belongs to the upstream project: the compile, lint, index and architecture gates
+## all skip that tree, so the review must not hand its style back as *our* finding. What
+## still reaches the report is that the tree changed at all - the thing a reviewer signs
+## off is the upstream tag, not a line-by-line read of somebody else's source.
+const VENDORED_PREFIX: String = "addons/"
+const AREA_VENDORED: String = "vendored"
 #endregion
 
 #region Public Methods
@@ -320,6 +328,8 @@ static func _radius(changed: PackedStringArray, trunk: PackedStringArray) -> Str
 static func _is_leaf_game_code(path_value: String) -> bool:
 	if path_value.begins_with(TEST_DIR) or path_value.begins_with(TOOLS_DIR) or path_value.begins_with(DOCS_DIR):
 		return false
+	if path_value.begins_with(VENDORED_PREFIX):
+		return false
 	if path_value.begins_with(DATA_DIR) and path_value.ends_with(JSON_SUFFIX):
 		return true
 	return path_value.ends_with(SCRIPT_SUFFIX) or path_value.ends_with(SCENE_SUFFIX)
@@ -330,7 +340,7 @@ static func _feature_gated(files: Array[Dictionary]) -> bool:
 		var path_value: String = CodeIndexParser.dict_string(file, "path")
 		if path_value == FEATURES_PATH:
 			return true
-		if path_value.begins_with(TEST_DIR) or not path_value.ends_with(SCRIPT_SUFFIX):
+		if path_value.begins_with(TEST_DIR) or path_value.begins_with(VENDORED_PREFIX) or not path_value.ends_with(SCRIPT_SUFFIX):
 			continue
 		for text: String in _added_texts(file):
 			if _mentions_gate(text):
@@ -368,10 +378,6 @@ static func _one_way_findings(reversibility_result: Dictionary) -> Array[Diction
 	return findings
 
 
-# A test that cannot fail is not proof, it is coverage theatre. Only *newly added*
-# `test_*` bodies are judged, and a body asserts if any of its own added lines mentions
-# `assert` (every gdUnit4 assertion is `assert_*`), so a helper that asserts inside
-# itself is not mistaken for an empty test.
 static func _assertionless_findings(files: Array[Dictionary]) -> Array[Dictionary]:
 	var findings: Array[Dictionary] = []
 	for file: Dictionary in files:
@@ -398,13 +404,6 @@ static func _file_assertionless(path_value: String, entries: Array) -> Array[Dic
 	return findings
 
 
-# True when the added block that starts at `index` mentions a real assertion.
-#
-# A blank line, a wrapped signature and a line the diff kept all stay inside the body; only a
-# non-indented line after the signature starts the next member. A *removed* line is skipped
-# rather than read, so deleting the only assertion still reads as an assertionless test. The
-# `assert` has to sit outside a comment and outside a quoted literal, or a test could pass on
-# its own doc line.
 static func _body_asserts(entries: Array, index: int) -> bool:
 	var in_signature: bool = true
 	var cursor: int = index
@@ -442,11 +441,6 @@ static func _has_assertion(text: String) -> bool:
 	return false
 
 
-# A flag staged on a share of runs is where a feature quietly disappears for most of the
-# players who wanted it, so the entry has to say why in a `canary` line. Each flag is
-# judged on its own entry, read forward from its own `"enabled"` line, so a second flag
-# cannot answer for the first; a declaration on an unchanged (context) line still counts.
-# Advisory on purpose: the data gate is what refuses a bare share outright.
 static func _rollout_findings(files: Array[Dictionary]) -> Array[Dictionary]:
 	var findings: Array[Dictionary] = []
 	for file: Dictionary in files:
@@ -480,7 +474,6 @@ static func _enables_flag(text: String) -> bool:
 	return text.contains(ENABLED_KEY) and text.contains("true")
 
 
-# The share a flag declares and the reason it gives, read from its own line to the next flag.
 static func _flag_declaration(entries: Array, index: int) -> Dictionary:
 	var percent: int = -1
 	var canary: bool = false
@@ -495,9 +488,6 @@ static func _flag_declaration(entries: Array, index: int) -> Dictionary:
 	return {"percent": percent, "canary": canary}
 
 
-# The integer written after `rollout_percent` on this line, or -1 when the line does
-# not set one. The digits are read as text rather than trusting a parsed number's
-# type, because JSON numbers always arrive as floats.
 static func _rollout_value(text: String) -> int:
 	var key: int = text.find(ROLLOUT_KEY)
 	if key < 0:
@@ -564,6 +554,8 @@ static func _append_entry(file: Dictionary, kind: String, text: String, line: in
 static func _line_findings(file: Dictionary) -> Array[Dictionary]:
 	var findings: Array[Dictionary] = []
 	var path_value: String = CodeIndexParser.dict_string(file, "path")
+	if path_value.begins_with(VENDORED_PREFIX):
+		return findings
 	var entries: Array = CodeIndexParser.dict_array(file, "entries")
 	for index: int in range(entries.size()):
 		var entry: Dictionary = _dict(entries[index])
@@ -601,9 +593,7 @@ static func _next_line(entries: Array, index: int) -> String:
 	return CodeIndexParser.dict_string(following, "text")
 
 
-# The comment on a line, from its first `#` that is not inside a quoted literal, or "".
-# A test fixture that feeds the parser a comment-shaped string is data, not a comment,
-# so it must not be flagged - the same rule the banned patterns use.
+# DATA: only a # outside a quoted literal is a comment; fixtures are data.
 static func _comment_text(text: String) -> String:
 	var start: int = text.find("#")
 	while start >= 0:
@@ -613,7 +603,6 @@ static func _comment_text(text: String) -> String:
 	return ""
 
 
-# The comment shapes that always rot (see JUNK_COMMENT_PATTERN).
 static func _comment_finding(path_value: String, line: int, text: String) -> Dictionary:
 	if not path_value.ends_with(SCRIPT_SUFFIX):
 		return {}
@@ -628,8 +617,6 @@ static func _comment_finding(path_value: String, line: int, text: String) -> Dic
 			% comment.strip_edges())
 
 
-# A `##` doc block on a private declaration: the generated map drops it, so it is
-# published nowhere and can only mislead whoever reads the source next.
 static func _private_doc_finding(path_value: String, line: int, text: String, next_text: String) -> Dictionary:
 	if not path_value.ends_with(SCRIPT_SUFFIX) or not text.begins_with("##"):
 		return {}
@@ -658,9 +645,6 @@ static func _ui_bypass_finding(path_value: String, line: int, text: String) -> D
 
 
 static func _banned_finding(path_value: String, line: int, text: String) -> Dictionary:
-	# Only GDScript can call these: a diff that *documents* the ban (AGENTS.md, a
-	# changelog, this file's own rule list, a trailing comment) is prose, not a
-	# violation - which is also why the lint gate skips comment lines.
 	if not path_value.ends_with(SCRIPT_SUFFIX):
 		return {}
 	var code_text: String = _code_part(text)
@@ -681,9 +665,6 @@ static func _banned_finding(path_value: String, line: int, text: String) -> Dict
 	return {}
 
 
-# The code part of a line: everything before a `#` that is not inside a quoted literal.
-# A note-to-self that mentions an API is prose, not a call, so every marker rule reads
-# through here.
 static func _code_part(text: String) -> String:
 	var start: int = text.find("#")
 	while start >= 0:
@@ -710,11 +691,6 @@ static func _quoted_at(text: String, index: int) -> bool:
 	return not quote.is_empty()
 
 
-# Only shipped source is checked: a generated Docs/ page mirrors the source (and the
-# constant that names the marker), and a quoted marker is data, not a leftover. The
-# marker must also look like one - the word TODO or FIXME immediately followed by a
-# colon or an opening parenthesis - so prose that merely mentions the word, and the
-# MARKER_TODO constant, stay quiet.
 static func _todo_finding(path_value: String, line: int, text: String) -> Dictionary:
 	if not path_value.ends_with(SCRIPT_SUFFIX):
 		return {}
@@ -731,8 +707,6 @@ static func _todo_finding(path_value: String, line: int, text: String) -> Dictio
 
 
 static func _api_finding(path_value: String, line: int, text: String, previous: String) -> Dictionary:
-	# A test suite's method name is its documentation, and GDScript has no private
-	# tests, so flagging them would bury the real API surface in noise.
 	if path_value.begins_with(TEST_DIR):
 		return {}
 	if not _is_public_function(text) or previous.begins_with("##"):
@@ -741,9 +715,6 @@ static func _api_finding(path_value: String, line: int, text: String, previous: 
 		"public function added with no `##` doc comment above it")
 
 
-# The name a `func` line declares, or "" when the line does not declare one. Shared by
-# the public-API rule and the assertionless-test rule, so both agree on what counts as
-# a function.
 static func _declared_function_name(text: String) -> String:
 	var rest: String = text
 	if rest.begins_with("static func "):
@@ -784,13 +755,11 @@ static func _change_findings(changed: PackedStringArray, files: Array[Dictionary
 	return findings
 
 
-# Changed lines a human actually has to read. The generated `Docs/` tree is excluded:
-# it is regenerated from the sources, so counting it would make every small code change
-# look oversize and train the reader to ignore the rule.
 static func _reviewable_lines(files: Array[Dictionary]) -> int:
 	var total: int = 0
 	for file: Dictionary in files:
-		if CodeIndexParser.dict_string(file, "path").begins_with(DOCS_DIR):
+		var path_value: String = CodeIndexParser.dict_string(file, "path")
+		if path_value.begins_with(DOCS_DIR) or path_value.begins_with(VENDORED_PREFIX):
 			continue
 		total += CodeIndexParser.dict_int(file, "added") + CodeIndexParser.dict_int(file, "removed")
 	return total
@@ -799,7 +768,7 @@ static func _reviewable_lines(files: Array[Dictionary]) -> int:
 static func _needs_test(path_value: String, changed: PackedStringArray) -> bool:
 	if not path_value.ends_with(SCRIPT_SUFFIX):
 		return false
-	if path_value.begins_with(TEST_DIR) or path_value.begins_with(TOOLS_DIR):
+	if path_value.begins_with(TEST_DIR) or path_value.begins_with(TOOLS_DIR) or path_value.begins_with(VENDORED_PREFIX):
 		return false
 	var stem: String = path_value.get_file().get_basename()
 	return not changed.has(TEST_DIR + stem + "Test.gd")
@@ -825,6 +794,7 @@ static func _stats(files: Array[Dictionary], changed: PackedStringArray) -> Dict
 		"tools": 0,
 		"data": 0,
 		"docs": 0,
+		AREA_VENDORED: 0,
 		"other": 0,
 	}
 	for path_value: String in changed:
@@ -834,6 +804,8 @@ static func _stats(files: Array[Dictionary], changed: PackedStringArray) -> Dict
 
 
 static func _area(path_value: String) -> String:
+	if path_value.begins_with(VENDORED_PREFIX):
+		return AREA_VENDORED
 	if path_value.begins_with(TEST_DIR):
 		return "tests"
 	if path_value.begins_with(TOOLS_DIR):
@@ -847,8 +819,6 @@ static func _area(path_value: String) -> String:
 	return "other"
 
 
-# Moves the high-signal advisories into `blocking`, so `--strict` can gate a
-# pre-push run without pretending the softer findings are failures.
 static func _promote_strict(result: Dictionary) -> void:
 	var blocking: Array[Dictionary] = []
 	var advisory: Array[Dictionary] = []

@@ -29,17 +29,23 @@ extends RefCounted
 #region Constants
 ## Every action a script may use, in the order the help text lists them.
 const ACTIONS: PackedStringArray = [
-	"click", "hover", "drag", "drag_by", "scrub", "tab", "key", "wait", "shot",
-	"assert_clickable", "assert_blocked", "dump",
+	"click", "double_click", "hover", "drag", "drag_by", "scrub", "tab", "key", "wait", "shot",
+	"assert_clickable", "assert_blocked", "record", "dump",
 ]
 ## The keys a step object may carry. Anything else is a typo that would read as "unset",
 ## so it fails the parse instead.
 const STEP_KEYS: PackedStringArray = [
 	"action", "target", "from", "to", "key", "frames", "file", "delta", "value",
+	"name", "stride", "watch",
 ]
+## Frames between two captured PNGs of a `record` step when the step names no stride.
+const RECORD_DEFAULT_STRIDE: int = 3
+## Longest `record` name: it becomes one directory under the output tree.
+const RECORD_MAX_NAME: int = 40
+const RECORD_NAME_EXTRA: String = "._-"
 ## Actions that need a `target`.
 const TARGET_ACTIONS: PackedStringArray = [
-	"click", "hover", "assert_clickable", "assert_blocked", "tab", "scrub",
+	"click", "double_click", "hover", "assert_clickable", "assert_blocked", "tab", "scrub",
 ]
 const DRAG_ARROW: String = "->"
 const PNG_SUFFIX: String = ".png"
@@ -117,6 +123,26 @@ static func ratio_of(step: Dictionary) -> float:
 	return _number(step.get("value", 0.0))
 
 
+## The folder a `record` step writes its frames and trace into.
+static func record_name_of(step: Dictionary) -> String:
+	return _text(step, "name")
+
+
+## Frames between two captured PNGs. Every frame is still sampled into the trace, so a stride
+## of 3 keeps every pop while spending a third of the images on a 90-frame window.
+static func record_stride_of(step: Dictionary) -> int:
+	if not step.has("stride"):
+		return RECORD_DEFAULT_STRIDE
+	return int_of(step, "stride")
+
+
+## What a `record` step follows: the same player-facing shorthands a gesture takes (`card:0`,
+## `enemy:1`), so a trace names the thing the player saw rather than a node path. `watch=a,b`
+## in the line form, a list of strings in JSON.
+static func watch_of(step: Dictionary) -> PackedStringArray:
+	return _text_list(step.get("watch"))
+
+
 ## The whole supported grammar as one line, for `--help` and for the error a bad action
 ## gets.
 static func usage() -> String:
@@ -138,7 +164,6 @@ static func validate(step: Dictionary) -> String:
 	return _missing_field(action, step)
 
 
-# What the action still needs to run: its required fields, or "" when it has them all.
 static func _missing_field(action: String, step: Dictionary) -> String:
 	if action in TARGET_ACTIONS and _text(step, "target").is_empty():
 		return "%s needs a 'target'" % action
@@ -158,7 +183,48 @@ static func _missing_field(action: String, step: Dictionary) -> String:
 		return "wait needs a positive 'frames'"
 	if action == "shot" and not _text(step, "file").ends_with(PNG_SUFFIX):
 		return "shot needs a 'file' ending in %s" % PNG_SUFFIX
+	if action == "record":
+		return _record_error(step)
 	return ""
+
+
+static func _record_error(step: Dictionary) -> String:
+	var name: String = record_name_of(step)
+	if name.is_empty():
+		return "record needs a 'name' for its output folder"
+	if not _is_safe_name(name):
+		return "record name '%s' must be letters, digits, dot, dash or underscore, and start with a letter or digit" % name
+	if int_of(step, "frames") <= 0:
+		return "record needs a positive 'frames' count"
+	if step.has("stride") and int_of(step, "stride") <= 0:
+		return "record stride must be a positive frame count"
+	var watched: PackedStringArray = watch_of(step)
+	if step.has("watch") and watched.is_empty():
+		return "record 'watch' names at least one target"
+	return ""
+
+
+static func _is_safe_name(name: String) -> bool:
+	if name.is_empty() or name.length() > RECORD_MAX_NAME:
+		return false
+	if not _is_name_char(name.substr(0, 1)):
+		return false
+	if name.substr(0, 1) in RECORD_NAME_EXTRA:
+		return false
+	for index: int in range(1, name.length()):
+		if not _is_name_char(name.substr(index, 1)):
+			return false
+	return true
+
+
+static func _is_name_char(character: String) -> bool:
+	if character.length() != 1:
+		return false
+	var code: int = character.unicode_at(0)
+	var digit: bool = code >= 0x30 and code <= 0x39
+	var upper: bool = code >= 0x41 and code <= 0x5A
+	var lower: bool = code >= 0x61 and code <= 0x7A
+	return digit or upper or lower or character in RECORD_NAME_EXTRA
 #endregion
 
 #region Private Methods
@@ -222,6 +288,8 @@ static func _parse_line(line: String) -> Dictionary:
 		return {"error": "%s needs an argument" % action}
 	if action == "drag":
 		return _parse_drag(words)
+	if action == "record":
+		return _parse_record(words)
 	if action == "drag_by":
 		return _parse_pair(action, "delta", words)
 	if action == "scrub":
@@ -235,8 +303,6 @@ static func _parse_line(line: String) -> Dictionary:
 	return {"action": action, "target": _word(words, 1)}
 
 
-# An action shaped `<action> <target> <number>`: a panel dragged by a delta, a slider
-# scrubbed to a ratio.
 static func _parse_pair(action: String, field: String, words: PackedStringArray) -> Dictionary:
 	var step: Dictionary = {"action": action, "target": _word(words, 1), field: _word(words, 2)}
 	if words.size() > 3:
@@ -252,8 +318,7 @@ static func _has_delta(step: Dictionary) -> bool:
 	return parts.size() == 2 and parts[0].is_valid_float() and parts[1].is_valid_float()
 
 
-# Present *and* a number: a ratio of 0.0 is a real instruction (scrub to the left end), so
-# an absent value and a zero must not read the same.
+# INV: ratio present AND numeric; 0.0 is real (scrub left), absent is not.
 static func _has_ratio(step: Dictionary) -> bool:
 	if not step.has("value"):
 		return false
@@ -277,6 +342,27 @@ static func _parse_drag(words: PackedStringArray) -> Dictionary:
 	return {"action": "drag", "from": words[1], "to": words[3]}
 
 
+static func _parse_record(words: PackedStringArray) -> Dictionary:
+	var step: Dictionary = {"action": "record"}
+	var positional: int = 0
+	for index: int in range(1, words.size()):
+		var word: String = words[index]
+		if word.contains("="):
+			var pair: PackedStringArray = word.split("=", true, 1)
+			if not pair[0] in ["stride", "watch"]:
+				return {"error": "record does not take '%s' (only stride= and watch=)" % pair[0]}
+			step[pair[0]] = pair[1] if pair.size() > 1 else ""
+			continue
+		if positional == 0:
+			step["name"] = word
+		elif positional == 1:
+			step["frames"] = word.to_int()
+		else:
+			return {"error": "record takes a name, a frame count, stride= and watch="}
+		positional += 1
+	return step
+
+
 static func _word(words: PackedStringArray, index: int) -> String:
 	return words[index] if index < words.size() else ""
 
@@ -286,4 +372,22 @@ static func _text(step: Dictionary, key: String) -> String:
 	if raw == null:
 		return ""
 	return str(raw).strip_edges()
+
+
+static func _text_list(value: Variant) -> PackedStringArray:
+	var names: PackedStringArray = PackedStringArray()
+	if value == null:
+		return names
+	if value is Array:
+		var items: Array = value
+		for item: Variant in items:
+			var item_text: String = str(item).strip_edges()
+			if not item_text.is_empty():
+				names.append(item_text)
+		return names
+	for part: String in str(value).split(",", false):
+		var text: String = part.strip_edges()
+		if not text.is_empty():
+			names.append(text)
+	return names
 #endregion

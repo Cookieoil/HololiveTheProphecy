@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Input/HotkeySettings.gd` — `class_name HotkeySettings` extends `RefCounted`
 
-`518` lines · [back to the map](../../../CODEBASE_MAP.md)
+`512` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The player's keyboard bindings, plus the quick-cast rules that decide what a key press means. Pure logic on purpose, exactly like Core/Audio/AudioSettings.gd: n…
 
@@ -55,41 +55,41 @@ State:
 Public API:
 - L185-186 `get_key(action_id: String) -> Key` — The key bound to `action_id`, or KEY_NONE when the action is unbound.
 - L190-191 `is_bound(action_id: String) -> bool` — True when `action_id` has a key.
-- L198-213 `bind_key(action_id: String, keycode: Key) -> String` — Binds `keycode` to `action_id` and returns the id of the action it displaced (`""` when nothing moved). A key already in use is taken over rather than refused,…
-- L217-219 `unbind(action_id: String) -> void` — Unbinds `action_id`, so its key does nothing until it is bound again.
-- L229-237 `action_for_event(event: InputEventKey) -> String` — The action a pressed key event is bound to, or `""` when none is. Released keys and auto-repeat are ignored, so holding a key fires once. `physical_keycode` is…
-- L241-244 `is_quick_cast(action_id: String) -> bool` — True when the quick-cast toggle is lit for `action_id`.
-- L249-251 `set_quick_cast(action_id: String, enabled: bool) -> void` — Sets one slot's quick-cast toggle. An id outside `CAST_ACTIONS` is ignored rather than inventing a slot the options window does not draw.
-- L255-257 `set_all_quick_cast(enabled: bool) -> void` — Sets every slot's quick-cast toggle at once: Quick Cast All / Normal Cast All.
-- L261-265 `any_quick_cast() -> bool` — True when at least one slot is on quick cast, so the bulk buttons can show a state.
-- L269-277 `restore_defaults() -> void` — Puts every binding, every toggle and both options back where they shipped.
-- L282-294 `to_dict() -> Dictionary` — A plain snapshot of every value, so the scene can hold it while the player experiments and put it back on Cancel.
-- L299-301 `apply_dict(data: Dictionary) -> void` — Restores a snapshot taken by `to_dict()`. Missing keys keep the current value, so a file written by an older build still loads everything it does carry.
-- L306-319 `load_from_path(path: String = "") -> void` — Re-reads the record from disk. A missing or corrupt file leaves the current bindings alone, so a bad write can never leave the board unplayable.
-- L323-332 `save_to_path(path: String = "") -> bool` — Writes the record to disk. Returns true when the file could be written.
-- L338-352 `static format_keycode(keycode: Key) -> String` — The label a keycap shows for `keycode`: the digit, the letter, or a short name for the keys that carry no glyph of their own (Space, Escape, Backspace...).
-- L357-360 `static is_bindable(keycode: Key) -> bool` — True when `keycode` may be bound: a real key that is not reserved for the tester palette.
-- L364-365 `static is_modifier(keycode: Key) -> bool` — True when `keycode` is a modifier, which is never a binding on its own.
-- L369-370 `static has_quick_cast(action_id: String) -> bool` — True when the action carries a quick-cast toggle.
-- L374-375 `static action_title(action_id: String) -> String` — The options-window title of one action.
-- L379-380 `static action_short_label(action_id: String) -> String` — The short caption drawn under one action's keycap.
-- L384-385 `static action_hint(action_id: String) -> String` — The second line of one action's keycap tooltip.
-- L392-400 `static action_tooltip(action_id: String, keycode: Key, quick_cast: bool) -> String` — The keycap's full hover text: title, what it does, and its current state.
-- L404-408 `static slot_action(slot: int, is_ally: bool) -> String` — The `ally_N` / `card_N` action id for a 0-based slot, or `""` when out of range.
-- L413-417 `static slot_of(action_id: String) -> int` — The 0-based slot an `ally_N` / `card_N` action id names, or -1 for anything else (Convert, End Turn, the settings key).
+- L198-210 `bind_key(action_id: String, keycode: Key) -> String` — Binds `keycode` to `action_id` and returns the id of the action it displaced (`""` when nothing moved). A key already in use is taken over rather than refused,…
+- L214-216 `unbind(action_id: String) -> void` — Unbinds `action_id`, so its key does nothing until it is bound again.
+- L226-234 `action_for_event(event: InputEventKey) -> String` — The action a pressed key event is bound to, or `""` when none is. Released keys and auto-repeat are ignored, so holding a key fires once. `physical_keycode` is…
+- L238-241 `is_quick_cast(action_id: String) -> bool` — True when the quick-cast toggle is lit for `action_id`.
+- L246-248 `set_quick_cast(action_id: String, enabled: bool) -> void` — Sets one slot's quick-cast toggle. An id outside `CAST_ACTIONS` is ignored rather than inventing a slot the options window does not draw.
+- L252-254 `set_all_quick_cast(enabled: bool) -> void` — Sets every slot's quick-cast toggle at once: Quick Cast All / Normal Cast All.
+- L258-262 `any_quick_cast() -> bool` — True when at least one slot is on quick cast, so the bulk buttons can show a state.
+- L266-274 `restore_defaults() -> void` — Puts every binding, every toggle and both options back where they shipped.
+- L279-291 `to_dict() -> Dictionary` — A plain snapshot of every value, so the scene can hold it while the player experiments and put it back on Cancel.
+- L296-298 `apply_dict(data: Dictionary) -> void` — Restores a snapshot taken by `to_dict()`. Missing keys keep the current value, so a file written by an older build still loads everything it does carry.
+- L303-316 `load_from_path(path: String = "") -> void` — Re-reads the record from disk. A missing or corrupt file leaves the current bindings alone, so a bad write can never leave the board unplayable.
+- L320-329 `save_to_path(path: String = "") -> bool` — Writes the record to disk. Returns true when the file could be written.
+- L335-349 `static format_keycode(keycode: Key) -> String` — The label a keycap shows for `keycode`: the digit, the letter, or a short name for the keys that carry no glyph of their own (Space, Escape, Backspace...).
+- L354-357 `static is_bindable(keycode: Key) -> bool` — True when `keycode` may be bound: a real key that is not reserved for the tester palette.
+- L361-362 `static is_modifier(keycode: Key) -> bool` — True when `keycode` is a modifier, which is never a binding on its own.
+- L366-367 `static has_quick_cast(action_id: String) -> bool` — True when the action carries a quick-cast toggle.
+- L371-372 `static action_title(action_id: String) -> String` — The options-window title of one action.
+- L376-377 `static action_short_label(action_id: String) -> String` — The short caption drawn under one action's keycap.
+- L381-382 `static action_hint(action_id: String) -> String` — The second line of one action's keycap tooltip.
+- L389-394 `static action_tooltip(action_id: String, keycode: Key, quick_cast: bool) -> String` — The keycap's full hover text: title, what it does, and its current state.
+- L398-402 `static slot_action(slot: int, is_ally: bool) -> String` — The `ally_N` / `card_N` action id for a 0-based slot, or `""` when out of range.
+- L407-411 `static slot_of(action_id: String) -> int` — The 0-based slot an `ally_N` / `card_N` action id names, or -1 for anything else (Convert, End Turn, the settings key).
 
 Private:
 - L177-180 `_init`
-- L421-428 `_apply_bindings`
-- L431-441 `_apply_options`
-- L444-449 `_text_of`
-- L452-458 `_action_for_code`
-- L461-462 `_default_key`
-- L465-472 `_to_keycode`
-- L475-485 `_to_bool`
-- L488-516 `_special_key_label`
+- L415-422 `_apply_bindings`
+- L425-435 `_apply_options`
+- L438-443 `_text_of`
+- L446-452 `_action_for_code`
+- L455-456 `_default_key`
+- L459-466 `_to_keycode`
+- L469-479 `_to_bool`
+- L482-510 `_special_key_label`
 
 Uses: —
-Used by: GDTest/BattleScenePlaytestTest.gd, GDTest/HotkeySettingsTest.gd, GDTest/RunSaveResumePlaytestTest.gd, GDTest/SettingsChromePlaytestTest.gd, Scenes/BattleScene/BattleHotkeyController.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/InventoryBinding.gd, Scenes/HUD/HotkeysTabView.gd, Scenes/HUD/SettingsPopup.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
+Used by: GDTest/BattleScenePlaytestTest.gd, GDTest/HotkeySettingsTest.gd, GDTest/InventoryModalPlaytestTest.gd, GDTest/RunSaveResumePlaytestTest.gd, GDTest/SettingsChromePlaytestTest.gd, Scenes/BattleScene/BattleHotkeyController.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/InventoryBinding.gd, Scenes/HUD/HotkeysTabView.gd, Scenes/HUD/SettingsPopup.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
 Loads: —
 

@@ -31,7 +31,6 @@ func _unit(max_hp: int = 100, is_ally: bool = true) -> Unit:
 	return Unit.new(data, 0)
 
 
-# The delays a `UnitUI` would read off its sprite; zero unless a check needs otherwise.
 func _delays(death: float = 0.0) -> Dictionary:
 	return {"hit_flash": 0.0, "death": death}
 
@@ -55,12 +54,10 @@ func test_a_hit_is_withheld_until_its_delay_elapses() -> void:
 	assert_float(bar._withheld_hp).is_equal_approx(30.0, 0.001)
 
 	bar.step(0.1, unit, _delays(), CANVAS)
-	# The model lost 30 already, but the bar is still showing the pre-hit value.
 	assert_float(bar._target_hp).is_equal_approx(100.0, 0.001)
 	assert_float(bar._display_hp).is_equal_approx(100.0, 0.001)
 
 	bar.step(0.15, unit, _delays(), CANVAS)
-	# The delay is up: it lands, and it is armed as a chip with a flash.
 	assert_float(bar._target_hp).is_equal_approx(70.0, 0.001)
 	assert_float(bar._withheld_hp).is_equal_approx(0.0, 0.001)
 	assert_float(bar._chip_hold_timer).is_greater(0.0)
@@ -103,9 +100,7 @@ func test_a_heal_fills_up_while_a_hit_is_still_withheld() -> void:
 	unit.heal(20)
 
 	bar.step(0.05, unit, _delays(), CANVAS)
-	# The bar is heading for the healed value, withheld hit included...
 	assert_float(bar._target_hp).is_equal_approx(80.0, 0.001)
-	# ...and it is filling *up* toward it instead of dropping.
 	assert_float(bar._display_hp).is_greater(60.0)
 	assert_float(bar._display_hp).is_less(80.0)
 
@@ -118,13 +113,11 @@ func test_a_shield_gain_flashes_and_an_expiry_never_arms_a_chip() -> void:
 	unit.gain_shield(30)
 	bar.step(FRAME, unit, _delays(), CANVAS)
 	assert_float(bar._shield_flash_timer).is_greater(0.0)
-	# The shield grows toward its value instead of appearing at full width.
 	assert_float(bar._display_shield).is_less(30.0)
 
 	_run(bar, unit, 180)
 	assert_float(bar._display_shield).is_equal_approx(30.0, 0.05)
 
-	# Expiry is not a hit: it shrinks smoothly and arms no chip hold.
 	unit.reduce_shield(30)
 	bar.step(FRAME, unit, _delays(), CANVAS)
 	assert_float(bar._display_shield).is_greater(0.0)
@@ -189,8 +182,6 @@ func test_the_shatter_is_seeded_and_identical_every_time() -> void:
 	assert_float(first._shatter_timer).is_equal_approx(UnitHealthBar.SHATTER_DURATION, 0.0001)
 	assert_str(str(first._shatter_shards)).is_equal(str(second._shatter_shards))
 
-	# A second shatter on the same bar is identical too, i.e. the generator is re-seeded
-	# rather than carried on from the last death.
 	first.trigger_death_shatter(CANVAS)
 	assert_str(str(first._shatter_shards)).is_equal(str(second._shatter_shards))
 
@@ -211,7 +202,6 @@ func test_a_revival_clears_the_shards_and_refills_from_empty() -> void:
 	var revived: Dictionary = bar.step(FRAME, unit, _delays(), CANVAS)
 	assert_bool(revived["is_dead_visual"]).is_false()
 	assert_int(bar._shatter_shards.size()).is_equal(0)
-	# It refills from empty, so the heal reads as a heal rather than as a snap.
 	assert_float(bar._display_hp).is_less(20.0)
 
 	_run(bar, unit, 120)
@@ -228,7 +218,6 @@ func test_the_death_visual_waits_for_the_sprite_delay() -> void:
 	var early: Dictionary = bar.step(0.25, unit, _delays(0.5), CANVAS)
 	assert_bool(early["died_now"]).is_false()
 	assert_bool(early["is_dead_visual"]).is_false()
-	# The bar itself has emptied (the model HP is gone), but the shatter has not started.
 	assert_float(bar._display_hp).is_equal_approx(0.0, 0.001)
 	assert_int(bar._shatter_shards.size()).is_equal(0)
 
@@ -248,7 +237,6 @@ func test_a_damage_record_after_death_is_ignored() -> void:
 
 	assert_bool(bar.record_damage(10, 0, 0.0)).is_false()
 	assert_int(bar._pending_hits.size()).is_equal(0)
-	# And a record with nothing lost is not a reaction either.
 	var alive := UnitHealthBar.new()
 	alive.reset(_unit())
 	assert_bool(alive.record_damage(0, 0, 0.0)).is_false()
@@ -339,7 +327,6 @@ func test_a_zero_delay_hit_lands_on_the_first_frame() -> void:
 	bar.step(FRAME, unit, _delays(), CANVAS)
 	assert_float(bar._target_hp).is_equal_approx(15.0, 0.001)
 	assert_float(bar._withheld_hp).is_equal_approx(0.0, 0.001)
-	# The chip is still draining the lost chunk, so the drop reads as a loss.
 	assert_float(bar._chip_hold_timer).is_greater(0.0)
 #endregion
 

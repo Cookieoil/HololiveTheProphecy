@@ -54,6 +54,13 @@ if [ -n "$PY" ]; then
         echo "pre-commit: anti-slop lint failed. Run: $PY Tools/line_godot_slop.py --strict" >&2
         fail=1
     fi
+    # 2b. The same rules against what THIS commit adds. The whole-tree ratchet holds a total, so a
+    #     file with slack can carry a newly narrated comment and pass it; the added lines are the
+    #     only place the junk is visible before it becomes the next reader's baseline.
+    if ! "$PY" Tools/line_godot_slop.py --diff --staged >/dev/null; then
+        echo "pre-commit: this commit adds a comment that only repeats the code. Run: $PY Tools/line_godot_slop.py --diff --staged" >&2
+        fail=1
+    fi
     # 3. Localization: token ([Value]/%d/{icon:...}) and BBCode balance, silent at runtime.
     if ! "$PY" Tools/validate_localization.py >/dev/null; then
         echo "pre-commit: localization validation failed. Run: $PY Tools/validate_localization.py" >&2

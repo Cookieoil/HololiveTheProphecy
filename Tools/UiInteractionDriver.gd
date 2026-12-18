@@ -220,6 +220,26 @@ func click_control(control: Control) -> Dictionary:
 	return report
 
 
+## Double-clicks the left button at `position`. The second press carries the engine's `double_click`
+## flag, which `push_input` never sets on its own: the flag is what a real double-click reports and
+## what the inventory's lock-on-double-click gesture reads.
+func double_click_at(position: Vector2) -> void:
+	click_at(position)
+	var second: InputEventMouseButton = _button(MOUSE_BUTTON_LEFT, true, position)
+	second.double_click = true
+	_push(second)
+	_push(_button(MOUSE_BUTTON_LEFT, false, position))
+
+
+## Double-clicks `control` when nothing blocks it. Returns the same report as `interactable()`.
+func double_click_control(control: Control) -> Dictionary:
+	var report: Dictionary = interactable(control)
+	if not report_ok(report):
+		return report
+	double_click_at(control.get_global_rect().get_center())
+	return report
+
+
 ## Reaches the options window from wherever the board is: the pause menu may already be up from
 ## the previous step, in which case its own row is the next press a player would make, and
 ## otherwise the top bar's icon raises the menu first. Returns the click that landed on the row.
@@ -229,8 +249,6 @@ func reach_options(bar_button: Control, menu_row: Control, menu_open: bool) -> D
 	var report: Dictionary = click_control(bar_button)
 	if not report_ok(report):
 		return report
-	# A container sorts on the next frame, so a second press in this one lands on the stack as
-	# it was laid out while the menu was still hidden.
 	await RenderingServer.frame_post_draw
 	return click_control(menu_row)
 
@@ -307,12 +325,14 @@ func click_tab(tabs: TabContainer, title: String) -> Dictionary:
 ## Presses on `source`, drags onto `target` and leaves the button held, so a caller can look
 ## at what a mid-drag hover produced - a preview tooltip, a lit drop target - before letting
 ## go. `end_drag()` finishes the gesture the caller started.
-func begin_drag(source: Control, target: Control) -> Dictionary:
+## @param via positions the pointer crosses on the way, so a hover the straight line would
+##            jump over - a gap above a chip, a header strip - is one the drag really makes.
+func begin_drag(source: Control, target: Control, via: Array[Vector2] = []) -> Dictionary:
 	var report: Dictionary = interactable(source)
 	if not report_ok(report):
 		return report
 	_press_and_move(
-		source.get_global_rect().get_center(), target.get_global_rect().get_center()
+		source.get_global_rect().get_center(), target.get_global_rect().get_center(), via
 	)
 	return report
 
@@ -352,9 +372,19 @@ func _hovered() -> Control:
 	return viewport.gui_get_hovered_control()
 
 
-func _press_and_move(from_position: Vector2, to_position: Vector2) -> void:
+func _press_and_move(
+	from_position: Vector2, to_position: Vector2, via: Array[Vector2] = []
+) -> void:
 	move_to(from_position)
 	_push(_button(MOUSE_BUTTON_LEFT, true, from_position))
+	var leg_start: Vector2 = from_position
+	for waypoint: Vector2 in via:
+		_drag_leg(leg_start, waypoint)
+		leg_start = waypoint
+	_drag_leg(leg_start, to_position)
+
+
+func _drag_leg(from_position: Vector2, to_position: Vector2) -> void:
 	for step: int in range(1, DRAG_STEPS + 1):
 		var progress: float = float(step) / float(DRAG_STEPS)
 		_push(_motion(from_position.lerp(to_position, progress)))
@@ -411,9 +441,7 @@ func _touch(index: int, pressed: bool, position: Vector2) -> InputEventScreenTou
 	return event
 
 
-# A touch has no motion of its own, but everything that hit-tests above the engine - the
-# viewport's hovered control, a RichTextLabel's meta - reads the pointer, so the driver keeps
-# it in step with the last finger position.
+# GODOT: touch has no motion; pointer kept at the last finger position for hover.
 func _move_pointer(position: Vector2) -> void:
 	_last_position = position
 
@@ -455,15 +483,6 @@ func _joy_axis(axis: JoyAxis, value: float, device: int) -> InputEventJoypadMoti
 func _push(event: InputEvent) -> void:
 	if viewport == null:
 		return
-	# `in_local_coords = true`: the position is already in this viewport's canvas space,
-	# which is what `Control.get_global_rect()` reports. Without it the event is treated as
-	# window coordinates and converted by the content scale, which a headless run sets to
-	# 64/1280 - every click then lands somewhere else entirely.
-	#
-	# The OS cursor is deliberately not warped here: the viewport tracks the pointer from
-	# the event itself, and a warp injects a second, synthetic motion whose `relative` is
-	# the whole jump rather than our step, which a handler accumulating `relative` would
-	# double-count.
 	viewport.push_input(event, true)
 	_trace.append({
 		"event": event.as_text(),
@@ -479,8 +498,6 @@ func _report(ok: bool, reason: String, hit: Control) -> Dictionary:
 func _describe(control: Control) -> String:
 	if control == null:
 		return "nothing"
-	# The path already names the CanvasLayer the blocker lives on, which is what a reviewer
-	# needs to see; the layer's number would mean walking up a tree the driver does not own.
 	return "%s (%s, mouse_filter=%d)" % [
 		_path_of(control), control.get_class(), int(control.mouse_filter)
 	]
@@ -507,7 +524,6 @@ func _interactive_controls(root: Node) -> Array[Control]:
 	return found
 
 
-# A control that exists but cannot be operated: a switch, a button or a slider the page locked.
 func _is_disabled(control: Control) -> bool:
 	var button: BaseButton = control as BaseButton
 	if button != null:

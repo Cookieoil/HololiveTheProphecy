@@ -76,16 +76,12 @@ func _build_theme() -> Theme:
 		return null
 
 	var theme: Theme = Theme.new()
-	# Every text type is overridden by name: the built-in theme gives Label, Button,
-	# RichTextLabel, CheckBox and TabBar their own `font` item, and a measured Label kept
-	# rendering the engine's face with `default_font` set on the project theme.
+	# THEME: override every text type by name; default_font alone missed Label etc.
 	theme.default_font = chain
 	for type_name: StringName in FontFallbackPlan.TEXT_TYPES:
 		theme.set_font(&"font", type_name, chain)
 	theme.set_font(&"normal_font", FontFallbackPlan.RICH_TEXT_TYPE, chain)
 	theme.set_font(&"bold_font", FontFallbackPlan.RICH_TEXT_TYPE, bold)
-	# No shipped copy uses [i], [s] or a mono run, so those three keep the face and lose
-	# only the emphasis a face the project does not carry would have given them.
 	theme.set_font(&"italics_font", FontFallbackPlan.RICH_TEXT_TYPE, plain)
 	theme.set_font(&"bold_italics_font", FontFallbackPlan.RICH_TEXT_TYPE, plain)
 	theme.set_font(&"mono_font", FontFallbackPlan.RICH_TEXT_TYPE, plain)
@@ -93,8 +89,6 @@ func _build_theme() -> Theme:
 	return theme
 
 
-# The bundled faces plus one platform layer per CJK script, so a translated glyph is drawn
-# from the player's own system face instead of a missing-glyph box.
 func _chain_for(weight: int, with_symbols: bool) -> Font:
 	var base: FontFile = _load_face(FontFallbackPlan.BASE_FONT_PATH)
 	if base == null:
@@ -106,8 +100,6 @@ func _chain_for(weight: int, with_symbols: bool) -> Font:
 	return variation
 
 
-# A platform CJK family ships a Regular and a Bold cut, so the layer asks for the cut that
-# exists on the chain it belongs to instead of for the variation's own 600.
 func _system_weight(weight: int) -> int:
 	if weight >= FontFallbackPlan.BOLD_WEIGHT:
 		return FontFallbackPlan.SYSTEM_BOLD_WEIGHT

@@ -77,8 +77,6 @@ func test_a_hovered_widget_draws_its_slab_on_the_board() -> void:
 	assert_object(slab).is_not_null()
 	if slab == null:
 		return
-	# `get_window()` is the nearest Window above the slab, so equality with the scene's own window
-	# is what proves no embedded subwindow sits between the text and the board.
 	assert_object(slab.get_window()).is_equal(scene.get_window())
 	assert_array(_texts(slab)).contains_exactly([MERGES_TITLE, MERGES_BODY])
 
@@ -216,7 +214,6 @@ func test_a_held_button_takes_the_tooltip_away() -> void:
 	_driver.release_button_at(MOUSE_BUTTON_LEFT, centre)
 	await _frames(SETTLE_FRAMES)
 	assert_bool(overlay.is_open()).is_true()
-	# The press moved the slider, so Cancel rolls the previewed mix back into the throwaway file.
 	_driver.click_control(scene.settings_popup.cancel_button)
 	await _frames(SETTLE_FRAMES)
 
@@ -225,7 +222,6 @@ func _overlay(scene: BattleScene) -> HudTooltipOverlay:
 	return scene.get_node_or_null(OVERLAY_PATH) as HudTooltipOverlay
 
 
-# Opens the window with the button a player uses, which is also the only way the page is built.
 func _open_settings_master_slider(scene: BattleScene) -> HSlider:
 	var button: Control = scene.get_node_or_null(SETTINGS_BUTTON_PATH) as Control
 	assert_object(button).is_not_null()
@@ -246,8 +242,6 @@ func _open_settings_master_slider(scene: BattleScene) -> HSlider:
 	return raw
 
 
-# The mixer lives on its own page, and the window opens on General, so the tab is clicked the
-# way a player reaches it - the slider is not on screen until it is.
 func _show_sound_page(popup: SettingsPopup) -> bool:
 	for node: Node in popup.find_children("*", "TabContainer", true, false):
 		var tabs: TabContainer = node as TabContainer
@@ -268,7 +262,6 @@ func _open(extra_flags: Dictionary = {}) -> BattleScene:
 	scene.consent_path_override = CONSENT_PATH
 	scene.audio_settings_path_override = AUDIO_PATH
 	scene.display_settings_dir_override = DISPLAY_DIR
-	# Redirected so a stored pace or language on the developer's machine cannot reach this run.
 	scene.language_settings_path_override = DISPLAY_DIR.path_join("language.json")
 	scene.flag_overrides = extra_flags
 	add_child(scene)
@@ -281,8 +274,6 @@ func _open(extra_flags: Dictionary = {}) -> BattleScene:
 	return scene
 
 
-# The disclosure is shown once per launch and never in a headless run, so this is only a click
-# when it is up.
 func _dismiss_consent() -> void:
 	if _scene.consent_popup == null or not _scene.consent_popup.is_open():
 		return

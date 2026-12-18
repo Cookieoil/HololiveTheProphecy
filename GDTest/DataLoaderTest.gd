@@ -30,7 +30,6 @@ func _config_with(key: String, value: Variant) -> Dictionary:
 	return config
 
 
-# `_valid_config()` without `key`, so the fallback path is what is under test.
 func _config_without(key: String) -> Dictionary:
 	var config: Dictionary = _valid_config()
 	config.erase(key)
@@ -61,8 +60,6 @@ func _build(config_json: Dictionary, units: Dictionary = {}) -> Dictionary:
 	return DataLoader._build_config(config_json, units, {})
 
 
-# Every diagnostic building `config_json` produced, as one string so a failure shows
-# what was actually reported.
 func _error_text(config_json: Dictionary, units: Dictionary = {}) -> String:
 	_build(config_json, units)
 	return "\n".join(DataLoader.get_errors())

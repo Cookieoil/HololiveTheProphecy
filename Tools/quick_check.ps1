@@ -24,6 +24,11 @@
 # no `.gd` file to read falls through to the whole-tree run, because a scoped run over nothing
 # prints a green tick over nothing.
 #
+# -Diff (and -Changed on its own) also runs the added-line check, `line_godot_slop.py --diff`: the
+# comments this edit ADDS are judged against the rules no matter how much slack the file's ratchet
+# has left, which is how a narrated `#` line is caught on the turn that wrote it instead of at the
+# next sweep. It reads `Tools/*.py` and `Tools/*.ps1` too.
+#
 # -Fix runs the one deterministic fixer in the loop (ruff's `--fix`) before the checks, so a
 # mechanical finding - an unsorted import, a duplicated name - is applied instead of described back
 # to the model. It never decides the verdict: what it cannot repair is still a red lint below.
@@ -42,6 +47,7 @@
 #   pwsh -File Tools/quick_check.ps1 -Compile
 #   pwsh -File Tools/quick_check.ps1 -Compile -Index
 #   pwsh -File Tools/quick_check.ps1 -Changed
+#   pwsh -File Tools/quick_check.ps1 -Diff
 #   pwsh -File Tools/quick_check.ps1 -Files Core/Card.gd,Scenes/HUD/Bar.gd
 #   pwsh -File Tools/quick_check.ps1 -Godot 'C:\path\to\godot.exe'
 #
@@ -55,6 +61,7 @@ param(
     [switch]$Compile,
     [switch]$Index,
     [switch]$Changed,
+    [switch]$Diff,
     [switch]$Fix,
     [switch]$AutoFix,
     [string[]]$Files = @()
@@ -115,6 +122,9 @@ if ($Changed -and $Files.Count -eq 0) {
         $changedFiles = @($moved + $fresh |
             Where-Object { $_ } |
             ForEach-Object { ([string]$_).Trim() } |
+            # WHY: the lint never lints these trees (whole-tree run skips them), so naming one in a
+            # scoped run exits 1 - an addon edit made the one-edit loop red with nothing to fix.
+            Where-Object { $_ -notmatch '^(addons|Trash|reports|Docs|\.godot|bin)/' } |
             Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } |
             Select-Object -Unique)
         if ($changedFiles.Count -gt 0) {
@@ -220,7 +230,7 @@ elseif ($Files.Count -gt 0) {
             Write-Host ('ok: LSP typecheck (' + $lspFiles.Count + ' file(s))') -ForegroundColor Green
         }
         elseif ($lspCode -eq 2) {
-            Write-Host 'note: LSP typecheck skipped - no language server answered (-Compile is the engine check)' -ForegroundColor DarkGray
+            Write-Host 'note: LSP typecheck skipped - no verdict (no server on the port, or an editor that has not indexed the edit); -Compile is the engine check' -ForegroundColor DarkGray
         }
         else {
             Write-Host 'FAILED: LSP typecheck' -ForegroundColor Red
@@ -268,6 +278,15 @@ if ($Compile) {
 if ($Index) {
     Invoke-Check -Name 'Navigation index' -FilePath $pwsh `
         -Arguments @('-File', 'Tools/run_godot.ps1', '-Godot', $Godot, '--headless', '--path', '.', '--script', 'res://Tools/check_navigation.gd')
+}
+
+# The check the whole-file lint cannot make: it reads what this edit ADDS against HEAD. A file
+# with slack on its comment ratchet can absorb a new narrated comment and still measure inside
+# it, so the file-scoped run above passes and the act-mode agent is told nothing. This is also
+# the only check that reads `Tools/*.py` and `Tools/*.ps1`, which the whole-tree lint skips.
+if ($python -and ($Diff -or ($Changed -and $Files.Count -gt 0))) {
+    Invoke-Check -Name 'Anti-slop diff (added lines)' -FilePath $python.Source `
+        -Arguments @('Tools/line_godot_slop.py', '--diff')
 }
 
 Update-SessionSnapshot

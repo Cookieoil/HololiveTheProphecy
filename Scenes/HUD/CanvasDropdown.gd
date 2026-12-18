@@ -1,27 +1,17 @@
 class_name CanvasDropdown
 extends Button
-## A drop-down that draws its list on the board's own canvas instead of inside an embedded popup.
+## A drop-down that draws its list on the board's own canvas instead of inside an embedded
+## popup. `OptionButton` opens a `PopupMenu` - an embedded Window with a render target laid
+## out at the canvas scale and composited onto the board - so on a non-1280x720 monitor the
+## list goes soft while the page stays crisp, and no `oversampling_override` is honoured.
 ##
-## `OptionButton` opens a `PopupMenu`: a `Window` with a render target of its own, laid out at the
-## canvas scale and then composited onto the board. That is the same resampling that softened the
-## hover tooltips - measured on the shipped battle at canvas scale 0.9375 and 1.5 the tooltip's
-## target was 238x65 and 380x104 against a 253x69 slab - and no `oversampling_override` can be
-## written to it, because an explicit density caps an embedded window's render target at one atlas
-## pixel per canvas pixel. So on a monitor whose size is not the 1280x720 design frame the list is
-## drawn at the wrong density and every glyph in it goes soft, while the page around it is crisp.
+## The list is a `PanelContainer` on a `CanvasLayer` above the options window, where the
+## host window's oversampling applies. It lives outside the pages because their
+## `ScrollContainer` clips. Its API is the slice of `OptionButton` the Graphics page uses,
+## so a page swaps one for the other without a second code path.
 ##
-## The list here is a `PanelContainer` on a `CanvasLayer` above the options window, where the
-## `oversampling_override` the display binding already writes to the host window applies. It has to
-## live outside the pages: those sit in a `ScrollContainer`, which clips, so a list opened near the
-## bottom of the Graphics page would otherwise be cut in half. A `CanvasLayer` is not a `Control`,
-## so the panel's own container layout ignores it.
-##
-## The API is the slice of `OptionButton` the Graphics page uses - `add_item`, `clear`, `select`,
-## item metadata, `selected`, `item_count` and `item_selected` - so a page swaps one for the other
-## without a second code path. The list is driven by the pointer, by `ui_up`/`ui_down`/`ui_accept`
-## and by `ui_cancel`, and it closes before `item_selected` is emitted: a page's handler can open a
-## confirmation that owns the screen, and a list still drawn on a higher layer would sit on top of
-## the very dialog asking the player to judge the change.
+## It closes before `item_selected` is emitted, so a confirmation opened by the handler is
+## not covered by a list still drawn on a higher layer.
 
 #region Signals
 ## A list entry was chosen. `index` is its position in the list, as `OptionButton` reports it.
@@ -63,13 +53,11 @@ var selected: int = -1
 #region Private Variables
 var _texts: PackedStringArray = PackedStringArray()
 var _metadata: Array = []
-# The surface the list is drawn on: a full-rect Control on the options window's own layer.
 var _host: Control
 var _catcher: Control
 var _panel: PanelContainer
 var _column: VBoxContainer
 var _rows: Array[Button] = []
-# The entry the keyboard is on while the list is open, painted apart from `selected`.
 var _highlight: int = -1
 var _open: bool = false
 #endregion
@@ -109,7 +97,6 @@ func _input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
-# The arrow the built-in theme gave an OptionButton: without it the trigger reads as a button.
 func _draw() -> void:
 	var centre := Vector2(size.x - CHEVRON_WIDTH * 0.5 - float(ITEM_SEPARATION), size.y * 0.5)
 	draw_colored_polygon(PackedVector2Array([
@@ -253,8 +240,6 @@ func _build_list() -> void:
 	_panel.add_child(_column)
 
 
-# The host outlives the window, so the list is taken off it when the dropdown leaves the tree
-# rather than left behind to be drawn over whatever opens next.
 func _release_list() -> void:
 	_open = false
 	for node: Node in [_panel, _catcher]:
@@ -307,8 +292,6 @@ func _move_highlight(delta: int) -> void:
 	_paint_rows()
 
 
-# Below the trigger at its own left edge, flipped above when there is no room under it, and both
-# axes kept inside the window - the walk the tooltip slab does, in the space the trigger reported.
 func _place() -> void:
 	_panel.size = Vector2.ZERO
 	var area: Vector2 = get_viewport_rect().size
@@ -335,8 +318,6 @@ func _choose(index: int) -> void:
 		return
 	selected = index
 	_refresh_text()
-	# Closed before the signal, so a page's handler can own the screen with a confirmation
-	# without a list drawn above it on a higher layer.
 	close()
 	item_selected.emit(index)
 
@@ -383,7 +364,6 @@ func _on_row_pressed(index: int) -> void:
 	_choose(index)
 
 
-# Anything outside the list is "not this one": the same answer as Escape.
 func _on_catcher_gui_input(event: InputEvent) -> void:
 	var click: InputEventMouseButton = event as InputEventMouseButton
 	if click != null and click.button_index == MOUSE_BUTTON_LEFT and click.pressed:

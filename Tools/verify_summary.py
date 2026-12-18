@@ -16,10 +16,11 @@ files are), Recall (does the exact failing gate or error survive), Artifact (is 
 working tree touched named, or did the summary keep only the `.gd` half), Continuation (is the next
 action a file plus an edit), and Preservation (does every **Decisions** and **Dead ends** bullet in
 `HANDOFF.md` survive). Those probes are done by eye in the turn *after* the transcript is gone, which
-is the one moment nothing is left to check against. Four of them compare to facts already on disk -
-`reports/last_gate_summary.txt`, `git status` and `HANDOFF.md`; the intent probe is structural on
-purpose, because the goal lives in the transcript and only its presence can be judged, so the
-comparison is mechanical and belongs in a tool.
+is the one moment nothing is left to check against. Five of them compare to facts already on disk -
+`reports/last_gate_summary.txt`, `git status`, `HANDOFF.md`, and (once `-Intent` recorded one) the
+session's own goal in `reports/session_intent.txt` - so the comparison is mechanical and belongs in a
+tool. Without a recorded goal the intent probe stays structural, because the goal then lives only in
+the transcript and there is nothing on disk to compare it with.
 Two of those probes compare against what the prompt *handed over* rather than against everything
 that exists: `-SmolPrompt` writes the paths and bullets it printed to `reports/smol_keep.txt`, and
 `artifact`/`preservation` read that record first. Demanding every changed path and every bullet in a
@@ -62,8 +63,13 @@ conversation and nowhere else, so the text exists only as something a person cop
 persists the conversation it wrote that summary into, so the summary is read straight back out of
 it - the JSON history beside the task when the build writes one, and otherwise the full-text session
 index the build keeps instead (`Tools/transcript_search.py` owns that lookup, so this tool and the
-post-compaction grep cannot disagree about where history lives). The row
-judged is the newest one that answers in the keep-list's `##` skeleton and carries none of the
+post-compaction grep cannot disagree about where history lives). Two shapes count as a summary: the
+keep-list's seven sections, marked by the `## Session intent` heading every answer opens with (a
+`HANDOFF.md` dump answers five of the seven and never that one, so it is a tool result rather than
+the answer), and the five the client writes itself when an automatic compaction fires -
+the second is the note a session actually resumes from after a compaction nobody asked for, so a
+checker that only knew `/smol`'s headings refused the one summary in the transcript. The row
+judged is the newest one that answers in either skeleton and carries none of the
 prompt's own instruction lines, which is what separates the answer from the question it was asked:
 the keep-list quotes the same seven headings back at the summarizer, so a heading alone proves
 nothing. Two absences are reported differently because only one is repairable - a client that
@@ -96,7 +102,9 @@ import re
 import subprocess
 import sys
 from datetime import datetime
+from typing import NamedTuple
 
+import session_health
 import transcript_search
 
 GATE_SUMMARY = pathlib.Path("reports") / "last_gate_summary.txt"
@@ -106,6 +114,9 @@ HISTORY = pathlib.Path("reports") / "summary_history.jsonl"
 # How many recent runs `--stats` shows beside the rates: enough to see a streak, not a transcript.
 RECENT = 5
 HANDOFF = pathlib.Path("HANDOFF.md")
+# The session's one-line goal (`reports/session_intent.txt`, owned by `Tools/session_health.py`)
+# is what turns the intent probe from structural into comparative: with a goal on disk, a filled
+# section that states a *different* one is drift the heading alone can never show (RT-20).
 # The record `Tools/session_context.ps1 -SmolPrompt` leaves of what it handed the summarizer: one
 # `path` or `bullet` row per line, tab separated. The two probes below read it so they demand the
 # evidence the summary was *given*; re-deriving that demand from the note and `git status` asks for
@@ -160,6 +171,28 @@ SKELETON = (
 # How much of the skeleton a block has to use before it reads as a summary rather than a note that
 # happens to open with one of those headings. Three is the floor: `/smol` answers all seven.
 SKELETON_MINIMUM = 3
+# WHY: HANDOFF.md answers 5 of the 7 headings and never Session intent - 48/49 live /smol matches.
+SMOL_MARKER = ("Session intent",)
+# The summary the client writes itself when an automatic compaction fires: no `/smol`, no keep-list, no
+# skeleton this tool asked for. It is judged all the same, because it is the note a session actually
+# resumes from - and a checker that knew only `/smol`'s headings answered "the newest reply does not
+# answer in that shape" over the only summary in the transcript.
+COMPACT_SKELETON = ("Goal", "State", "Next", "Highlights", "Files")
+# The floor for the automatic shape, which carries five headings rather than seven: a match on three of
+# them is a note that opens with `## Goal` and `## State` for some other reason.
+COMPACT_MINIMUM = 3
+# A poisoned summary: a tool named in the same breath as a claim that it answers nothing. The observed
+# one read "`read_files` and `run_commands` return completely empty output. Do not call them", written
+# when a *directory* listing was empty - and the next turn obeyed the summary instead of testing it,
+# then re-read fifteen files trying to rebuild what the claim had thrown away. Both this check and the
+# loop guard have to read that the same way, so the pattern - and its rule that a quotation is not an
+# assertion - lives in `Tools/session_health.py` and this tool asks it.
+COMPACTION_MARKER = session_health.COMPACTION_MARKER
+# The two headings the client's own summary writes where the keep-list asks for `Session intent` and
+# `Next step`. A probe that only knew the keep-list's names failed an automatic summary for a heading it
+# was never asked for - the note survives under a different label, so the probe follows the label the
+# summary actually wrote.
+GOAL = re.compile(r"^goal\b", re.IGNORECASE)
 # The instruction lines only the keep-list carries. They are what lets the check tell the prompt
 # apart from the reply inside one transcript, where both quote the same headings.
 PROMPT_MARKERS = ("Summarise this session as a note", "Fill every section from this session")
@@ -201,6 +234,14 @@ CLIPBOARD_WRITERS = {
     "darwin": ((["pbcopy"], "utf-8"),),
     "posix": ((["wl-copy"], "utf-8"), (["xclip", "-selection", "clipboard"], "utf-8")),
 }
+
+
+class CompactSummary(NamedTuple):
+    """The client's own summary beside a transcript: its row, its text, and the messages it replaced."""
+
+    label: str
+    text: str
+    source_count: int
 
 
 def platform_key() -> str:
@@ -264,8 +305,8 @@ def read_summary(source: str) -> str:
     return path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
 
 
-def skeleton_count(text: str) -> int:
-    """How many of the keep-list's `##` sections a block of text answers in.
+def skeleton_count(text: str, skeleton: tuple[str, ...] = SKELETON) -> int:
+    """How many of `skeleton`'s `##` sections a block of text answers in.
 
     Matched on the heading title rather than the exact line, so `## Dead ends (do not retry)` - the
     title the prompt prints - and a summary's own `## Dead ends` are one section.
@@ -275,7 +316,40 @@ def skeleton_count(text: str) -> int:
         for match in (HEADING.match(line.strip()) for line in text.splitlines())
         if match is not None
     ]
-    return sum(1 for title in titles if any(title.startswith(name) for name in SKELETON))
+    return sum(1 for title in titles if any(title.startswith(name) for name in skeleton))
+
+
+def skeleton_kind(text: str) -> str:
+    """Which summarizer wrote `text`: `smol` for the keep-list's seven, `compact` for the client's own.
+
+    `""` is neither, and the distinction is not cosmetic: the two call for different repairs. A block
+    that answers neither shape is not a summary this tool can judge, while the client's own
+    auto-compaction summary is one to judge *and* to read back, because it is the note already in the
+    transcript that the next turn resumes from. Each shape is recognised by a marker rather than by its
+    headings alone, because a tool result that prints a skeleton's headings is not that summarizer's
+    answer: the automatic shape needs its opening marker (a command printing `## Goal`, `## State` and
+    `## Next` once reported fifteen decisions dropped from a file dump), and the keep-list's shape needs
+    `## Session intent` (a `HANDOFF.md` dump answers five of the seven headings and never that one).
+    """
+    if skeleton_count(text) >= SKELETON_MINIMUM and skeleton_count(text, SMOL_MARKER) >= 1:
+        return "smol"
+    if text.lstrip().startswith(COMPACTION_MARKER) and (
+        skeleton_count(text, COMPACT_SKELETON) >= COMPACT_MINIMUM
+    ):
+        return "compact"
+    return ""
+
+
+def tool_outage(text: str) -> str:
+    """The tool `text` claims is unusable, or `""` when it claims none.
+
+    Advisory rather than a probe: a summary is allowed to be wrong about a tool, and this check exists
+    to say so before the next turn acts on it. It never changes the verdict, because the five probes
+    judge what the summary kept - not what it got wrong about the harness. The reading is the loop
+    guard's own (`Tools/session_health.py`), so the note here and the line on the resume card cannot
+    disagree about the same summary.
+    """
+    return session_health.outage_claim(text)
 
 
 def is_summary(label: str, text: str, assistant_only: bool) -> bool:
@@ -288,10 +362,12 @@ def is_summary(label: str, text: str, assistant_only: bool) -> bool:
         return False
     if any(marker in text for marker in PROMPT_MARKERS):
         return False
-    return skeleton_count(text) >= SKELETON_MINIMUM
+    return skeleton_kind(text) != ""
 
 
-def summary_in_transcript(rows: list[tuple[str, str]]) -> tuple[str, str] | None:
+def summary_in_transcript(
+    rows: list[tuple[str, str]], assistant_only: bool | None = None
+) -> tuple[str, str] | None:
     """The newest row that answers in the keep-list's skeleton, as `(label, text)`; else None.
 
     Newest first, because the summary that replaced a transcript is the last one written. Two
@@ -300,11 +376,80 @@ def summary_in_transcript(rows: list[tuple[str, str]]) -> tuple[str, str] | None
     summary is also inserted into the conversation as a message of its own and a client is free to
     label that whatever it likes. A transcript holding the keep-list but no answer is therefore an
     honest None instead of a check run against the question.
+
+    `assistant_only` runs one pass alone, so a caller can hold the authoritative summary a session
+    actually resumed from above a coincidental match: the assistant's answer when it postdates the
+    `<id>.compaction.json` that superseded the transcript, the compaction file otherwise, then any
+    row as the client-inserted fallback.
     """
-    for assistant_only in (True, False):
+    passes = (assistant_only,) if assistant_only is not None else (True, False)
+    for only_assistant in passes:
         for label, text in reversed(rows):
-            if is_summary(label, text, assistant_only):
+            if is_summary(label, text, only_assistant):
                 return (label, text)
+    return None
+
+
+def row_position(label: str) -> int | None:
+    """The conversation index a transcript label names, or None when it names none.
+
+    Two label shapes reach this: the transcript's own `m90 assistant`, and the session index's
+    `<session>/m652 assistant`, whose id rides in front (`Tools/transcript_search.py`).
+    """
+    match = re.search(r"(?:^|/)m(-?\d+)\b", label)
+    return int(match.group(1)) if match else None
+
+
+def before_compaction(label: str, source_count: int) -> bool:
+    """Whether the row `label` names is one the compaction replaced, so it is stale evidence.
+
+    The count is what the client replaced, and it names those rows inclusively: `m<count>` is the
+    last message the summary overwrote (`source_last_message_key` pins it), so a row at or under it
+    describes a transcript that no longer exists. A file recording no count proves no chronology at
+    all, so it never outranks an answer.
+    """
+    position = row_position(label)
+    return source_count > 0 and position is not None and position <= source_count
+
+
+def compaction_summary(transcript: pathlib.Path) -> CompactSummary | None:
+    """The summary a compaction wrote beside `transcript`, with the row count it replaced; else None.
+
+    The store this client fills keeps the conversation in `<id>.messages.json` and the text that
+    replaced a transcript in `<id>.compaction.json`, so the summary is not a row of the conversation at
+    all: a checker that read only the transcript answered "none answers in that shape" over a directory
+    that held the summary. The newest such file beside the transcript wins, and a file that will not
+    parse is an absence rather than a crash - a session writes itself while it is being read. The
+    `source_message_count` it carries travels with the answer, because which rows the summary replaced
+    is what decides between it and an older `/smol` answer in the same directory.
+    """
+
+    def newest_first(path: pathlib.Path) -> float:
+        """The mtime a sort needs, or a value that keeps an unreadable file out of the way."""
+        try:
+            return path.stat().st_mtime
+        except OSError:
+            return 0.0
+
+    siblings = sorted(
+        transcript.parent.glob(f"*{session_health.COMPACTION_SUFFIX}"),
+        key=newest_first,
+        reverse=True,
+    )
+    for path in siblings:
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8", errors="replace"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        messages = payload.get("messages") if isinstance(payload, dict) else payload
+        if not isinstance(messages, list):
+            continue
+        recorded = payload.get("source_message_count") if isinstance(payload, dict) else None
+        source = int(recorded) if isinstance(recorded, (int, float)) else 0
+        for index, message in enumerate(messages):
+            if session_health.is_compaction(message):
+                label = f"{path.name} message {index}"
+                return CompactSummary(label, session_health.summary_text(message), source)
     return None
 
 
@@ -643,47 +788,88 @@ def next_step_body(summary: str) -> str | None:
     return body_under(summary, NEXT_STEP)
 
 
-def session_intent_body(summary: str) -> str | None:
-    """The text under a `## Session intent` heading, up to the next heading anywhere."""
-    return body_under(summary, INTENT)
+def session_intent_body(summary: str, shape: str = "") -> str | None:
+    """The text under the summary's own intent heading, up to the next heading anywhere.
 
-
-def probe_intent(summary: str) -> tuple[bool, str, list[str]]:
-    """The summary states what the session was for, in a filled `## Session intent` section.
-
-    A structural probe, and honest about it: the goal lives in the transcript, not on disk, so
-    nothing here can compare it to a recorded fact. What it does catch is the failure that matters -
-    the section dropped or left as the labelled blank the keep-list handed out - which is a summary
-    the next turn cannot orient itself from. The answer is accepted as a bullet or as prose, and a
-    `<` in it is content, not a blank. It reports no `missing` line on purpose: a lost heading is not
-    a bullet to paste back, so `--patch` correctly leaves the fix to the writer.
+    `## Session intent` from the keep-list, `## Goal` from the client's automatic compaction: the same
+    section under the name its summarizer chose, so the probe asks whether the goal survived rather than
+    which word it landed under.
     """
-    body = session_intent_body(summary)
+    return body_under(summary, GOAL if shape == "compact" else INTENT)
+
+
+def read_session_intent(root: pathlib.Path) -> str:
+    """The goal `-Intent` recorded, or `""` when the session never stated one.
+
+    One line, read by `Tools/session_health.py` so the probe below and the loop guard's scope-creep
+    line cannot disagree about where the goal lives or which line it is.
+    """
+    return session_health.session_intent(root)
+
+
+def probe_intent(summary: str, shape: str = "", recorded: str = "") -> tuple[bool, str, list[str]]:
+    """The summary states what the session was for, in a filled intent section.
+
+    Structural when no goal was recorded: the goal then lives only in the transcript, so nothing
+    here can compare it to an on-disk fact, and the failure it catches is the one that matters - the
+    section dropped or left as the labelled blank the keep-list handed out, which is a summary the
+    next turn cannot orient itself from. The answer is accepted as a bullet or as prose, and a `<`
+    in it is content, not a blank. It reports no `missing` line on purpose: a lost heading is not a
+    bullet to paste back, so `--patch` correctly leaves the fix to the writer.
+
+    With `recorded` the probe stops being structural. A summary written from where the session
+    ended can state a *different* goal in a perfectly filled section, and the next turn resumes it
+    with full confidence - the drift a filled heading cannot show. The rule is the preservation
+    probe's: any three-word window of the recorded goal has to survive, so a summary may compress
+    the wording but not replace the goal. `reports/session_intent.txt` is the fact compared against,
+    and `Tools/session_context.ps1 -SmolPrompt` hands the same line to the summarizer, so the demand
+    is evidence the summary was given rather than one it has to invent.
+    """
+    heading = "Goal" if shape == "compact" else "Session intent"
+    body = session_intent_body(summary, shape)
     if body is None:
         return (
             False,
-            "no `## Session intent` section, so the next turn cannot tell what the session was for",
+            f"no `## {heading}` section, so the next turn cannot tell what the session was for",
             [],
         )
     # Strip the blanks first, then look for a word left over: `- <the goal>` has none, while
     # `- keep p95 < 16ms` and `- fix Array<int> coercion` have several.
-    if INTENT_WORD.search(PLACEHOLDER.sub(" ", body)):
+    if not INTENT_WORD.search(PLACEHOLDER.sub(" ", body)):
+        if PLACEHOLDER.search(body):
+            return (False, f"the {heading} section is the labelled blank, not an answer", [])
+        if not body.strip():
+            return (False, f"the {heading} section is empty, so the goal was not recorded", [])
+        return (False, f"the {heading} section carries no text, so the goal was not recorded", [])
+    if not recorded:
         return (True, "the session intent is stated", [])
-    if PLACEHOLDER.search(body):
-        return (False, "the Session intent section is the labelled blank, not an answer", [])
-    if not body.strip():
-        return (False, "the Session intent section is empty, so the goal was not recorded", [])
-    return (False, "the Session intent section carries no text, so the goal was not recorded", [])
+    # The recorded goal is compared on word windows rather than substrings, so a summary that
+    # reflows the sentence still passes while one that swapped the goal cannot: the same leniency
+    # the preservation probe gives a compressed decision, and the same reason.
+    tokens = " " + " ".join(WORD.findall(body.lower())) + " "
+    if any(f" {window} " in tokens for window in windows(recorded)):
+        return (True, "the session intent is stated, and it is the goal on record", [])
+    return (
+        False,
+        f"the {heading} section states no goal on record (`{recorded[:80]}`) - the summary drifted",
+        [],
+    )
 
 
-def probe_continuation(summary: str) -> tuple[bool, str, list[str]]:
-    """The next action is a file plus an edit, or an honest statement that nothing is queued."""
+def probe_continuation(summary: str, shape: str = "") -> tuple[bool, str, list[str]]:
+    """The next action is a file plus an edit, or an honest statement that nothing is queued.
+
+    Both summarizers title this section with `Next`, which `NEXT_STEP` already matches (`Next step` for
+    the keep-list, `Next` for the client's own), so `shape` changes only the words of a failure: a note
+    told it has no `Next step` when it wrote `## Next` reads as a heading it has to rename.
+    """
+    heading = "Next" if shape == "compact" else "Next step"
     body = next_step_body(summary)
     if body is None:
         return (
             False,
-            "no `Next step` section, so the summary cannot be resumed from",
-            ["add a Next step section naming the file and the edit"],
+            f"no `{heading}` section, so the summary cannot be resumed from",
+            [f"add a {heading} section naming the file and the edit"],
         )
     if PATH_TOKEN.search(body):
         return (True, "the Next step names a file to open", [])
@@ -807,9 +993,17 @@ def print_stats(rows: list[dict[str, object]], as_json: bool = False) -> None:
     so the `/smol` keep-list is tightened where it actually loses evidence instead of everywhere.
     `as_json` is the same answer for a caller that parses it, because `--json` must mean the same
     thing in every mode: a `--stats --json` that printed prose would be a request silently ignored.
+    The rate divides by the runs that *judged* a probe (`PASS` or `FAIL`) - the denominator
+    `Tools/eval_workflow.py` applies to the same history - and a probe nothing judged reports `n/a`
+    in prose and `null` here, never a passing 0%.
     """
     total = len(rows)
     kept = sum(1 for row in rows if row.get("passed"))
+    # JUDGED: a NOTE or ? is not a verdict; per-row rates disagreed with the eval (85.7 vs 100%).
+    judged = {
+        probe: sum(1 for row in rows if probe_status(row, probe) in ("PASS", "FAIL"))
+        for probe in PROBES
+    }
     failures = {probe: sum(1 for row in rows if probe_status(row, probe) == "FAIL") for probe in PROBES}
     if as_json:
         print(json.dumps({
@@ -819,9 +1013,10 @@ def print_stats(rows: list[dict[str, object]], as_json: bool = False) -> None:
                 {
                     "probe": probe,
                     "failed": failures[probe],
-                    "rate": round(100 * failures[probe] / total, 1) if total else 0.0,
+                    "judged": judged[probe],
+                    "rate": round(100 * failures[probe] / judged[probe], 1) if judged[probe] else None,
                     # A probe failing more often than not is a keep-list problem, not a bad summary.
-                    "tune_keep_list": total > 0 and failures[probe] * 2 > total,
+                    "tune_keep_list": judged[probe] > 0 and failures[probe] * 2 > judged[probe],
                 }
                 for probe in PROBES
             ],
@@ -841,11 +1036,16 @@ def print_stats(rows: list[dict[str, object]], as_json: bool = False) -> None:
         return
     print(f"verify_summary --stats: {total} run(s), {kept} KEPT, {total - kept} REDO")
     for probe in PROBES:
-        rate = 100 * failures[probe] / total
+        runs = judged[probe]
         # A probe failing more often than not is the one the keep-list should name first: that is a
         # habit problem, not a bad summary, and the fix belongs in `-SmolPrompt`, not in re-runs.
-        note = "  <- tune the keep-list here" if failures[probe] * 2 > total else ""
-        print(f"  {probe:<13} failed {failures[probe]:>3}/{total}  {rate:>5.1f}% of runs{note}")
+        note = "  <- tune the keep-list here" if runs and failures[probe] * 2 > runs else ""
+        if runs:
+            rate = 100 * failures[probe] / runs
+            print(f"  {probe:<13} failed {failures[probe]:>3}/{runs}  {rate:>5.1f}% of judged runs{note}")
+        else:
+            # An unjudged probe is not a 0% pass: the table has no evidence to report either way.
+            print(f"  {probe:<13} failed   0/0    n/a (no run judged it)")
     print("  recent (newest last):")
     for row in rows[-RECENT:]:
         verdict = "KEPT" if row.get("passed") else "REDO"
@@ -982,13 +1182,21 @@ def main(argv: list[str]) -> int:
                 "nothing was deleted, so nothing is recoverable here - paste the summary text with "
                 "--clipboard, or point --task-dir at the task that holds it",
             )
-        found = summary_in_transcript(rows)
+        compact = compaction_summary(pathlib.Path(where))
+        found = summary_in_transcript(rows, assistant_only=True)
+        # CHRONOLOGY: the compaction replaced every row before its count, so an older answer is stale.
+        if compact is not None and (found is None or before_compaction(found[0], compact.source_count)):
+            found = (compact.label, compact.text)
+        if found is None:
+            # FALLBACK: a client may insert the summary as its own message, so any row is last.
+            found = summary_in_transcript(rows, assistant_only=False)
         if found is None:
             return refuse(
                 arguments,
                 "transcript",
                 f"verify_summary.py: {where} holds {len(rows)} message(s) and none "
-                f"answers in the keep-list's sections ({', '.join(SKELETON)}).",
+                f"answers in the keep-list's sections ({', '.join(SKELETON)}) or the "
+                f"client's own ({', '.join(COMPACT_SKELETON)}).",
                 "re-run /smol - it did not answer in that shape - or paste the summary text with --clipboard",
             )
         label, summary = found
@@ -1012,6 +1220,12 @@ def main(argv: list[str]) -> int:
             "pass `--summary <file>`, pipe the text on stdin, or read it back with --latest-transcript",
         )
 
+    # Two facts about the summary that are worth saying beside the verdict and change neither: which
+    # summarizer wrote it, and whether it claims a tool is unusable - the claim that starts a re-read
+    # loop when the next turn believes it instead of testing it.
+    shape = skeleton_kind(summary)
+    outage = tool_outage(summary)
+
     changed = read_changed(root)
     if changed is None:
         return refuse(
@@ -1026,24 +1240,38 @@ def main(argv: list[str]) -> int:
     # an older flow or a hand-written summary, and both probes then fall back to the tree and the note.
     handed_paths, handed_bullets = read_keep_file(root) or (None, None)
     results = {
-        "intent": probe_intent(summary),
+        "intent": probe_intent(summary, shape, read_session_intent(root)),
         "recall": probe_recall(read_gates(root), text, logs=latest_failure_logs(root)),
         "artifact": probe_artifact(changed, text, handed_paths),
-        "continuation": probe_continuation(summary),
+        "continuation": probe_continuation(summary, shape),
         "preservation": probe_preservation(root, summary, handed_bullets),
     }
+    # The client's own summary was never handed `HANDOFF.md`, so the bullets the preservation probe
+    # cannot find are evidence no summarizer ever saw - the false REDO `--stats` reported at 100% before
+    # the keep record existed. There it is a note and changes no verdict; a `/smol` summary is still
+    # held to every bullet the keep-list gave it.
+    advisory = {"preservation"} if shape == "compact" else set()
+
+    def status(name: str) -> str:
+        """`PASS`, `FAIL`, or `NOTE` for a miss judged against evidence the summary was never given."""
+        if results[name][0]:
+            return "PASS"
+        return "NOTE" if name in advisory else "FAIL"
+
     verdicts = [
         {
             "probe": name,
-            "status": "PASS" if results[name][0] else "FAIL",
+            "status": status(name),
             "detail": results[name][1],
             "missing": results[name][2],
         }
         for name in PROBES
     ]
-    passed = all(results[name][0] for name in PROBES)
+    passed = all(results[name][0] for name in PROBES if name not in advisory)
     addendum = (
-        build_addendum([line for name in PROBES for line in results[name][2]])
+        build_addendum(
+            [line for name in PROBES if name not in advisory for line in results[name][2]]
+        )
         if arguments.patch or arguments.copy
         else []
     )
@@ -1058,6 +1286,8 @@ def main(argv: list[str]) -> int:
             "summary": source,
             "passed": passed,
             "probes": verdicts,
+            "shape": shape,
+            "tool_outage": outage,
         }
         if arguments.patch or arguments.copy:
             payload["addendum"] = addendum
@@ -1066,6 +1296,17 @@ def main(argv: list[str]) -> int:
         print(json.dumps(payload, indent=2))
     else:
         print(f"verify_summary: {source} ({len(summary)} chars)")
+        if shape == "compact":
+            print(
+                "shape:  the client's own auto-compaction summary - judged against the /smol probes "
+                "anyway, because it is the note the session resumes from; `preservation` is a note "
+                "there, because nobody handed it HANDOFF.md"
+            )
+        if outage:
+            print(
+                f"note:   the summary claims `{outage}` answers nothing - one call settles that, and a "
+                "session that obeys the claim re-reads the tree it had already opened"
+            )
         for verdict in verdicts:
             print(f"{verdict['status']:<4} {verdict['probe']:<13} {verdict['detail']}")
             # The console stays a verdict; `--patch` is what carries the complete list.

@@ -248,6 +248,17 @@ test("the limiter is off until a salt makes hashing privacy-preserving", () => {
   assert.equal(custom.maxEvents, DEFAULT_MAX_EVENTS);
 });
 
+test("a non-positive window falls back to the default instead of becoming a second", () => {
+  // 0 has no meaning for a fixed window: the SQL counter would clamp it to 1s
+  // (`greatest(coalesce(p_window_seconds, 60), 1)`), silently turning the per-IP limit into a
+  // per-second one. A blank or non-numeric value is no better.
+  assert.equal(configWith({ RATE_LIMIT_SALT: "pepper", RATE_LIMIT_WINDOW_SECONDS: "0" }).windowSeconds, DEFAULT_WINDOW_SECONDS);
+  assert.equal(configWith({ RATE_LIMIT_SALT: "pepper", RATE_LIMIT_WINDOW_SECONDS: "-5" }).windowSeconds, DEFAULT_WINDOW_SECONDS);
+  assert.equal(configWith({ RATE_LIMIT_SALT: "pepper", RATE_LIMIT_WINDOW_SECONDS: "abc" }).windowSeconds, DEFAULT_WINDOW_SECONDS);
+  // One second is still a legitimate (if aggressive) window.
+  assert.equal(configWith({ RATE_LIMIT_SALT: "pepper", RATE_LIMIT_WINDOW_SECONDS: "1" }).windowSeconds, 1);
+});
+
 
 test("a disabled limiter allows the batch without touching a counter", async () => {
   const db = new FakeLimitDb();
@@ -296,6 +307,35 @@ test("the global breaker throttles a fresh client too", async () => {
   if (third.ok) return;
   assert.equal(third.scope, "global");
   assert.ok(third.retryAfterSeconds >= 1);
+});
+
+test("a sharded breaker advertises the per-shard ceiling it actually enforced", async () => {
+  // Each shard holds `ceil(total / shards)` (`perShardCap`), and `checkBuckets` passes that
+  // share as the cap, so a 429 that named the whole ceiling would disagree with the
+  // `remaining` printed beside it. Math.random is pinned to shard 0 so all three requests
+  // land on one bucket instead of spreading across four.
+  const db = new FakeLimitDb();
+  const config = configWith({
+    RATE_LIMIT_SALT: "pepper",
+    RATE_LIMIT_GLOBAL_MAX_REQUESTS: "8",
+    RATE_LIMIT_GLOBAL_SHARDS: "4",
+  });
+  const random = Math.random;
+  Math.random = () => 0;
+  try {
+    assert.equal((await enforceRateLimit(db.asClient(), "203.0.113.1", 1, config)).ok, true);
+    assert.equal((await enforceRateLimit(db.asClient(), "203.0.113.2", 1, config)).ok, true);
+
+    const third = await enforceRateLimit(db.asClient(), "203.0.113.3", 1, config);
+    assert.equal(third.ok, false);
+    if (third.ok) return;
+    assert.equal(third.scope, "global");
+    assert.equal(third.headers["X-RateLimit-Limit"], "2", "8 requests over 4 shards is 2 per shard");
+    assert.equal(third.headers["X-RateLimit-Remaining"], "0");
+    assert.equal(third.headers["Retry-After"], String(third.retryAfterSeconds));
+  } finally {
+    Math.random = random;
+  }
 });
 
 test("a header-less caller is bounded by the breaker, not a shared per-IP bucket", async () => {

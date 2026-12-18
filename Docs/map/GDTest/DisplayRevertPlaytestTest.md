@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/DisplayRevertPlaytestTest.gd` — `class_name DisplayRevertPlaytestTest` extends `GdUnitTestSuite`
 
-`306` lines · [back to the map](../../CODEBASE_MAP.md)
+`298` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the display-change countdown and the revert behind it. Fullscreen, the monitor, the resolution and the aspect ratio can each leave a player looking at a b…
 
@@ -25,23 +25,23 @@ Public API:
 - L36-38 `before_test() -> void`
 - L41-48 `after_test() -> void`
 - L51-53 `test_the_shipped_countdown_is_fifteen_seconds() -> void`
-- L59-90 `test_a_fullscreen_change_covers_the_window_until_a_button_is_clicked() -> void` — The gesture the confirmation exists for: flip fullscreen, and the picture the player is judging is the one they just asked for - so the dialog has to cover the…
-- L95-119 `test_keeping_the_new_mode_leaves_the_window_open_and_cancellable() -> void` — Keeping the change is a normal edit from then on: the window stays open and dirty, and Cancel still puts the whole visit back, because the new mode was never a…
-- L124-151 `test_an_unanswered_change_reverts_itself_when_the_countdown_runs_out() -> void` — Doing nothing is the third answer, and it is the one a player who cannot see the screen gives: the countdown spends itself and the previous mode comes back on i…
-- L157-176 `test_escape_reverts_the_mode_without_closing_the_window() -> void` — Escape is the key a panicking player presses, and it must undo the mode change without also closing the window they were working in - the second half is what Ba…
-- L180-195 `test_a_rendering_option_never_asks_for_confirmation() -> void` — VSync cannot hide the window, so it must not interrupt the player with a countdown either.
-- L201-217 `test_the_graphics_page_names_the_monitor_it_opens_on() -> void` — The clue a player needs on the page itself: which panel the game opens on. "Monitor (1)" said nothing about that, so each row now names its own size and the pri…
+- L59-88 `test_a_fullscreen_change_covers_the_window_until_a_button_is_clicked() -> void` — The gesture the confirmation exists for: flip fullscreen, and the picture the player is judging is the one they just asked for - so the dialog has to cover the…
+- L93-117 `test_keeping_the_new_mode_leaves_the_window_open_and_cancellable() -> void` — Keeping the change is a normal edit from then on: the window stays open and dirty, and Cancel still puts the whole visit back, because the new mode was never a…
+- L122-146 `test_an_unanswered_change_reverts_itself_when_the_countdown_runs_out() -> void` — Doing nothing is the third answer, and it is the one a player who cannot see the screen gives: the countdown spends itself and the previous mode comes back on i…
+- L152-171 `test_escape_reverts_the_mode_without_closing_the_window() -> void` — Escape is the key a panicking player presses, and it must undo the mode change without also closing the window they were working in - the second half is what Ba…
+- L175-190 `test_a_rendering_option_never_asks_for_confirmation() -> void` — VSync cannot hide the window, so it must not interrupt the player with a countdown either.
+- L196-212 `test_the_graphics_page_names_the_monitor_it_opens_on() -> void` — The clue a player needs on the page itself: which panel the game opens on. "Monitor (1)" said nothing about that, so each row now names its own size and the pri…
 
 Private:
-- L220-239 `_open`
-- L242-251 `_open_graphics_page`
-- L254-258 `_dismiss_consent`
-- L263-269 `_open_options`
-- L272-274 `_frames`
-- L277-280 `_focused`
-- L283-288 `_wait_for_player_action`
-- L291-294 `_tab_container`
-- L297-305 `_remove_tree`
+- L215-233 `_open`
+- L236-245 `_open_graphics_page`
+- L248-252 `_dismiss_consent`
+- L255-261 `_open_options`
+- L264-266 `_frames`
+- L269-272 `_focused`
+- L275-280 `_wait_for_player_action`
+- L283-286 `_tab_container`
+- L289-297 `_remove_tree`
 
 Uses: AccessibilityProfile, BattleScene, BattleSpeedProfile, CanvasDropdown, DisplayOptionBinding, DisplayRevertDialog, GameState, GraphicsTabView, SettingsPopup, TelemetryConsent, UiInteractionDriver
 Used by: —

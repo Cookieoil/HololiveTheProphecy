@@ -76,11 +76,6 @@ class ScriptScan:
 	var variables: Array[Dictionary] = []
 	var functions: Array[Dictionary] = []
 
-# One line of a script, dispatched to the handler for the kind of declaration it is.
-# The ladder is deliberately short: everything that needs more than a comparison lives
-# in `_parse_preamble_line` / `_parse_member_line` / `_parse_function_line`, so the
-# nesting that made this loop hard to follow is spread across functions that can be
-# read one at a time.
 static func _parse_script_line(scan: ScriptScan) -> void:
 	var raw: String = scan.lines[scan.index]
 	var line: String = raw.strip_edges(false, true)
@@ -109,8 +104,6 @@ static func _collect_doc(scan: ScriptScan, line: String, line_number: int) -> vo
 	if line_number > scan.header_end:
 		scan.pending_doc.append(doc_text(line))
 
-# `class_name`, `extends`, an inner `class` or an annotation. Returns false when the line
-# is none of them, so the caller moves on to the declaration kinds.
 static func _parse_preamble_line(scan: ScriptScan, line: String, line_number: int) -> bool:
 	if line.begins_with("class_name "):
 		scan.class_value = leading_identifier(line.substr("class_name ".length()))
@@ -133,11 +126,6 @@ static func _parse_preamble_line(scan: ScriptScan, line: String, line_number: in
 	return false
 
 
-# An annotation is either inline (`@export var speed: float`) or on a line of its own, in
-# which case it owns the declaration below it - which is what `pending_export` /
-# `pending_onready` carry across lines. Any other `@annotation` drops the pending one, so
-# a `@tool` between an `@export` and its `var` cannot smuggle a plain variable into the
-# exports table.
 static func _parse_annotation_line(scan: ScriptScan, line: String, line_number: int) -> void:
 	if line.begins_with("@export") and line.contains("var "):
 		scan.exports.append(_annotated_declaration(line, line_number, scan.pending_doc))
@@ -162,8 +150,6 @@ static func _annotated_declaration(line: String, line_number: int, doc: PackedSt
 	entry["doc"] = join_doc(doc)
 	return entry
 
-# `signal`, `const`, `enum` and `var` / `static var`. Returns false when the line is none
-# of them, so the caller can try the function forms.
 static func _parse_member_line(scan: ScriptScan, line: String, line_number: int) -> bool:
 	if line.begins_with("signal "):
 		scan.signals.append(_described(parse_signal(line), scan, line_number))
@@ -180,8 +166,6 @@ static func _parse_member_line(scan: ScriptScan, line: String, line_number: int)
 	return false
 
 
-# Stamps a parsed declaration with where it is and with the doc block above it, and
-# consumes that block so it cannot leak onto the declaration after it.
 static func _described(entry: Dictionary, scan: ScriptScan, line_number: int) -> Dictionary:
 	entry["line"] = line_number
 	entry["doc"] = join_doc(scan.pending_doc)
@@ -210,9 +194,6 @@ static func _parse_variable_line(scan: ScriptScan, line: String, line_number: in
 	scan.pending_onready = false
 
 
-# A `func` or `static func`. A signature may be wrapped over several lines, so this is the
-# one handler that consumes more than the line it was handed: it keeps appending until the
-# header is balanced and ends in `:`.
 static func _parse_function_line(scan: ScriptScan, line: String, line_number: int) -> bool:
 	if not line.begins_with("func ") and not line.begins_with("static func "):
 		return false
@@ -229,8 +210,6 @@ static func _parse_function_line(scan: ScriptScan, line: String, line_number: in
 	scan.pending_onready = false
 	return true
 
-# The flat record every consumer reads. `refs` and `uses` start empty because they are
-# filled in later by `apply_dependencies`, once every script has been parsed.
 static func _script_record(res_path: String, scan: ScriptScan) -> Dictionary:
 	return {
 		"path": repo_path(res_path),

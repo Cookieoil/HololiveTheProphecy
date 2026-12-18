@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Inventory/StoneText.gd` — `class_name StoneText` extends `RefCounted`
 
-`313` lines · [back to the map](../../../CODEBASE_MAP.md)
+`308` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Turns a compiled item effect into the sentence the inventory panel draws. The wording is generated, never authored per pair: the same code writes the line for a…
 
@@ -64,20 +64,20 @@ Public API:
 - L189-197 `static describe_stone(stone: ItemDefinition) -> String` — What a stone does in each role, in its own words - the line the panel adds under the stone's own numbers so a player can see where it is worth putting before th…
 - L202-208 `static describe_op(stone: ItemDefinition, primary: bool) -> String` — One role's operator, as prose sized by the block alone (no host, so the numbers are the stone's own constants rather than a particular item's).
 - L213-217 `static has_stone(stones: Array[ItemDefinition]) -> bool` — True when at least one slot holds a stone, which is what decides between an item's authored line and the effect its sockets actually compile to.
-- L293-297 `static stat_name(key: String) -> String` — The name a stat is written as in a generated line. An unmapped key falls back to the key itself, so a hand edit that names a new modifier still reads as somethi…
-- L302-305 `static capitalise(text: String) -> String` — Upper-cases the first letter of a generated sentence, so a clause written as a verb can be glued behind a rule without the rule having to know which word comes…
+- L288-292 `static stat_name(key: String) -> String` — The name a stat is written as in a generated line. An unmapped key falls back to the key itself, so a hand edit that names a new modifier still reads as somethi…
+- L297-300 `static capitalise(text: String) -> String` — Upper-cases the first letter of a generated sentence, so a clause written as a verb can be glued behind a rule without the rule having to know which word comes…
 
 Private:
 - L221-228 `_growth_clause`
 - L231-238 `_rule_template`
 - L241-242 `_side_of`
 - L245-251 `_status_name`
-- L255-271 `_op_verb`
-- L276-280 `_empower_percent`
-- L283-288 `_echo_verb`
-- L308-309 `_copy`
+- L254-268 `_op_verb`
+- L271-275 `_empower_percent`
+- L278-283 `_echo_verb`
+- L303-304 `_copy`
 
 Uses: CompiledItemEffect, ItemDefinition, ModifierKeys, StoneEffect, TranslationLoader, Unit
-Used by: Core/Inventory/StoneRunner.gd, GDTest/InventoryWindowPlaytestTest.gd, GDTest/ItemSocketTest.gd, GDTest/StoneTextTest.gd, Scenes/HUD/InventoryInspector.gd
+Used by: Core/Inventory/StoneRunner.gd, GDTest/InventoryWindowPlaytestTest.gd, GDTest/ItemSocketTest.gd, GDTest/StoneTextTest.gd, Scenes/HUD/InventoryInspector.gd, Scenes/HUD/InventoryItemVisuals.gd
 Loads: —
 

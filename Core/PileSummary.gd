@@ -110,8 +110,6 @@ static func parity_counts(cards: Array[Card]) -> Dictionary:
 
 
 #region Private Methods
-# One comparator per key: the key's own grouping first, then the printed value and the id,
-# so two cards that tie on the key never swap places between two identical sorts.
 static func _reads_before(a: Card, b: Card, key: SortKey) -> bool:
 	match key:
 		SortKey.PARITY:

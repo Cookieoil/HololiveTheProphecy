@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleUnit/StatusIconCatalog.gd` — `class_name StatusIconCatalog` extends `Resource`
 
-`345` lines · [back to the map](../../../CODEBASE_MAP.md)
+`338` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Catalog for character buff/debuff status icons (separate from CardIconCatalog). Provides lookup and automatic inspection of Unit buff/debuff state. Two dictiona…
 
@@ -21,25 +21,25 @@ Exports:
 - L55 `debuff_icons: Dictionary[String, Texture2D] = {} # status_id (String) -> Texture2D`
 
 Public API:
-- L68-72 `register_default_icons() -> void` — Adds the sample status mappings without overwriting authored entries.
-- L76-84 `get_status_icon(status_id: String) -> Texture2D` — Never returns null: unknown ids (and empty slots) fall back to the default.
-- L88-97 `is_debuff_id(status_id: String) -> bool` — Registered buff ids win over the keyword heuristics.
-- L102-116 `extract_unit_statuses(unit: Object) -> Array[Dictionary]` — Extracts active buffs/debuffs from a Unit instance. Returns Array[Dictionary] with keys: { "id": String, "count": int, "is_debuff": bool, "icon": Texture2D }
+- L65-69 `register_default_icons() -> void` — Adds the sample status mappings without overwriting authored entries.
+- L73-81 `get_status_icon(status_id: String) -> Texture2D` — Never returns null: unknown ids (and empty slots) fall back to the default.
+- L85-94 `is_debuff_id(status_id: String) -> bool` — Registered buff ids win over the keyword heuristics.
+- L99-112 `extract_unit_statuses(unit: Object) -> Array[Dictionary]` — Extracts active buffs/debuffs from a Unit instance. Returns Array[Dictionary] with keys: { "id": String, "count": int, "is_debuff": bool, "icon": Texture2D }
 
 Private:
-- L62-63 `_init`
-- L123-136 `_append_status`
-- L139-160 `_collect_from_containers`
-- L162-175 `_collect_from_known_properties`
-- L178-188 `_variant_active`
-- L191-198 `_variant_count`
-- L201-212 `_charges_count`
-- L214-230 `_collect_from_script_variables`
-- L235-242 `_entry_is_debuff`
-- L245-252 `_object_bool`
-- L255-281 `_extract_count`
-- L284-294 `_extract_scalar_int`
-- L297-343 `_parse_status_object`
+- L59-60 `_init`
+- L119-132 `_append_status`
+- L135-156 `_collect_from_containers`
+- L158-170 `_collect_from_known_properties`
+- L173-183 `_variant_active`
+- L186-193 `_variant_count`
+- L196-207 `_charges_count`
+- L209-225 `_collect_from_script_variables`
+- L228-235 `_entry_is_debuff`
+- L238-245 `_object_bool`
+- L248-274 `_extract_count`
+- L277-287 `_extract_scalar_int`
+- L290-336 `_parse_status_object`
 
 Uses: Unit
 Used by: GDTest/StatusCatalogTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleUnit/UnitStatusStrip.gd, Scenes/BattleUnit/UnitUI.gd, Scenes/HUD/TooltipIconCatalog.gd

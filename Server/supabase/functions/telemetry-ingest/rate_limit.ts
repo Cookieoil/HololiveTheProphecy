@@ -147,6 +147,21 @@ const intEnv = (
 };
 
 /**
+ * The fixed-window length: a positive integer, or the documented default.
+ *
+ * Unlike a max-requests cap, a window of `0` has no meaning - the SQL counter clamps it to one
+ * second (`greatest(coalesce(p_window_seconds, 60), 1)`), which would silently turn the per-IP
+ * limit into a per-second limit. A blank, non-numeric or non-positive value therefore falls
+ * back to the default rather than being reinterpreted.
+ */
+const windowEnv = (getEnv: (name: string) => string | undefined): number => {
+  const raw = getEnv("RATE_LIMIT_WINDOW_SECONDS");
+  if (raw === undefined || raw.trim() === "") return DEFAULT_WINDOW_SECONDS;
+  const value = Number(raw);
+  return Number.isFinite(value) && value >= 1 ? Math.floor(value) : DEFAULT_WINDOW_SECONDS;
+};
+
+/**
  * An integer clamped into [min, max]; a blank or non-numeric value falls back rather than
  * becoming NaN. Used for a setting whose 0 is not meaningful (`RATE_LIMIT_GLOBAL_SHARDS`),
  * unlike `intEnv` where 0 legitimately means "not enforced".
@@ -190,7 +205,7 @@ export const loadRateLimitConfig = (
     wanted,
     enabled: wanted && salt !== "",
     salt,
-    windowSeconds: intEnv(getEnv, "RATE_LIMIT_WINDOW_SECONDS", DEFAULT_WINDOW_SECONDS),
+    windowSeconds: windowEnv(getEnv),
     maxRequests: intEnv(getEnv, "RATE_LIMIT_MAX_REQUESTS", DEFAULT_MAX_REQUESTS),
     maxEvents: intEnv(getEnv, "RATE_LIMIT_MAX_EVENTS", DEFAULT_MAX_EVENTS),
     globalMaxRequests: intEnv(getEnv, "RATE_LIMIT_GLOBAL_MAX_REQUESTS", DEFAULT_GLOBAL_MAX_REQUESTS),
@@ -372,7 +387,13 @@ export const enforceRateLimit = async (
   }
 
   if (!decision.allowed) {
-    const limit = decision.scope === "global" ? config.globalMaxRequests : config.maxRequests;
+    // The advertised ceiling must be the one the counter enforced: with a sharded breaker that
+    // is one shard's share (`checkBuckets` passes the same `perShardCap`), not the total - a 429
+    // naming the whole ceiling would contradict the `remaining` beside it and the bucket that
+    // refused the request. At the default single shard the two are the same number.
+    const limit = decision.scope === "global"
+      ? perShardCap(config.globalMaxRequests, config.globalShards)
+      : config.maxRequests;
     log?.({
       stage: "rate_limit",
       scope: decision.scope,
@@ -381,6 +402,8 @@ export const enforceRateLimit = async (
     return blocked(decision.scope, limit, decision);
   }
 
+  // The allowed path reports the shared breaker's remaining budget, so a client that reads
+  // the header can pace itself instead of discovering the cap by being refused.
   return allowed({ "X-RateLimit-Remaining": String(decision.remaining) });
 };
 

@@ -73,8 +73,6 @@ var countdown_label: Label
 #region Private Variables
 var _open: bool = false
 var _remaining: float = 0.0
-# The last whole second painted, so the label is rewritten once a second instead of every
-# frame a countdown runs.
 var _shown_seconds: int = -1
 var _frame: PanelContainer
 #endregion
@@ -84,16 +82,12 @@ func _init() -> void:
 	name = "DisplayRevertDialog"
 	visible = false
 	set_process(false)
-	# Opaque to clicks: while a display change waits for an answer, the window behind this
-	# one must not take an edit the answer is about to undo.
+	# CLICK: opaque; the window behind cannot take an edit the answer will undo.
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_build_ui()
 
 
 func _ready() -> void:
-	# Mounted on a CanvasLayer, so there is no parent rect to anchor against and a full-rect
-	# preset would collapse to zero: size from the viewport and follow later resizes, the same
-	# way the consent gate does.
 	var viewport: Viewport = get_viewport()
 	if viewport != null and not viewport.size_changed.is_connected(_sync_to_viewport):
 		viewport.size_changed.connect(_sync_to_viewport)
@@ -104,10 +98,6 @@ func _process(delta: float) -> void:
 	advance(delta)
 
 
-# Escape is the key a panicking player reaches for, and it is also the pad's back button, so
-# both routes take the same answer here: put the old display mode back. Marking the event
-# handled keeps BattleScene from reading the same press as "close the options window", which
-# would leave the player on the mode they are trying to escape.
 func _input(event: InputEvent) -> void:
 	if not _open or not visible:
 		return
@@ -204,9 +194,6 @@ func _sync_to_viewport() -> void:
 	size = screen
 	if _frame == null:
 		return
-	# A screen narrower than the dialog - a 150% UI scale on a small window - shrinks it
-	# instead of pushing the two answers off the edge, which would be the trap this
-	# confirmation exists to prevent.
 	var width: float = minf(PANEL_WIDTH, maxf(0.0, screen.x - VIEWPORT_MARGIN * 2.0))
 	_frame.custom_minimum_size = Vector2(width, 0.0)
 

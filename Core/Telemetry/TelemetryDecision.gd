@@ -170,7 +170,6 @@ static func _ally_readiness(state: GameState) -> Dictionary:
 	}
 
 
-# A stable key per card in hand, capped so a pathological hand cannot bloat the event.
 static func _card_keys(state: GameState) -> Array:
 	var card_keys: Array = []
 	for card: Card in state.hand:

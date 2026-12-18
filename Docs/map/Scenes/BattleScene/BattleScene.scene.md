@@ -1,5 +1,5 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
-# `Scenes/BattleScene/BattleScene.tscn` — root `Main` (`Node`), 49 nodes
+# `Scenes/BattleScene/BattleScene.tscn` — root `Main` (`Node`), 50 nodes
 
 [back to the map](../../../CODEBASE_MAP.md)
 
@@ -39,7 +39,6 @@ Root script: `Scenes/BattleScene/BattleScene.gd`
               - Value `Label`
           - RightGroup `HBoxContainer`
             - ConvertButton `Button` — script `Scenes/HUD/HudTooltip.gd`
-            - EndTurnButton `Button` — script `Scenes/HUD/HudTooltip.gd`
             - SettingsButton `Button` — script `Scenes/HUD/HudTooltip.gd`
     - MessageLog `RichTextLabel`
     - HandBar `PanelContainer` — script `Scenes/Cards/HandBar.gd`
@@ -50,6 +49,8 @@ Root script: `Scenes/BattleScene/BattleScene.gd`
             - CardsTitle `Label`
             - RightLine `ColorRect`
           - CardsRow `HBoxContainer`
+    - EndTurnAnchor `Control`
+      - EndTurnButton `Button` — script `Scenes/HUD/EndTurnButton.gd`
   - DebugLayer `CanvasLayer`
     - DebugButton `Button` — script `Scenes/HUD/HudTooltip.gd`
   - HudTooltipLayer `CanvasLayer`

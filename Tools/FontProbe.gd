@@ -98,7 +98,6 @@ var _panel: ColorRect
 var _theme: Theme = Theme.new()
 var _rows: Array[ProbeRow] = []
 var _failures: PackedStringArray = PackedStringArray()
-# The scale the window draws at with no `content_scale_factor`, measured once in `_ready`.
 var _base_scale: float = 1.0
 #endregion
 
@@ -237,8 +236,7 @@ func _apply_variant(variant: String) -> void:
 			_theme.default_font = _msdf_font()
 
 
-# The oversampling a variant asks for, given the scale the canvas is really drawn at. Zero
-# hands the choice back to the engine, which is the `auto` baseline.
+# SCALE: 0 hands oversampling to the engine (auto); else derived from canvas scale.
 func _override_for(variant: String, scale: float) -> float:
 	match variant:
 		"policy":
@@ -304,8 +302,6 @@ func _measure_case(variant: String, target: float) -> ProbeRow:
 	return row
 
 
-# The panel is a known flat colour and nothing else in the probe frame uses it, so the pixels
-# themselves say where it landed - including inside the letterbox a sub-1.0 canvas leaves.
 func _panel_rect(image: Image) -> Rect2i:
 	var bounds: Rect2i = _scan_panel(image, 4)
 	if bounds.size.x < 8 or bounds.size.y < 8:

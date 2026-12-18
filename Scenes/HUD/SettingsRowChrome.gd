@@ -240,8 +240,7 @@ static func attach_focus_ring(control: Control) -> void:
 
 
 #region Private Methods
-# One stop of the gauge: a toggle button that draws its lit state from the engine's own
-# `pressed` box, so selecting a speed costs no re-styling - the state *is* the style.
+# REUSE: toggle draws its lit state from the engine pressed box; no re-styling.
 static func _make_segment_stop(
 	tooltip: String, label: String, group: ButtonGroup, index: int, on_selected: Callable
 ) -> Button:

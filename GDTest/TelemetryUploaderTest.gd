@@ -11,8 +11,8 @@ extends GdUnitTestSuite
 ##   which are the two headers Supabase's gateway and JWT check read,
 ## - a run larger than one POST is uploaded in pieces and only then archived,
 ## - an empty file is archived without a request,
-## - a crash orphan left in the spool is recovered when a server is configured, and
-##   left alone when it is not (there the spool is the record).
+## - a crash orphan left in the spool is recovered once, on the launch drain that follows
+##   the player's consent, and left alone when no server is configured or none answered.
 ##
 ## Every case drives a scripted transport, so no socket is ever opened and no
 ## response timing has to be guessed.
@@ -51,10 +51,6 @@ func _remove_tree(path: String) -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
-# An uploader pointed at its own scratch telemetry root, with the gates opened and
-# the transport replaced by `responses` (each entry `[HTTPRequest.Result, int]`).
-# `calls` collects every body the uploader tried to send. Not mounted yet, so a
-# test can stage the spool before `_ready()` sweeps it.
 func _new_uploader(responses: Array, calls: Array[String]) -> TelemetryUploader:
 	var uploader: TelemetryUploader = TelemetryUploader.new()
 	uploader.name = "TestUploader"
@@ -62,8 +58,6 @@ func _new_uploader(responses: Array, calls: Array[String]) -> TelemetryUploader:
 	uploader.endpoint_override = ENDPOINT
 	uploader.ignore_gates = true
 	uploader.archive_keep = 3
-	# Jitter off by default, so a case that asserts an exact backoff is not a coin flip; the
-	# jitter itself is covered by its own cases below.
 	uploader.retry_jitter = 0.0
 	var queue: Array = responses.duplicate(true)
 	uploader.transport_override = func(_url: String, _key: String, body: String) -> Array:
@@ -112,9 +106,16 @@ func _write_run(dir_path: String, file_name: String, event_count: int) -> void:
 	file.close()
 
 
-# A run whose every event is padded to the same length, so a case can prove the byte budget
-# splits a run that is nowhere near MAX_EVENTS. `pad_len` is chosen by the caller, so the
-# serialised size of each event is exactly predictable.
+func _write_raw_run(dir_path: String, file_name: String, lines: Array[String]) -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir_path))
+	var file: FileAccess = FileAccess.open(dir_path + "/" + file_name, FileAccess.WRITE)
+	if file == null:
+		return
+	for line: String in lines:
+		file.store_line(line)
+	file.close()
+
+
 func _write_padded_run(dir_path: String, file_name: String, event_count: int, pad_len: int) -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir_path))
 	var file: FileAccess = FileAccess.open(dir_path + "/" + file_name, FileAccess.WRITE)
@@ -174,8 +175,6 @@ func _has_header(headers: PackedStringArray, header_name: String, value: String)
 	return false
 
 
-# One run, one scripted response: a fresh uploader, mounted and drained once. Each code
-# gets its own uploader, so one response cannot decide the next code's outcome.
 func _drained_uploader_with_response(code: int) -> TelemetryUploader:
 	var calls: Array[String] = []
 	var uploader: TelemetryUploader = _new_uploader([[HTTPRequest.RESULT_SUCCESS, code]], calls)
@@ -224,7 +223,6 @@ func test_a_refused_batch_is_quarantined_and_the_drain_continues() -> void:
 	assert_int(_count_runs(uploader.archive_path())).is_equal(1)
 	assert_int(_count_runs(uploader.outbox_path())).is_equal(0)
 	assert_int(uploader.last_rejected).is_equal(1)
-	# Both files were attempted: the refusal did not abort the pass.
 	assert_int(calls.size()).is_equal(2)
 #endregion
 
@@ -285,7 +283,6 @@ func test_the_retry_backoff_is_spread_but_never_shortened() -> void:
 		assert_bool(delay <= upper).is_true()
 		if delay > base:
 			seen_spread = true
-	# 200 draws from [0, 1) cannot all land on 0, so the spread really is applied.
 	assert_bool(seen_spread).is_true()
 
 	# Jitter disabled is the exact backoff, which is what the deterministic cases rely on.
@@ -333,7 +330,6 @@ func test_a_retry_after_header_raises_the_wait_to_the_servers_value() -> void:
 	if timer == null:
 		return
 	assert_bool(is_equal_approx(timer.wait_time, 180.0)).is_true()
-	# The run is still queued: a 429 is temporary, not a reason to throw the data away.
 	assert_int(_count_runs(uploader.outbox_path())).is_equal(1)
 
 
@@ -394,9 +390,6 @@ func test_retry_after_from_reads_only_the_delta_seconds_form() -> void:
 			TelemetryUploader.RETRY_MAX_DELAY
 		)
 	).is_true()
-	# A value that merely *starts* with digits, or one that is not an integer at all, is not
-	# a delta-seconds the server sent: `to_float()` would silently read 12 of `12abc` and
-	# back off for a number nobody wrote.
 	assert_bool(
 		is_equal_approx(uploader.retry_after_from(PackedStringArray(["Retry-After: 12abc"])), 0.0)
 	).is_true()
@@ -503,7 +496,6 @@ func test_a_multi_batch_run_is_posted_in_pieces_then_archived() -> void:
 func test_a_run_is_split_by_the_byte_budget_and_not_only_by_the_event_count() -> void:
 	var calls: Array[String] = []
 	var uploader: TelemetryUploader = _new_uploader([], calls)
-	# Five ~112-byte events against a ~300-byte budget: two fit, and the third would overflow.
 	uploader.max_batch_bytes = 300
 	_write_padded_run(uploader.outbox_path(), "run_wide.jsonl", 5, 96)
 	_mount(uploader)
@@ -516,7 +508,6 @@ func test_a_run_is_split_by_the_byte_budget_and_not_only_by_the_event_count() ->
 	assert_int(_sent_events(calls[2]).size()).is_equal(1)
 	for body: String in calls:
 		assert_bool(body.to_utf8_buffer().size() <= uploader.max_batch_bytes).is_true()
-	# The whole run still lands: a split is not a loss.
 	assert_int(_count_runs(uploader.archive_path())).is_equal(1)
 	assert_int(_count_runs(uploader.outbox_path())).is_equal(0)
 
@@ -597,6 +588,21 @@ func test_an_empty_run_file_is_archived_without_a_request() -> void:
 
 	assert_int(calls.size()).is_equal(0)
 	assert_int(_count_runs(uploader.archive_path())).is_equal(1)
+
+
+## A file whose every line is unreadable is quarantined, not archived: archiving it would count
+## dropped events as delivered.
+func test_an_unreadable_run_file_is_quarantined_instead_of_archived() -> void:
+	var calls: Array[String] = []
+	var uploader: TelemetryUploader = _new_uploader([], calls)
+	_write_raw_run(uploader.outbox_path(), "run_corrupt.jsonl", ["{not json", "also not json"])
+	_mount(uploader)
+
+	uploader.drain()
+
+	assert_int(calls.size()).is_equal(0)
+	assert_int(_count_runs(uploader.archive_path())).is_equal(0)
+	assert_int(_count_runs(uploader.rejected_path())).is_equal(1)
 #endregion
 
 
@@ -713,6 +719,65 @@ func test_a_crash_orphan_in_the_spool_is_promoted_when_a_server_is_configured() 
 
 	assert_int(_count_runs(uploader.outbox_path())).is_equal(1)
 	assert_int(_count_runs(uploader.spool_path())).is_equal(0)
+
+
+## Recovery is half of the delivery contract, so it waits for the consent the upload does: a
+## run spooled on a launch the player had not answered (or had declined) must not be queued for
+## a later launch to send. `_ready()` used to promote it whatever the answer was. A headless
+## suite is refused as well, so a playtest cannot move the developer's own spool.
+func test_a_launch_without_consent_leaves_the_spool_alone() -> void:
+	TelemetryConsent.reset_launch_flag()
+	var calls: Array[String] = []
+	var uploader: TelemetryUploader = _new_uploader([], calls)
+	uploader.ignore_gates = false
+	_write_run(uploader.spool_path(), "run_unconsented.jsonl", 1)
+
+	_mount(uploader)
+
+	assert_int(_count_runs(uploader.spool_path())).is_equal(1)
+	assert_int(_count_runs(uploader.outbox_path())).is_equal(0)
+
+
+## The real launch order: `ConsentGateBinding.setup()` mounts the uploader while the gate is
+## still unanswered, and only afterwards does the answer arrive and the launch drain run. The
+## recovery has to happen on that drain, or a crash orphan is stranded for the rest of the
+## launch - `_ready()` alone is too early to ever promote it in a real session.
+func test_the_launch_drain_promotes_the_crash_orphan_once_the_player_answers() -> void:
+	TelemetryConsent.reset_launch_flag()
+	var calls: Array[String] = []
+	var uploader: TelemetryUploader = _new_uploader([], calls)
+	uploader.ignore_gates = false
+	_write_run(uploader.spool_path(), "run_orphan.jsonl", 1)
+
+	_mount(uploader)
+
+	assert_int(_count_runs(uploader.spool_path())).is_equal(1)
+
+	uploader.ignore_gates = true
+	uploader.drain()
+
+	assert_int(calls.size()).is_equal(1)
+	assert_int(_count_runs(uploader.spool_path())).is_equal(0)
+	assert_int(_count_runs(uploader.outbox_path())).is_equal(0)
+	assert_int(_count_runs(uploader.archive_path())).is_equal(1)
+
+
+## The sweep is once per launch, and the retry timer can fire a later drain mid-battle while
+## the live sink holds its spool file open: renaming that file would upload a half-written run
+## (POSIX rename succeeds on an open handle), so a later pass must leave the spool alone.
+func test_a_later_drain_leaves_a_newly_spooled_run_alone() -> void:
+	var calls: Array[String] = []
+	var uploader: TelemetryUploader = _new_uploader([], calls)
+	_write_run(uploader.spool_path(), "run_orphan.jsonl", 1)
+
+	_mount(uploader)
+	uploader.drain()
+	_write_run(uploader.spool_path(), "run_live.jsonl", 1)
+	uploader.drain()
+
+	assert_int(_count_runs(uploader.spool_path())).is_equal(1)
+	assert_int(_count_runs(uploader.outbox_path())).is_equal(0)
+	assert_int(calls.size()).is_equal(1)
 
 
 ## Without an endpoint the spool *is* the record - Tools/analyze_telemetry.py reads

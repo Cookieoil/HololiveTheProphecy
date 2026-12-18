@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/TooltipInspectionState.gd` — `class_name TooltipInspectionState` extends `RefCounted`
 
-`262` lines · [back to the map](../../../CODEBASE_MAP.md)
+`258` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > What an open skill callout is doing, and when it belongs off screen. The callout is opened by a hover, but it has to survive the pointer travelling from the thi…
 
@@ -50,10 +50,10 @@ Public API:
 Private:
 - L221-229 `_begin_keyword`
 - L232-233 `_any_surface_hovered`
-- L240-252 `_step_keyword`
-- L255-260 `_step_hold`
+- L236-248 `_step_keyword`
+- L251-256 `_step_hold`
 
 Uses: —
-Used by: GDTest/TooltipInspectionPlaytestTest.gd, GDTest/TooltipInspectionStateTest.gd, Scenes/HUD/BattleOverlayController.gd
+Used by: GDTest/InventoryModalPlaytestTest.gd, GDTest/TooltipInspectionPlaytestTest.gd, GDTest/TooltipInspectionStateTest.gd, Scenes/HUD/BattleOverlayController.gd
 Loads: —
 

@@ -256,7 +256,6 @@ func test_clicking_the_stop_already_lit_does_not_mark_the_window_dirty() -> void
 	).is_false()
 	assert_float(BattleSpeedProfile.speed).is_equal(GameplaySettings.DEFAULT_SPEED)
 
-	# A different stop still reports the edit, so the guard is not swallowing a real pick.
 	await _click_stop(view, 3)
 	assert_int(_lit_stop(view)).is_equal(3)
 	assert_bool(popup.is_dirty()).is_true()
@@ -310,8 +309,6 @@ func test_freeing_the_battle_drops_its_listener_from_the_wave_signal() -> void:
 	).is_equal(0)
 
 
-# How many of the wave signal's listeners belong to one binding. The bus carries a listener
-# per battle subsystem, so counting the whole list would say nothing about this one.
 func _wave_listeners(binding: GeneralOptionBinding) -> int:
 	var count: int = 0
 	for connection: Dictionary in EventBus.wave_started.get_connections():
@@ -323,7 +320,6 @@ func _wave_listeners(binding: GeneralOptionBinding) -> int:
 	return count
 
 
-# One stop of the gauge, clicked once the General page is the one on screen.
 func _click_stop(view: GeneralTabView, index: int) -> void:
 	if view == null or index < 0 or index >= view.speed_buttons.size():
 		return
@@ -332,9 +328,6 @@ func _click_stop(view: GeneralTabView, index: int) -> void:
 	await _frames(SETTLE_FRAMES)
 
 
-# Which stop is drawn lit, or -1 when the gauge is not showing exactly one. Two lit stops is
-# the state a silent refresh would leave behind, and a gauge with nothing lit tells a player
-# nothing about the pace they are on.
 func _lit_stop(view: GeneralTabView) -> int:
 	if view == null:
 		return -1
@@ -384,8 +377,6 @@ func test_the_preview_draws_with_the_chosen_scripts_own_face() -> void:
 	).is_equal("ja,ko,sc,tc")
 
 
-# The platform scripts a font tries, in order, with the bundled symbol layer left out - it
-# carries the star and the arrow, not a CJK script.
 func _face_order(font: Font) -> String:
 	var order: PackedStringArray = PackedStringArray()
 	var chain: FontVariation = font as FontVariation
@@ -433,9 +424,7 @@ func _open(speed_on: bool = true) -> BattleScene:
 	scene.hotkey_settings_path_override = HOTKEY_PATH
 	scene.display_settings_dir_override = DISPLAY_DIR
 	scene.language_settings_path_override = LANGUAGE_PATH
-	# The two groups are canaried, so a test that needs them says so instead of depending on
-	# the seed. `speed_on` turns the pacing experiment off for the run that checks the kill
-	# switch really stops it applying.
+	# FIXTURE: flags canaried; speed_on disables pacing to prove the kill switch.
 	scene.flag_overrides = {
 		GeneralOptionBinding.FLAG_NAME: true, GeneralOptionBinding.SPEED_FLAG: speed_on
 	}
@@ -464,8 +453,6 @@ func _wait_for_player_action() -> void:
 		await get_tree().process_frame
 
 
-# The player's route into the options window: the top bar's icon raises the pause menu, and
-# the menu's own Settings row raises the window over it.
 func _open_options(scene: BattleScene) -> bool:
 	if not scene.pause_menu.is_open():
 		_driver.click_control(scene.settings_button)

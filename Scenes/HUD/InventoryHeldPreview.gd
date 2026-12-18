@@ -44,21 +44,11 @@ var canvas: InventoryGridCanvas = null
 var _definition: ItemDefinition = null
 var _rotation: int = 0
 var _content: Control = null
-# Where the pointer was: a turn rebuilds the silhouette, and a fresh control sits at the origin, so
-# the rebuild is put back here rather than at the corner of the screen.
 var _pointer: Vector2 = Vector2.ZERO
-# Whether the piece is drawn as the chip it was lifted off the tray. A stashed item is carried as
-# its chip until it leaves the tray; a placed one is the grid piece from the first frame.
 var _chip_mode: bool = false
 var _return_tween: Tween = null
-# The tween that carries the piece toward the spot it is heading for. One per move, replaced when the
-# target moves again: an eased glide that is restarted from wherever the piece has got to is the
-# smooth follow, where setting the position straight from the pointer is the stutter this removes.
 var _follow_tween: Tween = null
-# Where the piece is going, so a repeated answer - the same cell, the same pixel - does not restart
-# the glide the piece is already in the middle of.
 var _target: Vector2 = Vector2(-1.0, -1.0)
-# Whether the piece could land where it is drawn: the grid answers it, and the piece wears the answer.
 var _placement_valid: bool = true
 #endregion
 
@@ -82,12 +72,12 @@ func show_item(
 	canvas = p_canvas
 	_definition = definition
 	_rotation = rotation
+	_chip_mode = false
+	_placement_valid = true
 	if _definition == null or canvas == null:
 		clear()
 		return
 	_build()
-	# The first frame of a pick-up is where the piece already is: a piece that glided in from the
-	# corner of the window would be a travel the player never made.
 	_pointer = pointer_position
 	_place(pointer_position - _centre_offset(), false)
 
@@ -102,8 +92,6 @@ func set_chip_mode(active: bool) -> void:
 	if _definition == null:
 		return
 	_build()
-	# The shape changed with the size, so the piece is put where it belongs rather than grown into
-	# place: a chip turning into a footprint is a change of what is drawn, not a move.
 	_place(_pointer - _centre_offset(), false)
 
 
@@ -136,7 +124,6 @@ func rotate(rotation: int) -> void:
 		return
 	_rotation = rotation
 	_build()
-	# A turn rebuilds the silhouette in place: the piece does not move, only what it is made of.
 	_place(_pointer - _centre_offset(), false)
 
 
@@ -212,8 +199,6 @@ func _build() -> void:
 	_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_content)
 	if _chip_mode:
-		# A chip sizes itself from its own label, and a control outside a container keeps whatever
-		# size it is handed: reading its minimum is what puts the cursor in the middle of it.
 		_content.size = _content.get_combined_minimum_size()
 	_tint()
 
@@ -223,7 +208,7 @@ func _make_content() -> Control:
 		return null
 	if _chip_mode:
 		return InventoryItemVisuals.chip_panel(canvas.definitions, _definition.item_id)
-	return canvas.build_silhouette(_definition, _rotation, PREVIEW_CELL, PREVIEW_ALPHA)
+	return canvas.build_silhouette(_definition, _rotation, _cell_size(), PREVIEW_ALPHA)
 
 
 func _place(origin: Vector2, animated: bool = true) -> void:
@@ -239,8 +224,6 @@ func _place(origin: Vector2, animated: bool = true) -> void:
 		_target = target
 		_content.position = target
 		return
-	# The same answer twice is not a move: leaving the glide running is what makes a still pointer
-	# settle instead of restarting a tween every frame.
 	if target.is_equal_approx(_target):
 		return
 	_target = target
@@ -262,8 +245,12 @@ func _centre_offset() -> Vector2:
 	return _half_cell()
 
 
+func _cell_size() -> float:
+	return canvas.cell_size if canvas != null else PREVIEW_CELL
+
+
 func _half_cell() -> Vector2:
-	return Vector2(PREVIEW_CELL, PREVIEW_CELL) * 0.5
+	return Vector2(_cell_size(), _cell_size()) * 0.5
 
 
 func _tint() -> void:

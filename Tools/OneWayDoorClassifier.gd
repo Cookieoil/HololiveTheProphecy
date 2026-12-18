@@ -44,7 +44,6 @@ static func classify(files: Array[Dictionary]) -> Dictionary:
 #endregion
 
 #region Private Methods
-# The one-way doors a single changed file opens, each with the path it came from.
 static func _reasons(file: Dictionary) -> Array[Dictionary]:
 	var path_value: String = CodeIndexParser.dict_string(file, "path")
 	var entries: Array = CodeIndexParser.dict_array(file, "entries")
@@ -60,8 +59,6 @@ static func _reasons(file: Dictionary) -> Array[Dictionary]:
 	return reasons
 
 
-# A migration is only irreversible when an added statement destroys data; an additive one
-# rolls back with the commit. `--` starts a SQL comment, so a note that names `DROP` is prose.
 static func _is_destructive_migration(path_value: String, entries: Array) -> bool:
 	if not path_value.begins_with(MIGRATIONS_PREFIX):
 		return false
@@ -84,10 +81,6 @@ static func _is_external_surface(path_value: String) -> bool:
 	return false
 
 
-# Removing a flag's `"enabled"` line takes its kill switch with it: there is then nothing to
-# flip to restore the old behaviour, only a code revert. Tracked by flag name, so an edit that
-# moves the line (the same flag re-added) keeps the switch, while removing one flag even
-# alongside adding a different one is still a door.
 static func _removes_feature_flag(path_value: String, entries: Array) -> bool:
 	if path_value != FEATURES_PATH:
 		return false
@@ -110,8 +103,6 @@ static func _removes_feature_flag(path_value: String, entries: Array) -> bool:
 	return false
 
 
-# The flag name on a features.json line: the first quoted token, e.g. `"old_flag"` in
-# `"old_flag": {"enabled": true, ...}`.
 static func _flag_name(text: String) -> String:
 	var first: int = text.find("\"")
 	if first < 0:
@@ -129,8 +120,6 @@ static func _matches(pattern: String, text: String) -> bool:
 	return regex.search(text) != null
 
 
-# The code part of a SQL line: everything before a `--` comment. A note that mentions a
-# destructive keyword is prose, not the statement that runs.
 static func _sql_code_part(text: String) -> String:
 	var comment: int = text.find("--")
 	if comment >= 0:

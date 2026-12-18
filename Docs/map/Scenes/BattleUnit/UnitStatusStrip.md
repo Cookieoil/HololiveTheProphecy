@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleUnit/UnitStatusStrip.gd` — `class_name UnitStatusStrip` extends `RefCounted`
 
-`199` lines · [back to the map](../../../CODEBASE_MAP.md)
+`189` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Owns the status badge strip of one `UnitUI`: which statuses are shown, the signature that says when the strip has to rebuild, the reaction delay before a change…
 
@@ -26,20 +26,20 @@ State:
 - L37 `_catalog: StatusIconCatalog`
 - L38 `_last_signature: String = ""`
 - L39 `_manual_statuses: Array[Dictionary] = []`
-- L41 `_dirty: bool = true`
-- L42 `_pending_timer: float = -1.0`
+- L40 `_dirty: bool = true`
+- L41 `_pending_timer: float = -1.0`
 
 Public API:
-- L48-51 `bind(grid: GridContainer, placeholder: Texture2D, catalog: StatusIconCatalog) -> void` — Hands the strip the grid it fills, the icon to fall back on and the catalog it asks for a unit's statuses. Called from `UnitUI.setup()`, once the catalogs are r…
-- L56-60 `reset() -> void` — Forgets the previous unit's statuses, so the strip rebuilds from the newly bound one and no badge from the old unit survives.
-- L65-70 `set_manual(statuses: Array[Dictionary], unit: Unit) -> void` — Overrides the unit's own statuses, for tests and tooling. An empty array hands the strip back to the unit.
-- L75-81 `step(delta: float, unit: Unit) -> void` — One frame of the strip: a pending delay counts down, and the badges rebuild once it has elapsed.
-- L87-93 `note_status_change(delay: float, unit: Unit) -> void` — The unit applied / stacked / ticked a status. The strip rebuilds after the reaction delay so the badge appears together with the hit animation; a change that ca…
-- L98-125 `refresh(unit: Unit) -> void` — Rebuilds the badges if anything changed, and is a no-op otherwise. `unit` is the unit whose statuses are shown.
+- L47-50 `bind(grid: GridContainer, placeholder: Texture2D, catalog: StatusIconCatalog) -> void` — Hands the strip the grid it fills, the icon to fall back on and the catalog it asks for a unit's statuses. Called from `UnitUI.setup()`, once the catalogs are r…
+- L55-59 `reset() -> void` — Forgets the previous unit's statuses, so the strip rebuilds from the newly bound one and no badge from the old unit survives.
+- L64-69 `set_manual(statuses: Array[Dictionary], unit: Unit) -> void` — Overrides the unit's own statuses, for tests and tooling. An empty array hands the strip back to the unit.
+- L74-80 `step(delta: float, unit: Unit) -> void` — One frame of the strip: a pending delay counts down, and the badges rebuild once it has elapsed.
+- L86-91 `note_status_change(delay: float, unit: Unit) -> void` — The unit applied / stacked / ticked a status. The strip rebuilds after the reaction delay so the badge appears together with the hit animation; a change that ca…
+- L96-121 `refresh(unit: Unit) -> void` — Rebuilds the badges if anything changed, and is a no-op otherwise. `unit` is the unit whose statuses are shown.
 
 Private:
-- L130-138 `_signature`
-- L141-197 `_create_badge`
+- L125-133 `_signature`
+- L136-187 `_create_badge`
 
 Uses: StatusIconCatalog, Unit
 Used by: GDTest/UnitHealthBarTest.gd, Scenes/BattleUnit/UnitUI.gd

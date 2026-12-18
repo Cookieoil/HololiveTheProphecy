@@ -15,9 +15,6 @@ extends CombatModifier
 ## unknown id ticks nothing.
 
 #region Private Variables
-# The definition table this adapter reads. Production passes nothing and gets
-# `Unit.STATUS_DEFS`; a test injects its own, which is how a modifier-bearing status can be
-# exercised without shipping a balance change.
 var _defs: Dictionary = {}
 #endregion
 
@@ -62,7 +59,6 @@ func _apply(query: ModifierQuery, stage: String) -> void:
 		_apply_stage(query, stage, ModifierKeys.stage_key(str(prefixes[raw_side]), stage))
 
 
-# An attacker's status changes the damage it deals; a defender's changes the damage it takes.
 func _on_side(side: String, query: ModifierQuery) -> bool:
 	if side == ModifierKeys.SIDE_SOURCE:
 		return query.source == owner
@@ -75,8 +71,6 @@ func _apply_stage(query: ModifierQuery, stage: String, key: String) -> void:
 		if not def.has(key):
 			continue
 		var amount: float = ModifierKeys.number(def.get(key, 0))
-		# A zero flat amount changes nothing, but a zero multiplier is an immunity: skipping it
-		# would turn "takes no damage" into "takes full damage".
 		if stage == ModifierKeys.KEY_FLAT and is_zero_approx(amount):
 			continue
 		var count: int = TelemetrySchema.to_int(entry.get("count", 0))
@@ -89,8 +83,6 @@ func _apply_stage(query: ModifierQuery, stage: String, key: String) -> void:
 			query.add_flat(trace_id, roundi(amount))
 
 
-# The owner's statuses as `{"id": String, "def": Dictionary, "count": int}`, in id order so two
-# runs stack the same statuses in the same order.
 func _active() -> Array[Dictionary]:
 	var active: Array[Dictionary] = []
 	if owner == null:

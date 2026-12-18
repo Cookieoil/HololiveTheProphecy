@@ -150,8 +150,7 @@ static func tag_icon(art: Texture2D, tooltip: String) -> TextureRect:
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.modulate = Color.WHITE
-	# PASS: the overlay resolves a tag's tooltip from whatever the pointer is on, and a control that
-	# ignored the pointer would never be that - but a tag must not swallow a click either.
+	# INPUT: PASS so the overlay resolves a tag tooltip; a tag must not swallow a click.
 	icon.mouse_filter = Control.MOUSE_FILTER_PASS
 	icon.tooltip_text = tooltip
 	return icon
@@ -185,6 +184,20 @@ static func stat_row(totals: Dictionary) -> Control:
 	for key: String in _sorted_keys(totals):
 		row.add_child(_stat_tile(key, totals[key]))
 	return row
+
+
+## The composed effect line an item and its socket row read as: the compiled mechanic, then a
+## stone's own note when the described item is one. Shared by the item panel and the hover card.
+static func effect_text(definition: ItemDefinition, stones: Array[ItemDefinition]) -> String:
+	var lines: PackedStringArray = PackedStringArray()
+	var composed: String = StoneText.describe(definition, stones)
+	if not composed.is_empty():
+		lines.append(composed)
+	if definition != null and definition.is_stone():
+		var socketable: String = StoneText.describe_stone(definition)
+		if not socketable.is_empty():
+			lines.append(socketable)
+	return "\n".join(lines)
 
 
 ## The placeholder art an item wears: the finished tone holds the second stand-in, so the two tiers
@@ -245,8 +258,6 @@ static func stat_art(key: String) -> Texture2D:
 
 
 #region Private Methods
-# The modifier keys in the order every readout draws them: sorted, so the fold never reorders itself
-# between two reads of the same bag.
 static func _sorted_keys(totals: Dictionary) -> PackedStringArray:
 	var keys: Array = totals.keys()
 	keys.sort()
@@ -256,8 +267,6 @@ static func _sorted_keys(totals: Dictionary) -> PackedStringArray:
 	return ordered
 
 
-# One stat as the three pieces the phrase is drawn from: the signed amount, the stat's own bare icon
-# (which carries its name on a hover) and the name itself.
 static func _stat_tile(key: String, raw_amount: Variant) -> Control:
 	var tile: HBoxContainer = HBoxContainer.new()
 	tile.name = "Stat_%s" % key

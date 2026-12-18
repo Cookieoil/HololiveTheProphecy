@@ -99,6 +99,13 @@ func _frames(count: int) -> void:
 		await get_tree().process_frame
 
 
+func _settle_follow(popup: InventoryPopup, expected: Vector2) -> void:
+	for i: int in range(MAX_WAIT_FRAMES):
+		if popup.held_preview.content_position().is_equal_approx(expected):
+			return
+		await get_tree().process_frame
+
+
 func _wait_for_player_action() -> void:
 	for i: int in range(MAX_WAIT_FRAMES):
 		var state: GameState = _scene.game_manager.state
@@ -107,7 +114,6 @@ func _wait_for_player_action() -> void:
 		await get_tree().process_frame
 
 
-# A real click on `control`, with the driver's own verdict on whether the pointer reached it.
 func _click(control: Control) -> void:
 	assert_object(control).is_not_null()
 	if control == null:
@@ -129,8 +135,6 @@ func _bag(scene: BattleScene) -> InventoryPopup:
 	return scene.battle_overlay.inventory_panel.popup
 
 
-# The example kit ships in config.json, so a test that aims a click at a named cell starts from an
-# empty grid: the two items it grants would otherwise be sitting where the click lands.
 func _clear_bag(scene: BattleScene) -> GameState:
 	var state: GameState = scene.game_manager.state
 	state.inventory.clear()
@@ -251,7 +255,6 @@ func test_a_component_tucks_into_the_notch_of_an_l_shaped_item() -> void:
 	var popup: InventoryPopup = _bag(scene)
 	await _click(_bag_button(scene))
 	await _frames(4)
-	# Out of the notch first, so the click back into it is the one under test.
 	await _click(popup.canvas.item_control(shard.instance_id))
 	await _click(popup.canvas.cell_control(Vector2i(4, 4)))
 	assert_object(state.inventory.item_at(Vector2i(4, 4))).is_same(shard)
@@ -324,7 +327,7 @@ func test_a_recipe_is_crafted_from_the_bench() -> void:
 	await _click(_bag_button(scene))
 	await _frames(4)
 
-	await _click(popup.craft_fold.header)
+	await _click(popup.sidebar.craft_button)
 	await _frames(2)
 	await _click(popup.bench_view().craft_button("warblade"))
 	assert_int(state.inventory.owned_count("warblade")).is_equal(1)
@@ -399,7 +402,6 @@ func test_the_inventory_button_is_one_of_the_bar_icons() -> void:
 	assert_bool(button.icon != null).is_true()
 	assert_bool(button.expand_icon).is_true()
 	assert_vector(button.custom_minimum_size).is_equal(Vector2(28.0, 28.0))
-	# Two lines, because the hover slab draws the first as its title.
 	assert_bool(button.tooltip_text.contains("\n")).is_true()
 	assert_bool(button.tooltip_text.contains("Inventory")).is_true()
 
@@ -423,12 +425,10 @@ func test_the_inspector_tags_are_bare_icons_with_the_name_in_the_tooltip() -> vo
 	var tags: Array[Node] = popup.find_children(
 		InventoryItemVisuals.TAG_ICON_NAME, "TextureRect", true, false
 	)
-	# The recipe's two whetstones and its banner, plus one tile per stat the item moves.
 	assert_int(tags.size()).is_greater(3)
 	for node: Node in tags:
 		var icon: TextureRect = node as TextureRect
 		assert_bool(icon.texture != null).is_true()
-		# Bare and untinted: no colour wash over the stand-in art.
 		assert_bool(icon.modulate.is_equal_approx(Color.WHITE)).is_true()
 		assert_bool(icon.tooltip_text.strip_edges().is_empty()).is_false()
 
@@ -444,7 +444,6 @@ func test_the_inspector_tags_are_bare_icons_with_the_name_in_the_tooltip() -> vo
 		if icon != null:
 			named.append(icon.tooltip_text)
 			continue
-		# The only other thing in the row is the "+" between two parts: nothing boxes an icon.
 		assert_bool(child is Label).is_true()
 	assert_array(named).contains([
 		InventoryItemVisuals.item_name(state.item_definitions(), "whetstone"),
@@ -476,15 +475,13 @@ func test_a_held_item_follows_the_pointer_and_turns_with_it() -> void:
 
 	var away: Vector2 = Vector2(1000.0, 200.0)
 	_driver.move_to(away)
-	await _frames(2)
+	await _settle_follow(popup, _hand_at(away))
 	assert_bool(
 		popup.held_preview.content_position().is_equal_approx(_hand_at(away))
 	).is_true()
 
 	_driver.press_key(KEY_R)
 	await _frames(2)
-	# The silhouette turned with the item: what was its height is now its width, so a player who
-	# pressed R sees the piece they are carrying change before they commit the drop.
 	assert_bool(
 		popup.held_preview.content_size().is_equal_approx(Vector2(tall.y, tall.x))
 	).is_true()
@@ -494,7 +491,6 @@ func test_a_held_item_follows_the_pointer_and_turns_with_it() -> void:
 	assert_bool(popup.held_preview.has_item()).is_false()
 	assert_int(popup.held_instance_id()).is_equal(0)
 
-	# Picking the same item back up and letting it go drops the piece without moving it.
 	await _click(popup.canvas.item_control(banner.instance_id))
 	assert_bool(popup.held_preview.has_item()).is_true()
 	_driver.press_key(KEY_ESCAPE)
@@ -521,8 +517,8 @@ func test_a_turn_leaves_the_held_piece_under_the_pointer() -> void:
 	await _click(popup.canvas.item_control(buckler.instance_id))
 	assert_bool(popup.held_preview.has_item()).is_true()
 	_driver.move_to(pointer)
-	await _frames(2)
 	var hand: Vector2 = _hand_at(pointer)
+	await _settle_follow(popup, hand)
 	assert_bool(popup.held_preview.content_position().is_equal_approx(hand)).is_true()
 
 	var size: Vector2 = popup.held_preview.content_size()
@@ -532,7 +528,6 @@ func test_a_turn_leaves_the_held_piece_under_the_pointer() -> void:
 		var at: Vector2 = popup.held_preview.content_position()
 		assert_bool(at.is_equal_approx(Vector2.ZERO)).is_false()
 		assert_bool(at.is_equal_approx(hand)).is_true()
-		# A quarter turn swaps the footprint's width and height, so the rebuild really happened.
 		assert_bool(
 			popup.held_preview.content_size().is_equal_approx(Vector2(size.y, size.x))
 		).is_true()
@@ -605,9 +600,10 @@ func test_a_recipe_card_is_art_name_numbers_and_one_button() -> void:
 	await _frames(4)
 	var bench: InventoryBenchView = popup.bench_view()
 	assert_bool(bench.title_text().contains("ready")).is_false()
-	assert_bool(popup.craft_fold.is_open()).is_false()
-	await _click(popup.craft_fold.header)
-	assert_bool(popup.craft_fold.is_open()).is_true()
+	assert_bool(popup.sidebar.is_drawer_open()).is_false()
+	await _click(popup.sidebar.craft_button)
+	await _frames(2)
+	assert_int(popup.sidebar.active_section()).is_equal(InventorySidebar.Section.CRAFT)
 
 	var card: Control = bench.get_node_or_null("Craft_warblade") as Control
 	assert_object(card).is_not_null()
@@ -639,29 +635,60 @@ func test_a_recipe_card_is_art_name_numbers_and_one_button() -> void:
 	assert_str(button.tooltip_text).is_not_empty()
 
 
-## The bonus is the payoff the placed items add, so it starts open and folds when a player wants the
-## room; the bench starts closed because most visits do not craft. Both are one click either way.
-func test_the_bench_and_the_bonus_fold_away() -> void:
+## Crafting and the squad bonus live in drawers on the left rail, one at a time: the rail is shut when
+## the bag opens, a tab opens its drawer over the grid, the other tab swaps it, and the close button
+## puts the rail back. The grid itself never reflows, and the drawer's own controls stay reachable.
+func test_the_sidebar_opens_one_drawer_at_a_time() -> void:
 	var scene: BattleScene = await _open(true)
+	var state: GameState = _clear_bag(scene)
+	state.grant_item("whetstone")
+	state.grant_item("whetstone")
+	state.grant_item("banner")
 	var popup: InventoryPopup = _bag(scene)
 	await _click(_bag_button(scene))
 	await _frames(4)
-	assert_bool(popup.bonus_fold.is_open()).is_true()
-	assert_bool(popup.bonus_fold.body.visible).is_true()
+	var sidebar: InventorySidebar = popup.sidebar
+	assert_bool(sidebar.is_drawer_open()).is_false()
+	var resting: Vector2 = popup.canvas.cell_control(Vector2i(0, 0)).get_global_rect().position
+	var scrim: Control = popup.find_child("Scrim", true, false) as Control
+	assert_object(scrim).is_not_null()
 
-	await _click(popup.bonus_fold.header)
-	assert_bool(popup.bonus_fold.is_open()).is_false()
-	assert_bool(popup.bonus_fold.body.visible).is_false()
+	await _click(sidebar.craft_button)
+	assert_int(sidebar.active_section()).is_equal(InventorySidebar.Section.CRAFT)
+	assert_bool(sidebar.is_drawer_open()).is_true()
+	assert_bool(sidebar.bench_view.is_visible_in_tree()).is_true()
+	assert_bool(sidebar.bonus_view.is_visible_in_tree()).is_false()
+	assert_bool(
+		popup.canvas.cell_control(Vector2i(0, 0)).get_global_rect().position.is_equal_approx(resting)
+	).is_true()
+	if scrim != null:
+		assert_bool(scrim.visible).is_true()
+	assert_bool(
+		UiInteractionDriver.report_ok(_driver.interactable(popup.canvas.cell_control(Vector2i(7, 7))))
+	).is_false()
+	var card: Button = popup.bench_view().craft_button("warblade")
+	assert_object(card).is_not_null()
+	if card != null:
+		var reachable: Dictionary = _driver.interactable(card)
+		assert_bool(UiInteractionDriver.report_ok(reachable)).override_failure_message(
+			UiInteractionDriver.report_reason(reachable)
+		).is_true()
 
-	await _click(popup.bonus_fold.header)
-	assert_bool(popup.bonus_fold.is_open()).is_true()
-	assert_bool(popup.bonus_fold.body.visible).is_true()
+	await _click(sidebar.bonus_button)
+	assert_int(sidebar.active_section()).is_equal(InventorySidebar.Section.BONUS)
+	assert_bool(sidebar.bonus_view.is_visible_in_tree()).is_true()
+	assert_bool(sidebar.bench_view.is_visible_in_tree()).is_false()
 
-	assert_bool(popup.craft_fold.body.visible).is_false()
-	await _click(popup.craft_fold.header)
-	await _frames(2)
-	assert_bool(popup.craft_fold.body.visible).is_true()
-	assert_int(popup.craft_fold.size_flags_vertical).is_equal(Control.SIZE_EXPAND_FILL)
+	await _click(sidebar.close_button)
+	assert_bool(sidebar.is_drawer_open()).is_false()
+	assert_bool(
+		popup.canvas.cell_control(Vector2i(0, 0)).get_global_rect().position.is_equal_approx(resting)
+	).is_true()
+	if scrim != null:
+		assert_bool(scrim.visible).is_false()
+	assert_bool(
+		UiInteractionDriver.report_ok(_driver.interactable(popup.canvas.cell_control(Vector2i(7, 7))))
+	).is_true()
 
 
 ## Dragging a piece toward the stash has to stop promising a cell before it gets there, or the ghost
@@ -797,12 +824,10 @@ func test_the_inspector_draws_only_the_rows_it_has() -> void:
 	await _frames(2)
 	var height: float = popup.inspector.size.y
 
-	# A finished item: its parts drawn as icons beside the name, and the same well.
 	_driver.hover_control(popup.canvas.item_control(blade.instance_id))
 	await _frames(2)
 	assert_bool(is_equal_approx(popup.inspector.size.y, height)).is_true()
 
-	# An item nothing else is built from: no parts row, the same well.
 	_driver.hover_control(popup.canvas.item_control(idol.instance_id))
 	await _frames(2)
 	assert_bool(is_equal_approx(popup.inspector.size.y, height)).is_true()

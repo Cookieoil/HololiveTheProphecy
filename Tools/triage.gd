@@ -54,7 +54,6 @@ func _initialize() -> void:
 #endregion
 
 #region Private Methods
-# The value after `name` on the command line, or `fallback`.
 func _arg_value(name: String, fallback: String) -> String:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	for index: int in range(args.size()):
@@ -108,8 +107,6 @@ func _scan_file(res_path: String, markers: Array[Dictionary]) -> void:
 			markers.append(found)
 
 
-# Stale ratchet entries, straight from the lint that reports them: the loop that keeps
-# Tools/slop_baseline.json honest instead of merely not-growing.
 func _ratchet_warnings() -> PackedStringArray:
 	var warnings: PackedStringArray = PackedStringArray()
 	var output: Array = []
@@ -166,7 +163,6 @@ func _file_issues(tasks: Array[Dictionary]) -> void:
 	print("[triage] filed %d new issue(s); %d already tracked" % [filed, tasks.size() - filed])
 
 
-# The label is created on first use, so a fresh clone needs no manual setup.
 func _ensure_label(label: String) -> void:
 	var args: PackedStringArray = PackedStringArray([
 		"label", "create", label,

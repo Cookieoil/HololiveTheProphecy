@@ -157,7 +157,29 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$git = Get-Command git -ErrorAction SilentlyContinue
+# `git` on PATH is the normal answer; the fallback names the two installs a Windows host has, because
+# a client that launches this script hands it the PATH its own launcher had. An MCP server started
+# before Git was installed otherwise answers "not found" over a machine where `git` runs - which reads
+# as "no repository" on the boot card, the one line a resumed session trusts most.
+function Resolve-Git {
+    $found = Get-Command git -ErrorAction SilentlyContinue
+    if ($found) { return $found }
+    foreach ($base in @($env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:LOCALAPPDATA)) {
+        if ([string]::IsNullOrWhiteSpace($base)) { continue }
+        foreach ($relative in @('Git/cmd/git.exe', 'Programs/Git/cmd/git.exe')) {
+            $candidate = Join-Path $base $relative
+            if (-not (Test-Path -LiteralPath $candidate)) { continue }
+            # `Get-Command` on the path rather than `Get-Item`: the callers use `.Source`, which a
+            # FileInfo does not carry - returning one made every later `& $git.Source` fail with
+            # "produced an object that was not valid" instead of running git.
+            $resolved = Get-Command -Name $candidate -ErrorAction SilentlyContinue
+            if ($resolved) { return $resolved }
+        }
+    }
+    return $null
+}
+
+$git = Resolve-Git
 if (-not $git) {
     Write-Output 'session_context.ps1: git not found on PATH.'
     exit 1
@@ -483,6 +505,12 @@ function Read-JsonLines([string]$Path) {
     return $rows
 }
 
+# WINDOW: only the newest summary checks, the same window `Tools/eval_workflow.py` reads
+# (`WINDOW_RUNS`). Evidence the keep-list has since fixed rolls out of the count instead of being
+# reported on every resume for the rest of the task - the 6 pre-fix preservation FAILs this line
+# printed on 2026-12-14 were three days old and no new check had judged them.
+$frictionWindow = 10
+
 # The one or two lines a resumed session should see: an approach that has already failed twice, and a
 # summary probe that keeps failing. Empty when nothing repeats, because a card that always prints an
 # "all clear" line is a line the reader learns to skip.
@@ -511,10 +539,11 @@ function Get-FrictionLines([string]$Root) {
 
     $probeFails = @{}
     $rows = @(Read-JsonLines (Join-Path $Root 'reports/summary_history.jsonl'))
+    if ($rows.Count -gt $frictionWindow) { $rows = @($rows | Select-Object -Last $frictionWindow) }
     foreach ($row in $rows) {
         $probes = $row.probes
         if ($null -eq $probes) { continue }
-        foreach ($name in @('recall', 'artifact', 'continuation', 'preservation')) {
+        foreach ($name in @('intent', 'recall', 'artifact', 'continuation', 'preservation')) {
             if ([string]$probes.$name -ne 'FAIL') { continue }
             if (-not $probeFails.ContainsKey($name)) { $probeFails[$name] = 0 }
             $probeFails[$name] = $probeFails[$name] + 1
@@ -523,7 +552,25 @@ function Get-FrictionLines([string]$Root) {
     $worst = @($probeFails.Keys | Where-Object { $probeFails[$_] -gt 1 } | Sort-Object)
     if ($worst.Count -gt 0) {
         $named = @($worst | ForEach-Object { $_ + ' ' + $probeFails[$_] + 'x' }) -join ', '
-        $lines += ('probes: ' + $named + ' of ' + $rows.Count + ' summary check(s) failed - tighten the keep-list: python Tools/verify_summary.py --stats')
+        # AGE: the newest row that actually failed, because a later NOTE re-dated a stale FAIL as fresh.
+        $newestWhen = $null
+        foreach ($row in $rows) {
+            $probes = $row.probes
+            if ($null -eq $probes) { continue }
+            foreach ($name in $worst) {
+                if ([string]$probes.$name -eq 'FAIL') { $newestWhen = $row.when; break }
+            }
+        }
+        # ConvertFrom-Json parses an ISO stamp into a datetime, which prints in the machine's locale -
+        # the date is rendered back to `yyyy-MM-dd` so the line reads the same on every host.
+        $newest = ''
+        if ($null -ne $newestWhen) {
+            $when = ''
+            if ($newestWhen -is [datetime]) { $when = $newestWhen.ToString('yyyy-MM-dd') }
+            elseif ($newestWhen) { $when = ([string]$newestWhen) -replace 'T.*$', '' }
+            if ($when) { $newest = ', newest ' + $when }
+        }
+        $lines += ('probes: ' + $named + ' of ' + $rows.Count + ' summary check(s) failed' + $newest + ' - tighten the keep-list: python Tools/verify_summary.py --stats')
     }
     return $lines
 }
@@ -624,6 +671,34 @@ function Get-TranscriptHint([string]$Root) {
     # of evidence, and a card that printed it would read as one more thing the turn must handle.
     if (-not $line.StartsWith('transcript: ')) { return '' }
     return $line.Substring('transcript: '.Length)
+}
+
+# The re-read loop a compaction starts: the summary drops the file contents the turn had already
+# opened, the turn opens them again, and one batch of whole files refills the window often enough to
+# compact again - measured once at 39 minutes and fifteen files opened 45 to 76 times each. The client
+# cannot see its own window; `Tools/session_health.py` can see what the conversation asked for, so the
+# card names the file and its count instead of leaving the loop to be noticed. Silent on a healthy
+# session and on a client that kept no conversation, because a card prints only what it can prove.
+function Get-LoopGuard([string]$Root) {
+    $tool = Join-Path $PSScriptRoot 'session_health.py'
+    if (-not (Test-Path -LiteralPath $tool)) { return @() }
+    $python = Get-Python
+    if (-not $python) { return @() }
+    try { $lines = @(& $python.Source $tool '--root' $Root 2>$null) }
+    catch { return @() }
+    return @($lines | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_.Length -gt 0 })
+}
+
+# The pace a resume card needs at 23:00: hours spent, the appetite left on the current bet, the rest
+# the calendar owes - and silence on a healthy day, so a card that shows it is still read.
+function Get-SprintGuard([string]$Root) {
+    $tool = Join-Path $PSScriptRoot 'sprint_tracker.py'
+    if (-not (Test-Path -LiteralPath $tool)) { return @() }
+    $python = Get-Python
+    if (-not $python) { return @() }
+    try { $lines = @(& $python.Source $tool '--live' '--root' $Root 2>$null) }
+    catch { return @() }
+    return @($lines | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_.Length -gt 0 })
 }
 
 # The single "what was in progress" list both modes print: the changed declarations with the
@@ -791,8 +866,22 @@ function Add-HandoffEntry([string]$Path, [string]$Section, [string]$Entry) {
 }
 
 # Bail out before printing anything if there is no repository: a "branch: HEAD,
-# clean tree" report from outside a repo would read as a real, empty session.
+# clean tree" report from outside a repo would read as a real, empty session. The caller's
+# directory is asked first, so a scratch checkout, a worktree or a subdirectory keeps answering
+# about *its* tree. Only when the caller stands outside every repository does the script's own
+# checkout answer instead - an MCP server, a detached job or an editor task starts this script
+# from wherever its launcher happened to stand, and refusing there reported "not inside a git
+# repository" over a tree where every gate runs (the boot card, the line a resumed session trusts
+# most). A script copied out of a repository has no such fallback, so a genuinely loose copy still
+# refuses.
 $branch = & $git.Source 'rev-parse' '--abbrev-ref' 'HEAD' 2>$null
+if ($LASTEXITCODE -ne 0) {
+    $scriptRepo = Split-Path -Parent $PSScriptRoot
+    if ($scriptRepo -and (Test-Path -LiteralPath (Join-Path $scriptRepo '.git'))) {
+        Set-Location -LiteralPath $scriptRepo
+        $branch = & $git.Source 'rev-parse' '--abbrev-ref' 'HEAD' 2>$null
+    }
+}
 if ($LASTEXITCODE -ne 0) {
     Write-Output 'session_context.ps1: not inside a git repository.'
     exit 1
@@ -1051,13 +1140,17 @@ function Invoke-HandoffTrim {
     return [pscustomobject]@{ Moved = $moved; Archived = $archived; ArchiveFailed = $false }
 }
 
-# -TrimHandoff: the trim asked for by hand, on a note the caller already knows is long. The newest
-# `-Keep` bullets stay, because those are the ones this task can still retry, and the snapshot's own
-# guard (`$handoffAutoKeep`) is the automatic version that fires when the note crosses the cap.
+# -TrimHandoff: the trim asked for by hand, on a note the caller already knows is long. An explicit
+# `-Keep` wins; with none, an over-cap note trims to the snapshot guard's floor and one under it
+# keeps the proactive 8, so the doctor's "run -TrimHandoff" step can actually reach the cap.
 if ($TrimHandoff) {
     if (-not (Test-Path -LiteralPath $handoffPath)) {
         Write-Output ('session_context.ps1: no ' + $handoffPath + ' to trim.')
         exit 1
+    }
+    # WHY: the snapshot guard trims to $handoffAutoKeep over the cap; a manual 8 cannot reach it.
+    if (-not $PSBoundParameters.ContainsKey('Keep')) {
+        $Keep = if ((Get-Item -LiteralPath $handoffPath).Length -gt $handoffCap) { $handoffAutoKeep } else { 8 }
     }
     if ($Keep -lt 1) {
         Write-Output 'session_context.ps1: -Keep needs at least one bullet per section.'
@@ -1070,9 +1163,22 @@ if ($TrimHandoff) {
         Write-Output '  Fix Tools/session_lessons.py, or pass -Force to trim anyway.'
         exit 1
     }
+    # WHY: a note still past the cap after the trim is stale task evidence no trim may archive.
+    $stillOver = (Get-Item -LiteralPath $handoffPath).Length -gt $handoffCap
+    $overHint = ''
+    if ($stillOver) {
+        # WHY: an explicit -Keep above the floor is why a trim can stop short of the cap; say so.
+        if ($Keep -gt $handoffAutoKeep) {
+            $overHint = '  the note is still over its ' + $handoffCap + ' B cap; -Keep ' + $Keep + ' is above the ' + $handoffAutoKeep + ' floor - re-run with no -Keep (or a lower -Keep) before -ResetSession when this task ends'
+        }
+        else {
+            $overHint = '  the note is still over its ' + $handoffCap + ' B cap; the rest is ## Verified and the hand-written sections no trim archives - -ResetSession when this task ends'
+        }
+    }
     if ($trim.Moved -eq 0) {
         if (-not $Quiet) {
             Write-Output ('trim: nothing to move - ## Dead ends and ## Decisions already hold at most ' + $Keep + ' bullet(s)')
+            if ($overHint) { Write-Output $overHint }
         }
         exit 0
     }
@@ -1080,6 +1186,7 @@ if ($TrimHandoff) {
         Write-Output ('trim: moved ' + $trim.Moved + ' older bullet(s) out of HANDOFF.md, keeping the newest ' + $Keep + ' per section')
         Write-Output ('  lessons ' + $trim.Archived)
         Write-Output ('  ' + $handoffPath)
+        if ($overHint) { Write-Output $overHint }
     }
     exit 0
 }
@@ -1239,6 +1346,11 @@ if ($Resume) {
     # summary probe that keeps failing is a keep-list problem rather than a re-run problem. Silent
     # when nothing repeats, so the card stays six lines on a healthy checkout.
     foreach ($line in @(Get-FrictionLines $root)) { Write-Output $line }
+
+    # The loop a compaction starts is friction of a different kind - it is happening now, in the
+    # transcript this card was built from - so it is named before the reader spends another window.
+    foreach ($line in @(Get-LoopGuard $root)) { Write-Output $line }
+    foreach ($line in @(Get-SprintGuard $root)) { Write-Output $line }
 
     Write-Output 'full:   pwsh -File Tools/session_context.ps1 (the whole ledger)'
     exit 0
@@ -1527,6 +1639,11 @@ if ($Reanchor) {
     if ($deadEnds.Count -gt 0) {
         Write-Output ('avoid:  ' + $deadEnds.Count + ' dead end(s) recorded - see ## Dead ends in HANDOFF.md')
     }
+
+    # The loop, named on the card pasted right after a compaction - the one moment it is both visible
+    # and cheap to refuse, because the files it names are the ones the summary just dropped.
+    foreach ($line in @(Get-LoopGuard $root)) { Write-Output $line }
+    foreach ($line in @(Get-SprintGuard $root)) { Write-Output $line }
 
     $reads = @(Get-ReadTrail $root)
     if ($reads.Count -gt 0) { Write-Output ('opened: do not re-read - ' + ($reads -join '; ')) }

@@ -34,7 +34,6 @@ func _review(fixture: String, strict: bool = false) -> Dictionary:
 	return DiffReviewParser.review(fixture, {"strict": strict})
 
 
-# A diff that adds `added` to one script, with `previous_line` as the line above it.
 func _comment_fixture(added: String, previous_line: String = " pass") -> String:
 	return "\n".join([
 		"diff --git a/Scenes/Thing.gd b/Scenes/Thing.gd",
@@ -56,6 +55,9 @@ func test_junk_comments_are_flagged_on_the_added_line() -> void:
 	assert_bool(_rules(_review(_comment_fixture("# CardUI.gd"))).has("junk_comment")).is_true()
 	assert_bool(_rules(_review(_comment_fixture("# temporary workaround for the race"))).has("junk_comment")).is_true()
 	assert_bool(_rules(_review(_comment_fixture("# var unused: int = 1"))).has("junk_comment")).is_true()
+	assert_bool(_rules(_review(_comment_fixture("# Base message: \"Goblin deals 5 damage\""))).has("junk_comment")).is_true()
+	assert_bool(_rules(_review(_comment_fixture("# a lethal turn never reaches Step 8"))).has("junk_comment")).is_true()
+	assert_bool(_rules(_review(_comment_fixture("# Steps 1-3: intents, resets, draw"))).has("junk_comment")).is_true()
 
 
 ## A `#` line that states a real constraint is the point of the rule, not a victim of it.
@@ -64,6 +66,7 @@ func test_a_why_comment_is_not_junk() -> void:
 	assert_bool(_rules(_review(_comment_fixture("value_cap: int = -1 # -1 = no cap"))).has("junk_comment")).is_false()
 	assert_bool(_rules(_review(_comment_fixture("#region Constants"))).has("junk_comment")).is_false()
 	assert_bool(_rules(_review(_comment_fixture("## A public contract."))).has("junk_comment")).is_false()
+	assert_bool(_rules(_review(_comment_fixture("# The step size is the die's sides."))).has("junk_comment")).is_false()
 
 
 ## The generator drops a private function's doc, so publishing one is writing to /dev/null.

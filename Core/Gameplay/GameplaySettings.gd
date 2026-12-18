@@ -157,10 +157,7 @@ func _read_speed(snapshot: Dictionary) -> float:
 	return _legacy_speed(snapshot)
 
 
-# A file written while the option was a switch says `fast_mode` and means the fastest stop
-# it could reach, because that is exactly what the switch played. Reading it keeps a player
-# who had already turned the pace up at the pace they chose, and lets them dial it back with
-# the gauge instead of discovering their setting was quietly thrown away.
+# LEGACY: bool fast_mode maps to max speed stop; old players keep their pace.
 func _legacy_speed(snapshot: Dictionary) -> float:
 	var raw: Variant = snapshot.get("fast_mode")
 	if raw is bool:

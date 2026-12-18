@@ -37,6 +37,9 @@ const FRAME_BORDER_COLOR: Color = Color(0.24, 0.48, 0.74, 1.0)
 const HEADER_COLOR: Color = Color(0.96, 0.97, 1.0, 1.0)
 const BODY_COLOR: Color = Color(0.80, 0.84, 0.90, 1.0)
 const WARNING_COLOR: Color = Color(0.95, 0.76, 0.38, 1.0)
+## How long the offer takes to arrive. It is the first board a returning player sees, so it
+## fades in rather than replacing whatever was on screen before it.
+const OPEN_FADE_TIME: float = 0.25
 #endregion
 
 #region Public Variables
@@ -50,6 +53,10 @@ var header_label: Label
 var body_label: Label
 var hint_label: Label
 var warning_label: Label
+#endregion
+
+#region Private Variables
+var _fade_tween: Tween
 #endregion
 
 #region Lifecycle Methods
@@ -78,6 +85,7 @@ func open(detail: String, warning: String = "") -> void:
 		warning_label.visible = not warning.is_empty()
 	_sync_to_viewport()
 	visible = true
+	_fade_in()
 	if resume_button != null:
 		resume_button.grab_focus()
 
@@ -98,6 +106,19 @@ func decide(resume: bool) -> void:
 
 
 #region Private Methods
+func _fade_in() -> void:
+	if _fade_tween != null and _fade_tween.is_valid():
+		_fade_tween.kill()
+	if AccessibilityProfile.reduced_motion:
+		modulate.a = 1.0
+		return
+	modulate.a = 0.0
+	_fade_tween = create_tween()
+	_fade_tween.tween_property(
+		self, "modulate:a", 1.0, AccessibilityProfile.motion_duration(OPEN_FADE_TIME)
+	).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
 func _build_ui() -> void:
 	var shade: ColorRect = ColorRect.new()
 	shade.color = DIM_COLOR

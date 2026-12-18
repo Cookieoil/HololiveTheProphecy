@@ -37,8 +37,7 @@ const BODY_COLOR_CONTRAST: Color = Color(1.0, 1.0, 1.0)
 
 
 #region Lifecycle Methods
-# An empty answer is the second lock on the engine's tooltip popup, after the parked delay in
-# project.godot: if that delay is ever shortened, this widget still never builds one.
+# LOCK: empty answer; second lock after the engine delay in project.godot.
 func _get_tooltip(_at_position: Vector2) -> String:
 	return ""
 #endregion
@@ -76,9 +75,6 @@ static func build_tooltip_content(for_text: String) -> Control:
 
 
 #region Private Methods
-# One line of the tooltip content. Deliberately not wrapped: a wrapping Label reports the wrong
-# minimum height before it has been laid out, and the slab is sized from that minimum, so a long
-# line would be clipped instead of wrapped.
 static func _build_label(text: String, font_size: int, color: Color) -> Label:
 	var label := Label.new()
 	label.text = text

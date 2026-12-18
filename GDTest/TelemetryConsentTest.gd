@@ -38,7 +38,6 @@ func before() -> void:
 
 
 func after() -> void:
-	# Launch flags are process-wide, so they are cleared between suites.
 	TelemetryConsent.reset_launch_flag()
 	TelemetryConsentPopup.reset_launch_flag()
 	_remove_tree(_temp_dir)
@@ -93,7 +92,6 @@ func test_agree_grants_and_persists_across_a_reload() -> void:
 	assert_bool(consent.is_granted()).is_true()
 	assert_bool(consent.needs_prompt()).is_false()
 	assert_bool(FileAccess.file_exists(_consent_path)).is_true()
-	# A fresh read (a new session) must see the same answer.
 	var reloaded: TelemetryConsent = TelemetryConsent.new(_consent_path)
 	assert_bool(reloaded.is_granted()).is_true()
 	assert_int(reloaded.consent_version).is_equal(TelemetryConsent.CONSENT_VERSION)
@@ -150,7 +148,6 @@ func test_popup_agree_writes_consent_and_emits_true() -> void:
 	assert_int(answers.size()).is_equal(1)
 	assert_bool(answers[0]).is_true()
 	assert_bool(popup.is_open()).is_false()
-	# Persisted: the next session sees the granted answer.
 	assert_bool(TelemetryConsent.new(_consent_path).is_granted()).is_true()
 
 
@@ -165,14 +162,12 @@ func test_popup_shows_the_required_wording_and_button_order() -> void:
 	assert_str(popup.sub_label.text).is_equal(
 		"Your data will only be used to help improve the game design and balance. "
 		+ "None of your personal data will be recorded.")
-	# Allow is the left button, Decline the right one.
 	assert_str(popup.agree_button.text).is_equal("Allow")
 	assert_str(popup.decline_button.text).is_equal("Decline")
 	assert_bool(popup.buttons_row != null).is_true()
 	assert_int(popup.buttons_row.get_child_count()).is_equal(2)
 	assert_str(str(popup.buttons_row.get_child(0).name)).is_equal("AllowButton")
 	assert_str(str(popup.buttons_row.get_child(1).name)).is_equal("DeclineButton")
-	# The header plate carries the thicker frame.
 	assert_bool(TelemetryConsentPopup.HEADER_BORDER > TelemetryConsentPopup.FRAME_BORDER).is_true()
 
 
@@ -193,13 +188,10 @@ func test_popup_fills_and_centres_on_a_canvas_layer() -> void:
 	layer.add_child(popup)
 	auto_free(popup)
 	popup.open()
-	# Two frames: one for the containers to lay out, one for the frame to settle.
 	await get_tree().process_frame
 	await get_tree().process_frame
 
 	var screen: Vector2 = popup.get_viewport_rect().size
-	# Guard against a vacuous pass: a 0-sized viewport would satisfy the comparisons
-	# below no matter how broken the layout is.
 	assert_bool(screen.x > 0.0 and screen.y > 0.0).is_true()
 	assert_bool(popup.position.is_equal_approx(Vector2.ZERO)).is_true()
 	assert_bool(popup.size.is_equal_approx(screen)).is_true()
@@ -232,13 +224,11 @@ func test_the_prompt_comes_back_on_a_new_launch() -> void:
 ## A battle starts after the disclosure is answered, so the recorder must use the
 ## answer given this launch, not the one it loaded when it was constructed.
 func test_a_battle_started_after_the_answer_uses_it() -> void:
-	# Constructed while the stored answer is still "declined".
 	TelemetryConsent.new(_consent_path).decide(false)
 	var sink: MemorySink = MemorySink.new()
 	var recorder: TelemetryManager = TelemetryManager.new(_consent_path, _temp_dir, _player_path, sink)
 	assert_bool(recorder.consent.is_granted()).is_false()
 
-	# The player then allows it, which is what the popup writes.
 	TelemetryConsent.new(_consent_path).decide(true)
 
 	recorder.start_run(_make_state())
@@ -252,7 +242,6 @@ func test_a_battle_started_after_the_answer_uses_it() -> void:
 func test_a_stale_granted_file_cannot_start_collection() -> void:
 	TelemetryConsent.new(_consent_path).decide(true)
 	assert_bool(TelemetryConsent.answered_this_launch()).is_true()
-	# The next launch starts with no answer yet, even though the file says granted.
 	TelemetryConsent.reset_launch_flag()
 
 	var sink: MemorySink = MemorySink.new()

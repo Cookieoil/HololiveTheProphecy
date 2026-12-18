@@ -135,8 +135,6 @@ func _apply_unit_command(command: String, args: Dictionary, state: GameState, ui
 		"clear_statuses":
 			_clear_statuses(ui, _targets(state, args))
 		"clear_wave":
-			# Let the turn loop's own all-enemies-dead check advance the wave or
-			# declare victory, so this needs no wave code of its own.
 			_kill(ui, state.get_living_enemies())
 		_:
 			return false
@@ -174,9 +172,6 @@ func log_line(ui: GameUI, message: String) -> void:
 
 
 #region Private Methods
-# Grants one item from items.json into the squad's shared bag. The instance goes to the first free
-# spot and falls back to the stash when the bag is full, so a tester can grant past the capacity
-# and watch the packing problem appear.
 func _grant_item(state: GameState, ui: GameUI, args: Dictionary) -> void:
 	var item_id: String = str(args.get("item_id", "")).strip_edges()
 	var instance: PlacedItem = state.grant_item(item_id)
@@ -213,10 +208,6 @@ func _to_dict(value: Variant) -> Dictionary:
 	return {}
 
 
-# Resolves a { "scope": int, "slot": int } payload into the affected units.
-# slot >= 0 always means one specific slot of its own row; slot -1 means the whole
-# scope. A payload with no target selects the ally row only, so a malformed command
-# can never sweep the whole board.
 func _targets(state: GameState, args: Dictionary) -> Array[Unit]:
 	var result: Array[Unit] = []
 	var scope: int = _to_int(args.get("scope", SCOPE_ALLIES), SCOPE_ALLIES)
@@ -235,8 +226,6 @@ func _targets(state: GameState, args: Dictionary) -> Array[Unit]:
 	return result
 
 
-# Steps the dice size and re-rolls straight away, so the tester sees the new size now
-# instead of having to wait for the next turn.
 func _step_dice(state: GameState, ui: GameUI, args: Dictionary) -> void:
 	state.dice_size_modifier += _to_int(args.get("delta", 1), 1)
 	log_line(ui, "Dice size modifier: %+d (next rolls use d%d)." % [
@@ -265,7 +254,6 @@ func _spawn_random(state: GameState, ui: GameUI, count: int) -> void:
 
 
 func _spawn_custom(state: GameState, ui: GameUI, value: int, tier: int) -> void:
-	# tier: 0 = base V, 1 = merged MV, 2 = double-merged DMV
 	var card: Card = state.spawn_debug_card(value, tier >= 1, tier >= 2)
 	state.hand.append(card)
 	log_line(ui, "Spawned %s%s. Hand %d / %d." % [
@@ -292,7 +280,6 @@ func _buff_hand(state: GameState, ui: GameUI, amount: int) -> void:
 	for card: Card in state.hand:
 		var before: int = card.get_effective_value()
 		card.value_buff += amount
-		# CardUI re-renders the number on this signal.
 		EventBus.card_value_changed.emit(card, before, card.get_effective_value())
 	log_line(ui, "Buffed %d card(s) by +%d." % [state.hand.size(), amount])
 

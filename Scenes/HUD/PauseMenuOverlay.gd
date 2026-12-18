@@ -281,9 +281,6 @@ func _make_centre(node_name: String) -> Control:
 	return centre
 
 
-# The panel every HUD window wears: the debug palette's background and accent border, square
-# corners, and one padding on every edge. The column it returns is where a view puts its rows, and
-# the plate is sized by those rows - a fixed height would draw a band of empty plate under them.
 func _add_frame(centre: Control, width: float) -> VBoxContainer:
 	var frame: PanelContainer = PanelContainer.new()
 	frame.name = "Card"
@@ -310,9 +307,6 @@ func _make_title(node_name: String, text: String) -> Label:
 	return title
 
 
-# One row: the shared control chrome, so its hover and its focus ring are the ones the options
-# pages already draw. `danger` recolours the text - and only the text - to the palette's warning
-# tone; the box keeps the one button language the window has.
 func _add_row(parent: BoxContainer, node_name: String, text: String, danger: bool) -> Button:
 	var button: Button = Button.new()
 	button.name = node_name
@@ -341,8 +335,7 @@ func _frame_box() -> StyleBoxFlat:
 	return box
 
 
-# The whole screen, via the anchor preset: assigning `size` on a control whose anchors span
-# the viewport is what the engine warns about, and the preset already follows a resize.
+# GODOT: full-rect preset; assigning size on an anchored control warns.
 func _sync_to_viewport() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 #endregion

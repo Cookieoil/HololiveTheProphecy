@@ -120,7 +120,6 @@ func _apply_group_active_margins() -> void:
 	if is_instance_valid(_canvas_group):
 		_canvas_group.use_mipmaps = true
 		_canvas_group.fit_margin = glow_bleed + 8.0
-		# Extra clear padding prevents mipmap blur from sampling outside the cleared rect
 		_canvas_group.clear_margin = glow_bleed * 2.5 + 24.0
 
 

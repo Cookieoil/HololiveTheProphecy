@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/TriageParser.gd` — `class_name TriageParser` extends `RefCounted`
 
-`477` lines · [back to the map](../../CODEBASE_MAP.md)
+`465` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Pure task-intake layer behind Tools/triage.gd: "forward pressure". Turns evidence into agent-ready task specs. The point is that a coding agent (or a human) sho…
 
@@ -37,22 +37,22 @@ Public API:
 Private:
 - L142-148 `_comment_index`
 - L151-165 `_inside_string`
-- L169-197 `_pick_rate_tasks`
-- L201-229 `_coverage_tasks`
-- L232-258 `_lift_tasks`
-- L263-288 `_abandon_task`
-- L291-320 `_flag_decision_tasks`
-- L325-340 `_marker_tasks`
-- L345-361 `_ratchet_tasks`
-- L364-365 `_sort_tasks`
-- L370-379 `_task_before`
-- L382-399 `_task`
-- L402-407 `_count_kind`
-- L412-432 `_report_repro`
-- L435-438 `_rate_text`
-- L441-445 `_dict`
-- L448-455 `_float_of`
-- L458-472 `_slug`
+- L168-196 `_pick_rate_tasks`
+- L199-227 `_coverage_tasks`
+- L230-256 `_lift_tasks`
+- L259-284 `_abandon_task`
+- L287-316 `_flag_decision_tasks`
+- L319-334 `_marker_tasks`
+- L337-353 `_ratchet_tasks`
+- L356-357 `_sort_tasks`
+- L360-369 `_task_before`
+- L372-389 `_task`
+- L392-397 `_count_kind`
+- L400-420 `_report_repro`
+- L423-426 `_rate_text`
+- L429-433 `_dict`
+- L436-443 `_float_of`
+- L446-460 `_slug`
 
 Uses: CodeIndexParser
 Used by: GDTest/TriageParserTest.gd, Tools/triage.gd

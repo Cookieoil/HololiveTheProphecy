@@ -61,6 +61,9 @@ const DECLINE_HOVER: Color = Color(0.92, 0.50, 0.53, 1.0)
 const DECLINE_BORDER: Color = Color(0.52, 0.19, 0.23, 1.0)
 const BUTTON_INK: Color = Color(0.09, 0.11, 0.10, 1.0)
 const BUTTON_SIZE: Vector2 = Vector2(220.0, 58.0)
+## How long the disclosure takes to arrive. It owns the screen before anything else has drawn,
+## so fading it in is what keeps the first frame of the game from being a hard cut.
+const OPEN_FADE_TIME: float = 0.25
 #endregion
 
 #region Public Variables
@@ -78,12 +81,11 @@ var buttons_row: HBoxContainer
 #endregion
 
 #region Private Variables
-# True once this launch has asked. Static on purpose: "Play Again" reloads the
-# battle scene in the same process and must not ask a second time, while a fresh
-# process still gets the prompt.
+# GATE: static asked-this-launch; Play Again must not re-ask, a new process must.
 static var _asked_this_launch: bool = false
 var _header_slot: MarginContainer
 var _header_row: CenterContainer
+var _fade_tween: Tween
 #endregion
 
 #region Public Methods
@@ -105,10 +107,6 @@ static func reset_launch_flag() -> void:
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_build_ui()
-	# BattleScene mounts this on a CanvasLayer, and a top-level Control has no parent
-	# rect to anchor against: a FULL_RECT preset collapses to zero there, which left
-	# the CenterContainer nothing to centre in (the window stuck at the top-left).
-	# Size the popup from the viewport instead and follow later resizes.
 	var viewport: Viewport = get_viewport()
 	if not viewport.size_changed.is_connected(_sync_to_viewport):
 		viewport.size_changed.connect(_sync_to_viewport)
@@ -122,6 +120,7 @@ func open() -> void:
 	_asked_this_launch = true
 	_sync_to_viewport()
 	visible = true
+	_fade_in()
 	if agree_button != null:
 		agree_button.grab_focus()
 
@@ -140,9 +139,20 @@ func decide(agreed: bool) -> void:
 #endregion
 
 #region Private Methods
-# Keeps the modal exactly the size of the screen, centred in it. Anchors are left
-# at the top-left corner on purpose: with anchors Godot would re-derive the size
-# from the (zero) CanvasLayer parent rect and collapse the window again.
+func _fade_in() -> void:
+	if _fade_tween != null and _fade_tween.is_valid():
+		_fade_tween.kill()
+	if AccessibilityProfile.reduced_motion:
+		modulate.a = 1.0
+		return
+	modulate.a = 0.0
+	_fade_tween = create_tween()
+	_fade_tween.tween_property(
+		self, "modulate:a", 1.0, AccessibilityProfile.motion_duration(OPEN_FADE_TIME)
+	).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+# GODOT: top-left anchors; CanvasLayer parent rect is 0 and would collapse size.
 func _sync_to_viewport() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	var screen: Vector2 = get_viewport_rect().size
@@ -179,9 +189,6 @@ func _build_ui() -> void:
 	column.add_child(_build_body())
 
 
-# The top plate, whose blue border is the thicker one. It is centred in a full
-# width row and shrunk to its text, so it frames the title rather than the window,
-# and it is lifted so its border sits centred on the window's top edge.
 func _build_header() -> MarginContainer:
 	_header_slot = MarginContainer.new()
 	_header_slot.name = "HeaderSlot"
@@ -210,10 +217,6 @@ func _build_header() -> MarginContainer:
 	return _header_slot
 
 
-# Pulls the plate up by half its own height, so half of it sits above the window's
-# top border and half below: the plate ends up centred on the blue frame rather
-# than hanging under it. The build happens after the text is sized, so the height
-# is read back from the plate itself.
 func _sync_header_lift() -> void:
 	if _header_row == null or _header_row.get_child_count() == 0:
 		return
@@ -306,7 +309,6 @@ func _make_frame_style() -> StyleBoxFlat:
 	style.border_color = FRAME_BORDER_COLOR
 	style.set_border_width_all(FRAME_BORDER)
 	style.set_corner_radius_all(12)
-	# No content margin: the header plate is meant to sit flush with the frame.
 	return style
 
 

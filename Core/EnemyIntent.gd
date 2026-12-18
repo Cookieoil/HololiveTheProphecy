@@ -1,7 +1,7 @@
 class_name EnemyIntent
 extends RefCounted
 ## Pre-rolled intent for one enemy this turn.
-## Created at step 1 of the turn loop, resolved at step 7.
+## Created when the turn's intents are rolled (`_begin_turn`), resolved during the enemy phase.
 ##
 ## The roll is resolved through the modifier pipeline, so a status or an item that changes a
 ## die changes both what the enemy will do and what its tooltip promises. An intent built
@@ -49,8 +49,6 @@ func _to_string() -> String:
 		enemy.data.display_name, raw_dice_value, effective_value, skill_label, cond, ult
 	]
 
-# The pipeline arm and the control arm, side by side. `value_modifier` is a pipeline modifier
-# (Core/Hooks/UnitValueModifier.gd), so the control arm has to spell out what it does.
 func _modified(kind: StringName, base: int) -> int:
 	if state != null and state.hook_active():
 		return state.modified_value(kind, base, enemy, enemy, null)

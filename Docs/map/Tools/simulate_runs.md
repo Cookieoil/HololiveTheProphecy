@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/simulate_runs.gd` extends `Node`
 
-`236` lines · [back to the map](../../CODEBASE_MAP.md)
+`224` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Replays a run seed headlessly, or sweeps a range of seeds, and prints what happened. A seed is only worth recording if it can be re-run, so a seed from a teleme…
 
@@ -23,18 +23,18 @@ Private:
 - L56-62 `_process`
 - L68-75 `_replay`
 - L78-102 `_sweep`
-- L107-109 `_check_turn_cap`
-- L115-128 `_check_win_rate`
-- L133-144 `_print_sweep_summary`
-- L147-154 `_run`
-- L159-165 `_report`
-- L169-179 `_print_trace`
-- L182-188 `_flags`
-- L192-199 `_arg_int`
-- L203-210 `_arg_float`
-- L214-219 `_arg_value`
-- L222-223 `_fail`
-- L226-234 `_finish`
+- L105-107 `_check_turn_cap`
+- L111-124 `_check_win_rate`
+- L127-138 `_print_sweep_summary`
+- L141-148 `_run`
+- L151-157 `_report`
+- L160-170 `_print_trace`
+- L173-179 `_flags`
+- L182-189 `_arg_int`
+- L192-199 `_arg_float`
+- L202-207 `_arg_value`
+- L210-211 `_fail`
+- L214-222 `_finish`
 
 Uses: BattleSimulator
 Used by: —

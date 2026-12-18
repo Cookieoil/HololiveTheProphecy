@@ -6,7 +6,6 @@ extends GdUnitTestSuite
 
 const CATALOG_PATH: String = "res://Scenes/BattleScene/Assets/TooltipIcons.tres"
 
-# Fresh (uncached) catalog so a test can safely mutate entries.
 func _fresh_catalog() -> TooltipIconCatalog:
 	return TooltipIconCatalog.new()
 
@@ -28,7 +27,6 @@ func test_authored_catalog_resolves_both_sample_statuses() -> void:
 	if gloom == null or regeneration == null:
 		return
 
-	# Samples ship with a left icon + colored keyword, not a bare word.
 	assert_bool(gloom.display_mode == TooltipIconEntry.DisplayMode.ICON_AND_KEYWORD).is_true()
 	assert_bool(regeneration.display_mode == TooltipIconEntry.DisplayMode.ICON_AND_KEYWORD).is_true()
 	assert_bool(gloom.icon != null).is_true()
@@ -62,7 +60,6 @@ func test_keyword_matching_ignores_case_but_not_partial_words() -> void:
 	var catalog: TooltipIconCatalog = _fresh_catalog()
 	var lowercase: String = catalog.format_description("inflict 2 gloom on it.")
 	assert_str(lowercase).contains("[img=")
-	# The authored display name wins, so prose casing stays consistent.
 	assert_str(lowercase).contains("Gloom")
 
 	var partial: String = catalog.format_description("A Gloomiest shadow.")
@@ -107,8 +104,6 @@ func test_card_category_token_falls_back_to_a_pure_glyph() -> void:
 	if catalog == null:
 		return
 
-	# "damage" is not authored here; the CardIconCatalog bridge supplies the art
-	# and renders ICON_ONLY, so the sentence keeps its own wording.
 	var out: String = catalog.format_description("Deal {icon:damage} 4 damage to 1 enemy.")
 	assert_bool(out.contains("{icon:")).is_false()
 	assert_str(out).contains("[img=")
@@ -135,13 +130,10 @@ func test_output_is_consumed_by_a_rich_text_label() -> void:
 	var parsed: String = label.get_parsed_text()
 	label.free()
 
-	# Tags were consumed by the parser (no raw BBCode left in the visible text).
 	assert_bool(parsed.contains("[img")).is_false()
 	assert_str(parsed).contains("Gloom")
 
 
-# A catalog carrying one extra prose keyword, so a script the shipped samples do not cover
-# can be exercised without touching a shared .tres.
 func _catalog_with_keyword(label: String) -> TooltipIconCatalog:
 	var catalog: TooltipIconCatalog = TooltipIconCatalog.new()
 	var entry: TooltipIconEntry = TooltipIconEntry.new()
@@ -202,6 +194,5 @@ func test_formatter_threads_the_catalog_into_the_tooltip_body() -> void:
 	assert_str(body).contains("[img=")
 	assert_str(body).contains("Gloom")
 
-	# Callers that pass no catalog keep the previous text-only output.
 	var without_catalog: Dictionary = SkillPreviewFormatter.build_card_on_ally_data(ally, card, null)
 	assert_bool(str(without_catalog.get("body", "")).contains("[img=")).is_false()

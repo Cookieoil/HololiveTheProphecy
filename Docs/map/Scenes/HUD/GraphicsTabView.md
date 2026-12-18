@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/GraphicsTabView.gd` — `class_name GraphicsTabView` extends `VBoxContainer`
 
-`411` lines · [back to the map](../../../CODEBASE_MAP.md)
+`402` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The Graphics page of the options window: fullscreen, monitor, resolution, aspect ratio, window resizing, VSync, frame cap and MSAA. View-only, like the Sound an…
 
@@ -35,49 +35,49 @@ State:
 - L68 `msaa_next: Button`
 - L69 `msaa_label: Label`
 - L73 `_source: GraphicsSettings`
-- L76 `_syncing: bool = false`
-- L80 `_embedded: bool = false`
-- L83 `_msaa_supported: bool = true`
-- L86 `_primary: int = 0`
+- L75 `_syncing: bool = false`
+- L77 `_embedded: bool = false`
+- L78 `_msaa_supported: bool = true`
+- L79 `_primary: int = 0`
 
 Public API:
-- L103-119 `refresh(settings: GraphicsSettings, monitors: Array[Vector2i], primary_screen: int = 0, embedded: bool = false, msaa_supported: bool = true) -> void` — Pushes a GraphicsSettings into the controls without emitting a change signal, so a refresh from the scene is never mistaken for a player edit. `monitors` is one…
+- L96-112 `refresh(settings: GraphicsSettings, monitors: Array[Vector2i], primary_screen: int = 0, embedded: bool = false, msaa_supported: bool = true) -> void` — Pushes a GraphicsSettings into the controls without emitting a change signal, so a refresh from the scene is never mistaken for a player edit. `monitors` is one…
 
 Private:
-- L90-93 `_init`
-- L124-135 `_build_layout`
-- L138-146 `_build_editor_notice`
-- L149-154 `_build_fullscreen_row`
-- L157-162 `_build_display_row`
-- L165-170 `_build_resolution_row`
-- L173-178 `_build_aspect_row`
-- L181-186 `_build_resizing_row`
-- L189-195 `_build_vsync_row`
-- L198-204 `_build_fps_row`
-- L207-213 `_build_msaa_row`
-- L216-227 `_apply_monitors`
-- L232-242 `_monitor_title`
-- L245-249 `_apply_fullscreen`
-- L252-255 `_apply_editor_notice`
-- L258-268 `_apply_aspect`
-- L271-289 `_apply_resolution`
-- L292-297 `_apply_steppers`
-- L300-308 `_apply_msaa_stepper`
-- L311-315 `_apply_resizing`
-- L318-323 `_step_vsync`
-- L326-331 `_step_fps`
-- L334-339 `_step_msaa`
-- L344-349 `_on_fullscreen_toggled`
-- L352-357 `_on_display_selected`
-- L360-369 `_on_resolution_selected`
-- L372-377 `_on_aspect_selected`
-- L380-385 `_on_resizing_toggled`
-- L388-389 `_on_vsync_prev`
-- L392-393 `_on_vsync_next`
-- L396-397 `_on_fps_prev`
-- L400-401 `_on_fps_next`
-- L404-405 `_on_msaa_prev`
-- L408-409 `_on_msaa_next`
+- L83-86 `_init`
+- L117-128 `_build_layout`
+- L131-139 `_build_editor_notice`
+- L142-147 `_build_fullscreen_row`
+- L150-155 `_build_display_row`
+- L158-163 `_build_resolution_row`
+- L166-171 `_build_aspect_row`
+- L174-179 `_build_resizing_row`
+- L182-188 `_build_vsync_row`
+- L191-197 `_build_fps_row`
+- L200-206 `_build_msaa_row`
+- L209-220 `_apply_monitors`
+- L223-233 `_monitor_title`
+- L236-240 `_apply_fullscreen`
+- L243-246 `_apply_editor_notice`
+- L249-259 `_apply_aspect`
+- L262-280 `_apply_resolution`
+- L283-288 `_apply_steppers`
+- L291-299 `_apply_msaa_stepper`
+- L302-306 `_apply_resizing`
+- L309-314 `_step_vsync`
+- L317-322 `_step_fps`
+- L325-330 `_step_msaa`
+- L335-340 `_on_fullscreen_toggled`
+- L343-348 `_on_display_selected`
+- L351-360 `_on_resolution_selected`
+- L363-368 `_on_aspect_selected`
+- L371-376 `_on_resizing_toggled`
+- L379-380 `_on_vsync_prev`
+- L383-384 `_on_vsync_next`
+- L387-388 `_on_fps_prev`
+- L391-392 `_on_fps_next`
+- L395-396 `_on_msaa_prev`
+- L399-400 `_on_msaa_next`
 
 Uses: CanvasDropdown, GraphicsSettings, HudOptionsChrome, SettingsRowChrome
 Used by: GDTest/BattleScenePlaytestTest.gd, GDTest/CanvasDropdownPlaytestTest.gd, GDTest/DisplayOptionBindingTest.gd, GDTest/DisplayRevertPlaytestTest.gd, Scenes/HUD/SettingsPopup.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd

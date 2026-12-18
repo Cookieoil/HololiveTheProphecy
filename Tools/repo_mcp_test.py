@@ -27,8 +27,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import types
 
 import compare_snapshots
+import session_health
 
 SCRIPT = pathlib.Path(__file__).with_name("repo_mcp.py")
 WORK = pathlib.Path(tempfile.mkdtemp(prefix="repo-mcp-test-"))
@@ -104,17 +106,15 @@ check("repo_verify_edits declares its autofix opt-out in the schema, not only in
       isinstance(verify_props, dict) and {"run_tests", "autofix"} <= set(verify_props),
       json.dumps(verify_props)[:300])
 
-# The summary check's two sources are equally reachable, so neither may be required: a schema that
-# still demanded `summary` would make the transcript path uncallable from a client, which is the
-# single-session case it exists for.
-summary_schema = by_name.get("repo_verify_summary", {}).get("inputSchema", {})
-summary_props = summary_schema.get("properties", {}) if isinstance(summary_schema, dict) else {}
-summary_required = summary_schema.get("required", []) if isinstance(summary_schema, dict) else []
-check("repo_verify_summary asks for no required key, so the transcript source is callable",
-      isinstance(summary_props, dict) and not summary_required, json.dumps(summary_required))
-check("...and declares the task_dir that names which transcript to read",
-      isinstance(summary_props, dict) and {"summary", "task_dir"} <= set(summary_props),
-      json.dumps(summary_props)[:300])
+# WHY: `entry` is required for 5 modes and optional for 7, so `required` cannot say which.
+session_schema = by_name.get("repo_session", {}).get("inputSchema", {})
+session_props = session_schema.get("properties", {}) if isinstance(session_schema, dict) else {}
+entry_prop = session_props.get("entry", {}) if isinstance(session_props, dict) else {}
+entry_description = str(entry_prop.get("description", "")) if isinstance(entry_prop, dict) else ""
+check("repo_session's `entry` names the modes that require it, which `required` cannot",
+      entry_description.startswith("Required for verify/decision/dead_end/finding/intent"),
+      entry_description[:200])
+
 
 # The server spawns quick_check, the sweep and the suites, and each of them resolves `python` from
 # PATH. A client launches the server with its own launcher's PATH, which need not contain the
@@ -143,6 +143,23 @@ check("a PATH is collapsed to its first spelling of each directory",
       repeated == (["C:/tools", "C:/other"] if sys.platform == "win32"
                    else ["C:/tools", "c:/tools", "C:/other"]), str(repeated))
 
+# WHY: the Cline host hands PATHEXT=.CPL and no ComSpec, so Get-Command searched one extension.
+stripped_child = repo_mcp.repaired_executable_resolution({"PATH": "C:/tools", "PATHEXT": ".CPL"})
+stripped_extensions = stripped_child.get("PATHEXT", "").upper().split(";")
+check("a child shell can still resolve an `.exe` when the launcher truncated PATHEXT",
+      {".EXE", ".BAT", ".CMD"} <= set(stripped_extensions), stripped_child.get("PATHEXT", ""))
+check("...keeping the extension the launcher did hand it, first",
+      stripped_extensions[:1] == [".CPL"], stripped_child.get("PATHEXT", ""))
+check("...and can still run a `.cmd` shim when the launcher dropped ComSpec",
+      stripped_child.get("COMSPEC", "").lower().endswith("system32\\cmd.exe"),
+      stripped_child.get("COMSPEC", ""))
+kept_comspec = repo_mcp.repaired_executable_resolution({"ComSpec": "D:\\shell\\cmd.exe"})
+check("...never overriding a ComSpec the launcher did set",
+      kept_comspec.get("COMSPEC") == "D:\\shell\\cmd.exe", str(kept_comspec.get("COMSPEC")))
+pathext_keys = [key for key in repo_mcp.child_environment() if key.upper() == "PATHEXT"]
+check("...with one PATHEXT key in the environment, whatever spelling the host used",
+      len(pathext_keys) <= 1 and (not pathext_keys or pathext_keys[0] == "PATHEXT"), str(pathext_keys))
+
 # A client reads these hints to decide what it may auto-approve and what it must not repeat, so a
 # tool that omits them is one every call has to ask about.
 annotated = {
@@ -160,7 +177,7 @@ check("every tool advertises its MCP annotations",
 check("...marking the read-only calls as safe to approve in advance",
       all(
           annotated[name].get("readOnlyHint") is True  # type: ignore[union-attr]
-          for name in ("repo_context", "repo_hydrate", "repo_refs", "repo_read_symbol",
+          for name in ("repo_context", "repo_refs", "repo_read_symbol",
                        "repo_gate_ledger", "repo_diff_summary", "repo_log_tail")
       ),
       json.dumps(annotated.get("repo_context"))[:300])
@@ -191,6 +208,155 @@ check("...and the autoApprove example it prints names advertised tools, not rena
 check("...including the read-only tools a retro and a commit reach for",
       {"repo_diff_summary", "repo_diagnostics", "repo_log_tail"} <= set(approvals),
       str(approvals))
+
+# Prose is never gated: this scan fails when a doc tells a reader to call a retired tool.
+NOT_TOOLS = {"repo_mcp", "repo_mcp_test"}
+referenced: list[str] = []
+for folder in (".agents", ".cline"):
+    for path in (SCRIPT.parent.parent / folder).rglob("*.md"):
+        for mentioned in re.findall(r"`(repo_[a-z_]+)`", path.read_text(encoding="utf-8")):
+            if mentioned not in NOT_TOOLS and mentioned not in names:
+                referenced.append(f"{path.relative_to(SCRIPT.parent.parent).as_posix()}: `{mentioned}`")
+check("no steering doc names a tool the registry retired", not referenced, "; ".join(referenced[:8]))
+
+# WHY: the live card reprints only when the verdict changed, and a JSON caller must never get prose.
+class _StubHealth(types.ModuleType):
+    def __init__(self) -> None:
+        super().__init__("session_health")
+        self.lines: list[str] = []
+        self.document: dict[str, object] = {}
+        self.unreadable = False
+        # WHY: the real thresholding function is the subject, so the stub carries it rather than a copy.
+        self.live_signature = session_health.live_signature
+        # WHY: live_guard keys on the real marker, so the stub answers with the same constant.
+        self.UNREADABLE = session_health.UNREADABLE
+
+    def report(self, root: object, limit: int = 8, live: bool = False) -> tuple[list[str], dict[str, object]]:  # noqa: ARG002
+        if self.unreadable:
+            return [], {self.UNREADABLE: "unreadable"}
+        return list(self.lines), dict(self.document)
+
+
+def drive_guard(stub: _StubHealth, root: pathlib.Path) -> str:
+    saved = sys.modules.get("session_health")
+    sys.modules["session_health"] = stub
+    try:
+        return repo_mcp.live_guard(root)
+    finally:
+        if saved is not None:
+            sys.modules["session_health"] = saved
+        else:
+            sys.modules.pop("session_health", None)
+
+
+saved_interval = repo_mcp.LIVE_GUARD_INTERVAL
+saved_state = {key: dict(value) for key, value in repo_mcp._GUARD_STATE.items()}
+repo_mcp.LIVE_GUARD_INTERVAL = 0.0
+repo_mcp._GUARD_STATE.clear()
+try:
+    stub = _StubHealth()
+    stub.lines = ["loop-guard: 3 compaction(s) in 120 messages - compress"]
+    stub.document = {"compactions": 3, "total_cost": 2.10, "provider_cache_misses": 0,
+                     "identical_streak": 0, "error_streak": 0, "opened": {}, "summary_claim": ""}
+    check("the live guard prints a looping session's card",
+          "## Session health (live)" in drive_guard(stub, WORK), "")
+    stub.lines = ["loop-guard: 3 compaction(s) in 167 messages - compress"]
+    stub.document = {"compactions": 3, "total_cost": 2.18, "provider_cache_misses": 0,
+                     "identical_streak": 0, "error_streak": 0, "opened": {}, "summary_claim": ""}
+    check("...and does not reprint it when only the message count and pennies moved",
+          drive_guard(stub, WORK) == "", "reprinted")
+    stub.document = {**stub.document, "compactions": 4}
+    check("...but a genuinely new verdict reprints", "## Session health (live)" in drive_guard(stub, WORK), "")
+    repo_mcp._GUARD_STATE.clear()
+    other_root = WORK / "guard-other"
+    other_root.mkdir(parents=True, exist_ok=True)
+    stub.lines = ["loop-guard: 3 compaction(s) in 5 messages - compress"]
+    stub.document = {"compactions": 3, "total_cost": 2.10, "provider_cache_misses": 0,
+                     "identical_streak": 0, "error_streak": 0, "opened": {}, "summary_claim": ""}
+    both = bool(drive_guard(stub, WORK)) and bool(drive_guard(stub, other_root))
+    check("each checkout keeps its own guard state, so one root cannot mute another", both, "")
+finally:
+    repo_mcp.LIVE_GUARD_INTERVAL = saved_interval
+    repo_mcp._GUARD_STATE.clear()
+    repo_mcp._GUARD_STATE.update(saved_state)
+
+# WHY: report() returns an unreadable marker (not an exception), so the guard reads it first.
+transient_interval = repo_mcp.LIVE_GUARD_INTERVAL
+transient_state = {key: dict(value) for key, value in repo_mcp._GUARD_STATE.items()}
+repo_mcp.LIVE_GUARD_INTERVAL = 0.0
+repo_mcp._GUARD_STATE.clear()
+try:
+    transient_root = WORK / "guard-transient"
+    transient_root.mkdir(parents=True, exist_ok=True)
+    stub = _StubHealth()
+    stub.lines = ["loop-guard: 3 compaction(s) in 120 messages - compress"]
+    stub.document = {"compactions": 3, "total_cost": 2.10, "provider_cache_misses": 0,
+                     "identical_streak": 0, "error_streak": 0, "opened": {}, "summary_claim": ""}
+    first = drive_guard(stub, transient_root)
+    key = repo_mcp._guard_key(transient_root)
+    at_before = repo_mcp._GUARD_STATE[key]["at"]
+    stub.unreadable = True
+    muted = drive_guard(stub, transient_root)
+    at_after = repo_mcp._GUARD_STATE[key]["at"]
+    stub.unreadable = False
+    after = drive_guard(stub, transient_root)
+    check("a store rewriting itself under the guard keeps the card: `at` holds and the next unchanged read is silent",
+          "## Session health (live)" in first and muted == "" and at_after == at_before and after == "",
+          f"first={bool(first)} muted={muted!r} at={at_before}->{at_after} after={after!r}")
+finally:
+    repo_mcp.LIVE_GUARD_INTERVAL = transient_interval
+    repo_mcp._GUARD_STATE.clear()
+    repo_mcp._GUARD_STATE.update(transient_state)
+
+check("a JSON request is recognised so no prose footer is appended to it",
+      repo_mcp.wants_json({"json": True}) and repo_mcp.wants_json({"mode": "json"})
+      and not repo_mcp.wants_json({"mode": "open"}) and not repo_mcp.wants_json({}), "")
+
+# WHY: a JSON switch `wants_json` misses is the one call the footer would corrupt.
+schemas = {tool["name"]: tool["inputSchema"].get("properties") or {} for tool in repo_mcp.tool_list()}
+json_flag_tools = [name for name, props in schemas.items() if "json" in props]
+mode_json_tools = [name for name, props in schemas.items()
+                   if "json" in (props.get("mode", {}).get("enum") or [])]
+mode_plain_tools = [name for name, props in schemas.items()
+                    if "mode" in props and "json" not in (props.get("mode", {}).get("enum") or [])]
+check("every tool advertising a JSON output is recognised by `wants_json`",
+      bool(json_flag_tools) and bool(mode_json_tools)
+      and all(repo_mcp.wants_json({"json": True}) for _ in json_flag_tools)
+      and all(repo_mcp.wants_json({"mode": "json"}) for _ in mode_json_tools),
+      f"json={json_flag_tools} mode={mode_json_tools}")
+check("...and a token mode that is not `json` is not mistaken for one",
+      bool(mode_plain_tools) and all(not repo_mcp.wants_json({"mode": "status"}) for _ in mode_plain_tools),
+      f"modes={mode_plain_tools}")
+
+# WHY: a JSON answer is parsed downstream, so the footer is skipped for it and kept for prose.
+real_guard, real_notice = repo_mcp.live_guard, repo_mcp.pressure_notice
+
+
+def _sentinel_guard(root: object) -> str:  # noqa: ARG001
+    return "GUARD-SENTINEL"
+
+
+def _sentinel_notice(root: object) -> str:  # noqa: ARG001
+    return "NOTICE-SENTINEL"
+
+
+try:
+    repo_mcp.live_guard = _sentinel_guard
+    repo_mcp.pressure_notice = _sentinel_notice
+    json_text = repo_mcp.call_tool("repo_task_progress", {"mode": "json"}, WORK)["content"][0]["text"]
+    parsed = True
+    try:
+        json.loads(json_text)
+    except json.JSONDecodeError:
+        parsed = False
+    check("a JSON-mode tool stays parseable JSON even when the guard would fire",
+          parsed and "GUARD-SENTINEL" not in json_text and "NOTICE-SENTINEL" not in json_text,
+          json_text[:200])
+    open_text = repo_mcp.call_tool("repo_task_progress", {"mode": "open"}, WORK)["content"][0]["text"]
+    check("...while a plain result still carries the guard and the pressure notice",
+          "GUARD-SENTINEL" in open_text and "NOTICE-SENTINEL" in open_text, open_text[:200])
+finally:
+    repo_mcp.live_guard, repo_mcp.pressure_notice = real_guard, real_notice
 
 # ---------------------------------------------------------------------------- the transport
 reply = session([
@@ -429,10 +595,7 @@ check("the ledger's failing line is printed under the verdicts",
 check("...and a FAIL makes the call an error result, so a caller cannot read it as green",
       completed.returncode == 1, str(completed.returncode))
 
-# ---------------------------------------------------- the review bundle (one call, four facts)
-# The bundle is the engine-free review: the diff, the suites it reaches, the open boxes and the red
-# gates. A wrapper that dropped a flag would still answer, so the case pins that the sections and the
-# root actually reach the script rather than that some text came back.
+# A scratch checkout the session and summary cases below share: one commit to diff against.
 bundle_root = WORK / "bundle"
 (bundle_root / "GDTest").mkdir(parents=True, exist_ok=True)
 (bundle_root / "GDTest" / "CardTest.gd").write_text("class_name CardTest\n", encoding="utf-8")
@@ -442,12 +605,6 @@ for arguments in (
     ["-c", "user.email=test@example.com", "-c", "user.name=test", "commit", "-m", "seed", "-q"],
 ):
     subprocess.run(["git", "-C", str(bundle_root), *arguments], capture_output=True, check=False)
-completed = execute(["--root", str(bundle_root), "--call", "repo_review_bundle", "{}"])
-check("repo_review_bundle answers with the diff and its suites in one block",
-      "review_bundle: " in completed.stdout and "## Diff" in completed.stdout
-      and "## Suites this change reaches" in completed.stdout, completed.stdout)
-check("...reading the tree it was pointed at rather than this checkout",
-      completed.returncode == 0 and "the working tree is clean" in completed.stdout, completed.stdout)
 
 # The compaction prompt is the text `/smol` is handed, not the anchor it reads: a client that asks
 # for it should get the section skeleton rather than reconstructing one from `for_compaction`.
@@ -498,6 +655,107 @@ check("...and the re-anchor card carries it with the path it annotates",
 completed = execute(["--root", str(bundle_root), "--call", "repo_session", '{"mode": "finding"}'])
 check("...while a finding with no text is refused, not recorded empty",
       completed.returncode == 1 and "`entry`" in completed.stdout, completed.stdout)
+
+# WHY: a retry cannot fix a dropped `entry`, so the refusal carries the JSON and the CLI flag.
+check("a missing entry names the exact JSON to send for that mode",
+      '{"mode":"finding","entry":"<one-line fact>"}' in completed.stdout, completed.stdout)
+check("...and the script flag that records the fact without the tool call",
+      "session_context.ps1 -Finding:" in completed.stdout, completed.stdout)
+check("...quoted, so a multi-word fact is not cut at its first space",
+      "session_context.ps1 -Finding:'<one-line fact>'" in completed.stdout, completed.stdout)
+check("...instead of the generic card hint, which names no repair for this call",
+      "start with mode=resume" not in completed.stdout, completed.stdout)
+completed = execute(["--root", str(bundle_root), "--call", "repo_session", '{"mode": "intent"}'])
+check("...and each mode names its own flag, so the fallback is copyable",
+      '{"mode":"intent","entry":"<one-line fact>"}' in completed.stdout
+      and "session_context.ps1 -Intent:" in completed.stdout, completed.stdout)
+
+# WHY: a harness stops a turn at 5 identical calls, so the 2nd identical refusal must stop it.
+repeated = session([
+    {"jsonrpc": "2.0", "id": 40, "method": "tools/call",
+     "params": {"name": "repo_session", "arguments": {"mode": "finding"}}},
+    {"jsonrpc": "2.0", "id": 41, "method": "tools/call",
+     "params": {"name": "repo_session", "arguments": {"mode": "finding"}}},
+], bundle_root)
+first_refusal, second_refusal = json.dumps(repeated[0:1]), json.dumps(repeated[1:2])
+check("the first refusal of a call carries no stop line",
+      "STOP:" not in first_refusal, first_refusal)
+check("...while the identical refusal repeated counts itself and stops the retry",
+      ("STOP:" in second_refusal and "refused 2 times" in second_refusal) if shell
+      else ("PowerShell" in second_refusal), second_refusal)
+
+# WHY: the count is keyed on the exact call, and only an argument refusal counts.
+varied = session([
+    {"jsonrpc": "2.0", "id": 42, "method": "tools/call",
+     "params": {"name": "repo_session", "arguments": {"mode": "finding"}}},
+    {"jsonrpc": "2.0", "id": 43, "method": "tools/call",
+     "params": {"name": "repo_session", "arguments": {"mode": "decision"}}},
+    {"jsonrpc": "2.0", "id": 44, "method": "tools/call",
+     "params": {"name": "repo_session", "arguments": {"mode": "decision"}}},
+], bundle_root)
+check("a different argument starts its own count, so it is not read as the repeat",
+      "STOP:" not in json.dumps(varied[1:2]), json.dumps(varied[1:2]))
+check("...and that new call still counts its own repeat from one",
+      "STOP:" in json.dumps(varied[2:3]), json.dumps(varied[2:3]))
+failed_reads = session([
+    {"jsonrpc": "2.0", "id": 45, "method": "tools/call",
+     "params": {"name": "repo_gate_ledger", "arguments": {}}},
+    {"jsonrpc": "2.0", "id": 46, "method": "tools/call",
+     "params": {"name": "repo_gate_ledger", "arguments": {}}},
+], bundle_root)
+check("a failing read repeated is not an argument refusal, so it earns no stop line",
+      "STOP:" not in json.dumps(failed_reads), json.dumps(failed_reads))
+recorded = session([
+    {"jsonrpc": "2.0", "id": 47, "method": "tools/call",
+     "params": {"name": "repo_session", "arguments": {"mode": "finding"}}},
+    {"jsonrpc": "2.0", "id": 48, "method": "tools/call",
+     "params": {"name": "repo_session",
+                "arguments": {"mode": "finding", "entry": "the refusal names the repair"}}},
+    {"jsonrpc": "2.0", "id": 49, "method": "tools/call",
+     "params": {"name": "repo_session", "arguments": {"mode": "finding"}}},
+], bundle_root)
+recorded_texts = [json.dumps(item) for item in recorded]
+check("...and a fact recorded in between resets the count, so the next refusal is the first",
+      ("finding: the refusal names the repair" in recorded_texts[1]
+       and "STOP:" not in recorded_texts[2]) if shell
+      else ("PowerShell" in recorded_texts[1]), json.dumps(recorded))
+
+# WHY: live turns paired the refused call with a passing one to another tool, resetting it.
+interleaved = session([
+    {"jsonrpc": "2.0", "id": 50, "method": "tools/call",
+     "params": {"name": "repo_session", "arguments": {"mode": "finding"}}},
+    {"jsonrpc": "2.0", "id": 51, "method": "tools/call",
+     "params": {"name": "repo_task_progress", "arguments": {"mode": "list"}}},
+    {"jsonrpc": "2.0", "id": 52, "method": "tools/call",
+     "params": {"name": "repo_session", "arguments": {"mode": "finding"}}},
+], bundle_root)
+interleaved_texts = [json.dumps(item) for item in interleaved]
+check("a passing call to another tool does not erase this one's refusal count",
+      ('"isError": false' in interleaved_texts[1] and "STOP:" in interleaved_texts[2]) if shell
+      else ("PowerShell" in interleaved_texts[1]), json.dumps(interleaved))
+
+# WHY: the lookup failed on the index, which a rebuild changes, so the same call can answer.
+lookups = session([
+    {"jsonrpc": "2.0", "id": 53, "method": "tools/call",
+     "params": {"name": "repo_read_symbol", "arguments": {"name": "NoSuchSymbolAtAll"}}},
+    {"jsonrpc": "2.0", "id": 54, "method": "tools/call",
+     "params": {"name": "repo_read_symbol", "arguments": {"name": "NoSuchSymbolAtAll"}}},
+], bundle_root)
+lookup_texts = [json.dumps(item) for item in lookups]
+check("a symbol lookup that failed twice on the index earns no stop line",
+      ('"isError": true' in lookup_texts[0] and "STOP:" not in json.dumps(lookups)),
+      json.dumps(lookups))
+
+# WHY: a model repairs a missing `entry` by sending a blank one, which answers the same sentence.
+emptied = session([
+    {"jsonrpc": "2.0", "id": 55, "method": "tools/call",
+     "params": {"name": "repo_session", "arguments": {"mode": "finding"}}},
+    {"jsonrpc": "2.0", "id": 56, "method": "tools/call",
+     "params": {"name": "repo_session", "arguments": {"mode": "finding", "entry": "   "}}},
+], bundle_root)
+check("a blank entry between attempts is the same refusal, so the second one stops",
+      'STOP:' in json.dumps(emptied[1:2]), json.dumps(emptied))
+
 
 # ------------------------------------------- the compaction prep (one call, two facts, in order)
 # The snapshot and the keep-list are one question - "compress now" - so the turn that asks it should
@@ -605,97 +863,6 @@ if shell:
 check("a KEPT summary's next step is the re-anchor card, named by the tool",
       repo_mcp.REANCHOR_HINT.startswith("next: repo_session")
       and '"mode":"reanchor"' in repo_mcp.REANCHOR_HINT, repo_mcp.REANCHOR_HINT)
-
-# --------------------------------------------- the summary check (the summary travels on stdin)
-# `verify_summary.py` reads a summary from the clipboard or a file for a human; a client already
-# holds it as a string, so the wrapper hands it in on stdin. A wrapper that skipped that would still
-# answer, so the case proves the text reached the five probes by making one of them fail.
-summary = json.dumps({"summary": "## Next step\n- Core/Card.gd: finish the guard"})
-(bundle_root / "reports").mkdir(exist_ok=True)
-(bundle_root / "reports" / "last_gate_summary.txt").write_text(
-    "FAIL\tUnit tests (gdUnit4)\tCardTest.gd:42 expected 3\n", encoding="utf-8"
-)
-completed = execute(["--root", str(bundle_root), "--call", "repo_verify_summary", summary])
-check("repo_verify_summary runs the probes against the text the call carried",
-      "FAIL recall" in completed.stdout and "Unit tests (gdUnit4)" in completed.stdout,
-      completed.stdout)
-check("...and a REDO is an error result, so a caller cannot read a lost summary as kept",
-      completed.returncode == 1, str(completed.returncode))
-check("...a REDO names the re-check, not the post-/smol card, because there is nothing to resume yet",
-      repo_mcp.REANCHOR_HINT not in completed.stdout, completed.stdout)
-
-# The success path is the half that had no end-to-end case: the constant above is pinned, but a
-# handler that stopped appending it would keep the suite green while a KEPT summary stopped naming
-# the card that resumes the session. A clean scratch repository is the fixture, because the artifact
-# probe answers "nothing to keep" there and the other four need no gate failure to pass.
-kept_root = WORK / "verify-kept"
-(kept_root / "reports").mkdir(parents=True, exist_ok=True)
-(kept_root / "reports" / "last_gate_summary.txt").write_text(
-    "# fixture\nPASS\tCompile all scripts\t\nPASS\tUnit tests (gdUnit4)\t\n", encoding="utf-8"
-)
-for arguments in (
-    ["init", "-q"],
-    ["add", "-A"],
-    ["-c", "user.email=test@example.com", "-c", "user.name=test", "commit", "-m", "seed", "-q"],
-):
-    subprocess.run(["git", "-C", str(kept_root), *arguments], capture_output=True, check=False)
-kept_summary = json.dumps({"summary": (
-    "## Session intent\n- keep the sweep green while the rename lands\n\n"
-    "## Next step\n- Tools/preflight.ps1: re-run the full sweep before the commit\n"
-)})
-completed = execute(["--root", str(kept_root), "--call", "repo_verify_summary", kept_summary])
-check("a KEPT summary is a success result and ends with the post-/smol card as the next call",
-      completed.returncode == 0 and "KEPT" in completed.stdout
-      and repo_mcp.REANCHOR_HINT in completed.stdout, completed.stdout)
-
-# The single-session path: `/smol` writes its answer into the conversation and nowhere else, so the
-# wrapper reads it back out of the client's own task history instead of asking for a clipboard copy.
-# Without a `summary` the call must reach the transcript, not answer "summary is required" - and a
-# root with no history at all must say so, because that is a different fact from a lost summary.
-transcript_root = WORK / "verify-transcript"
-(transcript_root / "reports").mkdir(parents=True, exist_ok=True)
-(transcript_root / "reports" / "last_gate_summary.txt").write_text(
-    "# fixture\nPASS\tCompile all scripts\t\n", encoding="utf-8"
-)
-for arguments in (
-    ["init", "-q"],
-    ["add", "-A"],
-    ["-c", "user.email=test@example.com", "-c", "user.name=test", "commit", "-m", "seed", "-q"],
-):
-    subprocess.run(["git", "-C", str(transcript_root), *arguments], capture_output=True, check=False)
-task_dir = WORK / "client-task"
-task_dir.mkdir(parents=True, exist_ok=True)
-(task_dir / "api_conversation_history.json").write_text(
-    json.dumps([
-        {"role": "user", "content": "Summarise this session as a note the next turn resumes from.\n\n"
-                                    "## Session intent\n- <the goal>\n\n## State\n- <facts>\n\n"
-                                    "## Next step\n- <file>: <the one edit>\n"},
-        {"role": "assistant", "content": (
-            "## Session intent\n- judge /smol's answer without a clipboard copy\n\n"
-            "## State\n- Gates: 1 PASS, 0 FAIL, 0 SKIP\n\n"
-            "## Next step\n- Tools/preflight.ps1: re-run the full sweep before the commit\n"
-        )},
-    ]),
-    encoding="utf-8",
-)
-completed = execute(
-    ["--root", str(transcript_root), "--call", "repo_verify_summary", json.dumps({"task_dir": str(task_dir)})]
-)
-check("a call with no summary judges the transcript's answer, with no clipboard copy",
-      completed.returncode == 0 and "KEPT" in completed.stdout
-      and "transcript:" in completed.stdout, completed.stdout + completed.stderr)
-check("...naming the task directory as the source it judged",
-      task_dir.as_posix() in completed.stdout.replace("\\", "/"), completed.stdout)
-check("...and a transcript source still ends with the post-/smol card, like the handed-in one",
-      repo_mcp.REANCHOR_HINT in completed.stdout, completed.stdout)
-
-completed = execute(["--root", str(transcript_root), "--call", "repo_verify_summary", "{}"])
-# The phrase is the check's own, not one absence's wording: this assertion has to hold on a machine
-# whose client keeps a session index (the index holds no session for a scratch tree) and on CI, where
-# that client is not installed at all and the store simply is not there.
-check("no summary and no transcript is an honest failure, not a silent pass",
-      completed.returncode == 1 and "no summary to read" in completed.stdout,
-      completed.stdout + completed.stderr)
 
 # A SKIP is a tool this machine lacks, not a red gate: it is reported under its own heading, so
 # a reader who sees `failing lines:` learns to trust it.
@@ -1011,35 +1178,6 @@ check("...while a session that recorded neither gets the pressure line alone",
       bare.returncode == 0 and "run /compress now" in bare.stdout
       and "goal:" not in bare.stdout and "next:" not in bare.stdout, bare.stdout[-600:])
 
-# ------------------------------------------------------- the pre-edit packet, in one call
-# Stripe's minions hydrate a task before the first edit; the five lookups this replaces are five
-# turns of exploration, so the case pins that the wrapper reaches the script with the flags it was
-# handed rather than answering from nothing.
-hydrate_root = WORK / "hydrate"
-(hydrate_root / ".agents").mkdir(parents=True, exist_ok=True)
-(hydrate_root / "Core").mkdir(parents=True, exist_ok=True)
-(hydrate_root / ".agents" / "feature-map.md").write_text(
-    "| Area | Player does | Targets | Scripts | Proof |\n"
-    "| --- | --- | --- | --- | --- |\n"
-    "| options window | opens the settings panel | settings | `Core/Card.gd` | GDTest/OptionsTest.gd |\n",
-    encoding="utf-8",
-)
-(hydrate_root / "Core" / "Card.gd").write_text(
-    "class_name Card\n\nfunc play() -> void:\n\tpass\n", encoding="utf-8"
-)
-completed = execute(["--root", str(hydrate_root), "--call", "repo_hydrate", '{"feature": "options window"}'])
-check("repo_hydrate answers the feature-map row the wording names",
-      completed.returncode == 0 and "options window" in completed.stdout, completed.stdout)
-check("...recording itself in the read trail the keep-list carries",
-      "repo_hydrate: options window" in (hydrate_root / "reports" / "session_reads.txt").read_text(encoding="utf-8"),
-      completed.stdout)
-completed = execute(["--root", str(hydrate_root), "--call", "repo_hydrate", "{}"])
-check("...and a packet with no target is refused instead of assembled from nothing",
-      completed.returncode == 1 and "needs a target" in completed.stdout, completed.stdout)
-completed = execute(["--root", str(hydrate_root), "--call", "repo_hydrate", '{"feature": "   "}'])
-check("...while an empty feature is a refused argument, not an empty packet",
-      completed.returncode == 1 and "`feature`" in completed.stdout, completed.stdout)
-
 # --------------------------------------------------- the exploration setting (concise, not deaf)
 # A turn deciding whether to touch a file needs the declaration and the suites it reaches, not every
 # line that mentions it: `concise` is that setting, and it has to actually cut output rather than
@@ -1077,12 +1215,6 @@ check("a handler with nothing to read answers in words",
       completed.returncode == 1 and "neither a symbol nor a path" in completed.stdout
       and "Traceback" not in completed.stderr,
       completed.stdout + completed.stderr)
-
-# An empty suite list is a real answer, and a caller must not read it as a tool that printed
-# nothing: a `.md` edit maps to no suite, and saying so is the answer.
-completed = execute(["--root", str(WORK), "--call", "repo_affected_tests", '{"paths": ["README.md"]}'])
-check("a diff no suite reaches says so instead of returning an empty result",
-      completed.returncode == 0 and "no suite reaches this diff" in completed.stdout, completed.stdout)
 
 # ---------------------------------------------------- the verification-gated task list
 # A task reaches done only when its check exits 0, so the wrapper must carry a `run` straight to the
@@ -1543,6 +1675,22 @@ check("...one that reached the cap says so, because that is why it came back ear
 check("...and an MCP wait names no shell cap it does not live under", poll_suffix("mcp", 200) == "")
 
 
+def child_path_keys() -> list[str]:
+    """The `PATH` spellings one child shell would be handed, as `child_environment()` builds them."""
+    import repo_mcp
+
+    return [key for key in repo_mcp.child_environment() if key.lower() == "path"]
+
+
+# One key, spelled `PATH`. Windows treats an environment block as case-insensitive but sorts it
+# byte-wise, so an inherited `Path` beside a computed `PATH` are two entries and the one sorting last
+# wins inside the child - which is how a toolchain present on the machine reads as absent to a gate,
+# the same way a server started before Git existed reported `git not found on PATH`.
+path_keys = child_path_keys()
+check("the child environment carries exactly one PATH key, whatever spelling the host used",
+      len(path_keys) == 1 and path_keys[0] == "PATH", str(path_keys))
+
+
 def next_hint(transport: str, arguments: dict[str, object]) -> str:
     """The poll a running answer tells the caller to make next."""
     import repo_mcp
@@ -1562,12 +1710,23 @@ check("...counted from the poll the caller admitted to", '"poll":6' in next_hint
       next_hint("mcp", {"job": "bg-x", "poll": 5}))
 check("...inside the transport's own cap, so the hint is a call that survives its carrier",
       '"wait":20' in next_hint("cli", {"wait": 240}), next_hint("cli", {"wait": 240}))
+# SYNC: the ceiling Tools/bg_run.ps1 prints (RT-08); past it the hint names mode=tail.
+ceiling_hint = next_hint("mcp", {"job": "bg-x", "poll": 6})
+check("...and past five polls the answer is a verdict, not a sixth poll",
+      ceiling_hint.startswith("verdict:") and '"mode":"tail"' in ceiling_hint and "bg-x" in ceiling_hint,
+      ceiling_hint)
+check("...counting the polls the caller admitted to", "polled 6 time" in ceiling_hint, ceiling_hint)
 
 
 started = bg_call({"mode": "run", "command": "Tools/stub.ps1"})
 first_job = launched_job(started.stdout)
 check("repo_bg_run launches the command that outlives the shell budget",
       started.returncode == 0 and bool(first_job), started.stdout)
+# WHY: an MCP caller cannot type a shell poll, so the launch answer must not name one.
+check("...naming the numbered wait that reads its job, not a shell poll line it cannot type",
+      '"mode":"wait"' in started.stdout and f'"job":"{first_job}"' in started.stdout
+      and '"poll":1' in started.stdout and "pwsh -File Tools/bg_run.ps1" not in started.stdout
+      and "-PollSeq" not in started.stdout, started.stdout)
 finished = bg_call({"mode": "wait", "job": first_job, "wait": 30})
 check("...and mode=wait reads the finished job as a green result",
       finished.returncode == 0 and "PASS exit=0" in finished.stdout, finished.stdout)
@@ -1580,6 +1739,9 @@ check("...a job still running is a successful read, not an error result",
       running.returncode == 0 and "RUNNING" in running.stdout, running.stdout)
 check("...saying it is still running, and naming the numbered call that reads it again",
       "still running" in running.stdout and '"poll":2' in running.stdout, running.stdout)
+# WHY: a shell poll line inside an MCP answer names something the caller cannot type.
+check("...and carrying no shell poll line the MCP caller cannot type",
+      "-PollSeq" not in running.stdout and "with -Poll" not in running.stdout, running.stdout)
 check("...and a wait that came back after the 2 s it asked for claims no cap it never hit",
       "polled about 2s" in running.stdout and "capped at" not in running.stdout, running.stdout)
 check("...with a slice the launcher accepts without clamping, so no poll pays a warning",
@@ -1596,6 +1758,12 @@ check("...while a finished FAIL stays a red result that carries its recovery lin
 refused = bg_call({"mode": "bogus"})
 check("...and an unknown mode names the five it accepts",
       refused.returncode == 1 and "must be run" in refused.stdout, refused.stdout)
+# WHY: the refusal is the only instruction a model has left, so it carries the JSON to send.
+missing_command = bg_call({"mode": "run"})
+check("...and mode=run without `command` hands back the shape to send, not a field name",
+      missing_command.returncode == 1
+      and '"command":"Tools/preflight.ps1 -Summary"' in missing_command.stdout,
+      missing_command.stdout)
 
 # ------------------------------------------------- the transcript a /smol replaced
 # `/smol` keeps the narrative and drops the evidence; the transcript is where the evidence still is.
@@ -1747,6 +1915,46 @@ finally:
             os.environ.pop(name, None)
         else:
             os.environ[name] = saved
+
+# --------------------------------------------- the task total across a compaction (RT-19)
+# The window reading restarts at a compaction, which is right for a transcript that was replaced.
+# The task keeps spending, so the same two ceilings are held against every row since the session
+# began; without that, a marker turned 90k already spent into a green card reading 200 characters.
+pressure_root = WORK / "task-pressure"
+(pressure_root / "reports").mkdir(parents=True, exist_ok=True)
+now = int(datetime.datetime.now().timestamp())
+pressure_rows: list[dict[str, object]] = []
+for index in range(30):
+    pressure_rows.append({"at": now - 900 + index, "tool": "read_files", "chars": 3_000})
+pressure_rows.append({"at": now - 120, "tool": repo_mcp.COMPACT_MARKER, "chars": 0})
+pressure_rows.append({"at": now - 60, "tool": "read_files", "chars": 100})
+pressure_rows.append({"at": now - 30, "tool": "repo_search", "chars": 100})
+(pressure_root / "reports" / "context_pressure.jsonl").write_text(
+    "".join(json.dumps(row) + "\n" for row in pressure_rows), encoding="utf-8"
+)
+window = repo_mcp.pressure_totals(pressure_root)
+task = repo_mcp.task_pressure_totals(pressure_root)
+task_line = repo_mcp.pressure_line(pressure_root)
+check("the window reading restarts at a compaction, as it must for a replaced transcript",
+      window == (2, 200, 100), str(window))
+check("...while the task total keeps the 90k already spent, marker rows excluded",
+      task == (32, 90_200), str(task))
+check("...so the card names the spend the reset would otherwise have hidden",
+      "task:" in task_line and "about 90k characters" in task_line, task_line)
+# With no compaction the window *is* the task, so the card warns once in the window's own voice -
+# a second line saying the same amount is one a reader learns to skip.
+plain_root = WORK / "task-pressure-plain"
+(plain_root / "reports").mkdir(parents=True, exist_ok=True)
+(plain_root / "reports" / "context_pressure.jsonl").write_text(
+    "".join(
+        json.dumps({"at": now - 300 + index, "tool": "read_files", "chars": 3_000}) + "\n"
+        for index in range(30)
+    ),
+    encoding="utf-8",
+)
+plain = repo_mcp.pressure_line(plain_root)
+check("a session with no compaction warns once, and not in a duplicate task voice",
+      plain.startswith("context:") and "task:" not in plain, plain)
 
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]

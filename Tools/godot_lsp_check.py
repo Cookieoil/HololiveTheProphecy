@@ -22,6 +22,12 @@ server on the port, a file that does not exist, a server that never answers. "No
 and "I could not look" must never print the same thing, the rule `Tools/preflight.ps1` states for
 a skipped migration gate.
 
+A running editor indexes the disk lazily. A `class_name` script written by an agent is in no
+server's class cache until the editor rescans, so a file that uses the type reads as broken to a
+server that has simply not looked yet. That answer is exit 2 with a note naming the declaring
+file - never a red verdict - and only while *every* failing diagnostic is one of those, because a
+batch with one genuine error beside a stale one is still a failing run.
+
 What it cannot see: the editor holds its own unsaved buffers, and an agent edits files on disk. A
 file open in the editor with unsaved changes is judged on its saved text here, so a clean answer
 describes the disk rather than the screen.
@@ -34,6 +40,7 @@ from __future__ import annotations
 import argparse
 import json
 import pathlib
+import re
 import socket
 import subprocess
 import sys
@@ -63,6 +70,15 @@ MIN_READ_TIMEOUT = 0.05
 EXIT_CLEAN = 0
 EXIT_DIAGNOSTIC = 1
 EXIT_UNJUDGEABLE = 2
+# The two shapes Godot answers with when a name is not in its index yet: an unknown type, and an
+# identifier it could not resolve. Both quote the name, which is what ties the diagnostic to a
+# `class_name` on disk instead of to a real mistake in the edited file.
+STALE_TYPE_MARKERS = ("Could not find type", "not declared in the current scope")
+CLASS_NAME_DECLARATION = re.compile(r"^[ \t]*class_name[ \t]+([A-Za-z_][A-Za-z0-9_]*)", re.MULTILINE)
+QUOTED_IDENTIFIER = re.compile(r'"([A-Za-z_][A-Za-z0-9_]*)"')
+# Scripts that are not this checkout's own: an `addons/` copy of a library declares names the
+# project does not own, and a `Trash/` or generated tree is not what an edit was judged against.
+FOREIGN_DIRECTORIES = frozenset({"addons", "Trash", ".git", ".godot", "reports"})
 
 
 class LspUnavailable(RuntimeError):
@@ -333,16 +349,73 @@ def changed_gd_files(root: pathlib.Path) -> list[pathlib.Path]:
     return found
 
 
+def label(path: pathlib.Path, root: pathlib.Path) -> str:
+    """A path as a reader names it: relative to the checkout, forward slashes.
+
+    Every address in this repository is spelled that way (`res://x.gd:12`, a `Docs/symbols.tsv`
+    row), and an absolute Windows path in a one-line verdict is the noise that hides the file.
+    """
+    try:
+        relative = str(path.relative_to(root.resolve()))
+    except ValueError:
+        relative = str(path)
+    return relative.replace("\\", "/")
+
+
+def declared_class_names(root: pathlib.Path) -> dict[str, pathlib.Path]:
+    """Every `class_name` this checkout declares, mapped to the file that declares it."""
+    found: dict[str, pathlib.Path] = {}
+    for path in sorted(root.rglob(f"*{GDSCRIPT_SUFFIX}")):
+        if any(part in FOREIGN_DIRECTORIES for part in path.relative_to(root).parts):
+            continue
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        for match in CLASS_NAME_DECLARATION.finditer(text):
+            found.setdefault(match.group(1), path)
+    return found
+
+
+def stale_class_cache(
+    results: dict[pathlib.Path, list[dict[str, object]]], root: pathlib.Path
+) -> list[str]:
+    """The failing diagnostics that are only the editor's class cache lagging behind the disk.
+
+    One line per stale diagnostic, and nothing at all as soon as a single failing diagnostic is
+    not one of them: a run with a genuine error beside a stale one has to stay a failing run, or
+    the real mistake is excused by the name the server had not indexed yet.
+    """
+    failing: list[tuple[pathlib.Path, str]] = [
+        (path, str(diagnostic.get("message", "")))
+        for path in sorted(results)
+        for diagnostic in results[path]
+        if severity_of(diagnostic) in FAILING_SEVERITIES
+    ]
+    if not any(marker in message for _path, message in failing for marker in STALE_TYPE_MARKERS):
+        return []
+    declaration = declared_class_names(root)
+    lines: list[str] = []
+    for path, message in failing:
+        names = [name for name in QUOTED_IDENTIFIER.findall(message) if name in declaration]
+        if not names:
+            return []
+        for name in names:
+            lines.append(
+                f"godot_lsp_check: {label(path, root)}: '{name}' is declared in "
+                f"{label(declaration[name], root)}, which the running editor has not indexed yet "
+                "- run `godot --headless --path . --import` (it rescans the class cache) and "
+                "refocus the editor"
+            )
+    return lines
+
+
 def report(results: dict[pathlib.Path, list[dict[str, object]]], root: pathlib.Path) -> tuple[list[str], int]:
     """One `path:line:column: severity: message` line per failing diagnostic, plus their count."""
     lines: list[str] = []
     failures = 0
-    base = root.resolve()
     for path in sorted(results):
-        try:
-            label = str(path.relative_to(base)).replace("\\", "/")
-        except ValueError:
-            label = str(path).replace("\\", "/")
+        name = label(path, root)
         for diagnostic in results[path]:
             severity = severity_of(diagnostic)
             if severity not in FAILING_SEVERITIES:
@@ -351,7 +424,7 @@ def report(results: dict[pathlib.Path, list[dict[str, object]]], root: pathlib.P
             line, column = position(diagnostic)
             message = " ".join(str(diagnostic.get("message", "")).split())
             lines.append(
-                f"{label}:{line}:{column}: {SEVERITY_NAMES.get(severity, 'diagnostic')}: {message}"
+                f"{name}:{line}:{column}: {SEVERITY_NAMES.get(severity, 'diagnostic')}: {message}"
             )
     return lines, failures
 
@@ -450,6 +523,7 @@ def main(argv: list[str] | None = None) -> int:
         return EXIT_UNJUDGEABLE
 
     lines, failures = report(results, root)
+    stale = stale_class_cache(results, root)
     if arguments.json:
         payload = {
             "files": [
@@ -458,6 +532,7 @@ def main(argv: list[str] | None = None) -> int:
             ],
             "failures": failures,
             "unanswered": [str(path) for path in unanswered],
+            "stale_cache": stale,
         }
         print(json.dumps(payload, indent=2))
     else:
@@ -468,7 +543,10 @@ def main(argv: list[str] | None = None) -> int:
         # whether the edit was looked at.
         for path in unanswered:
             print(f"godot_lsp_check: no diagnostics published for {path}", file=sys.stderr)
-        if unanswered:
+        if stale:
+            for line in stale:
+                print(line, file=sys.stderr)
+        elif unanswered:
             print(
                 f"godot_lsp_check: {len(files)} file(s), {len(unanswered)} unanswered, "
                 f"{failures} failing diagnostic(s)"
@@ -476,7 +554,9 @@ def main(argv: list[str] | None = None) -> int:
         else:
             verb = f"{failures} failing diagnostic(s)" if failures else "clean"
             print(f"godot_lsp_check: {len(files)} file(s), {verb}")
-    if unanswered:
+    # Both refusals are the same promise in two shapes: no verdict was reached, so no caller may
+    # read the run as a pass. The stale-cache one has already said why.
+    if stale or unanswered:
         return EXIT_UNJUDGEABLE
     return EXIT_DIAGNOSTIC if failures else EXIT_CLEAN
 

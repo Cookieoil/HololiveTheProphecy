@@ -13,7 +13,9 @@
 #   pwsh -File Tools/preflight.ps1 -Review            # also review the branch vs origin/main
 #   pwsh -File Tools/preflight.ps1 -ReviewOnly        # the review alone, when a sweep is already green
 #   pwsh -File Tools/preflight.ps1 -Summary           # one line per gate, failing log head only
+#   pwsh -File Tools/preflight.ps1 -Toolchain         # where each external tool resolves, then exit
 #   pwsh -File Tools/preflight.ps1 -SequentialPython  # run the Python suites one at a time
+#   pwsh -File Tools/preflight.ps1 -Scoped            # report a domain this branch never touched as SKIP
 #
 # Exits 0 when every gate is green, 1 otherwise.
 param(
@@ -27,7 +29,9 @@ param(
     [switch]$Review,
     [switch]$ReviewOnly,
     [switch]$Summary,
-    [switch]$SequentialPython
+    [switch]$Toolchain,
+    [switch]$SequentialPython,
+    [switch]$Scoped
 )
 
 $ErrorActionPreference = 'Continue'
@@ -39,7 +43,68 @@ $ErrorActionPreference = 'Continue'
 # PowerShell 5.1, which has no `$IsWindows`. Writing the variable is safe: nothing in this tree reads
 # it, and every child gate launched below inherits the true value instead of what the shell was handed.
 $onWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or [bool]$IsWindows
-if ($onWindows) { $env:OS = 'Windows_NT' }
+if ($onWindows) {
+    $env:OS = 'Windows_NT'
+    # The same stripped launcher that hides a tool from `PATH` also truncates the two variables a gate
+    # resolves it *with*: `PATHEXT=.CPL` alone makes every `Get-Command node` below answer "not found"
+    # over a machine that runs node, and no `ComSpec` stops a `.cmd` shim before it starts.
+    $extensions = @(($env:PATHEXT -split ';') | Where-Object { $_ })
+    $absent = @('.COM', '.EXE', '.BAT', '.CMD') | Where-Object { $extensions -notcontains $_ }
+    if ($absent) { $env:PATHEXT = (@($extensions) + @($absent)) -join ';' }
+    if (-not $env:ComSpec) {
+        $windowsRoot = if ($env:SystemRoot) { $env:SystemRoot } else { 'C:\WINDOWS' }
+        $env:ComSpec = (Join-Path -Path $windowsRoot -ChildPath 'system32\cmd.exe')
+    }
+}
+
+# The persisted `PATH` a new terminal would be handed, appended to the inherited one. An agent harness
+# (Cline's shell, the Kanban board, a GUI-launched MCP server) exports a stripped `PATH` to its
+# children, so node, deno, psql, gitleaks and actionlint installed after that launcher started are on
+# the machine and invisible to every gate below - the sweep then reports them missing over a host
+# where each one runs, and the only cure was a hand prepend nobody repeats. The two registry keys are
+# what a new terminal gets; they go *after* the inherited entries, because an explicit `PATH` is the
+# caller's decision and the registry is only what it forgot. `Tools/repo_mcp.py` applies the same rule
+# to the children it spawns.
+if ($onWindows) {
+    $persisted = @()
+    foreach ($scope in @('Machine', 'User')) {
+        $value = [Environment]::GetEnvironmentVariable('Path', $scope)
+        if ($value) { $persisted += $value.Split(';') }
+    }
+    $seen = @{}
+    $merged = @()
+    foreach ($part in @($env:PATH.Split(';')) + $persisted) {
+        $entry = [Environment]::ExpandEnvironmentVariables($part).Trim()
+        if (-not $entry) { continue }
+        $key = $entry.ToLowerInvariant()
+        if ($seen.ContainsKey($key)) { continue }
+        $seen[$key] = $true
+        $merged += $entry
+    }
+    $env:PATH = $merged -join ';'
+}
+
+# `-Toolchain` answers the one question this class of failure asks - "is the tool the sweep reports
+# missing actually on the host, and which copy would a gate run?" - without running a single gate. It
+# exits 1 only when a tool every gate needs is absent; node, deno, psql, actionlint and gitleaks gate
+# their own steps, so a missing one is reported here and counted there.
+if ($Toolchain) {
+    $requiredTools = @('git', 'python', 'pwsh')
+    $optionalTools = @('godot', 'node', 'deno', 'psql', 'actionlint', 'gitleaks', 'ruff')
+    $missingRequired = @()
+    foreach ($tool in @($requiredTools) + @($optionalTools)) {
+        $found = Get-Command $tool -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($found) {
+            Write-Output ($tool.PadRight(11) + $found.Source)
+        }
+        else {
+            Write-Output ($tool.PadRight(11) + 'MISSING')
+            if ($requiredTools -contains $tool) { $missingRequired += $tool }
+        }
+    }
+    if ($missingRequired.Count -gt 0) { exit 1 }
+    exit 0
+}
 
 # Steam ships godot.exe as a GUI-subsystem binary: PowerShell neither waits for it
 # nor sets $LASTEXITCODE, so every gate must be launched with -Wait -PassThru and
@@ -73,6 +138,82 @@ function Add-GateResult {
     $script:gateResults += [pscustomobject]@{ Name = $Name; Status = $Status; Detail = $Detail; Ms = $DurationMs }
 }
 
+# A scoped sweep is the edit loop: it reports the domains this branch never touched as SKIP
+# instead of re-proving the harness and the server over a one-file change. CI still runs the full
+# sweep, and the ledger records the domains this run judged, so Tools/verify_done.ps1 can refuse a
+# commit from a domain the sweep skipped.
+# SYNC: these prefixes must match Tools/verify_done.ps1's $DOMAIN_PATTERNS.
+$script:DOMAIN_PATTERNS = [ordered]@{
+    tools  = '^(Tools/|\.githooks/|\.agents/|\.cline/|\.clinerules$|AGENTS\.md$)'
+    server = '^(Server/|supabase/)'
+    ci     = '^\.github/'
+}
+$script:skipTools = 'Tools/ unchanged on this branch diff (-Scoped)'
+$script:skipServer = 'Server/ unchanged on this branch diff (-Scoped)'
+$script:skipCi = '.github/ unchanged on this branch diff (-Scoped)'
+$script:scopeDomains = @($script:DOMAIN_PATTERNS.Keys)
+$script:scopeBaseLabel = 'origin/main'
+# -Fast is a subset in its own right and wins the label: a ledger reading `scoped` over a -Fast run
+# would let Tools/verify_done.ps1 -Strict accept a sweep that ran neither the data nor the unit gate.
+if ($Scoped -and -not $Fast) {
+    $scopeGit = Get-Command git -ErrorAction SilentlyContinue
+    if ($scopeGit) {
+        # The branch's whole diff, not the working tree alone: a WIP commit that carried a Tools/ edit
+        # must not let a later commit claim its domain was never touched.
+        $scopePaths = @()
+        $scopePaths += @(& $scopeGit.Source 'diff' '--name-only' '--diff-filter=ACMRD' 'HEAD' 2>$null)
+        $scopePaths += @(& $scopeGit.Source 'ls-files' '--others' '--exclude-standard' 2>$null)
+        # The branch's own remote when it has one: a stacked branch is dozens of commits above main,
+        # so a diff against main re-proves every domain and narrows nothing. Pushes run CI over the
+        # history behind the remote, which is where a WIP commit's own domains are judged.
+        # @{upstream} first, because a branch cut from a parked parent and not yet pushed has no
+        # remote of its own: its upstream is that parent, which is the only diff that narrows.
+        $scopeBaseRef = 'origin/main'
+        $upstreamRef = & $scopeGit.Source 'rev-parse' '--abbrev-ref' '--symbolic-full-name' '@{upstream}' 2>$null
+        if ($LASTEXITCODE -eq 0 -and $upstreamRef -and ([string]$upstreamRef).Trim()) {
+            $scopeBaseRef = ([string]$upstreamRef).Trim()
+        }
+        else {
+            $scopeBranch = & $scopeGit.Source 'rev-parse' '--abbrev-ref' 'HEAD' 2>$null
+            if ($scopeBranch -and ([string]$scopeBranch).Trim() -ne 'HEAD') {
+                $remoteRef = 'origin/' + ([string]$scopeBranch).Trim()
+                & $scopeGit.Source 'rev-parse' '--verify' '--quiet' $remoteRef 2>$null | Out-Null
+                if ($LASTEXITCODE -eq 0) { $scopeBaseRef = $remoteRef }
+            }
+        }
+        $script:scopeBaseLabel = $scopeBaseRef
+        $scopeBase = & $scopeGit.Source 'merge-base' $scopeBaseRef 'HEAD' 2>$null
+        if ($LASTEXITCODE -eq 0 -and $scopeBase) {
+            $scopePaths += @(& $scopeGit.Source 'diff' '--name-only' '--diff-filter=ACMRD' ([string]$scopeBase).Trim() 2>$null)
+            $scopePaths = @($scopePaths | ForEach-Object { ([string]$_).Trim() -replace '\\', '/' } | Where-Object { $_ })
+            $script:scopeDomains = @()
+            foreach ($domain in $script:DOMAIN_PATTERNS.Keys) {
+                if (@($scopePaths | Where-Object { $_ -match $script:DOMAIN_PATTERNS[$domain] }).Count -gt 0) {
+                    $script:scopeDomains += $domain
+                }
+            }
+        }
+        else {
+            # No base means no evidence of what the branch leaves untouched, so every domain runs:
+            # narrowing on a partial diff is the direction that certifies a tree nobody looked at.
+            Write-Host ('Scoped sweep: no merge base with ' + $scopeBaseRef + ', so every domain runs.') -ForegroundColor DarkGray
+        }
+    }
+    $judged = ($script:scopeDomains -join ', ')
+    if (-not $judged) { $judged = 'none' }
+    Write-Host ('Scoped sweep: judging ' + $judged + ' vs ' + $script:scopeBaseLabel + ' (plus every game gate); the rest reads SKIP.') -ForegroundColor DarkGray
+}
+
+# A gate this sweep did not judge is recorded, never dropped: the ledger names every gate, and the
+# skip carries its domain reason. `$script:skipped` and the ledger both, because the caller reads
+# one and Tools/session_context.ps1 reads the other.
+function Skip-Gate {
+    param([string]$Name, [string]$Reason)
+    Write-Host ('SKIPPED: ' + $Name + ' - ' + $Reason) -ForegroundColor Yellow
+    $script:skipped += $Name
+    Add-GateResult -Name $Name -Status 'SKIP' -Detail $Reason
+}
+
 # `reports/` is gitignored, so this is state, not source: one line per gate plus the first
 # line of whatever the failing gate printed. The detail is capped because the point of the
 # file is a screen the next session can read in one call, not a transcript.
@@ -102,6 +243,7 @@ function Write-GateSummary {
     # describes HEAD. Both are the difference between "the gates are green" and "the gates
     # were green when this file did not exist yet" for whoever reads it next.
     $mode = 'full'
+    if ($Scoped -and -not $Fast) { $mode = 'scoped' }
     if ($Fast) { $mode = 'fast (subset)' }
     $head = 'unknown'
     $gitExe = Get-Command git -ErrorAction SilentlyContinue
@@ -120,6 +262,12 @@ function Write-GateSummary {
         ('# Tools/preflight.ps1 - ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + ' - mode: ' + $mode + ' - HEAD ' + $head),
         '# result<TAB>gate<TAB>first line of failure output (read by Tools/session_context.ps1)'
     )
+    if ($Scoped -and -not $Fast) {
+        $scopeText = ($script:scopeDomains -join ',')
+        if (-not $scopeText) { $scopeText = 'none' }
+        $lines += ('# scope: ' + $scopeText)
+        $lines += ('# scope-vs: ' + $script:scopeBaseLabel + ' - the domains above are what this sweep judged')
+    }
     foreach ($entry in $entries) {
         $detail = ([string]$entry.Detail) -replace '\s+', ' '
         if ($detail.Length -gt 300) { $detail = $detail.Substring(0, 300) }
@@ -612,12 +760,19 @@ else {
         # Unix branch there. Its two directions are pinned - the write from the runtime must stay
         # legal, and a comment, a single-quoted message or a `<# ... #>` block must not read as one.
         @{ Name = 'PowerShell host rules'; Script = 'Tools/pwsh_lint_test.py' },
+        @{ Name = 'Sweep toolchain resolution'; Script = 'Tools/preflight_test.py' },
         @{ Name = 'Telemetry report maths'; Script = 'Tools/analyze_telemetry_test.py' },
         @{ Name = 'Spine rig patcher'; Script = 'Tools/rig_combat_actor_test.py' },
         # The only tool that can see a UI regression, so its decoder is pinned before it is
         # trusted: a comparison whose PNG reader is wrong reports "no change" for two
         # images that differ, which is a green tick over something nobody looked at.
         @{ Name = 'Snapshot comparator'; Script = 'Tools/compare_snapshots_test.py' },
+        # The animation record is the only tool that says an animation *broke*, and a finding
+        # that is too eager or too lax is silent either way: too eager teaches a reader to skip
+        # the list, too lax reports "none" over the 1-frame snap the trace exists to catch. Each
+        # finding is pinned in both directions, plus the filmstrip bound that stops a 600-frame
+        # record from becoming 200 tiles and the label strip that keeps a tile from being anonymous.
+        @{ Name = 'Animation record analysis'; Script = 'Tools/analyze_anim_test.py' },
         # The localization tooling is what a translator's pull request is built on, so it
         # is tested in the same shape: the parser and the merge as units, then the whole
         # extractor and validator end to end against a repository the suite writes itself.
@@ -744,23 +899,68 @@ else {
         # belonging to another checkout must not be claimed, and a client that persists no history
         # must say so rather than answer "no matches" - one of those facts is repairable.
         @{ Name = 'Transcript search'; Script = 'Tools/transcript_search_test.py' },
+        # The loop guard's whole output is silence on a healthy session, so its dangerous directions
+        # are pinned: a line printed for a session that opened each file once, a loop named with no
+        # path in it, and a poisoned compaction summary counted as evidence rather than as a claim.
+        @{ Name = 'Session health (re-read loop)'; Script = 'Tools/session_health_test.py' },
+        # The board writer shares `kanban_tasks_data.kanban` with the Godot plugin, so its silent
+        # failures are pinned: a duplicate `#code` (the handle an agent is told to trust), a
+        # formatting drift that turns one edit into a whole-file diff, and media the editor would
+        # import and the export plugin would ship.
+        @{ Name = 'Kanban board CLI'; Script = 'Tools/kanban_board_test.py' },
+        # The pace ledger asks a human to stop working, so both ways it can be wrong are pinned: an
+        # alarm on a healthy day, and a bedtime read off the wrong clock or the agent's own output.
+        @{ Name = 'Sprint pace guard'; Script = 'Tools/sprint_tracker_test.py' },
+        # The red team is the guardrails' own adversary: 22 realistic AI malfunctions - token
+        # overruns, tool-substitution loops, edit oscillation, poisoned summaries, a breaker that
+        # alternates steps - each scored against the shipped rule, so a blind spot cannot be
+        # forgotten, only fixed. An EVADED row is the current state and passes; the tool's
+        # `--strict` is the switch that turns the scorecard into a gate once a gap is closed.
+        # `Sequential` because two rows launch real pwsh jobs and poll one of them, which is the
+        # same wall-clock shape `bg_run_test.py` is marked for.
+        @{ Name = 'Guardrail red team'; Script = 'Tools/redteam_guardrails_test.py'; Sequential = $true },
+
         # The workflow eval decides whether the *workflow* regressed, so its two dangerous
         # directions are pinned: a runtime change the picker answers with nothing must read as a
         # failure, and a record older than HEAD must be reported without judging this commit -
         # the same rule verify_done.ps1 applies to a sweep that ran before the last edit.
-        @{ Name = 'Workflow eval'; Script = 'Tools/eval_workflow_test.py' }
+        @{ Name = 'Workflow eval'; Script = 'Tools/eval_workflow_test.py' },
+        # The plan linter is the only gate that reads the brief an implementation turn acts on, and
+        # both of its failures are silent: too lax and it says `OK` over the `add a fade` plan a fast
+        # model then invents, too eager and the planner learns to skip it. Each rule is pinned with
+        # one edit that breaks it, and the shipped template is pinned as *refused* - a template that
+        # lints clean is a template nobody filled in.
+        @{ Name = 'Plan handoff contract'; Script = 'Tools/check_plan_test.py' },
+        # The research ingest decides what a Plan model sees of a page it was handed, and every way
+        # it can be wrong is silent: a capture that keeps the cookie banner reads as content, a
+        # digest that names no file sends the next turn looking, a transcript with invented stamps
+        # cites a lie. The strip, the caption pick, the three transcript shapes and the write are
+        # pinned offline - the suite fetches nothing, so a red gate is this tool and not the network.
+        @{ Name = 'Research ingest'; Script = 'Tools/fetch_research_test.py' }
     )
-    if ($SequentialPython) {
-        foreach ($suite in $pythonSuites) {
-            Invoke-Gate -Name $suite.Name -FilePath $python.Source -Arguments @([string]$suite.Script)
+    if ($script:scopeDomains -contains 'tools') {
+        if ($SequentialPython) {
+            foreach ($suite in $pythonSuites) {
+                Invoke-Gate -Name $suite.Name -FilePath $python.Source -Arguments @([string]$suite.Script)
+            }
+        }
+        else {
+            Invoke-GateParallel -PythonPath $python.Source -Suites $pythonSuites
         }
     }
     else {
-        Invoke-GateParallel -PythonPath $python.Source -Suites $pythonSuites
+        # The harness answers a question a game edit never asks, so a scoped sweep reports each
+        # suite as skipped with the reason instead of spending ~130 s of wall clock on it.
+        foreach ($suite in $pythonSuites) { Skip-Gate -Name $suite.Name -Reason $script:skipTools }
     }
     # The audit itself, once its rules are pinned above: a repository whose flags or
     # signals have drifted fails here instead of on the next reader who trusts them.
     Invoke-Gate -Name 'Entropy audit' -FilePath $python.Source -Arguments @('Tools/audit_entropy.py')
+    # The committed plan is hand-edited prose no suite reads: a milestone with no date, a bet with
+    # no scope, or a leftover `## Today` only surfaces on the day it costs the sprint. It lints
+    # ROADMAP.md rather than Tools/, so -Scoped runs it every time: at 0.1 s it saves nothing and a
+    # skipped run would let a ROADMAP.md edit ride a sweep whose scope line never covered it.
+    Invoke-Gate -Name 'Roadmap lint' -FilePath $python.Source -Arguments @('Tools/sprint_tracker.py', '--check')
 }
 
 # The Python tooling is a gate suite in its own right - its output is read as evidence -
@@ -854,7 +1054,10 @@ else {
 Write-Host ''
 Write-Host '=== Telemetry ingest tests (Node) ===' -ForegroundColor Cyan
 $node = Get-Command node -ErrorAction SilentlyContinue
-if (-not $node) {
+if ($script:scopeDomains -notcontains 'server') {
+    Skip-Gate -Name 'Telemetry ingest tests' -Reason $script:skipServer
+}
+elseif (-not $node) {
     Write-Host 'FAILED: node not found (required for the telemetry-ingest suite)' -ForegroundColor Red
     $failed += 'Telemetry ingest tests'
 }
@@ -868,7 +1071,10 @@ else {
 # job runs.
 Write-Host ''
 Write-Host '=== Edge gateway tests (Node) ===' -ForegroundColor Cyan
-if (-not $node) {
+if ($script:scopeDomains -notcontains 'server') {
+    Skip-Gate -Name 'Edge gateway tests' -Reason $script:skipServer
+}
+elseif (-not $node) {
     Write-Host 'FAILED: node not found (required for the edge gateway suite)' -ForegroundColor Red
     $failed += 'Edge gateway tests'
 }
@@ -894,7 +1100,10 @@ else {
 Write-Host ''
 Write-Host '=== Deno entrypoint types (deno check) ===' -ForegroundColor Cyan
 $deno = Get-Command deno -ErrorAction SilentlyContinue
-if (-not $deno) {
+if ($script:scopeDomains -notcontains 'server') {
+    Skip-Gate -Name 'Deno entrypoint types' -Reason $script:skipServer
+}
+elseif (-not $deno) {
     Write-Host 'FAILED: deno not found (required for `deno check` on the two Deno entrypoints).' -ForegroundColor Red
     Write-Host '       See the install command in the comment above this gate.' -ForegroundColor DarkGray
     $failed += 'Deno entrypoint types'
@@ -926,7 +1135,13 @@ else {
 Write-Host ''
 Write-Host '=== Workflow lint (actionlint) ===' -ForegroundColor Cyan
 $actionlint = Get-Command actionlint -ErrorAction SilentlyContinue
-if (-not $actionlint) {
+if ($script:scopeDomains -notcontains 'ci') {
+    # Both halves are named even though only one gate ran: a ledger that dropped the shellcheck
+    # row would read as "the workflow lint passed" over a scope that never looked at it.
+    Skip-Gate -Name 'Workflow lint' -Reason $script:skipCi
+    Skip-Gate -Name 'Workflow lint (shellcheck)' -Reason $script:skipCi
+}
+elseif (-not $actionlint) {
     Write-Host 'SKIPPED: actionlint not found. Use the curl.exe recipe in the comment above to run this locally; CI downloads the pinned release on every pull request.' -ForegroundColor Yellow
     $skipped += 'Workflow lint'
 }
@@ -936,13 +1151,12 @@ else {
     # is how an `SC2024`-class finding (a redirect that `sudo` never sees) reached CI. The
     # gap is reported as a skip so a trimmed run can never be read as a fully green one.
     #
-    # The pair has a Windows failure mode with no verdict at all: shellcheck 0.11.0 and the
-    # pinned actionlint stand still on `.github/workflows/deploy_gateway.yml` (reproducible
-    # on the run block that renders wrangler.toml), so the sweep never finished and nothing
-    # was reported. A hang is worse than either answer, so this gate gets a clock; when the
-    # clock runs out the shell half is reported as a SKIP and the YAML/expression half is
-    # still checked, which is what a person can act on. CI runs the same pair on the
-    # platform where it works.
+    # The pair used to have a Windows failure mode with no verdict at all: it stood still on
+    # `.github/workflows/deploy_gateway.yml` (the run block that renders wrangler.toml), so the
+    # sweep never finished and reported nothing. A hang is worse than either answer, so this gate
+    # keeps a clock; when it runs out the shell half is reported as a SKIP and the
+    # YAML/expression half is still checked, which is what a person can act on. The hang itself is
+    # fixed at its cause - see the note under `$useShellcheck` - so the clock no longer fires here.
     $shellcheck = Get-Command shellcheck -ErrorAction SilentlyContinue
     $shellcheckExe = ''
     if ($shellcheck) { $shellcheckExe = $shellcheck.Source }
@@ -960,21 +1174,12 @@ else {
         $skipped += 'Workflow lint (shellcheck)'
     }
     $useShellcheck = [bool]$shellcheckExe
-    # shellcheck 0.11.0 does not fail on Windows, it stands still: the clock below killed the same
-    # pair on every local sweep and reported the same SKIP, so a minute per run bought nothing but a
-    # longer wait. A known pair is not launched at all, and the SKIP names the version to upgrade, so
-    # a later release re-enables the real check without an edit here. CI runs the pair on Linux.
-    # The skip records its own reason: the reconciliation at the end of the sweep labels an unrecorded
-    # skip `missing tool`, and this one is installed - it is the pair that cannot answer.
-    if ($useShellcheck -and $onWindows) {
-        $shellcheckVersion = ((& $shellcheckExe --version 2>$null) -join ' ')
-        if ($shellcheckVersion -match 'version:\s*0\.11\.0') {
-            Write-Host 'SKIPPED: shellcheck 0.11.0 stands still with this actionlint on Windows (deploy_gateway.yml), so the shell embedded in a `run:` block is NOT checked in this run - CI runs the pair on Linux.' -ForegroundColor Yellow
-            $skipped += 'Workflow lint (shellcheck)'
-            Add-GateResult -Name 'Workflow lint (shellcheck)' -Status 'SKIP' -Detail 'shellcheck 0.11.0 stands still on Windows (CI runs it on Linux)'
-            $useShellcheck = $false
-        }
-    }
+    # This gate used to skip itself on Windows, and the cause was never the tool: a Windows pipe
+    # buffer is 4,096 bytes, and actionlint fills the pipe with a whole `run:` block before reading
+    # the answer, so one workflow carrying more prose than that deadlocked every sweep. Measured
+    # here: 4,095 B answers in 0.05 s, 4,200 B never returns. `deploy_gateway.yml` keeps its
+    # explanation above the step and its shell at ~3.5 KB now, so the pair answers in under a second
+    # on all eight workflows and the real check runs locally; the clock below is only a backstop.
     # Never launch actionlint bare: with no `-shellcheck=` it looks shellcheck up on PATH by itself and
     # hangs on the same workflow, which is the hang this gate is trying to avoid - measured on this
     # machine, a bare `actionlint` was still running after 300 s while `-shellcheck=` returned at once.
@@ -1049,6 +1254,11 @@ else {
         else {
             Write-Host 'PASSED: Workflow lint' -ForegroundColor Green
             Add-GateResult -Name 'Workflow lint' -Status 'PASS' -DurationMs $lintDurationMs
+            # Recorded, not merely implied by the gate above: the ledger is what a retro reads to
+            # tell "shellcheck checked the shell" from "shellcheck was never on PATH".
+            if ($useShellcheck) {
+                Add-GateResult -Name 'Workflow lint (shellcheck)' -Status 'PASS' -Detail 'shellcheck read the shell in every `run:` block' -DurationMs $lintDurationMs
+            }
         }
     }
 }
@@ -1069,6 +1279,41 @@ if (-not $gitleaks) {
 }
 else {
     Invoke-Gate -Name 'Secret scan' -FilePath $gitleaks.Source -Arguments @('git', '.', '--no-banner', '--redact')
+}
+
+# HANG: `pg_ctl start` returns as soon as the server it forked is up, but on Windows that server
+# inherits the write end of the pipe a `& pg_ctl ... 2>&1 | Out-Null` waits to see closed, so the
+# pipeline never ends. Wait on the pg_ctl *process*: the daemon keeps the pipe, not the handle.
+function Invoke-ClusterControl {
+    param(
+        [string]$FilePath,
+        [string[]]$Arguments,
+        [int]$ClockMs = 45000
+    )
+    $info = [System.Diagnostics.ProcessStartInfo]::new()
+    $info.FileName = $FilePath
+    $info.UseShellExecute = $false
+    $info.CreateNoWindow = $true
+    $info.RedirectStandardOutput = $true
+    $info.RedirectStandardError = $true
+    $info.StandardOutputEncoding = [System.Text.Encoding]::UTF8
+    $info.StandardErrorEncoding = [System.Text.Encoding]::UTF8
+    foreach ($argument in $Arguments) { $info.ArgumentList.Add([string]$argument) }
+    $control = [System.Diagnostics.Process]::Start($info)
+    $outTask = $control.StandardOutput.ReadToEndAsync()
+    $errTask = $control.StandardError.ReadToEndAsync()
+    $timedOut = -not $control.WaitForExit($ClockMs)
+    if ($timedOut) {
+        $control.Kill($true)
+        $control.WaitForExit()
+    }
+    # AFTER: a drained pipe only exists once the command ended, so a daemon still holding the write
+    # end would be a read that never returns - the wait this function exists to avoid.
+    $output = ''
+    if ($outTask.IsCompleted) { $output = $outTask.Result }
+    if ($errTask.IsCompleted) { $output = ($output + "`n" + $errTask.Result).Trim() }
+    $exitCode = if ($timedOut) { -1 } else { $control.ExitCode }
+    return [pscustomobject]@{ ExitCode = $exitCode; TimedOut = $timedOut; Output = $output.Trim() }
 }
 
 # The migrations were, until this gate existed, only ever *read*: `create or replace
@@ -1095,13 +1340,18 @@ else {
 Write-Host ''
 Write-Host '=== Migration parity (PostgreSQL) ===' -ForegroundColor Cyan
 $psql = Get-Command psql -ErrorAction SilentlyContinue
-if (-not $psql) {
+if ($script:scopeDomains -notcontains 'server') {
+    Skip-Gate -Name 'Migration parity' -Reason $script:skipServer
+}
+elseif (-not $psql) {
     Write-Host 'SKIPPED: psql not found. Install PostgreSQL 13+ and set PGHOST/PGUSER/PGPASSWORD to run this locally; CI runs it on every pull request.' -ForegroundColor Yellow
     $skipped += 'Migration parity'
 }
 else {
     $scratchDb = 'telemetry_test'
-    $psqlArgs = @('-v', 'ON_ERROR_STOP=1')
+    # `-w` never prompts: a password the environment does not supply must fail the gate, not wait
+    # on a terminal the sweep does not own - which is a hung sweep instead of a red gate.
+    $psqlArgs = @('-v', 'ON_ERROR_STOP=1', '-w')
     if ([string]::IsNullOrWhiteSpace($env:PGUSER)) {
         $psqlArgs += @('-U', 'postgres')
         Write-Host '  PGUSER is not set, so psql connects as `postgres`. Set PGUSER to use another role.' -ForegroundColor DarkGray
@@ -1111,49 +1361,109 @@ else {
     # with libpq's own reason - instead of painting the whole sweep red for a service the
     # machine simply is not running, which is how a real migration break gets ignored.
     $probeOutput = & $psql.Source @psqlArgs '-d' 'postgres' '-q' '-c' 'select 1' 2>&1 | Out-String
+    $startedServer = $false
+    $serverLog = Join-Path ([System.IO.Path]::GetTempPath()) ('preflight-pg-' + [guid]::NewGuid().ToString('N') + '.log')
+    $pgCtl = $null
+    $pgData = ''
     if ($LASTEXITCODE -ne 0) {
-        Write-Host 'SKIPPED: no PostgreSQL server answered; CI runs this gate on every pull request.' -ForegroundColor Yellow
-        foreach ($probeLine in ($probeOutput.Trim() -split "\r?\n")) {
-            if ($probeLine.Trim().Length -gt 0) { Write-Host ('  ' + $probeLine.Trim()) -ForegroundColor DarkGray }
-        }
-        $skipped += 'Migration parity'
-    }
-    else {
-        $migrationOk = $true
-        & $psql.Source @psqlArgs '-d' 'postgres' '-q' '-c' ("drop database if exists $scratchDb with (force)")
-        if ($LASTEXITCODE -ne 0) { $migrationOk = $false }
-        if ($migrationOk) {
-            & $psql.Source @psqlArgs '-d' 'postgres' '-q' '-c' ("create database $scratchDb")
-            if ($LASTEXITCODE -ne 0) { $migrationOk = $false }
-        }
-        # The three API roles a hosted project already has; Server/supabase/tests/supabase_roles.sql
-        # says why they have to exist *before* the chain. Migrations 008-022 state their privilege
-        # boundary behind `if exists (select 1 from pg_roles ...)` guards, so without these the whole
-        # boundary is a no-op here and this gate could never see it - which is how 018's missing
-        # `service_role` grant reached production. Idempotent: an existing role (a local
-        # `supabase start` cluster, say) is noticed and left exactly as it is, and nothing is dropped.
-        if ($migrationOk) {
-            & $psql.Source @psqlArgs '-d' $scratchDb '-q' '-f' 'Server/supabase/tests/supabase_roles.sql'
-            if ($LASTEXITCODE -ne 0) { $migrationOk = $false }
-        }
-
-        if ($migrationOk) {
-            foreach ($migration in (Get-ChildItem -LiteralPath 'Server/supabase/migrations' -Filter '*.sql' | Sort-Object Name)) {
-                Write-Host ('  applying ' + $migration.Name) -ForegroundColor DarkGray
-                & $psql.Source @psqlArgs '-d' $scratchDb '-q' '-f' $migration.FullName
-                if ($LASTEXITCODE -ne 0) { $migrationOk = $false; break }
-            }
-        }
-        if ($migrationOk) {
-            & $psql.Source @psqlArgs '-d' $scratchDb '-f' 'Server/supabase/tests/migrations_test.sql'
-            if ($LASTEXITCODE -ne 0) { $migrationOk = $false }
-        }
-        if ($migrationOk) {
-            Write-Host 'PASSED: Migration parity' -ForegroundColor Green
+        # The commonest gap on a Scoop checkout is a cluster that is installed and initialized but
+        # idle, so the gate starts it for its own duration and stops it in the `finally` below. That
+        # turns a permanent SKIP into a real answer without leaving a service running that the
+        # machine's owner did not ask for - and a server somebody else started is never touched.
+        $pgCtl = Get-Command pg_ctl -ErrorAction SilentlyContinue
+        if (-not [string]::IsNullOrWhiteSpace($env:PGDATA) -and (Test-Path -LiteralPath (Join-Path $env:PGDATA 'PG_VERSION'))) {
+            $pgData = $env:PGDATA
         }
         else {
-            Write-Host 'FAILED: Migration parity' -ForegroundColor Red
-            $failed += 'Migration parity'
+            # Scoop keeps the cluster beside the versioned install: apps\postgresql\current\bin -> persist\postgresql\data.
+            $appDir = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $psql.Source))
+            $scoopRoot = Split-Path -Parent (Split-Path -Parent $appDir)
+            $candidate = Join-Path $scoopRoot 'persist\postgresql\data'
+            if (Test-Path -LiteralPath (Join-Path $candidate 'PG_VERSION')) { $pgData = $candidate }
+        }
+        if ($pgCtl -and $pgData) {
+            Write-Host ('  no server answered; starting the local cluster at ' + $pgData + ' for this gate') -ForegroundColor DarkGray
+            $pgStart = Invoke-ClusterControl -FilePath $pgCtl.Source -Arguments @('-D', $pgData, '-l', $serverLog, '-t', '30', '-w', 'start')
+            if ($pgStart.ExitCode -eq 0) {
+                $startedServer = $true
+                $probeOutput = & $psql.Source @psqlArgs '-d' 'postgres' '-q' '-c' 'select 1' 2>&1 | Out-String
+            }
+            else {
+                # The skip below prints this, so a cluster that refuses to come up names its own
+                # reason instead of leaving the reader with a bare "no server answered".
+                $startFailure = if ($pgStart.TimedOut) { 'pg_ctl start gave no verdict inside 45s' } else { $pgStart.Output }
+                $probeOutput = ($probeOutput.TrimEnd() + "`n" + $startFailure).Trim()
+            }
+        }
+    }
+    try {
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host 'SKIPPED: no PostgreSQL server answered; CI runs this gate on every pull request.' -ForegroundColor Yellow
+            foreach ($probeLine in ($probeOutput.Trim() -split "\r?\n")) {
+                if ($probeLine.Trim().Length -gt 0) { Write-Host ('  ' + $probeLine.Trim()) -ForegroundColor DarkGray }
+            }
+            $skipped += 'Migration parity'
+            # Recorded with its own reason: the reconciliation at the end labels an unrecorded skip
+            # `missing tool`, and here the tool is installed - it is the server that did not answer.
+            Add-GateResult -Name 'Migration parity' -Status 'SKIP' -Detail 'no PostgreSQL server answered (CI runs it on every pull request)'
+        }
+        else {
+            $migrationOk = $true
+            $applied = 0
+            & $psql.Source @psqlArgs '-d' 'postgres' '-q' '-c' ("drop database if exists $scratchDb with (force)")
+            if ($LASTEXITCODE -ne 0) { $migrationOk = $false }
+            if ($migrationOk) {
+                & $psql.Source @psqlArgs '-d' 'postgres' '-q' '-c' ("create database $scratchDb")
+                if ($LASTEXITCODE -ne 0) { $migrationOk = $false }
+            }
+            # The three API roles a hosted project already has; Server/supabase/tests/supabase_roles.sql
+            # says why they have to exist *before* the chain. Migrations 008-022 state their privilege
+            # boundary behind `if exists (select 1 from pg_roles ...)` guards, so without these the whole
+            # boundary is a no-op here and this gate could never see it - which is how 018's missing
+            # `service_role` grant reached production. Idempotent: an existing role (a local
+            # `supabase start` cluster, say) is noticed and left exactly as it is, and nothing is dropped.
+            if ($migrationOk) {
+                & $psql.Source @psqlArgs '-d' $scratchDb '-q' '-f' 'Server/supabase/tests/supabase_roles.sql'
+                if ($LASTEXITCODE -ne 0) { $migrationOk = $false }
+            }
+
+            if ($migrationOk) {
+                foreach ($migration in (Get-ChildItem -LiteralPath 'Server/supabase/migrations' -Filter '*.sql' | Sort-Object Name)) {
+                    Write-Host ('  applying ' + $migration.Name) -ForegroundColor DarkGray
+                    & $psql.Source @psqlArgs '-d' $scratchDb '-q' '-f' $migration.FullName
+                    if ($LASTEXITCODE -ne 0) { $migrationOk = $false; break }
+                    $applied++
+                }
+            }
+            if ($migrationOk) {
+                & $psql.Source @psqlArgs '-d' $scratchDb '-f' 'Server/supabase/tests/migrations_test.sql'
+                if ($LASTEXITCODE -ne 0) { $migrationOk = $false }
+            }
+            if ($migrationOk) {
+                Write-Host 'PASSED: Migration parity' -ForegroundColor Green
+                # Printed and recorded: a verdict that never reaches the ledger is one the stop
+                # gate and the retro cannot see, so this gate would read as never having run.
+                Add-GateResult -Name 'Migration parity' -Status 'PASS' -Detail ([string]$applied + ' migration(s) applied in order to a scratch database')
+            }
+            else {
+                Write-Host 'FAILED: Migration parity' -ForegroundColor Red
+                Add-GateResult -Name 'Migration parity' -Status 'FAIL' -Detail ('stopped at migration ' + [string]($applied + 1) + ' - see the psql output above')
+                $failed += 'Migration parity'
+            }
+        }
+    }
+    finally {
+        if ($startedServer) {
+            $pgStop = Invoke-ClusterControl -FilePath $pgCtl.Source -Arguments @('-D', $pgData, '-m', 'fast', '-t', '30', '-w', 'stop')
+            if ($pgStop.ExitCode -eq 0) {
+                Write-Host '  stopped the local PostgreSQL cluster this gate started.' -ForegroundColor DarkGray
+            }
+            else {
+                Write-Host ('WARNING: the cluster this gate started may still be up - `pg_ctl -D ' + $pgData + ' -m fast -w stop`') -ForegroundColor Yellow
+            }
+        }
+        if (Test-Path -LiteralPath $serverLog) {
+            Remove-Item -LiteralPath $serverLog -Force -ErrorAction SilentlyContinue
         }
     }
 }
@@ -1209,7 +1519,7 @@ if ($Review) {
 
 Write-Host ''
 if ($skipped.Count -gt 0) {
-    Write-Host ('PRE-FLIGHT SKIPPED (missing tool, CI runs them): ' + ($skipped -join ', ')) -ForegroundColor Yellow
+    Write-Host ('PRE-FLIGHT SKIPPED (missing tool, or a domain -Scoped left out; CI runs them): ' + ($skipped -join ', ')) -ForegroundColor Yellow
 }
 Write-Host ''
 Write-GateSummary

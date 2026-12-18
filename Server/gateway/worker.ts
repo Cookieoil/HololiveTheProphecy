@@ -161,6 +161,25 @@ export const isJsonContentType = (raw: string | null): boolean => {
   return (raw.split(";", 1)[0] ?? "").trim().toLowerCase() === "application/json";
 };
 
+/**
+ * The only inbound headers forwarded to the Edge Function.
+ *
+ * `authorization` and `apikey` are what the Supabase gateway verifies the JWT with
+ * (`verify_jwt = true` in Server/supabase/config.toml), so dropping them would answer every
+ * production request with a 401. `content-encoding` is what tells the function the body is
+ * gzip, and `user-agent` is its fallback source for the client version. Everything else - a
+ * hop-by-hop header, a request-smuggling vector, a client's own `x-gateway-secret` or
+ * `x-client-ip` - is rebuilt or intentionally dropped before the forward.
+ */
+export const FORWARDED_HEADERS: readonly string[] = [
+  "accept",
+  "apikey",
+  "authorization",
+  "content-encoding",
+  "content-type",
+  "user-agent",
+];
+
 const intEnv = (raw: string | undefined, fallback: number): number => {
   if (raw === undefined || raw.trim() === "") return fallback;
   const value = Number(raw);
@@ -479,10 +498,29 @@ export const createGateway =
       return json({ error: "unsupported media type" }, 415);
     }
 
+    // A coding the function would refuse anyway is refused here first, so it costs no Supabase
+    // invocation: the game sends plain JSON or gzip and nothing else.
+    const encoding = (request.headers.get("content-encoding") ?? "").trim().toLowerCase();
+    if (encoding !== "" && encoding !== "identity" && encoding !== "gzip") {
+      return json({ error: "unsupported content-encoding" }, 415);
+    }
+
     const requestId = requestIdOf(request);
     // Resolved once, then both logged and forwarded: the function's own `stored` line can then
     // be filtered by build without either layer having to parse an event body.
     const clientVersion = clientVersionOf(request);
+
+    // Without its secret the gateway forwards nothing the function can authenticate, so a
+    // deployment that set one on the function refuses every request with a 403. Say so on the
+    // same per-request log the function uses for its own missing salt.
+    if (!env.INGEST_GATEWAY_SECRET) {
+      deps.log?.({
+        stage: "gateway_secret",
+        outcome: "misconfigured",
+        reason: "missing_secret",
+        request_id: requestId,
+      });
+    }
 
     // The cheap rejections come first, before the body is ever read: the volume shed here
     // is volume the Supabase Edge Function never has to spend an invocation on.
@@ -504,26 +542,23 @@ export const createGateway =
     }
     const body = read.bytes;
 
-    // The header is this gateway's own proof of origin, so it is always rebuilt from this
-    // deployment's configuration - a caller-supplied value is deleted first, or a client
-    // could forward its own guess while the gateway itself had none configured. `Host` is
-    // dropped for the same reason: it names the gateway, and the upstream host comes from
-    // `SUPABASE_INGEST_URL`.
+    // An allowlist, not a denylist: only the headers the Edge Function reads (and the two the
+    // Supabase gateway needs to verify the JWT) are forwarded, so a hop-by-hop header, a
+    // request-smuggling vector or a client-invented `x-*` cannot ride along by default. The
+    // gateway's own proof of origin is then always rebuilt from this deployment's
+    // configuration, and `host` never survives to name the upstream.
     //
     // The client address is captured from the inbound request before the headers are rebuilt
     // and re-stamped as `x-client-ip`: Cloudflare rewrites `cf-connecting-ip` on a Worker's
     // subrequest, so the Edge Function cannot recover the original from it and would bucket
     // every player behind this PoP together. The function trusts `x-client-ip` only when the
-    // gateway secret verified, and a caller-supplied one is deleted here first so it cannot
-    // choose its own bucket.
+    // gateway secret verified, and a caller-supplied one is simply not forwarded.
     const clientIp = clientKeyOf(request);
-    const headers = new Headers(request.headers);
-    headers.delete("host");
-    headers.delete("x-gateway-secret");
-    headers.delete("cf-connecting-ip");
-    headers.delete("x-client-ip");
-    // Rebuilt from the sanitised value, so a caller cannot forward free text as its build.
-    headers.delete("x-client-version");
+    const headers = new Headers();
+    for (const name of FORWARDED_HEADERS) {
+      const value = request.headers.get(name);
+      if (value !== null) headers.set(name, value);
+    }
     if (env.INGEST_GATEWAY_SECRET) headers.set("x-gateway-secret", env.INGEST_GATEWAY_SECRET);
     if (clientIp !== "") headers.set("x-client-ip", clientIp);
     if (clientVersion !== "") headers.set("x-client-version", clientVersion);

@@ -9,15 +9,12 @@ extends GdUnitTestSuite
 
 
 func test_a_canvas_drawn_below_one_is_supersampled_at_two() -> void:
-	# The reported bug: a 1200 px wide panel cannot show the 1280 px design frame at 1:1.
 	assert_float(FontOversampling.for_scale(0.9375)).is_equal(2.0)
 	assert_float(FontOversampling.for_scale(0.8)).is_equal(2.0)
 	assert_float(FontOversampling.for_scale(0.5)).is_equal(2.0)
 
 
 func test_a_canvas_drawn_at_one_is_still_supersampled() -> void:
-	# Measured neutral to better at 1:1 (0.6334 vs 0.6205 bright/ink), so the density does not
-	# flicker as a window is dragged across the 1.0 boundary.
 	assert_float(FontOversampling.for_scale(1.0)).is_equal(2.0)
 
 

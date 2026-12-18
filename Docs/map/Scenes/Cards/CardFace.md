@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/Cards/CardFace.gd` — `class_name CardFace` extends `RefCounted`
 
-`213` lines · [back to the map](../../../CODEBASE_MAP.md)
+`210` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The drawn half of a card: one frame, one value line, one star row, one parity word - drawn the same way wherever a card is shown. The face is the `Bounds/HoverV…
 
@@ -44,8 +44,8 @@ Public API:
 - L164-167 `static centre_pivot(control: Control) -> void` — Puts the transform origin in the middle of the control, so a hover scales a face out from its own centre instead of pushing it up or sideways out of its slot.
 
 Private:
-- L176-190 `_detached_face`
-- L193-210 `_build_icons`
+- L173-187 `_detached_face`
+- L190-207 `_build_icons`
 
 Uses: Card, CardSurfaceRig
 Used by: GDTest/PileViewerPlaytestTest.gd, Scenes/Cards/CardUI.gd, Scenes/HUD/PileViewerPopup.gd

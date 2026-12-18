@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/HudTooltip.gd` — `class_name HudTooltip` extends `Control`
 
-`90` lines · [back to the map](../../../CODEBASE_MAP.md)
+`86` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Marks a top-bar widget (or the Debug button) as one that describes itself on hover. Every icon in the top bar is the same placeholder logo, so the icon alone ca…
 
@@ -17,13 +17,13 @@ Constants:
 - L35 `BODY_COLOR_CONTRAST: Color = Color(1.0, 1.0, 1.0)`
 
 Public API:
-- L53-74 `static build_tooltip_content(for_text: String) -> Control` — Builds the tooltip content for one `tooltip_text` payload: the first line is the title, every following line the description. A payload without a line break ren…
+- L52-73 `static build_tooltip_content(for_text: String) -> Control` — Builds the tooltip content for one `tooltip_text` payload: the first line is the title, every following line the description. A payload without a line break ren…
 
 Private:
-- L42-43 `_get_tooltip`
-- L82-88 `_build_label`
+- L41-42 `_get_tooltip`
+- L78-84 `_build_label`
 
 Uses: AccessibilityProfile
-Used by: GDTest/AccessibilityProfileCoverageTest.gd, GDTest/HudTooltipTest.gd, Scenes/HUD/HudTooltipOverlay.gd, Scenes/HUD/InventoryBenchView.gd
+Used by: GDTest/AccessibilityProfileCoverageTest.gd, GDTest/EndTurnButtonTest.gd, GDTest/HudTooltipTest.gd, Scenes/HUD/HudTooltipOverlay.gd
 Loads: —
 

@@ -58,10 +58,6 @@ const REASON_NONE: String = "No Steam Input detected - remap the controller here
 #endregion
 
 #region Static Variables
-# True once the Steam API has been initialised for this process. Every Steam Input
-# call below is gated on it: the singletons register before `steamInitEx` runs, and
-# asking an uninitialised Steamworks for its controllers is not a query, it is an
-# assertion.
 static var _steam_ready: bool = false
 #endregion
 
@@ -82,8 +78,6 @@ static func detect_with_override(override: int) -> Dictionary:
 		status[KEY_SOURCE] = SOURCE_NONE
 		status[KEY_REASON] = REASON_NONE
 	elif override == 1:
-		# Forced on as the strongest case, so the page under test is the one a player
-		# on a Steam Input pad actually sees - not a weaker variant of it.
 		status[KEY_ACTIVE] = true
 		status[KEY_SOURCE] = SOURCE_SINGLETON
 		status[KEY_REASON] = REASON_SINGLETON
@@ -149,8 +143,6 @@ static func detect_from_probe(probe_data: Dictionary) -> Dictionary:
 	var ready: bool = _to_bool(probe_data.get("steam_ready"), false)
 	var controllers: int = _to_int(probe_data.get("input_controllers"), 0)
 	var pad: String = _joypad_marker(probe_data)
-	# Only an initialised client can open the configurator; a pad it merely presents
-	# still counts as Steam Input owning the layout.
 	var can_open: bool = singleton and running and ready
 	if singleton and running and (controllers > 0 or not pad.is_empty()):
 		return _status(true, SOURCE_SINGLETON, REASON_SINGLETON, can_open, singleton)

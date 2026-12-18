@@ -32,9 +32,7 @@ var _hand_index: int = 0
 var _ally_index: int = 0
 var _selected_card: Card
 var _glowing: Unit
-# The ally slot whose Ultimate callout is on screen, waiting for a second press.
 var _pending_ultimate_slot: int = -1
-# The stick direction already spent, so a held stick moves the cursor once.
 var _stick_latch: String = ""
 #endregion
 
@@ -146,13 +144,11 @@ func _menu_open() -> bool:
 	return _scene.settings_popup != null and _scene.settings_popup.is_open()
 
 
-# While the options window or the pause menu is up the pad only closes it: the page's own
-# controls are the pointer's job, and a stray press must not reach the board behind it.
+# INV: menu open -> pad only closes it; page controls are pointer-only.
 func _handle_menu_button(action_id: String) -> bool:
 	if action_id != ControllerSettings.ACTION_SETTINGS \
 			and action_id != ControllerSettings.ACTION_CANCEL:
 		return false
-	# Cancel steps back like Escape, so "Are you sure?" returns to the stack rather than closing it.
 	if action_id == ControllerSettings.ACTION_CANCEL \
 			and _scene.pause_menu != null and _scene.pause_menu.is_open():
 		_scene.pause_menu.back()
@@ -174,7 +170,6 @@ func _settings_button() -> bool:
 func _handle_motion(event: InputEventJoypadMotion) -> bool:
 	var action_id: String = _settings.nav_action_for_axis(event)
 	if action_id.is_empty():
-		# The stick came back to rest, so the next push is a fresh move.
 		_stick_latch = ""
 		return false
 	if action_id == _stick_latch:
@@ -299,8 +294,6 @@ func _navigate(action_id: String) -> void:
 	if action_id == ControllerSettings.ACTION_NAV_DOWN:
 		_area = Area.HAND
 		_hand_index = _clamp_hand(_hand_index)
-		# The ally outline is the "cursor is up here" cue, so it goes out with the
-		# cursor instead of staying lit over a row the pad is no longer aiming at.
 		_clear_glow()
 		_highlight_hand()
 		return
@@ -320,9 +313,6 @@ func _answer_prompt(action_id: String) -> bool:
 	return false
 
 
-# A card prompt is answered with the cursor, so Left/Right walk the offered cards
-# and Confirm takes the lit one. Everything else is swallowed: the skill is
-# mid-resolution, so End Turn and Convert cannot be honoured here.
 func _answer_card_prompt(action_id: String, cards: Array[Card]) -> bool:
 	if ControllerSettings.is_navigation(action_id):
 		_hand_index = _wrap(_hand_index, cards.size())
@@ -366,8 +356,6 @@ func _step_hand(delta: int) -> void:
 	_highlight_hand()
 
 
-# Allies skip a dead slot rather than stopping on it, so a lost ally never traps the
-# cursor on a portrait that cannot take a card.
 func _step_ally(delta: int) -> void:
 	var allies: Array[Unit] = _allies()
 	if allies.is_empty():
@@ -381,8 +369,6 @@ func _step_ally(delta: int) -> void:
 	_lit_ally(allies[_ally_index])
 
 
-# In the hand the highlight follows the cursor, so a merge target is visible; on the
-# allies it stays on the card being carried, which is what the player is holding.
 func _highlight_hand() -> void:
 	var card: Card = _hand_at(_hand_index)
 	if _area == Area.ALLY and _selected_card != null:
@@ -446,15 +432,7 @@ func _submit(action: Dictionary) -> void:
 
 
 func _input_available() -> bool:
-	if _menu_open():
-		return false
-	if _scene.consent_popup != null and _scene.consent_popup.is_open():
-		return false
-	if _scene.result_overlay != null and _scene.result_overlay.is_showing():
-		return false
-	# The launch-time resume offer is answered with two buttons and nothing else: the board it
-	# covers has not started, so no button may open a window behind it.
-	if RunSaveBinding.offer_is_open(_scene):
+	if _scene == null or _scene.has_blocking_modal_open():
 		return false
 	return not _text_field_focused()
 

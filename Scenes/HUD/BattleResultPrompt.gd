@@ -100,8 +100,6 @@ func _draw() -> void:
 		_draw_wash(wash)
 
 
-# A soft horizontal band: the alpha falls off towards all four edges, so nothing
-# about it reads as a filled rectangle.
 func _draw_wash(peak: float) -> void:
 	var cell_w: float = size.x / float(WASH_COLS)
 	var cell_h: float = size.y / float(WASH_ROWS)

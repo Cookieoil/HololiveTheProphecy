@@ -53,6 +53,10 @@ var board_changed: bool = false:
 
 var export_plugin: Variant = null
 
+## Content digest this panel last read or wrote; mtime alone misses a write inside the same second.
+var __board_digest: String = ""
+var __external_reload_pending: bool = false
+
 func _enter_tree() -> void:
 	board_label = Label.new()
 	if not Engine.is_editor_hint():
@@ -207,6 +211,8 @@ func _notification(what: int) -> void:
 					get_tree().quit()
 				else:
 					__request_discard_changes(get_tree().quit)
+		NOTIFICATION_APPLICATION_FOCUS_IN:
+			__reload_if_externally_changed()
 
 
 func __update_menus() -> void:
@@ -339,10 +345,30 @@ func __create_board() -> void:
 
 func __save_board(path: String) -> void:
 	if is_instance_valid(board_view):
+		if path.is_empty():
+			return
+		# ORDER: only the file this panel loaded can conflict; `Save as` overwrites the named target.
+		if path == board_path and not __board_digest.is_empty() and FileAccess.file_exists(path):
+			if FileAccess.get_md5(path) != __board_digest:
+				__keep_conflicting_edit(path)
+				return
 		__add_to_recent_files(path)
 		board_path = path
 		board_view.board_data.save(path)
+		__board_digest = FileAccess.get_md5(path)
 		board_changed = false
+
+
+# WHY: the CLI wins the race, but this panel's typed edit is kept in `<board>.mine`, not discarded.
+func __keep_conflicting_edit(path: String) -> void:
+	var conflict := path + ".mine"
+	board_view.board_data.save(conflict)
+	if not __external_reload_pending:
+		push_warning(
+			"The board at %s changed on disk - reloading it; this panel's edit is saved in %s."
+			% [path, conflict]
+		)
+	__schedule_external_reload(path, false)
 
 
 func __open_board(path: String) -> void:
@@ -355,13 +381,18 @@ func __open_board(path: String) -> void:
 
 	board_path = path
 	board_changed = false
+	__board_digest = FileAccess.get_md5(path)
 
 
 func __close_board() -> void:
-	board_view.queue_free()
+	if is_instance_valid(board_view):
+		if board_view.board_data != null and board_view.board_data.changed.is_connected(__on_board_changed):
+			board_view.board_data.changed.disconnect(__on_board_changed)
+		board_view.queue_free()
 	board_view = null
 	board_path = ""
 	board_changed = false
+	__board_digest = ""
 	start_view.show()
 
 
@@ -388,6 +419,35 @@ func __on_board_changed() -> void:
 		__request_save()
 
 
+func __reload_if_externally_changed() -> void:
+	if not Engine.is_editor_hint() or __external_reload_pending:
+		return
+	if not is_instance_valid(board_view) or board_path.is_empty() or board_changed:
+		return
+	if not FileAccess.file_exists(board_path):
+		return
+	if FileAccess.get_md5(board_path) != __board_digest:
+		__schedule_external_reload(board_path)
+
+
+func __schedule_external_reload(path: String, warn: bool = true) -> void:
+	if __external_reload_pending:
+		return
+	__external_reload_pending = true
+	if warn:
+		push_warning("The board at %s changed on disk - reloading it so the external edit wins." % path)
+	__do_external_reload.call_deferred(path)
+
+
+func __do_external_reload(path: String) -> void:
+	__external_reload_pending = false
+	# ORDER: a deferred reload that outlived its board must not resurrect it after a close.
+	if path != board_path:
+		return
+	if is_instance_valid(board_view):
+		__open_board(path)
+
+
 func __on_start_view_open_board(path: String) -> void:
 	if path.is_empty():
 		__action(ACTION_OPEN)
@@ -397,6 +457,8 @@ func __on_start_view_open_board(path: String) -> void:
 
 func __make_board_view_visible(data: __BoardData) -> void:
 	if is_instance_valid(board_view):
+		if board_view.board_data != null and board_view.board_data.changed.is_connected(__on_board_changed):
+			board_view.board_data.changed.disconnect(__on_board_changed)
 		board_view.queue_free()
 	board_view = __BoardView.instantiate()
 	board_view.show_documentation.connect(__action.bind(ACTION_DOCUMENTATION))

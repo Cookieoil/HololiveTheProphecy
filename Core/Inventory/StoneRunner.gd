@@ -159,9 +159,6 @@ static func _status(event: HookEvent, side: String, payload: Dictionary) -> bool
 	return applied
 
 
-# The permanent half: bank this firing's share of the cap and grow the item by it. A stat grows once
-# for the whole item, because the item is what the number belongs to; max HP grows on the unit the
-# trigger is about.
 static func _grow(
 	event: HookEvent, entry: Dictionary, payload: Dictionary, bank: Dictionary
 ) -> bool:
@@ -181,8 +178,6 @@ static func _grow(
 	return true
 
 
-# How much of the effect's cap this firing may still take, banking what it took. Keyed by the
-# compiled entry's id, so two stones on one item each keep their own progress.
 static func _bank(entry: Dictionary, payload: Dictionary, bank: Dictionary) -> int:
 	var spent_key: String = StoneEffect.BANK_SPENT + str(entry.get(StoneEffect.KEY_ID, ""))
 	var already: int = ModifierKeys.count(bank.get(spent_key, 0))
@@ -195,8 +190,6 @@ static func _bank(entry: Dictionary, payload: Dictionary, bank: Dictionary) -> i
 	return gained
 
 
-# Who a permanent growth lands on: the unit the trigger is about, so a hit grows the ally that took
-# it and a strike grows the ally that dealt it.
 static func _targets(event: HookEvent, entry: Dictionary, payload: Dictionary) -> Array[Unit]:
 	var trigger: String = str(entry.get(StoneEffect.KEY_TRIGGER, StoneEffect.TRIGGER_TURN_START))
 	if trigger == StoneEffect.TRIGGER_ON_DAMAGE_TAKEN and event.target != null:

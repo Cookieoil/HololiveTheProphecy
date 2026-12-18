@@ -56,8 +56,6 @@ const TAG_CLOSE: String = "[/img]"
 #endregion
 
 #region Lifecycle Methods
-# Registers the two shipped sample statuses so a bare `TooltipIconCatalog.new()`
-# already formats correctly. Entries authored in a .tres replace this array.
 func _init() -> void:
 	register_default_entries()
 #endregion
@@ -141,8 +139,6 @@ func _build_status_fallback_entry(key: String) -> TooltipIconEntry:
 	return entry
 
 
-# Card categories ("damage", "shield", ...) render as pure glyphs and never
-# auto-link prose, so existing sentences keep reading naturally.
 func _build_category_fallback_entry(key: String) -> TooltipIconEntry:
 	if fallback_category_catalog == null:
 		return null
@@ -191,7 +187,6 @@ func _resolve_explicit_tokens(text: String, icon_size: int) -> String:
 	return out
 
 
-# Walks the string tag-by-tag so only real prose runs are keyword-scanned.
 func _apply_keyword_links(text: String, icon_size: int) -> String:
 	var index: Dictionary[String, TooltipIconEntry] = _build_keyword_index()
 	if index.is_empty():
@@ -230,7 +225,6 @@ func _apply_keyword_links(text: String, icon_size: int) -> String:
 		cursor = tag_end + 1
 		if tag_name != TAG_OPEN:
 			continue
-		# Never touch an image payload: a file path may contain a keyword.
 		var close_at: int = text.find(TAG_CLOSE, cursor)
 		if close_at == -1:
 			out += text.substr(cursor)
@@ -261,8 +255,6 @@ func _link_plain_run(
 	return out
 
 
-# The keyword a match named. Both match shapes are one alternation, so the entry is
-# whichever capture group actually holds text; a bounded branch leaves the other empty.
 func _entry_for_match(match_result: RegExMatch, index: Dictionary[String, TooltipIconEntry]) -> TooltipIconEntry:
 	for group: int in range(1, match_result.get_group_count() + 1):
 		var captured: String = match_result.get_string(group)
@@ -282,7 +274,6 @@ func _lookup_index(index: Dictionary[String, TooltipIconEntry], key: String) -> 
 	return null
 
 
-# Longest keyword first so "true damage" wins over "damage".
 func _build_keyword_index() -> Dictionary[String, TooltipIconEntry]:
 	var index: Dictionary[String, TooltipIconEntry] = {}
 	for entry: TooltipIconEntry in entries:
@@ -314,8 +305,6 @@ func _build_keyword_pattern(index: Dictionary[String, TooltipIconEntry]) -> Stri
 	return "|".join(branches)
 
 
-# A script written without spaces between words: Han, Kana and Hangul. A keyword in one of
-# those cannot be bounded by its neighbours, because its neighbours are letters too.
 static func _has_unspaced_script(text: String) -> bool:
 	for index: int in range(text.length()):
 		if _is_unspaced_codepoint(text.unicode_at(index)):
@@ -343,7 +332,6 @@ func _escape_regex(text: String) -> String:
 	return escaped
 
 
-# Returns the lowercase tag name for a whitelisted BBCode tag, "" otherwise.
 func _bbcode_tag_name(tag: String) -> String:
 	if not tag.begins_with("[") or not tag.ends_with("]"):
 		return ""
@@ -365,7 +353,6 @@ func _bbcode_tag_name(tag: String) -> String:
 	return ""
 
 
-# Only used after a token was removed, so "Deal  4" becomes "Deal 4".
 func _collapse_repeated_spaces(text: String) -> String:
 	var result: String = text
 	while result.contains("  "):

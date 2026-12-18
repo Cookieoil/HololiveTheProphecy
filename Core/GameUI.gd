@@ -28,10 +28,24 @@ func focus_input() -> void:
 ## waits for the whole animation. Lower values return once the attack has passed
 ## its impact beat, which lets chained actors (enemy turns) overlap their
 ## animations instead of paying one full animation tail per actor.
-func play_unit_skill(_unit: Unit, _skill_index: int, _rank: int = 0, _lead: float = 1.0) -> void:
+##
+## `skill`, `targets` and `is_merged` are the presentation cue behind the camera. A caller
+## with none of them still gets a deliberate shot on the caster.
+func play_unit_skill(
+	_unit: Unit,
+	_skill_index: int,
+	_rank: int = 0,
+	_lead: float = 1.0,
+	_skill: SkillData = null,
+	_targets: Array[Unit] = [],
+	_is_merged: bool = false
+) -> void:
 	push_warning("GameUI.play_unit_skill() not overridden.")
-	
-func play_unit_ultimate(_unit: Unit) -> void:
+
+
+func play_unit_ultimate(
+	_unit: Unit, _targets: Array[Unit] = [], _skill: SkillData = null
+) -> void:
 	push_warning("GameUI.play_unit_ultimate() not overridden.")
 	
 ## Presentation cue: an enemy is about to act (or is skipped because it's dead),

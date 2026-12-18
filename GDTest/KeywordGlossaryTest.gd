@@ -290,7 +290,6 @@ func _assert_drawable(cards: Array[Dictionary]) -> void:
 	var seen: Dictionary[String, bool] = {}
 	for card: Dictionary in cards:
 		var id: String = str(card.get("id", ""))
-		# Every card has to be a term the glossary knows, or nothing can explain it.
 		assert_bool(KeywordGlossary.KEYWORDS.has(id)).is_true()
 		assert_bool(seen.has(id)).is_false()
 		seen[id] = true
@@ -312,28 +311,22 @@ func test_linkify_wraps_the_terms_the_prose_names() -> void:
 	assert_str(KeywordGlossary.linkify("Deal 4 true damage.")).is_equal(
 		"Deal 4 [url=kw:true_damage]true damage[/url]."
 	)
-	# The plural is an alias, so it links to the same card without a second entry.
 	assert_str(KeywordGlossary.linkify("Glooms linger.")).is_equal(
 		"[url=kw:gloom]Glooms[/url] linger."
 	)
 
 
-# A word that merely contains a term is left alone, which is what the bounded match is for.
 func test_linkify_never_links_a_word_that_only_contains_a_term() -> void:
 	assert_str(KeywordGlossary.linkify("A gloriously gloomless day.")).is_equal(
 		"A gloriously gloomless day."
 	)
 
 
-# A term the catalog already coloured keeps its colour: the link opens inside the colour, so
-# the buff/debuff ink the rest of the interface uses is never broken by a link boundary.
 func test_linkify_wraps_a_coloured_term_without_breaking_it() -> void:
 	var linked: String = KeywordGlossary.linkify("[color=#C084FC]Gloom[/color]")
 	assert_str(linked).is_equal("[color=#C084FC][url=kw:gloom]Gloom[/url][/color]")
 
 
-# An inline icon is a texture path, which can contain any word at all, so the payload is
-# stepped over rather than scanned.
 func test_linkify_never_rewrites_an_image_payload() -> void:
 	var text: String = "[img=16x16,valign=center]res://Gloom.svg[/img] Gloom"
 	assert_str(KeywordGlossary.linkify(text)).is_equal(
@@ -341,8 +334,6 @@ func test_linkify_never_rewrites_an_image_payload() -> void:
 	)
 
 
-# Linking twice would nest a link inside a link, which RichTextLabel reads as one meta over
-# broken text.
 func test_linkify_leaves_an_existing_link_alone() -> void:
 	var once: String = KeywordGlossary.linkify("Gloom and Shield")
 	assert_str(KeywordGlossary.linkify(once)).is_equal(once)

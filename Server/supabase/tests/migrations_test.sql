@@ -1,13 +1,15 @@
--- Executes migrations 001-022 against a real PostgreSQL and asserts what the views
+-- Executes migrations 001-027 against a real PostgreSQL and asserts what the views
 -- answer, so "the SQL was read" becomes "the SQL was run".
 --
 -- Why this file exists: the hosted views and Tools/analyze_telemetry.py are two
 -- implementations of the same four questions, and 006 exists precisely because the two
 -- had drifted. Reading a diff cannot tell you that a CASE falls through to ELSE on a
 -- NULL snapshot, or that a re-created CTE changed a denominator - only executing the
--- view against a row that exercises it can. Every fixture below is therefore a row
+-- view against a row that exercises it can. Every parity fixture below is therefore a row
 -- shape the local report already covers in Tools/analyze_telemetry_test.py, and the
--- numbers asserted here are the numbers that report produced.
+-- numbers asserted here are the numbers that report produced. Section 18 is the exception
+-- and says so: its rows are hostile shapes the report is never fed, so they are not
+-- mirrored there and must not be.
 --
 -- Run it with:
 --   for f in Server/supabase/migrations/*.sql; do psql -v ON_ERROR_STOP=1 -d "$DB" < "$f"; done
@@ -23,6 +25,10 @@
 -- before it (`v_win_loss_presence` pools every run, deliberately).
 
 begin;
+
+-- The file is one transaction, and this marker is what keeps it one: a top-level `rollback` added
+-- mid-file would leave every section after it in autocommit, silently committing their fixtures.
+set local migrations_test.transaction = 'one-file';
 
 -- ===========================================================================
 -- 1. The migrations ran, and every view executes against the schema they made.
@@ -47,7 +53,7 @@ begin
         'v_ops_rate_limit_pressure'
     ] loop
         if to_regclass('public.' || view_name) is null then
-            raise exception 'migrations 001-022 did not create the view %', view_name;
+            raise exception 'the migration chain did not create the view %', view_name;
         end if;
         execute format('select count(*) from public.%I', view_name);
     end loop;
@@ -376,18 +382,18 @@ end $$;
 --
 -- It reads no personal data - only counts and byte sizes - but it does report the operational
 -- picture, so it is locked down like 011/014 rather than left open for an anon-key holder to
--- poll. The signature is the eight-argument one 020 created: it dropped 019's five-argument
--- function to add the retention-backlog and rate-limit-pressure checks (PostgreSQL resolves the
--- zero-argument call by arity, so defaulted arguments would have made it ambiguous rather than
--- extended it).
+-- poll. The signature is the eleven-argument one 025 created, which added the shared breaker's
+-- *event* ceiling to the ten 023 left: each of 019, 020 and 023 dropped the previous arity to
+-- add arguments (PostgreSQL resolves the zero-argument call by arity, so a defaulted argument
+-- would have made the call ambiguous rather than extended it), and 025 does the same.
 -- ===========================================================================
 do $$
 declare
-    fn             oid := to_regprocedure('public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int)');
+    fn             oid := to_regprocedure('public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int, int, int, int)');
     public_execute int;
 begin
     if fn is null then
-        raise exception '020 did not create public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int)';
+        raise exception '025 did not create public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int, int, int, int)';
     end if;
 
     if (select prosecdef from pg_proc where oid = fn) then
@@ -1662,11 +1668,30 @@ begin
     end if;
 end $$;
 
+-- An outage that lasts longer than one window must stay critical. 015 compared the window with
+-- the one before it, so after `p_window_hours` both were empty and the check flipped back to
+-- `ok` - the longer the outage ran, the quieter it got, which is the one direction a health
+-- check must never move (023).
+delete from telemetry_runs;
+insert into telemetry_runs (run_id, game_version, victory, run_seed, started_at, received_at)
+values ('00000000-0000-4000-8000-0000000000b1', '0.1', true, 1001,
+        now() - interval '50 hours', now() - interval '50 hours');
+
+do $$
+declare
+    sev text;
+begin
+    select severity into sev from public.check_telemetry_health() where check_name = 'ingest_stalled';
+    if sev <> 'critical' then
+        raise exception '023: a 50-hour outage must stay critical, got %', sev;
+    end if;
+end $$;
+delete from telemetry_runs;
+
 -- A run that arrives now ends the stall - and, started three days ago, trips the clock check.
 insert into telemetry_runs (run_id, game_version, victory, run_seed, started_at, received_at)
 values ('00000000-0000-4000-8000-000000000093', '0.1', true, 903,
         now() - interval '3 days', now());
-
 do $$
 declare
     sev text;
@@ -1837,14 +1862,15 @@ end $$;
 -- 019 *did* change the signature (a storage critical tier needs a fifth argument, and arity is
 -- how PostgreSQL resolves the call), so the block below moved with it - and 019 re-states the
 -- revoke/grant for exactly that reason. 020 moved it again (a retention backlog and a
--- rate-limit pressure check need three more), with the same re-statement.
+-- rate-limit pressure check need three more), 023 for its breaker/event verdicts and staleness
+-- bounds, and 025 for the breaker's event ceiling - each with the same re-statement.
 do $$
 declare
-    fn             oid := to_regprocedure('public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int)');
+    fn             oid := to_regprocedure('public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int, int, int, int)');
     public_execute int;
 begin
     if fn is null then
-        raise exception '020 left no public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int)';
+        raise exception '025 left no public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int, int, int, int)';
     end if;
     if (select prosecdef from pg_proc where oid = fn) then
         raise exception '016: check_telemetry_health must still run with the caller privileges';
@@ -2080,7 +2106,7 @@ begin
     foreach sig in array array[
         'public.ingest_telemetry_batch(jsonb)',
         'public.check_ingest_rate_limits(text, text, int, int, int, int, int, int)',
-        'public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int)',
+        'public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int, int, int, int)',
         'public.prune_telemetry_data(int, int, int, int, boolean)',
         'public.purge_player_data(uuid, boolean)'
     ] loop
@@ -2307,9 +2333,41 @@ begin
     end if;
 end $$;
 
+-- A client refused for oversized batches: the counter increments once per request, so its request
+-- count can sit at 1 while its event count is at the cap - the throttling 020 could not see (023).
+delete from telemetry_rate_limits where bucket_key = 'ip:020-pressure';
+insert into telemetry_rate_limits (bucket_key, window_start, request_count, event_count)
+values ('ip:020-events', now(), 1, 6000);
+
+do $$
+declare
+    sev        text;
+    v_observed text;
+begin
+    select severity, observed into sev, v_observed
+      from public.check_telemetry_health() where check_name = 'rate_limit_pressure';
+    if sev <> 'warning' then
+        raise exception '023: a bucket at the event cap must warn, got %', sev;
+    end if;
+    if v_observed not like '%6000-event cap%' then
+        raise exception '023: the event-cap verdict must name the cap it judged, got %', v_observed;
+    end if;
+
+    -- Widening the event cap silences it, the same way the request cap does.
+    select severity into sev
+      from public.check_telemetry_health(p_rate_limit_bucket_events => 100000)
+     where check_name = 'rate_limit_pressure';
+    if sev <> 'ok' then
+        raise exception '023: raising the event cap above the bucket must silence the check, got %', sev;
+    end if;
+
+    delete from telemetry_rate_limits where bucket_key = 'ip:020-events';
+end $$;
+
 -- The shared breaker is not a per-IP bucket: `global` is every caller's budget, so counting it
--- as one throttled address would send the operator to §3a's "tighten the edge" advice for what
--- is really the whole endpoint being throttled. It is reported, never counted.
+-- as one throttled address would send the operator to the per-address advice for what is really
+-- the whole endpoint being throttled. It is judged on its own cap, with its own advice, instead -
+-- 020 only reported it, so the worst case of all read as `ok` (023).
 delete from telemetry_rate_limits where bucket_key = 'ip:020-pressure';
 insert into telemetry_rate_limits (bucket_key, window_start, request_count, event_count)
 values ('global', now(), 99999, 99999)
@@ -2322,8 +2380,8 @@ declare
 begin
     select severity, observed into sev, v_observed
       from public.check_telemetry_health() where check_name = 'rate_limit_pressure';
-    if sev <> 'ok' then
-        raise exception '020: the shared breaker alone must not read as a throttled client, got %', sev;
+    if sev <> 'warning' then
+        raise exception '023: a shared breaker at its cap must warn, got %', sev;
     end if;
     if v_observed not like '%shared breaker saw 99999%' then
         raise exception '020: the breaker count must still be reported, got %', v_observed;
@@ -2346,8 +2404,8 @@ declare
 begin
     select severity, observed into sev, v_observed
       from public.check_telemetry_health() where check_name = 'rate_limit_pressure';
-    if sev <> 'ok' then
-        raise exception '022: a global shard must not read as a throttled client, got %', sev;
+    if sev <> 'warning' then
+        raise exception '023: a sharded breaker at its cap must warn, got %', sev;
     end if;
     -- Summed across both shards (99999 + 99999), not the busiest single one.
     if v_observed not like '%shared breaker saw 199998%' then
@@ -2442,5 +2500,1006 @@ end $$;
 
 truncate telemetry_rate_limits;
 
--- The test reverts its own fixtures: the database is left exactly as 001-022 made it.
+-- ===========================================================================
+-- 15. The analytics reader can read, and holds nothing else (024).
+--
+-- 008 says a dashboard connects "with the service role (which bypasses RLS) or a dedicated
+-- role", and no dedicated role existed, so every reader shared `service_role` - a role that
+-- bypasses RLS and holds INSERT/UPDATE on the ingest tables. 024 creates the read-only one.
+--
+-- An invoker view resolves its rows with the caller's privileges, so this role *must* have
+-- SELECT on the tables behind every view, not only on the view itself. Both halves are asserted
+-- here rather than described in the migration's prose, because the failure that matters is a
+-- later grant quietly widening the role - and the behavioural half below executes *every* `v_*`
+-- view from the role's own seat, which is the only thing that catches a missing base-table
+-- grant: a privilege check on the view alone reads green while the query fails with 42501.
+-- ===========================================================================
+do $$
+declare
+    tbl        text;
+    write_priv text;
+    view_name  text;
+    sig        text;
+    fn         oid;
+    missing    text := '';
+    cfg        text[];
+begin
+    if not exists (select 1 from pg_roles where rolname = 'analytics_reader') then
+        raise exception '024: analytics_reader was not created';
+    end if;
+
+    -- The pristine-chain state: 024 creates the role `nologin` and re-running never sets LOGIN,
+    -- so a role that can log in here was opened deliberately on this cluster (OPS_RUNBOOK),
+    -- which this scratch-database gate cannot tell apart from a credential that shipped.
+    if (select rolcanlogin from pg_roles where rolname = 'analytics_reader') then
+        raise exception '024: analytics_reader can log in on this cluster; the chain creates it nologin - a cluster where an operator enabled LOGIN fails this gate, so run `alter role analytics_reader nologin` first';
+    end if;
+
+    -- Ownership and bypass flags as well as login: a later `alter role ... bypassrls` (or
+    -- superuser) would make the RLS this boundary rests on moot, and a CREATEROLE reader could
+    -- grant itself more, so the attributes are part of the contract.
+    if exists (
+        select 1 from pg_roles
+         where rolname = 'analytics_reader'
+           and (rolsuper or rolcreaterole or rolcreatedb or rolreplication or rolbypassrls)
+    ) then
+        raise exception '024: analytics_reader holds a role attribute it must not (super / createrole / createdb / replication / bypassrls)';
+    end if;
+
+    -- NOINHERIT is the attribute that keeps the check above meaningful in the other direction:
+    -- PostgreSQL makes a new membership INHERIT unless the member role says otherwise, so
+    -- without it `grant pg_read_all_data to analytics_reader` would widen the role even if a
+    -- later hand edit removed this assertion from the test.
+    if (select rolinherit from pg_roles where rolname = 'analytics_reader') then
+        raise exception '024: analytics_reader must be noinherit, or a membership granted later is inherited with no explicit set role';
+    end if;
+
+    -- A membership is the widening the `pg_roles` columns above cannot see: `grant
+    -- pg_read_all_data to analytics_reader` (or service_role) leaves every rol* flag false and
+    -- inherits the grantee's reads - auth.users and every other schema an analytics reader has
+    -- no business in. 024 grants no membership; the role is meant to stay a leaf.
+    if exists (select 1 from pg_auth_members where member = 'analytics_reader'::regrole) then
+        raise exception '024: analytics_reader must hold no role membership (it would inherit every privilege of the granted role)';
+    end if;
+
+    -- Bounded, so a retrying client cannot take every connection slot the ingest role needs. The
+    -- number is the cap 024 states; a dashboard whose pool is larger changes both together.
+    if (select rolconnlimit from pg_roles where rolname = 'analytics_reader') <> 20 then
+        raise exception '024: analytics_reader must be capped at 20 connections, got %',
+            (select rolconnlimit from pg_roles where rolname = 'analytics_reader');
+    end if;
+
+    select rolconfig into cfg from pg_roles where rolname = 'analytics_reader';
+    if cfg is null or not (cfg && array['default_transaction_read_only=on']) then
+        raise exception '024: analytics_reader must default to a read-only transaction, got %', cfg;
+    end if;
+
+    -- `alter role ... set` keeps the literal text 024 writes, so the exact spelling is assertable
+    -- and a different one means the role was re-set outside this migration.
+    if cfg is null or not (cfg && array['statement_timeout=120s']) then
+        raise exception '024: analytics_reader must cap one statement at 120 s, got %', cfg;
+    end if;
+    if cfg is null or not (cfg && array['idle_in_transaction_session_timeout=60s']) then
+        raise exception '024: analytics_reader must time out an idle transaction at 60 s, got %', cfg;
+    end if;
+    if cfg is null or not (cfg && array['search_path=public, pg_temp']) then
+        raise exception '024: analytics_reader must pin search_path to public, pg_temp, got %', cfg;
+    end if;
+
+    if not has_schema_privilege('analytics_reader', 'public', 'USAGE') then
+        raise exception '024: analytics_reader needs USAGE on schema public, or a grant on a view cannot be used';
+    end if;
+
+    -- USAGE and not CREATE: a reader that may create a table or function in public can shadow or
+    -- extend the very surface it was scoped to. FALSE on PostgreSQL 15+, where the public schema
+    -- grants CREATE to nobody, so a TRUE here means the cluster was restored from an older one -
+    -- `revoke create on schema public from public` restores the boundary.
+    if has_schema_privilege('analytics_reader', 'public', 'CREATE') then
+        raise exception '024: analytics_reader must not be able to create objects in schema public';
+    end if;
+
+    -- The five relations the views read, by name: SELECT, RLS on, and the policy's content.
+    -- Write denial is the sweep below's job, which is also what covers a sixth table nobody adds
+    -- to this list.
+    foreach tbl in array array[
+        'balance_versions', 'telemetry_runs', 'telemetry_turns', 'telemetry_decisions',
+        'telemetry_rate_limits'
+    ] loop
+        if not has_table_privilege('analytics_reader', 'public.' || tbl, 'SELECT') then
+            missing := missing || tbl || ' SELECT; ';
+        end if;
+
+        -- RLS stays on and the named policy is what lets a row through: a grant without it
+        -- answers every query with zero rows, the failure a reader cannot diagnose.
+        if not (select relrowsecurity from pg_class where oid = ('public.' || tbl)::regclass) then
+            raise exception '024: % must keep row level security enabled', tbl;
+        end if;
+        -- The policy's *content*, not just its name: a same-named policy with `using (false)`,
+        -- a different command or another role's name would leave a query answering zero rows
+        -- while every name-based check here read green.
+        if not exists (
+            select 1 from pg_policies
+             where schemaname = 'public'
+               and tablename = tbl
+               and policyname = 'analytics_reader_select'
+               and permissive = 'PERMISSIVE'
+               and cmd = 'SELECT'
+               and qual = 'true'
+               and roles = array['analytics_reader']::name[]
+        ) then
+            raise exception '024: % must carry a permissive SELECT policy for analytics_reader with using (true), or the role reads nothing through a view', tbl;
+        end if;
+    end loop;
+
+    -- Every relation a write can land on - tables, partitioned tables, views, materialized views
+    -- and foreign tables - not only the five listed above: a later migration that creates one and
+    -- forgets its `revoke ... from public` (or grants it) would widen the reader silently, exactly
+    -- as a table nobody listed hid the rate-limit counter from the first version of this section.
+    -- A view belongs in the list on its own merit: an updatable one takes INSERT/UPDATE/DELETE
+    -- *through* the view, so a write grant there is the same hole as one on a table.
+    for tbl in
+        select c.relname
+          from pg_class c
+          join pg_namespace n on n.oid = c.relnamespace
+         where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm', 'f')
+    loop
+        foreach write_priv in array array['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER'] loop
+            if has_table_privilege('analytics_reader', 'public.' || tbl, write_priv) then
+                missing := missing || tbl || ' ' || write_priv || ' (must not hold); ';
+            end if;
+        end loop;
+    end loop;
+
+    -- SELECT is the privilege the role exists for, so the write sweep above cannot be the whole
+    -- answer: everything outside the allowlist 024 grants - the five tables and the v_* views -
+    -- must be unreadable, or a later table (or a view someone forgot to prefix `v_`) hands the
+    -- reader data no view ever exposed. `pg_views` above only sees the `v_*` half.
+    for tbl in
+        select c.relname
+          from pg_class c
+          join pg_namespace n on n.oid = c.relnamespace
+         where n.nspname = 'public'
+           and c.relkind in ('r', 'p', 'v', 'm', 'f')
+           and c.relname not in (
+               'balance_versions', 'telemetry_runs', 'telemetry_turns',
+               'telemetry_decisions', 'telemetry_rate_limits'
+           )
+           and c.relname not like 'v\_%'
+    loop
+        if has_table_privilege('analytics_reader', 'public.' || tbl, 'SELECT') then
+            missing := missing || tbl || ' SELECT (must not hold); ';
+        end if;
+    end loop;
+
+    -- Every v_% view, not only the list 024 names: a view added by a later migration without a
+    -- grant fails here instead of becoming a dashboard query that quietly returns nothing.
+    for view_name in
+        select viewname from pg_views where schemaname = 'public' and viewname like 'v\_%'
+    loop
+        if not has_table_privilege('analytics_reader', 'public.' || view_name, 'SELECT') then
+            missing := missing || view_name || ' SELECT; ';
+        end if;
+    end loop;
+
+    -- The five entry points this chain ships, by name - so a rename or a drop fails here too. That
+    -- `analytics_reader` holds EXECUTE on none of them is the sweep below's assertion; keeping the
+    -- two apart leaves one owner per invariant, and the sweep is what covers a sixth routine.
+    foreach sig in array array[
+        'public.ingest_telemetry_batch(jsonb)',
+        'public.check_ingest_rate_limits(text, text, int, int, int, int, int, int)',
+        'public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int, int, int, int)',
+        'public.prune_telemetry_data(int, int, int, int, boolean)',
+        'public.purge_player_data(uuid, boolean)'
+    ] loop
+        if to_regprocedure(sig) is null then
+            missing := missing || sig || ' (the chain left no such function); ';
+        end if;
+    end loop;
+
+    -- Every routine in public this chain defines, not only the five above: the same forward-looking
+    -- reason as the table sweep. Extension members are skipped because PostgreSQL leaves them
+    -- executable by PUBLIC (pgcrypto's `digest`, `gen_random_uuid`, ...) and this role calls none.
+    for fn in
+        select p.oid
+          from pg_proc p
+          join pg_namespace n on n.oid = p.pronamespace
+         where n.nspname = 'public'
+           and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
+    loop
+        if has_function_privilege('analytics_reader', fn, 'EXECUTE') then
+            missing := missing || fn::regprocedure::text || ' EXECUTE (must not hold); ';
+        end if;
+    end loop;
+
+    if missing <> '' then
+        raise exception '024: analytics_reader privilege boundary is wrong: %', missing;
+    end if;
+end $$;
+
+-- The behavioural half: read from the role's own seat, then fail to write from it. An ACL read
+-- alone would pass for a role whose policy resolves to no row at all.
+--
+-- `set role` does not apply 024's `alter role ... set` defaults - those land at login - so the
+-- write below is refused by the missing grant (42501), not by the read-only default. That grant
+-- is the boundary that matters, and the reason this half exists rather than a GUC check.
+--
+-- The session joins the role first: PostgreSQL grants a CREATEROLE creator ADMIN, SET FALSE by
+-- default, so on hosted Supabase - whose `postgres` is not a superuser - a bare `set role` is
+-- 42501. The membership is transactional and this whole file rolls back, so it never survives.
+grant analytics_reader to current_user;
+--
+-- One row in every table a view reads, so a policy that resolves to nothing fails the direct
+-- count below instead of hiding behind an empty table - including a RESTRICTIVE policy a later
+-- migration adds next to 024's permissive one, which the pg_policies check above cannot see.
+insert into balance_versions (balance_hash, game_version) values ('024-proof', '0.0');
+
+insert into telemetry_runs (run_id, total_decisions)
+values ('00000000-0000-4000-8000-000000000024', 1);
+
+insert into telemetry_turns (run_id, turn_number)
+values ('00000000-0000-4000-8000-000000000024', 1);
+
+insert into telemetry_decisions (event_id, run_id, decision_type)
+values ('00000000-0000-4000-8000-0000000000d4', '00000000-0000-4000-8000-000000000024', 'end_turn');
+
+-- The counter behind the second view a reader opens: one bucket inside the hour, so a positive
+-- count proves the window filter keeps it too.
+insert into telemetry_rate_limits (bucket_key) values ('024-proof');
+
+set role analytics_reader;
+
+do $$
+declare
+    tbl       text;
+    view_name text;
+    seen      bigint;
+    broken    text := '';
+begin
+    -- The five base tables first: each must answer a positive count from the role's own seat,
+    -- which is the policy passing a row through rather than the ACL and the policy name agreeing.
+    foreach tbl in array array[
+        'balance_versions', 'telemetry_runs', 'telemetry_turns', 'telemetry_decisions',
+        'telemetry_rate_limits'
+    ] loop
+        execute format('select count(*) from public.%I', tbl) into seen;
+        if seen < 1 then
+            broken := broken || tbl || ' (0 rows: the policy let nothing through); ';
+        end if;
+    end loop;
+
+    -- Every view executed, not inspected: a privilege check on the view reads green while the
+    -- query behind it fails on a table the role was never granted, and the counter that
+    -- `v_ops_rate_limit_pressure` reads is the one relation a list of "the four" would miss.
+    for view_name in
+        select viewname from pg_views
+         where schemaname = 'public' and viewname like 'v\_%'
+         order by viewname
+    loop
+        begin
+            execute format('select count(*) from public.%I', view_name) into seen;
+            -- v_ops_versions reads the seeded run and v_ops_rate_limit_pressure the seeded
+            -- bucket, so a positive count here also proves those two bodies resolve for this
+            -- role. The rest legitimately answer zero for one bare run; executing them is the
+            -- assertion there.
+            if view_name in ('v_ops_versions', 'v_ops_rate_limit_pressure') and seen < 1 then
+                broken := broken || view_name || ' (0 rows: the policy let nothing through); ';
+            end if;
+        exception when others then
+            broken := broken || view_name || ' (' || sqlstate || ': ' || sqlerrm || '); ';
+        end;
+    end loop;
+
+    if broken <> '' then
+        raise exception '024: analytics_reader cannot read this surface: %', broken;
+    end if;
+end $$;
+
+do $$
+begin
+    begin
+        insert into public.telemetry_runs (run_id) values (gen_random_uuid());
+        raise exception '024: analytics_reader must not be able to write the raw tables';
+    exception when insufficient_privilege then
+        raise notice '024: a write as analytics_reader is refused (insufficient_privilege)';
+    end;
+end $$;
+
+reset role;
+
+truncate telemetry_decisions, telemetry_turns, telemetry_runs, balance_versions, telemetry_rate_limits;
+
+-- ===========================================================================
+-- 16. A flood is what these layers exist for (025).
+--
+-- Every assertion below feeds the layer the *load* it was written against, which is why none of
+-- them belongs above: a handful of buckets and an ordinary hour fit inside every bound, and an
+-- `int4` overflow, a masked verdict or an unbounded sweep only shows at the numbers a flood
+-- produces. Each fixture is inserted here and cleared again, so the truncate above stays true.
+-- ===========================================================================
+do $$
+declare
+    sev        text;
+    v_observed text;
+    v_advice   text;
+begin
+    -- A real flood trips a per-IP cap *and* the shared breaker at the same time - and 023's
+    -- if/elsif order answered that compound state with the per-address advice every time, hiding
+    -- the one finding that says every player is being refused. The breaker is judged first now.
+    insert into telemetry_rate_limits (bucket_key, window_start, request_count, event_count)
+    values ('ip:025-throttled', now(), 30, 300),
+           ('global', now(), 2000, 2000);
+
+    select severity, observed, advice into sev, v_observed, v_advice
+      from public.check_telemetry_health() where check_name = 'rate_limit_pressure';
+
+    if sev <> 'warning' then
+        raise exception '025: a tripped breaker must warn, got %', sev;
+    end if;
+    if v_observed not like '%2000-request cap%' then
+        raise exception '025: the shared breaker must be judged before the per-IP caps, got %', v_observed;
+    end if;
+    if v_advice not like '%whole endpoint is throttling everyone%' then
+        raise exception '025: a tripped breaker must carry the endpoint-wide advice, got %', v_advice;
+    end if;
+
+    -- A cap of 0 means "not enforced" in rate_limit.ts. Take the breaker out of the picture first,
+    -- because it is judged before the per-IP branch and would answer for any fixture that keeps it
+    -- tripped - the ordering test above is blind to the per-IP side for exactly that reason.
+    delete from telemetry_rate_limits where bucket_key = 'global';
+
+    -- Positive control: the lone bucket really is at its cap, so the quiet verdict below is the
+    -- guard answering rather than an empty fixture.
+    select severity, observed into sev, v_observed
+      from public.check_telemetry_health() where check_name = 'rate_limit_pressure';
+    if sev <> 'warning' or v_observed not like '%30-request cap%' then
+        raise exception '025: a lone bucket at the request cap must warn, got % / %', sev, v_observed;
+    end if;
+
+    -- And with the per-IP cap switched off it must go quiet. This is the assertion that fails if
+    -- `v_ip_cap > 0` is dropped from the counting filter: a zero cap would then count every bucket
+    -- as past it and invent a finding out of a disabled limit.
+    select severity, observed into sev, v_observed
+      from public.check_telemetry_health(p_rate_limit_bucket_requests => 0)
+     where check_name = 'rate_limit_pressure';
+    if sev <> 'ok' then
+        raise exception '025: a disabled per-IP cap must silence the per-IP verdict, got % / %',
+            sev, v_observed;
+    end if;
+
+    delete from telemetry_rate_limits where bucket_key = 'ip:025-throttled';
+end $$;
+
+do $$
+declare
+    v_observed text;
+    v_advice   text;
+begin
+    -- 800 full batches: nowhere near the 2000-request ceiling, and 400 000 events - the point at
+    -- which RATE_LIMIT_GLOBAL_MAX_EVENTS refuses the whole endpoint. 023 read this number and
+    -- never judged it, so the endpoint could be throttling everybody while this check said ok.
+    insert into telemetry_rate_limits (bucket_key, window_start, request_count, event_count)
+    values ('global', now(), 800, 400000);
+
+    select observed, advice into v_observed, v_advice
+      from public.check_telemetry_health() where check_name = 'rate_limit_pressure';
+    if v_observed not like '%400000-event cap%' then
+        raise exception '025: the breaker''s event ceiling must be judged, got %', v_observed;
+    end if;
+    if v_advice not like '%batches are too large%' then
+        raise exception '025: the event-ceiling verdict needs its own advice, got %', v_advice;
+    end if;
+
+    -- The ceiling is a parameter like every other one, so raising it past the bucket silences the
+    -- check rather than leaving a threshold the operator cannot retune.
+    select observed into v_observed
+      from public.check_telemetry_health(p_rate_limit_global_events => 500000)
+     where check_name = 'rate_limit_pressure';
+    if v_observed not like '%none at the 30-request cap%' then
+        raise exception '025: raising the global event cap must silence the check, got %', v_observed;
+    end if;
+
+    delete from telemetry_rate_limits where bucket_key = 'global';
+end $$;
+
+do $$
+declare
+    report jsonb;
+    v_left bigint;
+begin
+    -- `p_batch_limit => 1` floors each statement at 1000 rows and 025 caps a call at ten of them,
+    -- so 10 000 rows are the most one call can clear - and a 10 500-row backlog therefore proves
+    -- the cap from the outside, which is the thing 023's run-until-empty loop could not do.
+    insert into telemetry_rate_limits (bucket_key, window_start)
+    select 'ip:025-bulk-' || g::text, now() - interval '3 hours'
+      from generate_series(1, 10500) g;
+
+    report := public.prune_telemetry_data(0, 0, 0, 1, false);
+
+    if (report ->> 'rate_limit_buckets')::int <> 10000 then
+        raise exception '025: one call must clear at most ten statements of 1000 rows, got %',
+            report ->> 'rate_limit_buckets';
+    end if;
+
+    select count(*) into v_left from telemetry_rate_limits where bucket_key like 'ip:025-bulk-%';
+    if v_left <> 500 then
+        raise exception '025: the rest of the backlog must wait for the next hourly run, got %', v_left;
+    end if;
+
+    delete from telemetry_rate_limits where bucket_key like 'ip:025-bulk-%';
+end $$;
+
+do $$
+declare
+    v_total int;
+begin
+    -- One bucket whose two counts sum past 2147483647. 023 clamped each *sum* to the int ceiling,
+    -- but `request_count + event_count` was evaluated in `int4` inside that clamp, so this row
+    -- raised 22003 and took the view - and the health call that reads it - down during the
+    -- incident it exists to describe.
+    insert into telemetry_rate_limits (bucket_key, window_start, request_count, event_count)
+    values ('ip:025-overflow', now(), 2000000000, 2000000000);
+
+    select total_activity into v_total
+      from public.v_ops_rate_limit_pressure where bucket_key = 'ip:025-overflow';
+    if v_total <> 2147483647 then
+        raise exception '025: total_activity must clamp at the int ceiling, got %', v_total;
+    end if;
+
+    -- The per-column sums still carry their real values (each is under the ceiling; it was only
+    -- their *sum* that was not), and the group is still one row per logical key: the fix widened
+    -- the addition, not the shape a dashboard reads.
+    if (select count(*) from public.v_ops_rate_limit_pressure
+         where bucket_key = 'ip:025-overflow' and request_count = 2000000000
+           and event_count = 2000000000) <> 1 then
+        raise exception '025: the ops view must keep one unmodified row per bucket';
+    end if;
+
+    delete from telemetry_rate_limits where bucket_key = 'ip:025-overflow';
+end $$;
+
+do $$
+declare
+    decision   jsonb;
+    v_requests int;
+    v_events   int;
+begin
+    -- A bucket already pinned at the int ceiling, hit once more. The un-saturated increment
+    -- raised 22003, which `rate_limit.ts` reads as a transient database blip and fails *open* -
+    -- so the flood that overflowed the counter was the one the limiter stopped counting.
+    insert into telemetry_rate_limits (bucket_key, window_start, request_count, event_count)
+    values ('ip:025-saturated', now(), 2147483647, 2147483647);
+
+    decision := public.check_ingest_rate_limits('ip:025-saturated', '', 500, 30, 6000, 0, 0, 60);
+
+    if (decision ->> 'allowed')::boolean then
+        raise exception '025: a saturated per-IP bucket must stay refused, not overflow into allow';
+    end if;
+    if decision ->> 'scope' <> 'ip' then
+        raise exception '025: a saturated per-IP bucket must answer scope ip, got %', decision ->> 'scope';
+    end if;
+    if (decision ->> 'remaining_requests')::int <> 0 then
+        raise exception '025: a saturated per-IP bucket must report no remaining budget, got %',
+            decision ->> 'remaining_requests';
+    end if;
+
+    select request_count, event_count into v_requests, v_events
+      from telemetry_rate_limits where bucket_key = 'ip:025-saturated';
+    if v_requests <> 2147483647 or v_events <> 2147483647 then
+        raise exception '025: the counter must saturate at the int ceiling, got % / %', v_requests, v_events;
+    end if;
+
+    delete from telemetry_rate_limits where bucket_key = 'ip:025-saturated';
+end $$;
+
+do $$
+declare
+    decision jsonb;
+begin
+    -- The same saturation on the shared breaker, where the ceiling is reached by every caller at
+    -- once rather than by one address: its budget must read zero, not wrap negative.
+    insert into telemetry_rate_limits (bucket_key, window_start, request_count, event_count)
+    values ('global', now(), 2147483647, 2147483647);
+
+    decision := public.check_ingest_rate_limits('', 'global', 500, 0, 0, 2000, 400000, 60);
+
+    if (decision ->> 'allowed')::boolean then
+        raise exception '025: a saturated shared breaker must stay refused';
+    end if;
+    if decision ->> 'scope' <> 'global' then
+        raise exception '025: a saturated shared breaker must answer scope global, got %', decision ->> 'scope';
+    end if;
+    if (decision ->> 'remaining_requests')::int <> 0 or (decision ->> 'remaining_events')::int <> 0 then
+        raise exception '025: a saturated breaker must report no remaining budget, got %',
+            decision::text;
+    end if;
+
+    delete from telemetry_rate_limits where bucket_key = 'global';
+end $$;
+
+-- ===========================================================================
+-- 17. A run with no result yet is neither a win nor a loss (026).
+--
+-- The ingest seals each half of a run separately (009), so a crash - or a batch still in
+-- the client's outbox - leaves a row with `abandoned = false` and `victory = null` while
+-- its decisions are already stored. Both win views used to score that NULL as a loss
+-- (`case when victory then 1.0 else 0.0 end` answers 0.0), so the win rate sagged by the
+-- crash rate and `v_win_loss_presence.matches` stopped equalling `in_wins + in_losses`.
+--
+--   u1  won,  ended
+--   u2  lost, ended
+--   u3  no result: only the start half ever arrived
+--
+-- Every decision is played on a board with no snapshot, so all three land in one stratum
+-- ('desperate', per 006) - which is what makes the baseline the number that moves: 0.5
+-- with the unfinished run excluded, 1/3 with it counted as a loss.
+-- ===========================================================================
+truncate telemetry_decisions, telemetry_turns, telemetry_runs, balance_versions;
+
+insert into balance_versions (balance_hash, game_version) values ('bal_unfinished', '0.1');
+
+insert into telemetry_runs (
+    run_id, balance_hash, game_version, abandoned, victory, run_seed, started_at
+) values
+    ('00000000-0000-4000-8000-0000000000e6', 'bal_unfinished', '0.1', false, true,  1201,
+     now() - interval '3 minutes'),
+    ('00000000-0000-4000-8000-0000000000e7', 'bal_unfinished', '0.1', false, false, 1202,
+     now() - interval '2 minutes'),
+    ('00000000-0000-4000-8000-0000000000e8', 'bal_unfinished', '0.1', false, null,  1203,
+     now() - interval '1 minute');
+
+insert into telemetry_decisions (event_id, run_id, decision_type, skill_id, chosen_payload)
+values
+    ('10000000-0000-4000-8000-0000000000e6', '00000000-0000-4000-8000-0000000000e6',
+     'play_card', 'u_won', '{"applied": true, "skill_id": "u_won"}'),
+    ('10000000-0000-4000-8000-0000000000e7', '00000000-0000-4000-8000-0000000000e7',
+     'play_card', 'u_lost', '{"applied": true, "skill_id": "u_lost"}'),
+    ('10000000-0000-4000-8000-0000000000e8', '00000000-0000-4000-8000-0000000000e8',
+     'play_card', 'u_unfinished', '{"applied": true, "skill_id": "u_unfinished"}');
+
+do $$
+declare
+    finished        bigint;
+    abandoned       bigint;
+    win_rate_value  numeric;
+    unfinished_rows bigint;
+    lift            numeric;
+    broken          bigint;
+begin
+    select finished_runs, abandoned_runs, win_rate into finished, abandoned, win_rate_value
+      from v_run_overview where balance_hash = 'bal_unfinished';
+
+    if finished <> 2 or abandoned <> 0 then
+        raise exception '026: bal_unfinished should be 2 finished / 0 abandoned, got %/% - 3 finished means the run with no result is still counted',
+            finished, abandoned;
+    end if;
+    if win_rate_value is distinct from 0.5 then
+        raise exception '026: v_run_overview win_rate should be 0.5 (1 win of 2 finished runs), got % - 0.333333 means the unfinished run is still scored as a loss',
+            win_rate_value;
+    end if;
+
+    -- The unfinished run's own decision is not evidence at all, so it has no row.
+    select count(*) into unfinished_rows
+      from v_win_loss_presence where choice = 'skill:u_unfinished';
+    if unfinished_rows <> 0 then
+        raise exception '026: a skill played only in a run with no result must not appear in v_win_loss_presence';
+    end if;
+
+    -- One win and one loss in one stratum: the win lifts 0.5, the loss -0.5. Counting the
+    -- unfinished run as a loss would set the baseline at 1/3 and lift the win 0.666667.
+    select round(advantage_adjusted_lift::numeric, 6) into lift
+      from v_win_loss_presence where choice = 'skill:u_won';
+    if lift is distinct from 0.5 then
+        raise exception '026: skill:u_won lift should be 0.5 against a 0.5 baseline, got %; 0.666667 means an unfinished run joined the stratum',
+            lift;
+    end if;
+
+    -- The inconsistency that made the bug visible: a NULL victory counted in the mean but
+    -- not in `in_losses`, so a row could report more matches than wins and losses together.
+    select count(*) into broken
+      from v_win_loss_presence where matches <> in_wins + in_losses;
+    if broken <> 0 then
+        raise exception '026: v_win_loss_presence has % row(s) where matches <> in_wins + in_losses', broken;
+    end if;
+end $$;
+
+-- ===========================================================================
+-- 18. A malformed payload cannot take a view down (027).
+--
+-- `rows.ts` bounds the *size* of a JSONB field, not the type of every field inside it, and
+-- the anon key ships in the client - so a row like `{"applied": "oops"}` is something anyone
+-- can write. Read-side, that used to be fatal rather than wrong: `::boolean` raised 22P02
+-- when the view was queried, and `jsonb_array_elements` raised 22023 on a scalar, so every
+-- dashboard over the view answered an error until the row aged out of the 180-day window.
+-- The quieter half matters too: `::boolean` accepts `yes`/`no`/`1`/`0`, so a client that
+-- sent `"applied": "yes"` or `"applied": 1` was counted as an applied play.
+--
+-- One clean, finished run carrying every poison shape at once, plus a second run whose
+-- `flags` value is not an object (the cohort view is the one place `jsonb_object_keys` is
+-- called on a column, and only the ingest function guards that shape):
+--   f1  won, production, finished, a two-ally lineup, one readable flag, one applied play
+--       and one `"applied": "yes"` play that names the other ally
+--   f2  won, production, finished, `flags` is the JSON string "not an object"
+-- ===========================================================================
+truncate telemetry_decisions, telemetry_turns, telemetry_runs, balance_versions;
+
+insert into balance_versions (balance_hash, game_version) values ('bal_malformed', '0.1');
+
+insert into telemetry_runs (
+    run_id, balance_hash, game_version, abandoned, victory, run_seed, ally_lineup, flags,
+    started_at
+) values
+    ('00000000-0000-4000-8000-0000000000f1', 'bal_malformed', '0.1', false, true, 1301,
+     '{ally_a,ally_b}', '{"canary_x": true}', now() - interval '2 minutes'),
+    ('00000000-0000-4000-8000-0000000000f2', 'bal_malformed', '0.1', false, true, 1302,
+     '{}', '"not an object"', now() - interval '1 minute');
+
+-- Seven enemy-damage shapes: a scalar where an array is expected, an object where an array
+-- is expected, one array whose counters are a string and a float beside a real int, one real
+-- array with a string element beside a real object, one whose counters are negative - the
+-- two a `take_damage`-derived counter cannot be, and the one a roll modifier can - one whose
+-- counters are JSON *strings* the digits regex would otherwise accept, and one carrying an
+-- element that names no enemy at all.
+insert into telemetry_turns (
+    run_id, turn_number, active_enemy_ids, player_skills_used, enemy_damage_json
+) values
+    ('00000000-0000-4000-8000-0000000000f1', 1, '{mob}', '{s_live}', '"not an array"'::jsonb),
+    ('00000000-0000-4000-8000-0000000000f1', 2, '{mob}', '{s_live}',
+     '[{"enemy_unit_id": "mob", "enemy_skill_id": "bite",
+        "hp_lost": "lots", "damage": 7, "enemy_roll": 1.5}]'::jsonb),
+    ('00000000-0000-4000-8000-0000000000f1', 3, '{mob}', '{s_live}', '{"hp_lost": 5}'::jsonb),
+    ('00000000-0000-4000-8000-0000000000f1', 4, '{mob}', '{s_live}',
+     '["garbage", {"enemy_unit_id": "mob", "enemy_skill_id": "bite",
+                    "hp_lost": 3, "damage": 2, "enemy_roll": 1}]'::jsonb),
+    ('00000000-0000-4000-8000-0000000000f1', 5, '{mob}', '{s_live}',
+     '[{"enemy_unit_id": "mob9", "enemy_skill_id": "claw",
+        "hp_lost": -5, "damage": -7, "enemy_roll": -3}]'::jsonb),
+    ('00000000-0000-4000-8000-0000000000f1', 6, '{mob}', '{s_live}',
+     '[{"enemy_unit_id": "mob5", "enemy_skill_id": "claw",
+        "hp_lost": "5", "damage": "6", "enemy_roll": "2"}]'::jsonb),
+    ('00000000-0000-4000-8000-0000000000f1', 7, '{mob}', '{s_live}', '[{}]'::jsonb);
+
+-- Every shape a payload can break a view on: `applied` as a value `::boolean` rejects
+-- (`"oops"`), as values it *accepts* (`"yes"`, `1` - silently counted as applied), as the
+-- *string* `"true"` a text comparison accepts and a jsonb comparison does not, an
+-- unreadable `unused_actions` on an applied and on a rejected end_turn (one non-numeric, one
+-- a JSON *string*), a rejected Ultimate and a rejected merge, `offered_options` as a scalar,
+-- as a non-array prompt, as an object where `picked` should be a list, as an array with a
+-- string element, as a repeated `picked` entry beside a candidate that is an object with no
+-- `unit_id`, `chosen_payload` itself as a scalar, a `card` value that is a string instead of
+-- a card, and two plays that name an ally - `applied` true for one, `"yes"` for the other -
+-- so `v_roster_coverage`'s lateral runs over a lineup instead of short-circuiting on `'{}'`.
+insert into telemetry_decisions (
+    event_id, run_id, turn_number, decision_type, skill_id,
+    offered_skills, offered_card_keys, ready_ultimate_skills,
+    offered_options, chosen_payload
+) values
+    ('20000000-0000-4000-8000-0000000000f1', '00000000-0000-4000-8000-0000000000f1', 1,
+     'play_card', 'p_applied', '{p_applied}', '{}', '{}', null,
+     '{"applied": "yes", "skill_id": "p_applied"}'),
+    ('20000000-0000-4000-8000-0000000000f2', '00000000-0000-4000-8000-0000000000f1', 1,
+     'play_card', 'p_numeric', '{p_numeric}', '{}', '{}', null,
+     '{"applied": 1, "skill_id": "p_numeric"}'),
+    ('20000000-0000-4000-8000-0000000000f3', '00000000-0000-4000-8000-0000000000f1', 1,
+     'end_turn', null, '{p_end}', '{}', '{}', null,
+     '{"applied": true, "unused_actions": "oops"}'),
+    ('20000000-0000-4000-8000-0000000000f4', '00000000-0000-4000-8000-0000000000f1', 1,
+     'cast_ultimate', 'u_rejected', '{}', '{}', '{u_rejected}', null,
+     '{"applied": false, "ultimate_skill_id": "u_rejected"}'),
+    ('20000000-0000-4000-8000-0000000000f5', '00000000-0000-4000-8000-0000000000f1', 1,
+     'cast_ultimate', 'u_cast', '{}', '{}', '{u_cast}', null,
+     '{"applied": true, "ultimate_skill_id": "u_cast"}'),
+    ('20000000-0000-4000-8000-0000000000f6', '00000000-0000-4000-8000-0000000000f1', 1,
+     'merge_cards', null, '{}', '{3,4}', '{}', null,
+     '{"applied": "nope", "card_a": {"key": "3"}, "card_b": {"key": "4"}}'),
+    ('20000000-0000-4000-8000-0000000000f7', '00000000-0000-4000-8000-0000000000f1', 1,
+     'merge_cards', null, '{}', '{3,4}', '{}', null,
+     '{"applied": true, "card_a": {"key": "3"}, "card_b": {"key": "4"}}'),
+    ('20000000-0000-4000-8000-0000000000f8', '00000000-0000-4000-8000-0000000000f1', 1,
+     'pick_target', null, '{}', '{}', '{}',
+     '{"sub_prompts": [{"prompt": "pick_target", "candidates": "scalar", "picked": 42}]}',
+     '{"applied": true}'),
+    ('20000000-0000-4000-8000-0000000000f9', '00000000-0000-4000-8000-0000000000f1', 1,
+     'pick_target', null, '{}', '{}', '{}',
+     '{"sub_prompts": [{"prompt": "pick_target", "candidates": [{"unit_id": "mob"}],
+                        "picked": {"unit_id": "mob"}}]}',
+     '{"applied": true}'),
+    ('20000000-0000-4000-8000-0000000000fa', '00000000-0000-4000-8000-0000000000f1', 1,
+     'play_card', 'p_scalar', '{p_scalar}', '{}', '{}', '"oops"'::jsonb,
+     '{"applied": true, "skill_id": "p_scalar"}'),
+    ('20000000-0000-4000-8000-0000000000fb', '00000000-0000-4000-8000-0000000000f1', 1,
+     'play_card', 'p_oops', '{p_oops}', '{}', '{}', null,
+     '{"applied": "oops", "skill_id": "p_oops"}'),
+    ('20000000-0000-4000-8000-0000000000fc', '00000000-0000-4000-8000-0000000000f1', 1,
+     'play_card', 'p_str_true', '{p_str_true}', '{}', '{}', null,
+     '{"applied": "true", "skill_id": "p_str_true"}'),
+    ('20000000-0000-4000-8000-0000000000fd', '00000000-0000-4000-8000-0000000000f1', 1,
+     'end_turn', null, '{p_end2}', '{}', '{}', null,
+     '{"applied": false, "unused_actions": 2}'),
+    ('20000000-0000-4000-8000-0000000000fe', '00000000-0000-4000-8000-0000000000f1', 1,
+     'pick_target', null, '{}', '{}', '{}',
+     '{"sub_prompts": [{"prompt": "pick_target",
+                        "candidates": ["garbage", {"unit_id": "mob2"}],
+                        "picked": [{"unit_id": "mob2"}]}]}',
+     '{"applied": true}'),
+    ('20000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000f1', 1,
+     'play_card', 'p_payload', '{p_payload}', '{}', '{}', null,
+     '"not an object"'::jsonb),
+    ('20000000-0000-4000-8000-0000000000a2', '00000000-0000-4000-8000-0000000000f1', 1,
+     'play_card', null, '{}', '{7}', '{}', null,
+     '{"applied": true, "card": "not an object"}'),
+    ('20000000-0000-4000-8000-0000000000a3', '00000000-0000-4000-8000-0000000000f1', 1,
+     'pick_target', null, '{}', '{}', '{}',
+     '{"sub_prompts": [{"prompt": "pick_target",
+                        "candidates": [{"unit_id": "mob3"}, {}],
+                        "picked": [{"unit_id": "mob3"}, {"unit_id": "mob3"},
+                                   {"unit_id": "mob3"}]}]}',
+     '{"applied": true}'),
+    ('20000000-0000-4000-8000-0000000000a4', '00000000-0000-4000-8000-0000000000f1', 6,
+     'play_card', 's_helper', '{s_helper}', '{}', '{}', null,
+     '{"applied": true, "skill_id": "s_helper", "caster_id": "ally_a"}'),
+    ('20000000-0000-4000-8000-0000000000a5', '00000000-0000-4000-8000-0000000000f1', 7,
+     'play_card', 's_helper', '{s_helper}', '{}', '{}', null,
+     '{"applied": "yes", "skill_id": "s_helper", "caster_id": "ally_b"}'),
+    ('20000000-0000-4000-8000-0000000000a6', '00000000-0000-4000-8000-0000000000f1', 1,
+     'end_turn', null, '{p_end3}', '{}', '{}', null,
+     '{"applied": true, "unused_actions": "2"}');
+
+do $$
+declare
+    view_name  text;
+    rows_seen  bigint;
+    n_offered  bigint;
+    n_picked   bigint;
+    n_cast     bigint;
+    n_merged   bigint;
+    sum_hits   numeric;
+    sum_hp     numeric;
+    sum_damage numeric;
+    max_roll   numeric;
+begin
+    -- 1. Every one of the ten still answers: the poison row is a value, not an error.
+    foreach view_name in array array[
+        'v_skill_pick_rates', 'v_ultimate_rates', 'v_card_rates', 'v_chose_instead',
+        'v_win_loss_presence', 'v_situational_matchup', 'v_target_priority',
+        'v_roster_coverage', 'v_cohort_pick_rates', 'v_flag_cohorts'
+    ] loop
+        execute format('select count(*) from public.%I', view_name) into rows_seen;
+    end loop;
+
+    -- 2. `applied` is the JSON boolean or it is nothing. `"oops"` raised 22P02 when the view
+    --    was read before 027, `"yes"` / `1` used to read as applied (`::boolean` accepts
+    --    both), and the *string* `"true"` reads as applied under a `->>` text comparison -
+    --    so this one assertion covers the hard failure and all three silent ones.
+    select count(*) into rows_seen from v_skill_pick_rates p
+     where p.skill_id in ('p_applied', 'p_numeric', 'p_oops', 'p_str_true') and p.picked > 0;
+    if rows_seen <> 0 then
+        raise exception '027: a non-boolean `applied` must not count as a play (% row(s) did)', rows_seen;
+    end if;
+
+    select p.offered, p.picked into n_offered, n_picked
+      from v_skill_pick_rates p where p.skill_id = 'p_scalar';
+    if n_offered is distinct from 1 or n_picked is distinct from 1 then
+        raise exception '027: a real applied play must still count (offered % / picked %)',
+            n_offered, n_picked;
+    end if;
+
+    -- 2c. A `chosen_payload` that is not an object at all. `->` answers NULL for a scalar, so
+    --     this stays a value rather than an error - and it must not read as an applied play,
+    --     which is the one shape the `skill_id` guard beside it cannot cover.
+    select p.offered, p.picked into n_offered, n_picked
+      from v_skill_pick_rates p where p.skill_id = 'p_payload';
+    if n_offered is distinct from 1 or n_picked is distinct from 0 then
+        raise exception '027: a scalar chosen_payload must not count as a play (offered % / picked %)',
+            n_offered, n_picked;
+    end if;
+
+    -- 3. A rejected Ultimate is not a cast, an applied one is - the predicate the local
+    --    report has always applied and 002 did not. (`"cast"` needs quoting: a bare `cast` in
+    --    a select list is the type-conversion keyword, which is why the view's own alias works.)
+    select u."cast" into n_cast from v_ultimate_rates u where u.ultimate_id = 'u_rejected';
+    if n_cast is distinct from 0 then
+        raise exception '027: a rejected cast_ultimate must not count as a cast, got %', n_cast;
+    end if;
+
+    select u."cast" into n_cast from v_ultimate_rates u where u.ultimate_id = 'u_cast';
+    if n_cast is distinct from 1 then
+        raise exception '027: an applied cast_ultimate must count once, got %', n_cast;
+    end if;
+
+    -- 4. The same for a merge: card 3 appears in two merge decisions and only the applied one
+    --    may count.
+    select c.merged into n_merged from v_card_rates c where c.card_key = '3';
+    if n_merged is distinct from 1 then
+        raise exception '027: only the applied merge may count, card 3 shows % merge(s)', n_merged;
+    end if;
+
+    -- 4b. A `card` value that is a string has no key to match, so the decision is not a play
+    --     of any card - the `-> 'card' ->> 'key'` chain answers NULL instead of raising.
+    select c.in_hand, c.played into n_offered, n_picked
+      from v_card_rates c where c.card_key = '7';
+    if n_offered is distinct from 1 or n_picked is distinct from 0 then
+        raise exception '027: a scalar `card` must not count as a play (in_hand % / played %)',
+            n_offered, n_picked;
+    end if;
+
+    -- 5. An `unused_actions` that is not an integer reads as 0, so the turn is a plain end_turn.
+    select count(*) into rows_seen from v_chose_instead c
+     where c.offered_skill = 'p_end' and c.instead_action = 'end_turn';
+    if rows_seen <> 1 then
+        raise exception '027: an unreadable unused_actions must read as 0, got % row(s)', rows_seen;
+    end if;
+
+    select count(*) into rows_seen from v_chose_instead c
+     where c.offered_skill = 'p_end' and c.instead_action = 'end_turn_with_actions';
+    if rows_seen <> 0 then
+        raise exception '027: "oops" must not read as unspent actions, got % row(s)', rows_seen;
+    end if;
+
+    -- 5b. A rejected end_turn is not an end_turn *with actions*: the local report only reads
+    --     `unused_actions` after `applied` is true, and the view has to agree.
+    select count(*) into rows_seen from v_chose_instead c
+     where c.offered_skill = 'p_end2' and c.instead_action = 'end_turn';
+    if rows_seen <> 1 then
+        raise exception '027: a rejected end_turn must read as end_turn, got % row(s)', rows_seen;
+    end if;
+
+    select count(*) into rows_seen from v_chose_instead c
+     where c.offered_skill = 'p_end2' and c.instead_action = 'end_turn_with_actions';
+    if rows_seen <> 0 then
+        raise exception '027: a rejected end_turn must not read as unspent actions, got % row(s)', rows_seen;
+    end if;
+
+    -- 5c. `"unused_actions": "2"` is a string, not a number: `->>` hands the regex `2`, which
+    --     matches - so without the jsonb type test it reads as two unspent actions.
+    select count(*) into rows_seen from v_chose_instead c
+     where c.offered_skill = 'p_end3' and c.instead_action = 'end_turn';
+    if rows_seen <> 1 then
+        raise exception '027: a string unused_actions must read as 0, got % row(s) as a plain end_turn', rows_seen;
+    end if;
+
+    select count(*) into rows_seen from v_chose_instead c
+     where c.offered_skill = 'p_end3' and c.instead_action = 'end_turn_with_actions';
+    if rows_seen <> 0 then
+        raise exception '027: "2" must not read as unspent actions, got % row(s)', rows_seen;
+    end if;
+
+    -- 6. A scalar and an object `enemy_damage_json` each contribute no row, and inside the
+    --    real arrays the string and the float are 0 while the ints survive - a string
+    --    *element* contributes no row either, rather than one with a NULL enemy. Each narrow
+    --    check comes before the totals, so a regression names its own shape instead of only
+    --    moving a sum.
+    select count(*) into rows_seen from v_situational_matchup s
+     where s.enemy_unit_id is null;
+    if rows_seen <> 0 then
+        raise exception '027: an element with no enemy_unit_id must not become a hit, got % row(s)', rows_seen;
+    end if;
+
+    -- 6a. A JSON *string* counter (`"hp_lost": "5"`) is not a number, even though `->>` hands
+    --     the regex `5` and it matches - and the row itself is still a hit, so the guard
+    --     rejects the value without discarding an enemy the client did report.
+    select s.hits, s.hp_lost, s.damage, s.avg_enemy_roll into rows_seen, sum_hp, sum_damage, max_roll
+      from v_situational_matchup s where s.enemy_unit_id = 'mob5';
+    if rows_seen is distinct from 1 or sum_hp is distinct from 0
+       or sum_damage is distinct from 0 or max_roll is distinct from 0 then
+        raise exception '027: a JSON string is not a number (mob5 got % hit(s) / % hp / % damage / % roll)',
+            rows_seen, sum_hp, sum_damage, max_roll;
+    end if;
+
+    -- 6b. A negative counter is not a hit that gave HP back: `hp_lost` and `damage` read 0,
+    --     because `Core/Unit.gd` refuses a non-positive `amount` and emitted damage is the
+    --     incoming hit. `enemy_roll` keeps its sign - `Core/EnemyIntent.gd` runs it through a
+    --     modifier pipeline, so a negative is a real value, not a malformed one.
+    select s.hits, s.hp_lost, s.damage, s.avg_enemy_roll
+      into rows_seen, sum_hp, sum_damage, max_roll
+      from v_situational_matchup s where s.enemy_unit_id = 'mob9';
+    if rows_seen is distinct from 1 or sum_hp is distinct from 0
+       or sum_damage is distinct from 0 or max_roll is distinct from -3 then
+        raise exception '027: a negative counter reads 0 for hp/damage and keeps its sign for a roll, got % hit(s) / % hp / % damage / % roll',
+            rows_seen, sum_hp, sum_damage, max_roll;
+    end if;
+
+    -- 6c. The totals, which catch any shape the checks above did not name.
+    select coalesce(sum(s.hits), 0), coalesce(sum(s.hp_lost), 0),
+           coalesce(sum(s.damage), 0), coalesce(max(s.avg_enemy_roll), 0)
+      into sum_hits, sum_hp, sum_damage, max_roll
+      from v_situational_matchup s;
+    if sum_hits <> 4 or sum_hp <> 3 or sum_damage <> 9 or max_roll <> 0.5 then
+        raise exception '027: v_situational_matchup should read 4 hits / 3 hp / 9 damage / 0.5 roll, got % / % / % / %',
+            sum_hits, sum_hp, sum_damage, max_roll;
+    end if;
+
+    -- 7. A scalar `candidates` contributes nothing, an object `picked` is no pick, a string
+    --    element beside a real candidate is not a candidate with no unit id, and a candidate
+    --    that is an object with no `unit_id` is not a row either - no target row can
+    --    represent it, and `NULL = NULL` would match nothing in `picked` anyway.
+    select count(*) into rows_seen from v_target_priority;
+    if rows_seen <> 3 then
+        raise exception '027: v_target_priority should read the three real candidates only, got % row(s)', rows_seen;
+    end if;
+
+    select count(*) into rows_seen from v_target_priority where candidate_unit_id is null;
+    if rows_seen <> 0 then
+        raise exception '027: a non-object or nameless element must not become a NULL candidate, got % row(s)', rows_seen;
+    end if;
+
+    select t.offered, t.picked into n_offered, n_picked
+      from v_target_priority t where t.candidate_unit_id = 'mob';
+    if n_offered is distinct from 1 or n_picked is distinct from 0 then
+        raise exception '027: an object where `picked` should be a list is no pick (offered % / picked %)',
+            n_offered, n_picked;
+    end if;
+
+    select t.offered, t.picked into n_offered, n_picked
+      from v_target_priority t where t.candidate_unit_id = 'mob2';
+    if n_offered is distinct from 1 or n_picked is distinct from 1 then
+        raise exception '027: the real candidate beside a string element must still count (offered % / picked %)',
+            n_offered, n_picked;
+    end if;
+
+    -- 7b. A `picked` list that names the same candidate three times is one pick, not three:
+    --     a join on that list would emit a row per repeat and multiply both counters by it.
+    select t.offered, t.picked into n_offered, n_picked
+      from v_target_priority t where t.candidate_unit_id = 'mob3';
+    if n_offered is distinct from 1 or n_picked is distinct from 1 then
+        raise exception '027: a repeated `picked` entry must not multiply its candidate (offered % / picked %)',
+            n_offered, n_picked;
+    end if;
+
+    -- 8. The win view keeps the applied decisions and drops the rejected Ultimate, which is
+    --    the predicate 027 tightened rather than loosened.
+    select count(*) into rows_seen from v_win_loss_presence w where w.choice = 'ultimate:u_rejected';
+    if rows_seen <> 0 then
+        raise exception '027: a rejected Ultimate must not appear in v_win_loss_presence';
+    end if;
+
+    select count(*) into rows_seen from v_win_loss_presence w where w.choice = 'ultimate:u_cast';
+    if rows_seen <> 1 then
+        raise exception '027: the applied Ultimate must be in v_win_loss_presence, got % row(s)', rows_seen;
+    end if;
+
+    -- 9. `v_flag_cohorts` answers a `flags` value that is not an object, and the run carrying
+    --    it stays on the "off" side of the readable flag's comparison - which is what 003
+    --    already means by a run with no flags - instead of taking the view down with 22023.
+    select count(*) into rows_seen from v_flag_cohorts f where f.flag = 'canary_x';
+    if rows_seen <> 1 then
+        raise exception '027: the readable flag must still have one cohort row, got %', rows_seen;
+    end if;
+
+    select f.runs_on, f.runs_off into n_offered, n_picked
+      from v_flag_cohorts f where f.flag = 'canary_x';
+    if n_offered is distinct from 1 or n_picked is distinct from 1 then
+        raise exception '027: a run with an unreadable flags value is the control group (on % / off %)',
+            n_offered, n_picked;
+    end if;
+
+    -- 10. `v_roster_coverage` reads the same `applied`, inside a lateral that only runs for a
+    --     run with a lineup - so the fixture carries one. ally_a was used by the applied play;
+    --     ally_b was named only by `"applied": "yes"`, which `::boolean` accepted and a jsonb
+    --     comparison does not, so it is not a use.
+    select r.runs_in_lineup, r.runs_used into n_offered, n_picked
+      from v_roster_coverage r where r.ally_id = 'ally_a';
+    if n_offered is distinct from 1 or n_picked is distinct from 1 then
+        raise exception '027: v_roster_coverage must count an applied play as a use (lineup % / used %)',
+            n_offered, n_picked;
+    end if;
+
+    select r.runs_in_lineup, r.runs_used into n_offered, n_picked
+      from v_roster_coverage r where r.ally_id = 'ally_b';
+    if n_offered is distinct from 1 or n_picked is distinct from 0 then
+        raise exception '027: "applied": "yes" must not count as a use (lineup % / used %)',
+            n_offered, n_picked;
+    end if;
+end $$;
+
+-- The marker `begin;` set is gone if a top-level `rollback` above split the file, so this fires
+-- instead of letting the sections after that rollback autocommit their fixtures.
+do $$
+begin
+    if current_setting('migrations_test.transaction', true) is distinct from 'one-file' then
+        raise exception 'migrations_test.sql is no longer one transaction: a top-level rollback split the file, so the sections after it ran in autocommit';
+    end if;
+end $$;
+
+-- The test reverts its own fixtures: the database is left exactly as 001-027 made it.
 rollback;
+

@@ -2,7 +2,7 @@ extends Node
 ## Opens the real battle scene and plays it with real mouse and keyboard input, reporting every step.
 ##
 ##   godot --audio-driver Dummy --position -4000,-4000 --fixed-fps 60 --path . res://Tools/playtest_runner.tscn
-##   ... -- --dump-ui | -- --scenario Tools/playtest_scenario.txt | -- --output-dir reports/ui-playtest | -- --screenshot shot.png
+##   ... -- --dump-ui | -- --scenario Tools/playtest_scenario.txt | -- --output-dir reports/ui-playtest | -- --screenshot shot.png | -- --flag name=true
 ##
 ## With no arguments it plays a canonical smoke pass: the consent gate blocks the top bar and
 ## releases it, hovering a stat opens a tooltip slab, the pause menu's Settings path opens the
@@ -47,6 +47,10 @@ const ARG_SCENARIO: String = "--scenario"
 const ARG_DUMP: String = "--dump-ui"
 ## Captures the exercised board to `<name>` in the output directory when the run finishes.
 const ARG_SCREENSHOT: String = "--screenshot"
+## Flags a step needs whatever canary bucket the run's seed lands in. Empty because every flag
+## the smoke pass and Tools/scenarios/ reach has graduated to a full rollout, so the registry
+## already turns it on; a new canary adds its name here, and the kill switch still filters it.
+const FORCED_FLAGS: Dictionary = {}
 #endregion
 
 #region Private Variables
@@ -56,6 +60,8 @@ var _steps: Array[Dictionary] = []
 var _scene: BattleScene
 var _driver: UiInteractionDriver
 var _shots: PackedStringArray = PackedStringArray()
+var _recorder: PlaytestRecorder
+var _record_follows: bool = false
 #endregion
 
 #region Lifecycle Methods
@@ -66,6 +72,8 @@ func _ready() -> void:
 		_finish()
 		return
 	_driver = UiInteractionDriver.for_scene(_scene)
+	_recorder = PlaytestRecorder.new()
+	_recorder.setup(_output_abs, Callable(self, "_resolve_trace"), get_viewport())
 	await _wait_for_consent()
 	if ARG_DUMP in OS.get_cmdline_user_args():
 		await _frames(SETTLE_FRAMES)
@@ -74,7 +82,6 @@ func _ready() -> void:
 		await _run_scenario(_scenario_path())
 	else:
 		await _run_smoke()
-	# After the mode, so the frame is the exercised board - every step already waited for its draw.
 	var capture_name: String = _arg_value(ARG_SCREENSHOT, "")
 	if not capture_name.is_empty():
 		_shot(capture_name)
@@ -102,8 +109,10 @@ func _open_scene() -> BattleScene:
 	_fresh_scratch_path(GameplaySettings.FILE_NAME)
 	scene.steam_input_override = 0
 	RunSaveStore.set_storage_override(RunSaveStore.clear_path(_fresh_scratch_path("_playtest_run_save.json")))
-	# Hotkeys, the pad, the General page and the speed gauge sit behind kill switches; this pass plays them on purpose.
-	scene.flag_overrides = {BattleScene.HOTKEY_FLAG: true, BattleScene.CONTROLLER_FLAG: true, GeneralOptionBinding.FLAG_NAME: true, GeneralOptionBinding.SPEED_FLAG: true, PileViewerBinding.FLAG_NAME: true, InventoryBinding.FLAG_NAME: true}
+	var flags: Dictionary = PlaytestFlags.defer_to_kill_switch(FORCED_FLAGS, DataLoader.db().flags)
+	for problem: String in PlaytestFlags.apply(flags, OS.get_cmdline_user_args()):
+		_fail(problem)
+	scene.flag_overrides = flags
 	add_child(scene)
 	return scene
 
@@ -113,8 +122,12 @@ func _frames(count: int) -> void:
 		await RenderingServer.frame_post_draw
 
 
-# A scratch file per run, never a leftover: a rebind saved by an earlier scenario would otherwise
-# change the keycaps (and the pixels) this run captures.
+func _settle_after() -> void:
+	if _record_follows:
+		return
+	await _frames(SETTLE_FRAMES)
+
+
 func _fresh_scratch_path(file_name: String) -> String:
 	var path: String = _output_abs.path_join(file_name)
 	if FileAccess.file_exists(path):
@@ -177,7 +190,7 @@ func _check(step_name: String, report: Dictionary) -> bool:
 
 
 func _step_consent_gate() -> void:
-	var blocked: Dictionary = _driver.interactable(_scene.end_turn_button)
+	var blocked: Dictionary = _driver.interactable(_scene.settings_button)
 	_record("the consent gate blocks the top bar", not UiInteractionDriver.report_ok(blocked),
 		"blocked by " + str(blocked.get("hit", "")))
 	if not _check("decline the disclosure", _driver.click_control(_scene.consent_popup.decline_button)):
@@ -195,71 +208,37 @@ func _step_hover_stat() -> void:
 	var reached: bool = hovered != null and (hovered == target or target.is_ancestor_of(hovered))
 	_record("the wave stat keeps its own hover", reached, _path_of(hovered))
 	await _frames(SETTLE_FRAMES)
-	var overlay: HudTooltipOverlay = _tooltip_overlay()
+	var overlay: HudTooltipOverlay = PlaytestTooltips.overlay(get_tree().root)
 	if overlay == null:
 		_record("the hovered tooltip is drawn on the board", false, "there is no HudTooltipOverlay")
 		return
 	var on_board: bool = overlay.is_open() and overlay.slab() != null \
 		and overlay.slab().get_window() == _scene.get_window()
 	_record("the hovered tooltip is drawn on the board", on_board, _path_of(overlay.slab()))
-	_record("the hovered tooltip names the widget", _tooltip_says(overlay, "Wave"),
-		_tooltip_title(overlay))
-	_record("no embedded tooltip popup was built", _tooltip_popup() == null, "")
-
-
-func _tooltip_overlay() -> HudTooltipOverlay:
-	var stack: Array[Node] = [get_tree().root]
-	while not stack.is_empty():
-		var node: Node = stack.pop_back()
-		if node is HudTooltipOverlay:
-			return node as HudTooltipOverlay
-		for child: Node in node.get_children(true):
-			stack.append(child)
-	return null
+	_record("the hovered tooltip names the widget",
+		PlaytestTooltips.title(overlay) == "Wave", PlaytestTooltips.title(overlay))
+	_record("no embedded tooltip popup was built",
+		PlaytestTooltips.visible_popup(get_tree().root) == null, "")
 
 
 # The Sound page is built in code, so the engine would have drawn its own popup over it.
 func _step_settings_tooltip(slider: HSlider) -> void:
 	_driver.hover_control(slider)
 	await _frames(SETTLE_FRAMES)
-	var overlay: HudTooltipOverlay = _tooltip_overlay()
+	var overlay: HudTooltipOverlay = PlaytestTooltips.overlay(get_tree().root)
 	if overlay == null:
 		_record("a Settings row gets a tooltip", false, "there is no HudTooltipOverlay")
 		return
 	var on_board: bool = overlay.is_open() and overlay.slab() != null \
 		and overlay.slab().get_window() == _scene.get_window()
 	_record("the Settings tooltip is drawn on the board", on_board, _path_of(overlay.slab()))
-	_record("the Settings tooltip names the slider", _tooltip_says(overlay, "Music Volume"),
-		_tooltip_title(overlay))
+	_record("the Settings tooltip names the slider",
+		PlaytestTooltips.title(overlay) == "Music Volume", PlaytestTooltips.title(overlay))
 	var layer: CanvasLayer = _scene.get_node_or_null(TOOLTIP_LAYER_PATH) as CanvasLayer
 	var above: bool = layer != null and layer.layer > _scene.settings_layer.layer
 	_record("the Settings tooltip is painted above the window", above, "")
-	_record("no embedded tooltip popup was built in Settings", _tooltip_popup() == null, "")
-
-
-func _tooltip_says(overlay: HudTooltipOverlay, title: String) -> bool:
-	return _tooltip_title(overlay) == title
-
-
-func _tooltip_title(overlay: HudTooltipOverlay) -> String:
-	if overlay == null or overlay.slab() == null:
-		return "no slab"
-	for node: Node in overlay.slab().find_children("*", "Label", true, false):
-		var label: Label = node as Label
-		if label != null:
-			return label.text
-	return "no label"
-
-
-func _tooltip_popup() -> Window:
-	var stack: Array[Node] = [get_tree().root]
-	while not stack.is_empty():
-		var node: Node = stack.pop_back()
-		if node is PopupPanel and (node as Window).visible:
-			return node as Window
-		for child: Node in node.get_children(true):
-			stack.append(child)
-	return null
+	_record("no embedded tooltip popup was built in Settings",
+		PlaytestTooltips.visible_popup(get_tree().root) == null, "")
 
 
 func _step_settings_window() -> void:
@@ -516,8 +495,12 @@ func _run_scenario(path: String) -> void:
 	if state == null or not await _wait_for_player_action(state):
 		_fail("the board never reached the player-action state")
 		return
-	for step: Dictionary in PlaytestActions.steps_of(parsed):
-		await _run_step(step)
+	var steps: Array[Dictionary] = PlaytestActions.steps_of(parsed)
+	for index: int in range(steps.size()):
+		_record_follows = index + 1 < steps.size() \
+			and str(steps[index + 1].get("action", "")) == "record"
+		await _run_step(steps[index])
+	_record_follows = false
 
 
 func _answer_consent() -> void:
@@ -531,9 +514,11 @@ func _run_step(step: Dictionary) -> void:
 	var action: String = str(step.get("action", ""))
 	match action:
 		"click":
-			_do_target(action, step, true)
+			_do_target(action, step, 1)
+		"double_click":
+			_do_target(action, step, 2)
 		"hover":
-			_do_target(action, step, false)
+			_do_target(action, step, 0)
 		"assert_clickable":
 			_do_assert(action, step, true)
 		"assert_blocked":
@@ -552,21 +537,23 @@ func _run_step(step: Dictionary) -> void:
 			await _frames(PlaytestActions.int_of(step, "frames"))
 		"shot":
 			_shot(str(step.get("file", "shot.png")))
+		"record":
+			await _record_step(step)
 		"dump":
 			await _run_dump()
 		_:
 			_record(action, false, "unknown action")
 
 
-func _do_target(action: String, step: Dictionary, click: bool) -> void:
+func _do_target(action: String, step: Dictionary, gesture: int) -> void:
 	var target: Control = _resolve(str(step.get("target", "")))
 	if target == null:
 		_record(action, false, "no node matches '%s'" % str(step.get("target", "")))
 		return
 	var described: String = "%s %s" % [action, _path_of(target)]
 	var report: Dictionary = _driver.interactable(target)
-	if click and UiInteractionDriver.report_ok(report):
-		report = _driver.click_control(target)
+	if gesture > 0 and UiInteractionDriver.report_ok(report):
+		report = _driver.click_control(target) if gesture == 1 else _driver.double_click_control(target)
 	_record_report(described, report)
 
 
@@ -579,9 +566,6 @@ func _do_assert(action: String, step: Dictionary, expect_ok: bool) -> void:
 	var report: Dictionary = _driver.interactable(target)
 	var reached: bool = UiInteractionDriver.report_ok(report)
 	if reached == expect_ok:
-		# A blocked control is a pass, so the reason is kept as the evidence that says what
-		# blocked it - reporting reachability here would log every successful
-		# assert_blocked as a failure.
 		_record(described, true, "" if expect_ok else UiInteractionDriver.report_reason(report))
 		return
 	_record(action, false, "expected reachable=%s, got %s" % [expect_ok, reached])
@@ -599,7 +583,7 @@ func _do_drag(step: Dictionary) -> void:
 	var report: Dictionary = _reachable(_resolve(from_text))
 	if UiInteractionDriver.report_ok(report):
 		_driver.drag_between(_vector_of(from, "point"), _vector_of(to, "point"))
-	await _frames(SETTLE_FRAMES)
+	await _settle_after()
 	_record_report(described, report)
 
 
@@ -610,7 +594,7 @@ func _do_drag_by(step: Dictionary) -> void:
 		return
 	var delta: Vector2 = PlaytestActions.delta_of(step)
 	var report: Dictionary = _driver.drag_control_by(target, delta)
-	await _frames(SETTLE_FRAMES)
+	await _settle_after()
 	_record_report("drag_by %s by %s" % [_path_of(target), str(delta)], report)
 
 
@@ -622,7 +606,7 @@ func _do_scrub(step: Dictionary) -> void:
 		return
 	var ratio: float = PlaytestActions.ratio_of(step)
 	var report: Dictionary = _driver.drag_slider_to(slider, ratio)
-	await _frames(SETTLE_FRAMES)
+	await _settle_after()
 	_record_report("scrub %s to %.2f" % [_path_of(slider), ratio], report)
 
 
@@ -637,7 +621,7 @@ func _do_tab(step: Dictionary) -> void:
 		_record("tab %s" % text, false, "no tabs under '%s'" % parts[0])
 		return
 	var report: Dictionary = _driver.click_tab(tabs, parts[1])
-	await _frames(SETTLE_FRAMES)
+	await _settle_after()
 	_record_report("tab %s" % text, report)
 
 
@@ -648,7 +632,7 @@ func _do_key(step: Dictionary) -> void:
 		_record("key %s" % key_name, false, "unknown key name")
 		return
 	_driver.press_key(key)
-	await _frames(SETTLE_FRAMES)
+	await _settle_after()
 	_record("key %s" % key_name, true, "")
 
 
@@ -663,6 +647,15 @@ func _record_report(step_name: String, report: Dictionary) -> void:
 	_record(step_name, UiInteractionDriver.report_ok(report), UiInteractionDriver.report_reason(report))
 
 
+func _resolve_trace(text: String) -> CanvasItem:
+	var control: Control = _resolve(text)
+	if control != null:
+		return control
+	if text.begins_with("$"):
+		return _scene.get_node_or_null(text.substr(1)) as CanvasItem
+	return null
+
+
 func _resolve(text: String) -> Control:
 	if text.begins_with("#"):
 		return _scene.find_child(text.substr(1), true, false) as Control
@@ -671,9 +664,6 @@ func _resolve(text: String) -> Control:
 	return _resolve_widget(text)
 
 
-# The player-facing shorthands: a card in hand, a unit slot, an Ultimate orb, a Settings
-# channel widget, a floating panel's drag handle. They exist so a script reads like the
-# gesture a player makes instead of like a node tree.
 func _resolve_widget(text: String) -> Control:
 	if text.begins_with("card:"):
 		return _card_ui(text.trim_prefix("card:").to_int())
@@ -723,9 +713,6 @@ func _field_of(text: String) -> Control:
 	var host_control: Control = _popup_of(parts[0])
 	if host_control == null:
 		return null
-	# A dotted path walks into a public widget's own public widget - `graphics_view
-	# .fullscreen_check` - so a scenario can reach one control on one page without spelling
-	# out a node path that any layout change would break.
 	var raw: Variant = host_control
 	for property_name: String in parts[1].split(".", false):
 		if not raw is Object:
@@ -783,8 +770,6 @@ func _point_of(text: String) -> Vector2:
 	return Vector2(parts[0].to_float(), parts[1].to_float())
 
 
-# Where a gesture starts or ends: a resolved control, or a raw `@x,y` point for the empty
-# space a player can drop a card onto.
 func _grab_point(text: String) -> Dictionary:
 	var control: Control = _resolve(text)
 	if control != null:
@@ -814,14 +799,18 @@ func _container_child(container: Node, index: int) -> Control:
 	return container.get_child(index) as Control
 
 
-# The path of a node, or "" for null and for anything already freed. A node that an
-# interaction destroyed (a card the merge consumed, a popup that closed itself) must not
-# take the report down with it - the step already has its answer by then.
+# INV: node path, "" for null/freed; a destroyed node must not abort the report.
 func _path_of(node: Variant) -> String:
 	if node == null or not is_instance_valid(node):
 		return ""
 	var control: Node = node
 	return str(control.get_path())
+
+
+func _record_step(step: Dictionary) -> void:
+	var result: Dictionary = await _recorder.record(step)
+	var ok: bool = result.get("ok", false) == true
+	_record("record %s" % PlaytestActions.record_name_of(step), ok, str(result.get("detail", "")))
 
 
 func _shot(file_name: String) -> void:
@@ -842,7 +831,6 @@ func _scenario_path() -> String:
 	return _arg_value(ARG_SCENARIO, "")
 
 
-# A script may be given as a repo path (`Tools/playtest_scenario.txt`) or a `res://` path.
 func _script_path(path: String) -> String:
 	if path.contains(":"):
 		return path
@@ -857,12 +845,21 @@ func _arg_value(flag_name: String, fallback: String) -> String:
 	return fallback
 
 
+func _resolved_flags() -> Dictionary:
+	if _scene == null or _scene.game_manager == null or _scene.game_manager.state == null:
+		return {}
+	return _scene.game_manager.state.flags
+
+
 func _write_manifest() -> void:
 	var manifest: Dictionary = {
 		"seed": SEED,
 		"steps": _steps,
 		"failures": _failures,
 		"shots": _shots,
+		"flags": _resolved_flags(),
+		"forced_flags": _scene.flag_overrides if _scene != null else {},
+		"records": _recorder.records() if _recorder != null else [],
 		"interactables": _dump_rows(),
 	}
 	var file: FileAccess = FileAccess.open(_output_abs.path_join(MANIFEST_NAME), FileAccess.WRITE)
@@ -893,6 +890,3 @@ func _finish() -> void:
 	print("[playtest] FAILED: %d problem(s)" % _failures.size())
 	get_tree().quit(1)
 #endregion
-
-
-

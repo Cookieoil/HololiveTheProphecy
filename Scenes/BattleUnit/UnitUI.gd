@@ -96,10 +96,7 @@ var _glow: OutlineGlow
 var _ult_warning_active: bool = false
 
 #region Health bar
-# Everything about the HP / shield bar - the display lag behind the model, the damage
-# chip, the shield flash, the dynamic scale, the death shatter and every pixel of it -
-# lives in UnitHealthBar. This widget keeps only the side effects the bar must not know
-# about: the sprite, the HUD, the outline glow and the intent label.
+# SPLIT: HealthBar owns HP/shield visuals; UnitUI keeps sprite, HUD, glow, intent.
 var health_bar: UnitHealthBar = UnitHealthBar.new()
 
 var _status_strip: UnitStatusStrip = UnitStatusStrip.new()
@@ -133,7 +130,6 @@ func _ready() -> void:
 	name_label.visible = false
 	skill_preview_box.visible = false
 	status_icons_grid.visible = SHOW_STATUS_ICONS
-	# Hidden Controls are skipped by the VBox, so the strip leaves no empty gap.
 	status_section.visible = SHOW_STATUS_ICONS or SHOW_SKILL_PREVIEW_STRIP
 
 	_setup_glow_style()
@@ -142,8 +138,6 @@ func _ready() -> void:
 		
 	clear_intent()
 	
-	# Use connect() by name: `sprite` is typed as Control, so
-	# `sprite.action_started` would not pass the static type check.
 	if sprite.has_signal("action_started"):
 		sprite.connect("action_started", _on_sprite_action_started)
 	if sprite.has_signal("action_finished"):
@@ -159,9 +153,6 @@ func _process(delta: float) -> void:
 
 	if unit == null or unit.data == null: return
 
-	# The strip counts down a pending status change and rebuilds the badges once the
-	# reaction delay has elapsed, so the badge lands with the hit animation (temporary
-	# until a real anim track).
 	_status_strip.step(delta, unit)
 	_refresh_display(delta)
 
@@ -213,7 +204,6 @@ func _bind_unit(p_unit: Unit) -> void:
 		unit.statuses_changed.connect(_on_unit_statuses_changed)
 	if unit != null and not unit.moxie_changed.is_connected(_on_unit_moxie_changed):
 		unit.moxie_changed.connect(_on_unit_moxie_changed)
-	# A freshly bound unit has no pending intent warning yet, and no statuses drawn.
 	_ult_warning_active = false
 	_status_strip.reset()
 
@@ -280,19 +270,16 @@ func _on_intent_mouse_exited() -> void:
 
 ## delay: seconds to wait before fading in (used to stagger enemies).
 func show_intent(text: String, _categories: PackedStringArray, delay: float = 0.0) -> void:
-	# During the intro, save the request. _finish_intro() replays it.
 	if _intro_active:
 		_pending_intent = {"text": text, "categories": _categories, "delay": delay}
 		return
 		
-	# Already showing (or fading in) this exact text, so don't restart and flicker.
 	if _intent_visible and intent_label.text == text:
 		return
 
 	_kill_intent_tween()
 	_intent_visible = true
 
-	# Different text is still on screen: fade the old text out before swapping.
 	var needs_swap := intent_label.text != text and intent_label.modulate.a > 0.01
 
 	_intent_tween = create_tween()
@@ -308,7 +295,6 @@ func show_intent(text: String, _categories: PackedStringArray, delay: float = 0.
 	else:
 		intent_label.text = text
 
-	# Fades from the current alpha, so an interrupted fade-out turns back smoothly.
 	_intent_tween.tween_property(
 		intent_label, "modulate:a", 1.0, AccessibilityProfile.motion_duration(intent_fade_in_time)
 	).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
@@ -316,7 +302,6 @@ func show_intent(text: String, _categories: PackedStringArray, delay: float = 0.
 
 ## animated = true fades out; false hides instantly.
 func clear_intent(animated: bool = false) -> void:
-	# A unit that is gone can never hold a pending Ultimate warning.
 	if unit == null or unit.is_dead:
 		_ult_warning_active = false
 		_refresh_outline_glow()
@@ -330,7 +315,6 @@ func clear_intent(animated: bool = false) -> void:
 		intent_label.modulate.a = 0.0
 		return
 
-	# Text stays (invisible) so the layout doesn't jump mid-attack.
 	_intent_tween = create_tween()
 	_intent_tween.tween_property(
 		intent_label, "modulate:a", 0.0, AccessibilityProfile.motion_duration(intent_fade_out_time)
@@ -386,16 +370,10 @@ func _refresh_outline_glow() -> void:
 		_glow.set_active(false)
 
 
-# An enemy that already holds a full Moxie gauge is one step away from its
-# Ultimate, so its threat aura carries over from the pre-turn intent preview
-# straight into the cast instead of flickering off in between.
 func _enemy_holds_full_gauge() -> bool:
 	return unit != null and not unit.is_ally and unit.can_cast_ultimate
 
 
-# An enemy's pending intent is spent the moment its Moxie actually changes:
-# either the rolled value just landed, or the Ultimate consumed the gauge.
-# Player-phase debuffs re-sync the preview from the live intents instead.
 func _on_unit_moxie_changed(_current: int, _maximum: int) -> void:
 	if unit == null or unit.is_ally:
 		return
@@ -512,7 +490,6 @@ func play_skill_animation(skill_index: int, rank: int = 0, lead: float = 1.0) ->
 	if spine_portrait != null:
 		await spine_portrait.play_skill_and_wait(skill_index, rank, lead)
 	elif sprite.has_method("play_skill_and_wait"):
-		# Unknown sprite type: it has no overlap support, so it plays in full.
 		await sprite.call("play_skill_and_wait", skill_index, rank)
 	elif sprite.has_method("play_skill"):
 		sprite.call("play_skill", skill_index, rank)
@@ -585,8 +562,6 @@ func _update_hud_visibility(instant: bool = false, duration: float = -1.0) -> vo
 	_set_hud_hidden(_intro_active or _skill_hud_active, instant, duration)
 
 
-# Fades the health bar and status icons. Uses modulate (not visible)
-# so the VBox layout, and therefore the character, never shifts.
 func _set_hud_hidden(is_hidden: bool, instant: bool = false, duration_override: float = -1.0) -> void:
 	if _hud_hidden == is_hidden and not instant:
 		return
@@ -625,7 +600,6 @@ func _set_hud_hidden(is_hidden: bool, instant: bool = false, duration_override: 
 func play_intro(extra_delay: float = 0.0) -> void:
 	_kill_intro_tween()
 
-	# If an intent is already on screen (replayed intro), save it so it fades back in.
 	if _intent_visible and not _intro_active and intent_label.text != "":
 		_pending_intent = {
 			"text": intent_label.text,
@@ -658,7 +632,6 @@ func _finish_intro() -> void:
 		var p_text: String = p["text"]
 		var p_cats: PackedStringArray = p["categories"]
 		var p_delay: float = p["delay"]
-		# The original stagger delay still applies, so intents cascade in.
 		show_intent(p_text, p_cats, p_delay)
 
 
@@ -719,8 +692,6 @@ func _refresh_display(delta: float) -> void:
 	if sprite.has_method("set_hit_flash"):
 		sprite.call("set_hit_flash", hit_flash)
 
-	# A dead unit is left as the shatter: the portrait fades with it, and none of the
-	# living bar is drawn any more.
 	if is_dead_visual:
 		sprite.modulate = sprite.modulate.lerp(Color(0.35, 0.35, 0.35, 0.55), delta * 8.0)
 	else:
@@ -774,8 +745,6 @@ func _get_effective_hit_flash_delay() -> float:
 	return 0.0
 
 
-# Delay used to reveal a status change. Falls back to the damage reaction delay
-# so badges, HP bar and flinch all resolve on the same beat.
 func _get_effective_status_delay() -> float:
 	if status_apply_delay >= 0.0:
 		return status_apply_delay
@@ -818,8 +787,6 @@ func _render_skill_preview_icons(container: HBoxContainer, skill: SkillData, is_
 		container.add_child(rect)
 
 
-# Lower-case alphanumerics only, so "Normal Enemy!" and "normal_enemy" both match the
-# same folder and file.
 func _normalize_unit_key(display_name: String) -> String:
 	var regex := RegEx.new()
 	regex.compile("[^a-zA-Z0-9]")

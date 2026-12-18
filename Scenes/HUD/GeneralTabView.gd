@@ -1,27 +1,19 @@
 class_name GeneralTabView
 extends VBoxContainer
-## The General page of the options window: the interface language and the sample words
-## it draws, plus the Gameplay group that holds the Battle Speed gauge.
+## The General page of the options window: interface language and its sample words, plus
+## the Gameplay group holding the Battle Speed gauge.
 ##
-## View-only, like every other page here: it renders the LanguageSettings and
-## GameplaySettings it is handed and asks for a change with a typed signal.
+## View-only, like every page here: it renders the LanguageSettings and GameplaySettings it
+## is handed and asks for a change with a typed signal.
 ## Scenes/BattleScene/GeneralOptionBinding.gd owns both records and applies them, so Cancel
-## can put the previous language and the previous pacing back. Every row and its chrome
-## comes from Scenes/HUD/SettingsRowChrome.gd, so the selector is the same widget as the
-## Graphics page's dropdowns and the speed gauge is the same lit-chip tone as the Hotkeys
-## page's quick-cast chips.
+## can put the previous language and pacing back. Rows come from SettingsRowChrome.gd, so
+## the selector is the Graphics page's dropdown and the gauge the Hotkeys page's chip.
 ##
-## The page is two groups rather than one flat column, and each is stated separately
-## (`set_language_visible`, `set_gameplay_visible`): the two halves ship behind their own
-## staged flags, so a run can be in the language canary without the pacing experiment, and
-## a group that is off has to take its heading band with it.
-##
-## The preview block is the page's reason to exist: the game has no translations yet, so
-## the fastest way to find out whether a face draws Vietnamese, Cyrillic or Korean is to
-## put the words on screen and look. The three samples are drawn at heading, caption and
-## body size, and the body carries a `[b]` run plus a star and an arrow, because those
-## resolve through theme items (RichTextLabel/bold_font, the symbols face) that a page
-## skipping them would otherwise never exercise.
+## Two separately-stated groups (`set_language_visible`, `set_gameplay_visible`) because
+## the halves ship behind their own staged flags, and a group that is off takes its heading
+## band with it. The preview block is the page's reason to exist: three samples at heading,
+## caption and body size, the body carrying a `[b]` run plus a star and an arrow so the
+## theme's bold and symbol fonts are exercised.
 
 #region Signals
 ## The player picked a language. `locale` is a locale id from LanguageSettings.ALL_LOCALES.
@@ -69,14 +61,10 @@ var speed_buttons: Array[Button] = []
 #endregion
 
 #region Private Variables
-# True while `refresh()` is writing into the widgets: a programmatic selection must not
-# echo back out as a player edit.
+# SYNC: refresh() writes widgets; a programmatic selection must not echo as an edit.
 var _syncing: bool = false
 var _selected_speed_index: int = -1
-# The two groups of rows, each in its own container so a staged flag can take one out
-# without leaving its heading band behind. The gap that separates them lives on the page
-# rather than inside the group, because a group that is hidden must not open the page on
-# the space it used to keep.
+# LAYOUT: two groups, own containers so a staged flag hides its heading; gap on page.
 var _language_group: VBoxContainer
 var _gameplay_group: VBoxContainer
 var _gameplay_gap: Control
@@ -150,9 +138,6 @@ func _make_group(title: String) -> VBoxContainer:
 	return group
 
 
-# The gameplay group is added by hand rather than through SettingsRowChrome.add_section,
-# because the gap above a group has to hang off the page: a gap inside the group would
-# scroll away with it and leave the page's first heading against the tab strip.
 func _build_gameplay_group() -> void:
 	_gameplay_gap = HudOptionsChrome.make_gap()
 	add_child(_gameplay_gap)
@@ -228,12 +213,7 @@ func _apply_preview(locale: String) -> void:
 	_apply_face(locale)
 
 
-# The three preview controls take a copy of the theme's chain with this script's own face first.
-# `体`, `言` and `直` are one codepoint each whose glyph differs per CJK script, so the chain the
-# rest of the interface draws with mixes the Japanese and Chinese faces inside one sentence - and
-# on Windows the two Regular cuts are different weights, which is what made half of it look
-# blurred. The copy is local to this page on purpose: the game has no other CJK copy, and
-# reassigning the fallbacks of the shared project chain stalls the engine at runtime.
+# FONT: local chain copy per script (CJK mixing; shared-chain reassign stalls engine).
 func _apply_face(locale: String) -> void:
 	var project_theme: Theme = ThemeDB.get_project_theme()
 	if project_theme == null:
@@ -261,9 +241,6 @@ func _make_label(font_size: int, color: Color) -> Label:
 	return label
 
 
-# The body is rich text because the bold run is the point: a `[b]` resolves through
-# RichTextLabel/bold_font, and a theme that forgot that item draws the run at the
-# normal weight without failing any other gate.
 func _make_body() -> RichTextLabel:
 	var body := RichTextLabel.new()
 	body.bbcode_enabled = true

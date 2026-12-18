@@ -31,9 +31,7 @@ var stash: Array[PlacedItem] = []
 
 #region Private Variables
 var _next_instance_id: int = 1
-# The stone instances that live in a host's socket, keyed by instance id. They are kept apart from
-# `placed` and `stash` on purpose: a socketed stone takes no cell and is not a free component, so
-# the grid's ownership questions must not count it twice.
+# INV: socketed stones keyed by instance id; no cell, not free, excluded from placed/stash.
 var _socketed: Dictionary = {}
 #endregion
 
@@ -429,8 +427,6 @@ func _make_instance(definition: ItemDefinition) -> PlacedItem:
 	return instance
 
 
-# The instances a recipe would consume, stash first so the grid keeps the shape the player gave
-# it for as long as possible. Empty when the recipe cannot be paid for.
 func _consumption_plan(definition: ItemDefinition) -> Array[PlacedItem]:
 	var plan: Array[PlacedItem] = []
 	if definition.recipe.is_empty():
@@ -450,8 +446,6 @@ func _consumption_plan(definition: ItemDefinition) -> Array[PlacedItem]:
 	return plan
 
 
-# Removing an instance hands back every stone it was carrying, so a craft never eats the stones a
-# component was socketed with - they land in the tray, where the player decides what to do next.
 func _erase(instance: PlacedItem) -> void:
 	for slot: int in instance.socket_count():
 		unsocket_stone(instance.instance_id, slot)

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleScene/DisplayWindowBackend.gd` — `class_name DisplayWindowBackend` extends `RefCounted`
 
-`238` lines · [back to the map](../../../CODEBASE_MAP.md)
+`236` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Every window call one display change makes, in the one order that survives a monitor move. The order is the reason this is a class and not four lines inside the…
 
@@ -37,7 +37,7 @@ Public API:
 - L220-223 `set_oversampling(window: Window, factor: float) -> void` — Forces the font oversampling factor. Zero restores the automatic one, which is the canvas scale the engine has measured - the value a tester wants to compare ag…
 
 Private:
-- L230-236 `_pull_inside`
+- L228-234 `_pull_inside`
 
 Uses: DisplayModePlan, GraphicsSettings
 Used by: GDTest/DisplayDebugPlaytestTest.gd, GDTest/DisplayOptionBindingTest.gd, Scenes/BattleScene/DisplayOptionBinding.gd

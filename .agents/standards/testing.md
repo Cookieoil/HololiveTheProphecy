@@ -44,6 +44,21 @@ the *shape* of things you have not built yet, so the tests go insensitive to rea
 - **Synthetic UI** — calling `pressed.emit()` or a `_gui_input` handler directly proves
   nothing about whether a player can click it. Use the driver.
 
+## Interaction and viewport preconditions
+
+- A new control that reuses an existing gesture handler inherits every state that handler
+  assumes: list them (what is in hand, what is locked) and test the new caller, not only the
+  old gesture.
+- A viewport-scale test asserts the scaled viewport actually shrank (the screen is smaller
+  than the panel's shipped size, and the compact layout ran) before asserting containment,
+  or a no-op scale makes the load-bearing assertions pass vacuously.
+  `SettingsViewportPlaytestTest` and `InventoryViewportPlaytestTest` are the templates.
+- A drag test whose path crosses another surface routes through it
+  (`UiInteractionDriver.begin_drag(source, target, via)`): the driver's straight line can jump
+  over the header, gap or strip a real pointer hovers, and the state that hover changes - a
+  pile that switches, a target that moves - then goes untested and reads as a false green.
+  `InventoryGuardPlaytestTest` drags through the tray header for exactly that reason.
+
 ## Naming and shape
 
 - Name the suite for the behaviour, not the file (`GDTest/CardMergeAnimationTest.gd`, not

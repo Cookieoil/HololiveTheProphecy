@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Inventory/StoneRunner.gd` — `class_name StoneRunner` extends `RefCounted`
 
-`212` lines · [back to the map](../../../CODEBASE_MAP.md)
+`205` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Runs a compiled item effect when something happens on the board. The runner knows only the trigger vocabulary `StoneEffect` compiles into: it asks whether an en…
 
@@ -25,9 +25,9 @@ Private:
 - L136-140 `_shield`
 - L143-147 `_moxie`
 - L150-159 `_status`
-- L165-181 `_grow`
-- L186-195 `_bank`
-- L200-208 `_targets`
+- L162-178 `_grow`
+- L181-190 `_bank`
+- L193-201 `_targets`
 
 Uses: CompiledItemEffect, DiceRoller, GameState, HookEvent, ItemDefinition, ModifierKeys, RunRng, StoneEffect, StoneText, Unit
 Used by: Core/Hooks/ItemModifier.gd

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/HotkeysTabView.gd` — `class_name HotkeysTabView` extends `VBoxContainer`
 
-`533` lines · [back to the map](../../../CODEBASE_MAP.md)
+`524` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The Hotkeys page of the options window: one keycap per action, with a quick-cast toggle underneath every slot that can cast or play something. View-only, like e…
 
@@ -73,51 +73,51 @@ State:
 - L117 `_source: HotkeySettings`
 - L118 `_capturing_action: String = ""`
 - L119 `_hint_override: String = ""`
-- L122 `_syncing: bool = false`
+- L121 `_syncing: bool = false`
 
 Public API:
-- L142-146 `refresh(settings: HotkeySettings) -> void` — Pushes a snapshot (HotkeySettings) into the widgets without emitting any change signal, so a refresh from the scene is never mistaken for a player edit.
-- L150-151 `is_capturing() -> bool` — True while the page is waiting for the player to press a key.
-- L155-156 `capturing_action() -> String` — The action a capture is currently bound to, or `""` when none is.
-- L161-168 `cancel_capture() -> void` — Drops a capture without applying anything, so a key press outside the page is never swallowed.
-- L172-177 `keycap_for(action_id: String) -> Button` — The keycap button for one action, or null when the id is unknown.
-- L181-186 `quick_cast_for(action_id: String) -> Button` — The quick-cast toggle for one action, or null when it has none.
-- L191-198 `static make_focus_box() -> StyleBoxFlat` — The square ring a focused control draws, drawn on top of its own state box and outside its edge, so the control keeps its hit box and its fill and only gains an…
-- L204-210 `static attach_focus_ring(control: Control) -> void` — Makes one control reachable with a keyboard and a pad, and gives it the cue that shows where they are: the ring stylebox for a button-shaped control, and an out…
+- L139-143 `refresh(settings: HotkeySettings) -> void` — Pushes a snapshot (HotkeySettings) into the widgets without emitting any change signal, so a refresh from the scene is never mistaken for a player edit.
+- L147-148 `is_capturing() -> bool` — True while the page is waiting for the player to press a key.
+- L152-153 `capturing_action() -> String` — The action a capture is currently bound to, or `""` when none is.
+- L158-165 `cancel_capture() -> void` — Drops a capture without applying anything, so a key press outside the page is never swallowed.
+- L169-174 `keycap_for(action_id: String) -> Button` — The keycap button for one action, or null when the id is unknown.
+- L178-183 `quick_cast_for(action_id: String) -> Button` — The quick-cast toggle for one action, or null when it has none.
+- L188-195 `static make_focus_box() -> StyleBoxFlat` — The square ring a focused control draws, drawn on top of its own state box and outside its edge, so the control keeps its hit box and its fill and only gains an…
+- L201-207 `static attach_focus_ring(control: Control) -> void` — Makes one control reachable with a keyboard and a pad, and gives it the cue that shows where they are: the ring stylebox for a button-shaped control, and an out…
 
 Private:
-- L126-129 `_init`
-- L132-136 `_notification`
-- L214-229 `_build_layout`
-- L232-241 `_build_bulk_row`
-- L244-252 `_build_group`
-- L255-277 `_build_tile`
-- L280-295 `_build_bolt`
-- L299-303 `_bolt_tooltip`
-- L306-324 `_apply_bolt_style`
-- L327-332 `_bolt_fill`
-- L335-340 `_bolt_edge`
-- L343-356 `_apply_keycap_style`
-- L359-364 `_keycap_fill`
-- L367-370 `_keycap_edge`
-- L375-386 `_mark_slider_focus`
-- L389-395 `_make_bulk_button`
-- L398-403 `_make_check`
-- L406-410 `_make_spacer`
-- L413-419 `_make_label`
-- L422-432 `_render`
-- L435-445 `_render_keycap`
-- L448-454 `_render_bolt`
-- L457-464 `_render_capture_label`
-- L467-470 `_begin_capture`
-- L475-502 `_input`
-- L505-509 `_on_keycap_pressed`
-- L512-515 `_on_quick_cast_toggled`
-- L518-519 `_on_quick_cast_all_pressed`
-- L522-525 `_on_indicator_toggled`
-- L528-531 `_on_switch_on_press_toggled`
+- L125-128 `_init`
+- L131-133 `_notification`
+- L211-226 `_build_layout`
+- L229-238 `_build_bulk_row`
+- L241-249 `_build_group`
+- L252-274 `_build_tile`
+- L277-290 `_build_bolt`
+- L293-297 `_bolt_tooltip`
+- L300-318 `_apply_bolt_style`
+- L321-326 `_bolt_fill`
+- L329-334 `_bolt_edge`
+- L337-350 `_apply_keycap_style`
+- L353-358 `_keycap_fill`
+- L361-364 `_keycap_edge`
+- L367-378 `_mark_slider_focus`
+- L381-387 `_make_bulk_button`
+- L390-395 `_make_check`
+- L398-402 `_make_spacer`
+- L405-411 `_make_label`
+- L414-424 `_render`
+- L427-437 `_render_keycap`
+- L440-446 `_render_bolt`
+- L449-456 `_render_capture_label`
+- L459-462 `_begin_capture`
+- L467-493 `_input`
+- L496-500 `_on_keycap_pressed`
+- L503-506 `_on_quick_cast_toggled`
+- L509-510 `_on_quick_cast_all_pressed`
+- L513-516 `_on_indicator_toggled`
+- L519-522 `_on_switch_on_press_toggled`
 
 Uses: HotkeySettings, HudOptionsChrome
-Used by: GDTest/BattleScenePlaytestTest.gd, GDTest/SettingsChromePlaytestTest.gd, GDTest/SettingsViewportPlaytestTest.gd, Scenes/HUD/ControllerTabView.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SettingsRowChrome.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
+Used by: GDTest/BattleScenePlaytestTest.gd, GDTest/EndTurnButtonTest.gd, GDTest/SettingsChromePlaytestTest.gd, GDTest/SettingsViewportPlaytestTest.gd, Scenes/HUD/ControllerTabView.gd, Scenes/HUD/EndTurnButton.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SettingsRowChrome.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
 Loads: res://Scenes/BattleScene/Assets/icon2.png
 

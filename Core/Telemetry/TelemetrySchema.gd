@@ -22,6 +22,9 @@ const MAX_ROWS: int = 40
 static func new_id() -> String:
 	var crypto: Crypto = Crypto.new()
 	var bytes: PackedByteArray = crypto.generate_random_bytes(16)
+	# RFC 4122 v4: the version nibble and the variant bits are set, not left random.
+	bytes[6] = (bytes[6] & 0x0f) | 0x40
+	bytes[8] = (bytes[8] & 0x3f) | 0x80
 	var hex: String = bytes.hex_encode()
 	return "%s-%s-%s-%s-%s" % [
 		hex.substr(0, 8), hex.substr(8, 4), hex.substr(12, 4),

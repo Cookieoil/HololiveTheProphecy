@@ -236,8 +236,6 @@ static func _modifiers_of(entry: Dictionary) -> Dictionary:
 	return declared
 
 
-# One optionally-declared object block. A block that is not an object is dropped rather than
-# half-read, so a typo leaves an inert entry instead of a mechanic with a stray number.
 static func _block_of(entry: Dictionary, key: String) -> Dictionary:
 	var raw: Variant = entry.get(key, null)
 	if raw is Dictionary:
@@ -246,7 +244,6 @@ static func _block_of(entry: Dictionary, key: String) -> Dictionary:
 	return {}
 
 
-# The two blocks a stone authors, keyed by role.
 static func _stone_effect_of(entry: Dictionary) -> Dictionary:
 	var declared: Dictionary = {}
 	var blocks: Dictionary = _block_of(entry, KEY_STONE_EFFECT)

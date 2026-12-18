@@ -1,48 +1,20 @@
 class_name SettingsPopup
 extends PanelContainer
-## The options window, opened from the top bar's Settings icon.
+## The options window, opened from the top bar's Settings icon. Built in code and drawn
+## in the debug palette's chrome, so the two surfaces read as one HUD.
 ##
-## Built in code and drawn in the debug palette's chrome - the same background,
-## border, corner and padding constants - so the two surfaces read as one HUD
-## instead of two unrelated windows.
+## View-only: it renders the records it is handed and asks for a change with a typed
+## signal, so BattleScene can preview a slider drag and Cancel can put the previous value
+## back. Six pages (General, Sound, Graphics, Accessibility, Hotkeys, Controller) live in
+## `Scenes/HUD/*TabView.gd`; the tab strip is a TabContainer, so a Game page is one builder
+## call away.
 ##
-## View-only, like every other panel here: it renders the mixer values it is
-## handed and *asks* for a change with a typed signal. BattleScene owns the
-## AudioSettings and the AudioManager, so a slider drag previews the mix live
-## while Cancel can still put the previous one back.
-##
-## Six pages so far. General opens the window: it renders the language record and the words
-## each script draws (Scenes/HUD/GeneralTabView.gd); Sound renders the mixer; Graphics
-## renders the display record (Scenes/HUD/GraphicsTabView.gd); Accessibility renders the
-## colour-blind and comfort record (Scenes/HUD/AccessibilityTabView.gd); Hotkeys renders
-## the keyboard bindings (Scenes/HUD/HotkeysTabView.gd) and asks for a rebind the same
-## way, so Cancel puts every new key back too; Controller renders the gamepad bindings
-## (Scenes/HUD/ControllerTabView.gd), the pad's on/off switch and whatever Steam
-## Input is doing to the pad. The tab strip is a TabContainer, so a Game page is one
-## builder call away.
-##
-## Reachable without a mouse: every control is a real Tab stop wearing the same focus ring,
-## opening the window puts the keyboard on the tab strip so Left and Right change page from
-## the first press, and closing it hands the keyboard back to the board. A player who only
-## ever touches a pad can still turn on Reduced Motion.
-##
-## That navigation lives in `_input` rather than in the strip's own key handling, so one
-## press is exactly one page for an arrow key and a d-pad alike and a slider inside a page
-## keeps its own arrows. The `tab_focus` box is set on the TabContainer, because it
-## re-applies its theme items to the internal TabBar and would paint over a box placed
-## there, and a hidden page is skipped rather than becoming a stop that shows nothing.
-##
-## The ring waits for the first key or pad press. Godot focuses nothing when a Control
-## becomes visible, so `open_with()` puts the keyboard on the strip itself - but a window
-## opened with a mouse should not be greeted by an outline around a tab the pointer already
-## points at, so the ring is attached the moment the strip is navigated from a key or a pad
-## and never before.
-##
-## The window also fits the screen it is on. The UI scale the Accessibility page offers tops
-## out at 150%, which on a 720p screen leaves an 853x480 logical viewport: 40 px shorter
-## than this panel ships as, so the header and the footer - and with them Apply and Cancel -
-## used to hang off the bottom edge. The panel shrinks to the screen less a margin and every
-## page scrolls, because a player who needs the larger type still has to be able to save it.
+## Reachable without a mouse: every control is a Tab stop with the same focus ring,
+## opening puts the keyboard on the strip (Left/Right change page from the first press) and
+## closing hands it back. That navigation lives in `_input` so one press is one page for an
+## arrow key and a d-pad alike, and the ring waits for the first key or pad press so a
+## mouse-opened window carries no outline. The panel fits the screen less a margin and every
+## page scrolls, so Apply and Cancel stay reachable even at the 150% UI scale.
 
 #region Signals
 ## A slider moved. `linear` is the normalised volume, 0.0 to 1.0.
@@ -164,11 +136,7 @@ var _dragging: bool = false
 var _dropdown_layer: CanvasLayer
 var _dropdown_host: Control
 var _column: VBoxContainer
-# True once the player has changed something, so the Apply button wears its
-# outline. Cleared when the window opens and when Apply is pressed.
 var _dirty: bool = false
-# True once the strip has been navigated from a key or a pad, which is the only thing the
-# ring above it is there to say.
 var _tab_ring: bool = false
 #endregion
 
@@ -177,8 +145,7 @@ func _init() -> void:
 	name = "SettingsPopup"
 	visible = false
 	custom_minimum_size = Vector2(PANEL_WIDTH, PANEL_HEIGHT)
-	# Opaque to clicks: the window must never let a click through to the hand
-	# cards behind it.
+	# CLICK: opaque; window blocks the hand cards behind it.
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_seat_centered()
 	_build_layout()
@@ -429,8 +396,6 @@ func _content_width() -> float:
 	return _column.get_combined_minimum_size().x + inset
 
 
-# The page's rows decide the panel's real size, not `_fit_to_viewport()`, so the clamp runs again
-# once layout has settled - the only moment that rect is real.
 func _settle_on_screen() -> void:
 	if not visible or not is_inside_tree():
 		return
@@ -442,9 +407,6 @@ func _focus_and_settle() -> void:
 	_settle_on_screen()
 
 
-# Slides the panel by a mouse delta, clamped so the window always stays inside the
-# viewport. The clamp runs in screen space: a centre-anchored panel starts at a
-# negative offset, so clamping the raw offset would snap it on the first drag.
 func _move_by(delta: Vector2, panel_size: Vector2 = Vector2.ZERO) -> void:
 	var viewport_size: Vector2 = get_viewport_rect().size
 	var width: float = panel_size.x if panel_size.x > 0.0 else maxf(size.x, custom_minimum_size.x)
@@ -473,8 +435,6 @@ func _apply_chrome() -> void:
 	add_theme_stylebox_override("panel", box)
 
 
-# Built here, not by the widgets: the pages sit in a ScrollContainer that clips, so a list opened
-# near the bottom of the Graphics page would be cut in half. A CanvasLayer is not a Control.
 func _build_dropdown_host() -> void:
 	_dropdown_layer = CanvasLayer.new()
 	_dropdown_layer.name = "SettingsDropdownLayer"
@@ -499,7 +459,6 @@ func _tab_strip() -> TabBar:
 	return _tabs.get_tab_bar()
 
 
-# A pointer already shows where the next press lands; the ring only adds to a key or a pad.
 func _is_navigation_event(event: InputEvent) -> bool:
 	var key: InputEventKey = event as InputEventKey
 	if key != null:
@@ -572,8 +531,7 @@ func _build_layout() -> void:
 	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_column.add_child(_tabs)
 	HudOptionsChrome.style_tabs(_tabs)
-	# Never the engine's own focus box: it boxes the tab the window opens on, before the
-	# player has chosen anything.
+	# FOCUS: engine focus box suppressed; it boxes the tab the window opens on.
 	_tabs.add_theme_stylebox_override("tab_focus", StyleBoxEmpty.new())
 	var strip: TabBar = _tab_strip()
 	if strip != null:
@@ -591,8 +549,6 @@ func _build_layout() -> void:
 func _build_header() -> HBoxContainer:
 	header = HBoxContainer.new()
 	header.add_theme_constant_override("separation", ROW_SEPARATION)
-	# The header doubles as the drag handle: it slides the whole window, so a
-	# player can push it clear of whatever they are looking at.
 	header.mouse_filter = Control.MOUSE_FILTER_STOP
 	header.mouse_default_cursor_shape = Control.CURSOR_MOVE
 	header.tooltip_text = "Drag to move the settings window"
@@ -849,8 +805,7 @@ func _on_battle_speed_changed(speed: float) -> void:
 	battle_speed_changed.emit(speed)
 
 
-# Header drag. Godot keeps routing motion to the control that was pressed while a
-# button is held, so the drag keeps working even when the cursor leaves the panel.
+# GODOT: motion routes to the pressed control; drag works outside the panel.
 func _on_header_gui_input(event: InputEvent) -> void:
 	var click: InputEventMouseButton = event as InputEventMouseButton
 	if click != null and click.button_index == MOUSE_BUTTON_LEFT:

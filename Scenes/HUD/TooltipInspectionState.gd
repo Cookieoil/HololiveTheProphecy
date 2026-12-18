@@ -233,10 +233,6 @@ func _any_surface_hovered() -> bool:
 	return _anchor or _callout or _sub_tooltip or _keyword or _hold > 0.0
 
 
-# A term's card leaves the moment nothing is holding it: not the word, not the card, and not the
-# grace window that covers the walk between the two. The word's own `meta_hover_ended` cannot be
-# the only authority - a pointer that leaves the label owes us no event - so the body's own hover
-# has the last word, and a tapped card is the one case that outlives both.
 func _step_keyword(delta: float) -> void:
 	if _keyword_pinned:
 		_keyword_grace = HOVER_GRACE_SEC

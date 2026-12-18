@@ -17,6 +17,12 @@ var tasks: Array[String] = []:
 		tasks = value
 		__notify_changed()
 
+## Whether this column closes a task: the tracker reads it, so it is data, not a title match.
+var is_done: bool = false:
+	set(value):
+		is_done = value
+		__notify_changed()
+
 
 func _init(p_title: String = "", p_tasks: Array[String] = []) -> void:
 	title = p_title
@@ -28,6 +34,7 @@ func to_json() -> Dictionary:
 	return {
 		"title": title,
 		"tasks": tasks,
+		"is_done": is_done,
 	}
 
 
@@ -36,6 +43,11 @@ func from_json(json: Dictionary) -> void:
 		title = json["title"]
 	else:
 		push_warning("Loading incomplete json data which is missing a title.")
+
+	if json.has("is_done"):
+		is_done = bool(json["is_done"])
+	else:
+		is_done = false
 
 	if json.has("tasks"):
 		# HACK: Workaround for casting to typed array.

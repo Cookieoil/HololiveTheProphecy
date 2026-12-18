@@ -1,63 +1,20 @@
 class_name DisplayOptionBinding
 extends RefCounted
-## Owns the display and accessibility halves of the options window: the
-## GraphicsSettings and AccessibilitySettings records, the colour-blind overlay and
-## the engine calls that make a record real.
+## Owns the display and accessibility halves of the options window: the GraphicsSettings
+## and AccessibilitySettings records, the colour-blind overlay and the engine calls that
+## make a record real. The pages are view-only, so every edit arrives as a typed signal
+## and this binding is the only writer; Cancel and Restore Defaults land in one place.
 ##
-## The two pages are view-only (Scenes/HUD/GraphicsTabView.gd and
-## Scenes/HUD/AccessibilityTabView.gd), so every edit arrives as a typed signal and
-## this binding is the only writer. It connects its own popup signals in setup(),
-## which is why BattleScene gains one field and one call instead of a handler per
-## option, and why Cancel and Restore Defaults land in one place for both records.
+## A change that can leave the player unable to see or reach the window is confirmed first
+## (`DisplayRevertDialog.gd`) and reverts after fifteen seconds unanswered. A record from
+## another machine is clamped against the attached displays (`Core/Graphics/DisplayModePlan.gd`),
+## and the canvas contract plus atlas density are re-written whenever the window lands
+## somewhere new (`DisplayScaleKeeper.gd`, `Core/Graphics/FontOversampling.gd`). Tooltips
+## are drawn on the board (`HudTooltipOverlay.gd`) because an embedded popup cannot carry
+## the density.
 ##
-## A change that can leave the player unable to see or reach the window - fullscreen,
-## the monitor, the resolution, the aspect ratio - is confirmed before it is kept
-## (Scenes/HUD/DisplayRevertDialog.gd): the new mode is applied so it can be judged, and
-## fifteen seconds without an answer puts the previous one back. The safety net lives here
-## rather than in the page because it is a rule about the record, and the record is the only
-## thing that survives the picture going black.
-##
-## A record written on another machine can name a monitor this one does not have, or a window
-## bigger than the screen it would open on, so the monitor, the size and the position are all
-## clamped against the displays actually attached (Core/Graphics/DisplayModePlan.gd) before
-## any call is made. The shipped record names the monitor the OS calls primary rather than a
-## number, because a desktop enumerates its panels in no useful order: the panel at index 0 is
-## often the vertical one the game then shrinks its 1280x720 window onto, and every glyph in a
-## fractionally scaled window is resampled.
-##
-## The canvas contract is the other half of that translation, and it is not a stored preference
-## alone: how the design frame letterboxes (Keep for a fixed ratio, Expand for "Unconstrained")
-## and how much the accessibility scale multiplies it are written to the window, and re-written
-## whenever the window lands somewhere new (Scenes/BattleScene/DisplayScaleKeeper.gd). Glyph
-## rasterisation follows the window's own measured scale, so re-applying the pair after a
-## monitor hop is what makes the text rasterise for the surface it is on instead of keeping the
-## atlas the previous monitor produced. The two halves are written separately because the aspect
-## belongs to the display record and the UI scale to the accessibility record.
-##
-## The third half is the atlas density. A canvas drawn below 1:1 - which is every resolution a
-## 1200 px wide panel accepts, because the design frame is 1280 wide - makes the engine
-## rasterise a 12 px caption at 11.25 px, and text that small has no room for a stem. So the
-## density is not left to the engine's automatic value: every write of the canvas contract is
-## followed by one that asks for `FontOversampling.for_scale()`, which supersamples the atlas
-## instead of undersampling it (Core/Graphics/FontOversampling.gd carries the measurements).
-##
-## The window's density stops at the window, and a tooltip is not drawn on the window. Godot puts
-## a hover tooltip in an embedded `PopupPanel`, a Window with a render target of its own that is
-## then composited onto the board at the canvas scale; no density can be written to it, because an
-## explicit `oversampling_override` caps an embedded window's render target at one atlas pixel per
-## canvas pixel (measured: 253x69 at both 0.9375 and 1.5, against 238x65 and 380x104 for the
-## engine's own value). So the top bar's tooltips are drawn on the board instead, by
-## `Scenes/HUD/HudTooltipOverlay.gd`, where this density already applies.
-##
-## Window and VSync calls are skipped on a headless DisplayServer, and the window calls are
-## also skipped when both records came from a scratch folder: the tooling runners pin a
-## 1280x720 window, park it off-screen and hold a fixed frame delta, so a record they own must
-## never move the window out from under the capture that is running.
-##
-## The same skip covers the editor's embedded game window, which refuses every window call -
-## `Embedded window can't be resized.` on repeat. Nothing is written there, no confirmation is
-## raised for a picture that cannot have changed, and the Graphics page states the lock instead
-## of rendering four controls that appear to do nothing.
+## Window and VSync calls are skipped on a headless DisplayServer, on a scratch-folder
+## record, and in the editor's embedded game window (which refuses every resize).
 
 #region Constants
 const GRAPHICS_FILE_NAME: String = "graphics_settings.json"
@@ -101,16 +58,11 @@ var _scene: BattleScene
 var _popup: SettingsPopup
 var _graphics_snapshot: Dictionary = {}
 var _accessibility_snapshot: Dictionary = {}
-# Re-entry guard: this class's own resize raises the same notification a player's drag does.
 var _applying: bool = false
-# The display record as it was before the mode change being confirmed, so the answer can put
-# it back without also undoing the VSync or MSAA the player changed earlier in the same visit.
 var _pending_revert: Dictionary = {}
-# True when both records came from a scratch folder (BattleScene.display_settings_dir_override):
-# a tooling runner pins its own window, so the fake record it owns must not be made real.
+# INV: scratch-dir records never become real (runner pins its own window).
 var _scratch_records: bool = false
 var _settle: bool = false
-# The tester's own atlas density, or FontOversampling.AUTOMATIC to let the policy decide.
 var _oversampling_choice: float = FontOversampling.AUTOMATIC
 #endregion
 
@@ -308,9 +260,6 @@ func _state() -> GameState:
 	return _scene.game_manager.state
 
 
-# Before the battle starts there is no flag set to consult, so the pages stay
-# available: hiding an accessibility option because the flag set is not ready yet
-# would deny the player the correction they came for.
 func _feature_active() -> bool:
 	var state: GameState = _state()
 	if state == null:
@@ -328,17 +277,12 @@ func _build_revert_dialog(scene: BattleScene) -> void:
 	revert_dialog = DisplayRevertDialog.new()
 	revert_dialog.kept.connect(_on_revert_kept)
 	revert_dialog.reverted.connect(_on_revert_reverted)
-	# On the options layer, added after the window, so it covers every page and the board
-	# behind it without a layer of its own - and stays under the result cutscene and the
-	# consent gate, which own the screen when they are up.
 	if scene.settings_layer != null:
 		scene.settings_layer.add_child(revert_dialog)
 		return
 	scene.add_child(revert_dialog)
 
 
-# The new mode is already on screen when this runs: it can only be judged by looking at it,
-# so the confirmation is what makes the change safe rather than a step before it.
 func _open_revert(before: Dictionary) -> void:
 	_pending_revert = before
 	if revert_dialog == null:
@@ -346,17 +290,12 @@ func _open_revert(before: Dictionary) -> void:
 	revert_dialog.open(revert_duration)
 
 
-# The window finished with the change one way or another - applied, cancelled, restored to
-# defaults or reopened - so the confirmation is dismissed and its record forgotten. The mode
-# stays whatever it is: the caller is about to set it anyway.
 func _drop_pending() -> void:
 	_pending_revert = {}
 	if revert_dialog != null:
 		revert_dialog.dismiss()
 
 
-# The dialog held the key focus while it was up, so closing it would otherwise leave the
-# keyboard on a hidden button and nothing in the window would answer a press.
 func _restore_keyboard() -> void:
 	if _popup == null or not _popup.is_open():
 		return
@@ -462,9 +401,12 @@ func _apply_accessibility() -> void:
 
 
 func _refresh_unit_accessibility() -> void:
-	if _scene == null or _scene.battle_overlay == null:
+	if _scene == null:
 		return
-	_scene.battle_overlay.refresh_accessibility()
+	if _scene.battle_overlay != null:
+		_scene.battle_overlay.refresh_accessibility()
+	if _scene.end_turn_button != null:
+		_scene.end_turn_button.refresh_accessibility()
 
 
 func _apply_log_contrast() -> void:
@@ -494,7 +436,6 @@ func _apply_ui_scale() -> void:
 	window_backend.set_ui_scale(window, accessibility.scale_factor())
 
 
-# Not gated on `_canvas_writable()`: it moves no window, and a capture must show the real text.
 func _apply_oversampling() -> void:
 	if window_backend == null:
 		return

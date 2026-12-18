@@ -54,8 +54,6 @@ func _write_file(text: String) -> void:
 	file.close()
 
 
-# A tenth of a second of silence, so a cue has something real to play without
-# shipping an audio asset into the test tree.
 func _make_stream() -> AudioStream:
 	var wav := AudioStreamWAV.new()
 	wav.format = AudioStreamWAV.FORMAT_16_BITS
@@ -127,7 +125,6 @@ func test_volume_is_clamped_and_round_trips_through_percent() -> void:
 	settings.set_volume_percent(BUS_SFX, 40)
 	assert_float(settings.get_volume(BUS_SFX)).is_equal_approx(0.4, 0.0001)
 
-	# An unknown channel is refused, so a typo can never invent a sixth bus.
 	settings.set_volume("NotABus", 0.5)
 	assert_float(settings.get_volume("NotABus")).is_equal_approx(1.0, 0.0001)
 
@@ -135,9 +132,7 @@ func test_volume_is_clamped_and_round_trips_through_percent() -> void:
 func test_the_db_curve_is_perceptual_and_finite() -> void:
 	assert_float(AudioSettings.linear_to_bus_db(0.0)).is_equal_approx(AudioSettings.SILENT_DB, 0.001)
 	assert_float(AudioSettings.linear_to_bus_db(1.0)).is_equal_approx(0.0, 0.001)
-	# Half the travel is -6 dB, not the -3 dB a naive amplitude scale would give.
 	assert_float(AudioSettings.linear_to_bus_db(0.5)).is_equal_approx(-6.0206, 0.001)
-	# A finite floor, because -inf is not a legal bus volume.
 	assert_bool(AudioSettings.linear_to_bus_db(0.0) > -1000.0).is_true()
 
 
@@ -215,8 +210,7 @@ func test_a_cue_draws_its_variation_from_the_generator_it_is_given() -> void:
 	cue.pitch_min = 0.9
 	cue.pitch_max = 1.1
 
-	# Two generators on the same seed pick the same variant and the same pitch, which
-	# is what keeps audio variety off the global RNG the replay audit bans.
+	# DET: same seed -> same variant and pitch; keeps audio off the global RNG.
 	var first := RandomNumberGenerator.new()
 	first.seed = 7
 	var second := RandomNumberGenerator.new()
@@ -224,7 +218,6 @@ func test_a_cue_draws_its_variation_from_the_generator_it_is_given() -> void:
 	assert_object(cue.pick_stream(first)).is_same(cue.pick_stream(second))
 	assert_float(cue.pick_pitch(first)).is_equal_approx(cue.pick_pitch(second), 0.0001)
 
-	# A cue with no stream is silence, and a one-stream cue is never randomised.
 	var silent := AudioCue.new()
 	assert_bool(silent.is_silent()).is_true()
 	assert_object(silent.pick_stream(first)).is_null()
@@ -242,7 +235,6 @@ func test_the_manager_pushes_the_mix_into_the_audio_server() -> void:
 	manager.settings.set_bus_muted(BUS_UI, true)
 	manager.apply_settings()
 
-	# Every shipped bus exists in the layout the project points at.
 	for bus: String in AudioSettings.ALL_BUSES:
 		assert_bool(AudioServer.get_bus_index(StringName(bus)) >= 0).is_true()
 
@@ -252,7 +244,6 @@ func test_the_manager_pushes_the_mix_into_the_audio_server() -> void:
 
 	var ui: int = AudioServer.get_bus_index(&"UI")
 	assert_bool(AudioServer.is_bus_mute(ui)).is_true()
-	# Mute is a flag, so the slider position is still there behind it.
 	assert_float(AudioServer.get_bus_volume_db(ui)).is_equal_approx(-2.4988, 0.01)
 
 
@@ -291,7 +282,6 @@ func test_a_cue_plays_and_its_cooldown_throttles_a_burst() -> void:
 	manager.play_cue(CUE_ID)
 	assert_int(manager._active_count(CUE_ID)).is_equal(1)
 
-	# A second hit on the same frame is inside the cooldown, so it is dropped.
 	manager.play_cue(CUE_ID)
 	assert_int(manager._active_count(CUE_ID)).is_equal(1)
 
@@ -316,7 +306,6 @@ func test_a_finished_voice_frees_its_slot() -> void:
 
 	manager.play_cue(CUE_ID)
 	assert_int(manager._active_count(CUE_ID)).is_equal(1)
-	# The pool player reports `finished`; that is what releases the voice.
 	for player: AudioStreamPlayer in manager._sfx_pool:
 		player.finished.emit()
 	assert_int(manager._active_count(CUE_ID)).is_equal(0)
@@ -526,16 +515,12 @@ func test_the_window_centres_itself_and_stays_inside_the_viewport() -> void:
 	assert_float(centre.x).is_equal_approx(0.0, 0.001)
 	assert_float(centre.y).is_equal_approx(0.0, 0.001)
 
-	# A drag moves the window by the mouse delta. A centre-anchored panel starts at
-	# a negative offset, so clamping the raw offset instead of the screen position
-	# would teleport it onto a clamp bound on the very first motion event.
 	var start_left: float = popup.offset_left
 	var start_top: float = popup.offset_top
 	popup._move_by(Vector2(-40.0, 30.0))
 	assert_float(popup.offset_left).is_equal_approx(start_left - 40.0, 0.001)
 	assert_float(popup.offset_top).is_equal_approx(start_top + 30.0, 0.001)
 
-	# Dragged far past the edge, the window is clamped back into reach.
 	var origin := Vector2(popup.anchor_left * viewport_size.x, popup.anchor_top * viewport_size.y)
 	var width: float = maxf(popup.size.x, popup.custom_minimum_size.x)
 	var height: float = maxf(popup.size.y, popup.custom_minimum_size.y)
@@ -572,7 +557,6 @@ func test_apply_wears_an_outline_only_while_there_are_unsaved_changes() -> void:
 	if box != null:
 		assert_bool(box.border_color.is_equal_approx(SettingsPopup.APPLY_OUTLINE_COLOR)).is_true()
 
-	# Saving clears it again, so the next window opens clean.
 	popup.apply_button.pressed.emit()
 	assert_bool(popup.is_dirty()).is_false()
 	assert_int(_apply_border_width(popup)).is_equal(0)
@@ -628,9 +612,6 @@ func test_the_shipped_bank_resolves_every_authored_cue() -> void:
 		checked += 1
 	assert_int(checked).is_equal(bank.cues.size())
 
-	# Every channel the mixer routes through is reachable from the debug set, so a
-	# manual pass over the battle exercises all of them. Master is deliberately not
-	# one: it is the sum of the other four, and nothing plays on it directly.
 	var buses: Array[String] = []
 	for raw: Variant in bank.cues.values():
 		var cue: AudioCue = raw

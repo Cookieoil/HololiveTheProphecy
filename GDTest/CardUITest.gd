@@ -8,7 +8,7 @@ const CARD_UI_SCENE_PATH: String = "res://Scenes/Cards/CardUI.tscn"
 
 ## Mid colours of the OutlineGlow presets a hand card picks between.
 const CRIMSON_MID: Color = Color(0.98, 0.26, 0.24)        # THREAT_CRIMSON
-const RUNETERRA_BLUE_MID: Color = Color(0.18, 0.70, 1.00) # RUNETERRA_BLUE
+const RUNETERRA_BLUE_MID: Color = Color(0.18, 0.70, 1.00)
 
 
 func _make_card_ui(card: Card) -> CardUI:
@@ -20,8 +20,6 @@ func _make_card_ui(card: Card) -> CardUI:
 	return ui
 
 
-# Reads a shader parameter off the card's glow, so a test can verify which
-# OutlineGlow preset is currently live.
 func _glow_param(ui: CardUI, param: String) -> Variant:
 	var glow: OutlineGlow = ui._glow
 	if glow == null:
@@ -50,7 +48,6 @@ func test_value_label_refreshes_after_runtime_value_change() -> void:
 	EventBus.card_value_changed.emit(card, 4, 2)
 	assert_str(ui.value_label.text).is_equal("4 V")
 
-	# ...but it must catch up once the reaction delay has elapsed.
 	await await_millis(600)
 	assert_str(ui.value_label.text).is_equal("2 V")
 
@@ -72,7 +69,6 @@ func test_hostile_flash_uses_the_crimson_preset() -> void:
 	var card: Card = Card.new(3)
 	var ui: CardUI = _make_card_ui(card)
 
-	# Player-caused reveal keeps the friendly blue.
 	ui.set_flash_active(true, false)
 	var friendly: Variant = _glow_param(ui, "color_mid")
 	assert_bool(friendly is Color).is_true()
@@ -80,14 +76,12 @@ func test_hostile_flash_uses_the_crimson_preset() -> void:
 	assert_bool(friendly_col.is_equal_approx(RUNETERRA_BLUE_MID)).is_true()
 	ui.set_flash_active(false)
 
-	# Enemy-caused reveal switches to crimson.
 	ui.set_flash_active(true, true)
 	var hostile: Variant = _glow_param(ui, "color_mid")
 	assert_bool(hostile is Color).is_true()
 	var hostile_col: Color = hostile
 	assert_bool(hostile_col.is_equal_approx(CRIMSON_MID)).is_true()
 
-	# Clearing the flash also clears the hostile flag and the glow.
 	ui.set_flash_active(false)
 	assert_bool(ui._flash_hostile).is_false()
 	assert_bool(_glow_is_active(ui)).is_false()

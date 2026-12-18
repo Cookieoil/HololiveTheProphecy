@@ -81,10 +81,6 @@ func _api_fixture(document: bool) -> String:
 	return "\n".join(lines)
 
 
-# A public signature edited in place. Its doc line is unchanged and appears as context;
-# git then groups the removals before the additions, so the entry immediately above the
-# re-added `func` line is a *deleted* line. Reading that entry made every renamed
-# parameter report itself as a brand-new undocumented function.
 func _renamed_signature_fixture() -> String:
 	return "\n".join([
 		"diff --git a/Scenes/Thing.gd b/Scenes/Thing.gd",
@@ -99,8 +95,6 @@ func _renamed_signature_fixture() -> String:
 	])
 
 
-# A Core/ purity break; the paired test keeps `untested_change` out of the picture,
-# so only one rule can be promoted.
 func _core_fixture() -> String:
 	return "\n".join([
 		"diff --git a/Core/Thing.gd b/Core/Thing.gd",
@@ -324,8 +318,6 @@ func test_a_test_may_wait_for_a_layout_frame_but_shipped_code_may_not() -> void:
 		"",
 	])
 	assert_bool(_rules(_review(shipped_frame)).has("banned_pattern")).is_true()
-	# The exemption is only for frame pumps: a timer is banned in a test too, exactly as
-	# the lint gate bans it.
 	var test_timer: String = "\n".join([
 		"diff --git a/GDTest/ThingTest.gd b/GDTest/ThingTest.gd",
 		"--- a/GDTest/ThingTest.gd",
@@ -845,3 +837,50 @@ func test_a_new_test_without_an_assertion_is_flagged_and_promoted_by_strict() ->
 	assert_bool(_rules(strict).has("assertionless_test")).is_true()
 	var covered: Dictionary = _review(_test_fixture(true))
 	assert_bool(_rules(covered).has("assertionless_test")).is_false()
+
+
+func _vendored_fixture(with_project_edit: bool) -> String:
+	var lines: Array[String] = [
+		"diff --git a/addons/thing/plugin.gd b/addons/thing/plugin.gd",
+		"--- /dev/null",
+		"+++ b/addons/thing/plugin.gd",
+		"@@ -0,0 +1,3 @@",
+		"+# TODO: revisit this",
+		"+func do_thing():",
+		"+\tget_tree().create_timer(1.0)",
+	]
+	if with_project_edit:
+		lines.append_array([
+			"diff --git a/Scenes/HUD/HudTooltip.gd b/Scenes/HUD/HudTooltip.gd",
+			"--- a/Scenes/HUD/HudTooltip.gd",
+			"+++ b/Scenes/HUD/HudTooltip.gd",
+			"@@ -1,1 +1,2 @@",
+			" pass",
+			"+func undocumented() -> void:",
+		])
+	return "\n".join(lines)
+
+
+## Third-party code is judged by its upstream tag: the compile, lint, index and
+## architecture gates all skip `addons/`, so the review must not fail a pre-push run over a
+## vendor tree's style, nor ask for a per-file test of somebody else's API.
+func test_vendored_code_is_not_reviewed_as_project_code() -> void:
+	var result: Dictionary = _review(_vendored_fixture(false), true)
+	assert_int(DiffReviewParser.blocking_count(result)).is_equal(0)
+	assert_bool(_rules(result).is_empty()).is_true()
+	assert_bool(CodeIndexParser.dict_string_array(result, "changed_paths").has("addons/thing/plugin.gd")).is_true()
+
+
+## Skipping the vendor tree must not swallow the project's own line beside it.
+func test_a_project_edit_beside_a_vendored_tree_is_still_reviewed() -> void:
+	var result: Dictionary = _review(_vendored_fixture(true))
+	assert_bool(_rules(result).has("undocumented_api")).is_true()
+	assert_str(_where(result, "undocumented_api")).is_equal("Scenes/HUD/HudTooltip.gd:2")
+
+
+## A vendored file is not game code, and a 500-line import is not a diff to split.
+func test_vendored_files_have_their_own_area_and_no_oversize() -> void:
+	var counts: Dictionary = _review(_vendored_fixture(false)).get("stats")
+	assert_int(CodeIndexParser.dict_int(counts, DiffReviewParser.AREA_VENDORED, -1)).is_equal(1)
+	assert_int(CodeIndexParser.dict_int(counts, "game", -1)).is_equal(0)
+	assert_bool(_rules(_review(_bulk_fixture("addons/thing/big.gd", 500))).has("oversize_diff")).is_false()

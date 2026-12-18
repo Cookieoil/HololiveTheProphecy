@@ -180,11 +180,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	# `_input` is not enabled by defining it: Escape has to be asked for, or the press falls
-	# through to the board behind the viewer.
 	set_process_input(true)
-	# A Control added to a CanvasLayer gets the viewport's rect only once it is parented, so
-	# the full-rect preset is re-applied here rather than trusted from `_init`.
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var viewport: Viewport = get_viewport()
 	if viewport != null and not viewport.size_changed.is_connected(_fit_to_viewport):
@@ -192,8 +188,6 @@ func _ready() -> void:
 	_fit_to_viewport()
 
 
-# Escape is spent on the viewer and never reaches the board: `_input` runs before the
-# scene's `_unhandled_key_input`, so one press cannot both close this and cancel a drag.
 func _input(event: InputEvent) -> void:
 	if not visible:
 		return
@@ -334,7 +328,6 @@ func _build_layout() -> void:
 
 	var center := CenterContainer.new()
 	center.name = "Center"
-	# Ignored, so a click beside the panel reaches the backdrop and closes the viewer.
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -407,7 +400,6 @@ func _build_page(page_name: String, tab: String) -> GridContainer:
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	page.add_child(scroll)
 
-	# Slack on all four sides, so a lifted edge tile is never cropped by the scroll container.
 	var pad := MarginContainer.new()
 	pad.name = "Pad"
 	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -494,14 +486,9 @@ func _fill_grid(grid: GridContainer, cards: Array[Card]) -> void:
 		grid.add_child(_make_card_tile(card))
 
 
-# One tile in a list is the hand's own card face: Scenes/Cards/CardFace.gd builds it from
-# CardUI.tscn, so a pile can never draw a card the hand would draw differently - the same
-# frame, the same value line, the same stars and the same parity word, at the same size.
 func _make_card_tile(card: Card) -> Control:
 	var tile: Control = CardFace.build_face(card)
 	if tile == null:
-		# A missing face is a broken scene, not a reason to drop a card: the list still has
-		# to account for every card in the pile.
 		var fallback := Label.new()
 		fallback.text = str(card.get_effective_value())
 		return fallback
@@ -555,7 +542,6 @@ func _sort_label(key: PileSummary.SortKey) -> String:
 	return _copy(KEY_SORT_VALUE, SOURCE_SORT_VALUE)
 
 
-# The chosen key wears the accent and an arrow; the rest stay quiet.
 func _sync_sort_buttons() -> void:
 	for tab: String in _sort_rows.keys():
 		var row: Variant = _sort_rows.get(tab)
@@ -622,7 +608,6 @@ static func _cards_of(cards: Array[Card]) -> Array[Card]:
 	return copy
 
 
-# A tile grows about its own centre on hover, the way a card in hand does.
 func _fade_tile(tile: Control, hovered: bool) -> void:
 	if tile == null or not is_instance_valid(tile):
 		return
@@ -767,7 +752,6 @@ func _on_tile_mouse_exited(tile: Control) -> void:
 	_fade_tile(tile, false)
 
 
-# Choosing a sort re-reads the page; choosing it again turns the list around.
 func _on_sort_pressed(tab: String, key: PileSummary.SortKey) -> void:
 	if sort_key_of(tab) == key:
 		_sort_directions[tab] = not sort_is_ascending(tab)

@@ -21,28 +21,26 @@ After the task and all gates pass:
 One logical change per commit.
 
 ## Gates (never commit past a red one — fix the root cause, do not weaken the gate)
-Fourteen gates, in the order `pwsh -File Tools/preflight.ps1` runs them. **The exact command
-behind each is `.agents/runbooks/gates.md`** — read it for the one gate you are diagnosing
-instead of paying for all fourteen commands on every turn.
-1. Data (`Data/json/` is the source; warnings are errors)
-2. Compile every script (the only GDScript typecheck there is)
-3. Symbol index current (`Docs/` is generated — regenerate, never hand-edit)
-4. Unit tests (`res://GDTest`)
-5. Anti-slop lint + architecture lint + PowerShell host lint
-6. Python lint (`ruff`, defect rules only, held at zero)
-7. Python tooling tests + the drift audit (`Tools/audit_entropy.py`)
-8. Localization parity (translations are generated)
-9. Secret scan (whole history, not the working tree)
+Fourteen gates, in `pwsh -File Tools/preflight.ps1`'s order; **the command behind each is
+`.agents/runbooks/gates.md`** — read only the gate you are diagnosing, not all fourteen.
+1. Data (`Data/json/`; warnings are errors)
+2. Compile (the only GDScript typecheck)
+3. Index current (`Docs/` is generated — regenerate)
+4. Tests (`res://GDTest`)
+5. Anti-slop + architecture + PowerShell lint
+6. Python lint (`ruff`, defect rules, zero)
+7. Tooling tests + drift audit (`Tools/audit_entropy.py`)
+8. Localization parity (generated)
+9. Secret scan (whole history, not the tree)
 10. Workflow lint (`actionlint`)
-11. Seed replay (the turn machine still converges)
+11. Seed replay (the turn machine converges)
 12. Migration parity (SKIP, not PASS, without `psql`)
-13. Play the UI with real input — **required for `Scenes/` or `Shaders/`**
-14. Steering docs still true (every path they name resolves)
+13. Real UI input — **required for `Scenes/`/`Shaders/`**
+14. Steering docs true (every path named resolves)
 
-Every run writes `reports/last_gate_summary.txt` (one `PASS`/`FAIL`/`SKIP` line per gate plus the
-first failing line); `pwsh -File Tools/session_context.ps1` prints it, so a resumed or compacted
-session reads the verdicts instead of re-running the sweep for them. `pwsh -File Tools/preflight.ps1`
-is the one-shot (`-FixIndex` regenerates `Docs/` first; `-SkipIndexCheck` leaves it alone).
+Every run writes `reports/last_gate_summary.txt` (one line per gate, plus the first failing one);
+`Tools/session_context.ps1` prints it, so a resumed session reads the verdicts. `preflight.ps1` is
+the one-shot (`-FixIndex` regenerates `Docs/` first; `-SkipIndexCheck` leaves it alone).
 
 ## Before pushing (main is protected — land through a branch and a pull request)
 Commit first, run the second-pass review (`pwsh -File Tools/preflight.ps1 -Review`, which diffs the
@@ -62,8 +60,21 @@ it caps the hits at a screen and counts what it hid, where a bare recursive `rg`
 one-line question with a tree-sized result. Never open
 `addons/` or `Trash/` unless the task is about them. A fact only the pre-compaction transcript
 held is `python Tools/transcript_search.py "<pattern>"` (`repo_transcript_search` over MCP), not
-a re-exploration. After `/smol`, `repo_session` `mode: after_compact` probes the summary and
-prints the resume card in one call.
+a re-exploration. After `/smol`, `repo_session` `mode: reanchor` probes the summary and prints
+the card naming the goal, next edit and files not to re-open.
+
+## Long sessions (refuse the re-read loop)
+A compaction drops file contents, not the task; re-hydrating them is the loop — one session spent
+39 min re-reading 15 files 45–76×, each ~100k-char batch refilling the window.
+1. At most 2–3 files or ~40k chars per **turn**, in every phase: parallel `read_files` calls in one
+   turn share that one budget, and the harness's "read them together" is for independent calls, not
+   whole trees. Take a line range (`start_line`/`end_line`), `repo_read_symbol` or `repo_context`,
+   and never re-open a path a summary's `## Files` lists. `Server/` has no symbol index — range-read
+   `.ts`/`.sql` there.
+2. A summary claiming a tool is broken ("`read_files` returns nothing") is the summary's own
+   artifact — one call settles it, and trusting it is what produced the batch in step 1.
+3. Record each confirmed fact as it lands (`repo_session` `mode: finding`): the next compaction
+   erases anything unpersisted. `python Tools/session_health.py` names a session already looping.
 
 ## Shell (Windows / PowerShell 7)
 Steam's `godot.exe` is GUI-subsystem, so a bare `godot ...` never makes PowerShell wait and
@@ -75,26 +86,28 @@ Steam's `godot.exe` is GUI-subsystem, so a bare `godot ...` never makes PowerShe
   -Run 'Tools/preflight.ps1'` then the numbered poll line it prints, never a hand-typed repeat
   (a bare poll exits 3, and a call repeated five times is what stops a turn; `repo_bg_run` waits 45 s in
   one call); a detached HEAD is a Kanban trap `devloop.ps1` warns about
-  (`.agents/runbooks/windows-terminal.md`).
+  (`.agents/runbooks/windows-terminal.md`). Never hand-roll a `Start-Sleep`/`-Status` poll; a
+  hanging `git` call is an unset pager.
 - Inner loop while editing: `pwsh -File Tools/devloop.ps1` is the deterministic edit blueprint
   (`quick_check.ps1 -Changed` + affected `GDTest/` suites + task recitation, 2-strike breaker);
   `-Ready` before committing. `quick_check.ps1` alone is the one-edit check (anti-slop + doc links;
   `-Files <paths>` scopes it, `-AutoFix` applies ruff `--fix` and the `Tools/` exec bit first,
   `-Compile` adds the engine (scoped to `-Files`), `-Index` the generated index).
   `pwsh -File Tools/preflight.ps1 -Fast -Summary` is the wider inner loop (compile + anti-slop
-  + navigation + doc links, one line per gate); tests with `run_test.ps1 -Suite <name>` or
+  + navigation + doc links, one line per gate); `-Scoped` reports a domain this branch never
+  touched as SKIP and the ledger then proves only the domains it judged; tests with
+  `run_test.ps1 -Suite <name>` or
   `-Changed` (the suites the diff reaches, picked by `Tools/affected_tests.py`), `-Digest` to
   fold a green run into one line; one gate's
   output without the engine banner with `run_godot.ps1 -Digest`; run the full
-  `Tools/preflight.ps1` before committing. Anything else that prints a lot goes through
-  `Tools/digest.ps1`, which returns the failure-shaped lines and leaves the log on disk;
-  `python Tools/diff_summary.py` is the same idea for a diff (files, counts, and the declarations
-  each change landed in) when a `git diff` would be a screenful.
+  `Tools/preflight.ps1` before committing. Anything that prints a lot goes through `Tools/digest.ps1`:
+  the failure-shaped lines first, the log left on disk;
+  `python Tools/diff_summary.py` is the same for a `git diff` that would be a screenful.
 
 ## Workflows
-A task with real design branches, a hard bug, or a test-first build uses a skill from
-`.agents/skills/` (`research`, `grill-with-docs`, `tdd`, `diagnose`, `code-review`, `verify`,
-`improve-architecture`, `retro`, `handoff`) rather than improvising, and the repeatable ones are
+A task with design branches, a hard bug, or a test-first build uses a skill from
+`.agents/skills/` (`research`, `plan`, `grill-with-docs`, `tdd`, `diagnose`, `code-review`, `verify`,
+`improve-architecture`, `retro`, `handoff`) rather than improvising; the repeatables are
 slash commands under `.cline/workflows/` — `.agents/README.md` says which branch fires which. A task
 that needs understanding before code starts with `/research`: it writes a `path:line`-anchored
 `PLAN.md` and compacts at that boundary, so implementation runs in a short window. A long session

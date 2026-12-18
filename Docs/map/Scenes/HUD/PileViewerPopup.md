@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/PileViewerPopup.gd` — `class_name PileViewerPopup` extends `Control`
 
-`781` lines · [back to the map](../../../CODEBASE_MAP.md)
+`765` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The Deck / Discard pile viewer, opened from the two top-bar stat widgets. Built in code like the options window and the tester palette, so no `.tscn` has to be…
 
@@ -107,59 +107,59 @@ State:
 - L166 `_tile_tweens: Dictionary = {}`
 
 Public API:
-- L215-220 `open_with(deck: Array[Card], discard: Array[Card]) -> void` — Shows the viewer with the two piles. The cards are copied into the lists it renders, so a later state change only reaches the viewer through a fresh `refresh()`…
-- L227-236 `refresh(deck: Array[Card], discard: Array[Card], tab: String = "") -> void` — Redraws both lists and their counters without changing which page is showing.
-- L243-252 `sort_buttons_for(tab: String) -> Array[Button]` — The sort buttons of one page, in the order they are drawn, so tooling can click a real one with real pointer input rather than calling the handler.
-- L258-260 `sort_key_of(tab: String) -> PileSummary.SortKey` — The key one page is read with.
-- L268-274 `sort_button(tab: String, key: PileSummary.SortKey) -> Button` — One page's button for a given sort, so a test can press the real one instead of calling `_on_sort_pressed`.
-- L281-283 `sort_is_ascending(tab: String) -> bool` — True while one page reads its key from its low end (lowest value, odd first, unmerged first, or the oldest discard).
-- L290-300 `show_tab(tab: String) -> bool` — Selects a pile by its id. Tooling seam: the binding and a test both land here.
-- L305-308 `current_tab_key() -> String` — The id of the pile on screen, so the binding can tell a second click on the same stat from a click on the other one.
-- L312-313 `is_open() -> bool` — True while the viewer is on screen.
-- L317-321 `close_popup() -> void` — Hides the viewer and tells its owner, so the button that opened it can catch up.
+- L209-214 `open_with(deck: Array[Card], discard: Array[Card]) -> void` — Shows the viewer with the two piles. The cards are copied into the lists it renders, so a later state change only reaches the viewer through a fresh `refresh()`…
+- L221-230 `refresh(deck: Array[Card], discard: Array[Card], tab: String = "") -> void` — Redraws both lists and their counters without changing which page is showing.
+- L237-246 `sort_buttons_for(tab: String) -> Array[Button]` — The sort buttons of one page, in the order they are drawn, so tooling can click a real one with real pointer input rather than calling the handler.
+- L252-254 `sort_key_of(tab: String) -> PileSummary.SortKey` — The key one page is read with.
+- L262-268 `sort_button(tab: String, key: PileSummary.SortKey) -> Button` — One page's button for a given sort, so a test can press the real one instead of calling `_on_sort_pressed`.
+- L275-277 `sort_is_ascending(tab: String) -> bool` — True while one page reads its key from its low end (lowest value, odd first, unmerged first, or the oldest discard).
+- L284-294 `show_tab(tab: String) -> bool` — Selects a pile by its id. Tooling seam: the binding and a test both land here.
+- L299-302 `current_tab_key() -> String` — The id of the pile on screen, so the binding can tell a second click on the same stat from a click on the other one.
+- L306-307 `is_open() -> bool` — True while the viewer is on screen.
+- L311-315 `close_popup() -> void` — Hides the viewer and tells its owner, so the button that opened it can catch up.
 
 Private:
 - L173-179 `_init`
-- L182-192 `_ready`
-- L197-206 `_input`
-- L326-355 `_build_layout`
-- L358-374 `_build_header`
-- L377-380 `_build_hint`
-- L383-393 `_build_tabs`
-- L396-452 `_build_page`
-- L455-465 `_build_sort_bar`
-- L469-471 `_build_summary`
-- L474-483 `_render_piles`
-- L486-494 `_fill_grid`
-- L500-512 `_make_card_tile`
-- L516-522 `_sort_keys_for`
-- L525-533 `_make_sort_button`
-- L536-544 `_sort_id`
-- L547-555 `_sort_label`
-- L559-576 `_sync_sort_buttons`
-- L579-593 `_style_sort_button`
-- L596-608 `_sort_box`
-- L611-616 `_sort_focus_box`
-- L619-622 `_cards_of`
-- L626-636 `_fade_tile`
-- L639-645 `_release_tile_tween`
-- L648-654 `_sync_tab_titles`
-- L657-667 `_sync_empty_states`
-- L670-687 `_apply_copy`
-- L690-693 `_animate_in`
-- L696-705 `_fit_to_viewport`
-- L708-709 `_copy`
-- L712-719 `_to_int`
-- L722-726 `_tab_title`
-- L729-734 `_make_label`
-- L737-747 `_panel_box`
-- L752-755 `_on_backdrop_gui_input`
-- L758-759 `_on_tab_changed`
-- L762-763 `_on_tile_mouse_entered`
-- L766-767 `_on_tile_mouse_exited`
-- L771-778 `_on_sort_pressed`
+- L182-188 `_ready`
+- L191-200 `_input`
+- L320-348 `_build_layout`
+- L351-367 `_build_header`
+- L370-373 `_build_hint`
+- L376-386 `_build_tabs`
+- L389-444 `_build_page`
+- L447-457 `_build_sort_bar`
+- L461-463 `_build_summary`
+- L466-475 `_render_piles`
+- L478-486 `_fill_grid`
+- L489-499 `_make_card_tile`
+- L503-509 `_sort_keys_for`
+- L512-520 `_make_sort_button`
+- L523-531 `_sort_id`
+- L534-542 `_sort_label`
+- L545-562 `_sync_sort_buttons`
+- L565-579 `_style_sort_button`
+- L582-594 `_sort_box`
+- L597-602 `_sort_focus_box`
+- L605-608 `_cards_of`
+- L611-621 `_fade_tile`
+- L624-630 `_release_tile_tween`
+- L633-639 `_sync_tab_titles`
+- L642-652 `_sync_empty_states`
+- L655-672 `_apply_copy`
+- L675-678 `_animate_in`
+- L681-690 `_fit_to_viewport`
+- L693-694 `_copy`
+- L697-704 `_to_int`
+- L707-711 `_tab_title`
+- L714-719 `_make_label`
+- L722-732 `_panel_box`
+- L737-740 `_on_backdrop_gui_input`
+- L743-744 `_on_tab_changed`
+- L747-748 `_on_tile_mouse_entered`
+- L751-752 `_on_tile_mouse_exited`
+- L755-762 `_on_sort_pressed`
 
 Uses: AccessibilityProfile, Card, CardAnimator, CardFace, DebugMenuPopup, HudOptionsChrome, PileSummary, TranslationLoader
-Used by: GDTest/PileViewerPlaytestTest.gd, Scenes/BattleScene/PileViewerBinding.gd, Tools/SnapshotRunner.gd
+Used by: GDTest/InventoryModalPlaytestTest.gd, GDTest/PileViewerPlaytestTest.gd, Scenes/BattleScene/PileViewerBinding.gd, Tools/SnapshotRunner.gd
 Loads: —
 

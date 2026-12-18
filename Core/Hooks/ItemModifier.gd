@@ -17,12 +17,8 @@ var display_name: String = ""
 #endregion
 
 #region Private Variables
-# The item's own entry, read on every evaluation so this class can never hold a copy of a number
-# that has since changed in the data.
 var _definition: ItemDefinition = null
-# The instance it was built from, which owns the socket row and the progress a capped effect banked.
 var _instance: PlacedItem = null
-# The socket row folded once; a bag or socket change builds a new modifier rather than editing this.
 var _compiled: CompiledItemEffect = null
 #endregion
 
@@ -76,15 +72,12 @@ func on_hook(event: HookEvent) -> void:
 #endregion
 
 #region Private Methods
-# The numbers this item actually resolves with: the socket row's, not the definition's.
 func _numbers() -> Dictionary:
 	if _compiled == null:
 		return {}
 	return StoneEffect.banked_into(_compiled.passive, _bank())
 
 
-# The instance's own book-keeping, or a throwaway one when the modifier was built without an
-# instance (a fixture, or an item that never left the bench).
 func _bank() -> Dictionary:
 	if _instance == null:
 		return {}
@@ -105,8 +98,6 @@ func _apply(query: ModifierQuery, stage: String) -> void:
 		if not numbers.has(key):
 			continue
 		var amount: float = ModifierKeys.number(numbers[key])
-		# A zero flat amount has nothing to add, but a zero multiplier is an immunity - skipping it
-		# here would turn "takes no damage" into "takes full damage".
 		if stage == ModifierKeys.KEY_FLAT and is_zero_approx(amount):
 			continue
 		if stage == ModifierKeys.KEY_MULTIPLIER:

@@ -71,10 +71,20 @@ class TurnUI extends GameUI:
 		var action: Dictionary = queued.pop_front()
 		return action
 
-	func play_unit_skill(unit: Unit, _skill_index: int, _rank: int = 0, _lead: float = 1.0) -> void:
+	func play_unit_skill(
+		unit: Unit,
+		_skill_index: int,
+		_rank: int = 0,
+		_lead: float = 1.0,
+		_skill: SkillData = null,
+		_targets: Array[Unit] = [],
+		_is_merged: bool = false
+	) -> void:
 		_record("skill", unit)
 
-	func play_unit_ultimate(unit: Unit) -> void:
+	func play_unit_ultimate(
+		unit: Unit, _targets: Array[Unit] = [], _skill: SkillData = null
+	) -> void:
 		_record("ultimate", unit)
 
 	func ask_pick_targets(_units: Array[Unit], _count: int) -> Array[Unit]:
@@ -103,8 +113,6 @@ class TurnUI extends GameUI:
 
 
 #region Skill fixtures
-# A skill that hits every enemy for a fixed amount. From an enemy caster the same
-# mode resolves to the player's allies, so one fixture is both sides' attack.
 func _damage_skill(amount: int, skill_name: String) -> SkillData:
 	var block: EffectBlock = EffectBlock.new()
 	block.action_type = EffectBlock.Action.DEAL_DAMAGE
@@ -125,8 +133,6 @@ func _shield_skill(amount: int) -> SkillData:
 	return _wrap_skill("Test Shield", block)
 
 
-# A skill that costs the caster its own life, so a wave can be cleared during the
-# enemy turn instead of during the player's.
 func _self_destruct_skill() -> SkillData:
 	var block: EffectBlock = EffectBlock.new()
 	block.action_type = EffectBlock.Action.DEAL_TRUE_DAMAGE
@@ -145,8 +151,6 @@ func _wrap_skill(skill_name: String, block: EffectBlock) -> SkillData:
 	return skill
 
 
-# The player: one ally whose odd-card and even-card skills the caller chooses, so a
-# single test can shield first and nuke later with the two cards it holds.
 func _ally_data(hp: int, odd_card_skill: SkillData, even_card_skill: SkillData) -> UnitData:
 	var data: UnitData = UnitData.new()
 	data.display_name = "Ally"
@@ -157,8 +161,7 @@ func _ally_data(hp: int, odd_card_skill: SkillData, even_card_skill: SkillData) 
 	return data
 
 
-# An enemy whose two skills are identical, so its dice roll never changes what it
-# does. No Ultimate: a full gauge must not add an unpredicted second action.
+# FIXTURE: identical skills so the die never changes behavior; no Ultimate.
 func _enemy_data(display_name: String, hp: int, attack: int, skill: SkillData = null) -> UnitData:
 	var data: UnitData = UnitData.new()
 	data.display_name = display_name
@@ -187,7 +190,6 @@ func before() -> void:
 
 
 func after() -> void:
-	# Launch flags are process-wide, so they are cleared between suites.
 	TelemetryConsent.reset_launch_flag()
 	TelemetryConsentPopup.reset_launch_flag()
 	_remove_tree(_temp_dir)
@@ -260,8 +262,6 @@ func _first_at(ui: TurnUI, phase: String, turn: int) -> Dictionary:
 	return {}
 
 
-# The shield a trace entry recorded for one side. -1 means "no reading", so a missing
-# observation can never be mistaken for a real shield of 0.
 func _shield_of(entry: Dictionary, side: String, index: int = 0) -> int:
 	if entry.is_empty():
 		return -1
@@ -324,7 +324,6 @@ func _events_of(sink: MemorySink, type_name: String) -> Array:
 	return rows
 
 
-# The turn_ended record for one turn ({ } when it was never written).
 func _turn_ended(sink: MemorySink, turn_number: int) -> Dictionary:
 	for event: Dictionary in _events_of(sink, "turn_ended"):
 		var number: int = event.get("turn_number", -1)
@@ -333,7 +332,6 @@ func _turn_ended(sink: MemorySink, turn_number: int) -> Dictionary:
 	return {}
 
 
-# The single run_ended record ({ } when the run never closed).
 func _run_ended(sink: MemorySink) -> Dictionary:
 	var rows: Array = _events_of(sink, "run_ended")
 	if rows.is_empty():
@@ -353,27 +351,23 @@ func _reason(sink: MemorySink) -> String:
 
 
 #region The intro gate
-## The how-to-play block is a first-run courtesy, not a per-turn banner: it is shown on
-## the first turn only, however many turns the run lasts.
-func test_the_intro_is_shown_once_across_turns() -> void:
+## The command-line HOW TO PLAY block is gone: the scene's buttons, hotkeys and
+## tooltips teach the game now, so the loop must never splash a CLI command list
+## or an ASCII turn banner over the battle log.
+func test_the_loop_shows_no_cli_help_or_turn_banner() -> void:
 	var sink: MemorySink = MemorySink.new()
 	var ui: TurnUI = TurnUI.new()
 	var nuke: SkillData = _damage_skill(99, "Nuke")
 	var manager: GameManager = _prepare(
 		_waves(_enemy_data("Boss", 30, 1)), _ally_data(20, nuke, nuke), sink, ui
 	)
-	# Turn 0 ends on the default End Turn, so the run reaches a second round; turn 1
-	# nukes the boss and wins.
 	ui.scripted = {1: [_play(manager)]}
 
 	await manager._run_game_loop()
 
-	assert_int(_messages_with(ui, "HOW TO PLAY")).is_equal(1)
-	assert_bool(manager.instructions_shown).is_true()
-	# Two rounds really ran, so "once" above is not just a one-turn battle.
+	assert_int(_messages_with(ui, "HOW TO PLAY")).is_equal(0)
+	assert_int(_messages_with(ui, "TURN ")).is_equal(0)
 	assert_int(_events_of(sink, "turn_started").size()).is_equal(2)
-	assert_int(_messages_with(ui, "TURN 1")).is_equal(1)
-	assert_int(_messages_with(ui, "TURN 2")).is_equal(1)
 #endregion
 
 
@@ -406,7 +400,6 @@ func test_an_ally_shield_survives_the_enemy_turn_and_clears_at_the_next_turn_sta
 	var ui: TurnUI = TurnUI.new()
 	var nuke: SkillData = _damage_skill(99, "Nuke")
 	var shield: SkillData = _shield_skill(5)
-	# skill_1 is the odd card's, skill_2 the even card's: hand[1] shields, hand[0] nukes.
 	var manager: GameManager = _prepare(
 		_waves(_enemy_data("Boss", 30, 1)), _ally_data(20, nuke, shield), sink, ui
 	)
@@ -416,20 +409,15 @@ func test_an_ally_shield_survives_the_enemy_turn_and_clears_at_the_next_turn_sta
 	await manager._run_game_loop()
 
 	var ally: Unit = manager.state.allies[0]
-	# The shield is still up while the boss swings at the end of turn 0 - and it has
-	# already soaked the 1 point (the effect resolves before the animation plays), which
-	# is what leaves the ally on full HP...
 	assert_int(_shield_of(_while_acting(ui, boss), "ally_shields")).is_equal(4)
 	assert_int(ally.current_hp).is_equal(20)
-	# ...and it is gone before the player acted on turn 1. Step 1 (the preview) runs
-	# before Step 2 (the clear), so the two observation points differ on purpose.
 	assert_int(_shield_of(_first_at(ui, "intents", 1), "ally_shields")).is_equal(4)
 	assert_int(_shield_of(_first_at(ui, "ask", 1), "ally_shields")).is_equal(0)
 	assert_int(ally.shield).is_equal(0)
 
 
-## An enemy's shield covers the player phase and is cleared right before the enemy turn
-## (Step 6), so what the player saw while choosing is what the shield actually soaked.
+## An enemy's shield covers the player phase and is cleared by `_reset_enemy_shields()` right
+## before the enemy turn, so what the player saw while choosing is what the shield actually soaked.
 func test_an_enemy_shield_survives_the_player_phase_and_clears_before_the_enemy_acts() -> void:
 	var sink: MemorySink = MemorySink.new()
 	var ui: TurnUI = TurnUI.new()
@@ -443,9 +431,7 @@ func test_an_enemy_shield_survives_the_player_phase_and_clears_before_the_enemy_
 
 	await manager._run_game_loop()
 
-	# The player phase still saw the shield...
 	assert_int(_shield_of(_first_at(ui, "ask", 0), "enemy_shields")).is_equal(5)
-	# ...and it was gone by the time the boss acted (Step 6 resets, Step 7 acts).
 	assert_int(_shield_of(_while_acting(ui, boss), "enemy_shields")).is_equal(0)
 
 
@@ -486,7 +472,6 @@ func test_a_full_turn_advance_skips_the_enemy_turn_and_the_round_tick() -> void:
 	var manager: GameManager = _prepare(waves, _ally_data(20, nuke, nuke), sink, ui)
 	var ally: Unit = manager.state.allies[0]
 	var first_boss: Unit = manager.state.enemies[0]
-	# Gloom costs 3 HP the moment the round tick runs - exactly what the advance skips.
 	ally.apply_status(Unit.STATUS_GLOOM, 3)
 	ui.scripted = {0: [_play(manager)], 1: [_play(manager)]}
 
@@ -495,15 +480,11 @@ func test_a_full_turn_advance_skips_the_enemy_turn_and_the_round_tick() -> void:
 	assert_int(manager.state.current_wave).is_equal(1)
 	assert_bool(_victory(sink)).is_true()
 	assert_str(_reason(sink)).is_equal(TelemetryManager.REASON_FINAL_WAVE)
-	# Wave 0 never acted (its turn was skipped) and wave 1 died before it could.
 	assert_int(_animations_for(ui, first_boss)).is_equal(0)
 	assert_int(_animations_for(ui, ally)).is_equal(2)
-	# Step 8 never ran, so the Gloom is still sitting on the ally, unfired.
 	assert_bool(_ticked(ui)).is_false()
 	assert_int(ally.current_hp).is_equal(20)
 	assert_bool(ally.has_status(Unit.STATUS_GLOOM)).is_true()
-	# Turn 0's record was closed *before* the wave advanced (Step 5), so it still names
-	# the wave the turn was played in rather than the one that replaced it.
 	var closed: Dictionary = _turn_ended(sink, 0)
 	var closed_wave: int = closed.get("wave_index", -1)
 	assert_int(closed_wave).is_equal(0)
@@ -538,7 +519,7 @@ func test_a_full_turn_advance_lets_the_new_wave_act_on_the_next_turn() -> void:
 #region Wave transitions: IMMEDIATE_SKIP
 ## An IMMEDIATE_SKIP clear spawns the next wave inside the player phase and empties the
 ## intent row, so the new enemies stand still for the rest of the turn - but the round
-## itself finishes normally: the player keeps acting and Step 8 still ticks statuses.
+## itself finishes normally: the player keeps acting and `_tick_round()` still ticks statuses.
 func test_an_immediate_skip_advance_spawns_the_next_wave_inside_the_player_phase() -> void:
 	var sink: MemorySink = MemorySink.new()
 	var ui: TurnUI = TurnUI.new()
@@ -557,12 +538,8 @@ func test_an_immediate_skip_advance_spawns_the_next_wave_inside_the_player_phase
 
 	var second_boss: Unit = manager.state.enemies[0]
 	assert_int(manager.state.current_wave).is_equal(1)
-	# The advance happened mid-phase: the player was asked twice that turn (the nuke,
-	# then the End Turn the test never scripted) and the intent row was cleared.
 	assert_int(_asks_on(ui, 0)).is_equal(2)
 	assert_bool(ui.intent_counts.has(0)).is_true()
-	# The wave that skipped its turn never acts, and it dies on the next turn - but the
-	# round did not skip anything: the Gloom ticked 3 HP off the ally at Step 8.
 	assert_int(_animations_for(ui, second_boss)).is_equal(0)
 	assert_bool(_ticked(ui)).is_true()
 	assert_int(ally.current_hp).is_equal(17)
@@ -591,7 +568,6 @@ func test_an_enemy_turn_wipe_ends_the_battle_before_the_round_tick() -> void:
 	assert_bool(_ticked(ui)).is_false()
 	assert_int(boss.current_hp).is_equal(30)
 	assert_bool(boss.has_status(Unit.STATUS_GLOOM)).is_true()
-	# The turn record was still closed, exactly once, on the way out.
 	assert_int(_events_of(sink, "turn_ended").size()).is_equal(1)
 	assert_int(ui.battle_results.size()).is_equal(1)
 	assert_bool(ui.battle_results[0]).is_false()
@@ -608,8 +584,6 @@ func test_a_round_end_tick_that_kills_the_last_ally_reports_a_status_death() -> 
 	var manager: GameManager = _prepare(
 		_waves(_enemy_data("Boss", 30, 1)), _ally_data(3, nuke, nuke), sink, ui
 	)
-	# 3 HP, one point of chip damage from the boss, then a 3-point Gloom tick: the ally
-	# survives the enemy turn and dies to the round.
 	manager.state.allies[0].apply_status(Unit.STATUS_GLOOM, 3)
 
 	await manager._run_game_loop()
@@ -642,8 +616,8 @@ func test_a_round_end_tick_that_kills_the_last_enemy_wins_the_battle() -> void:
 
 
 ## A tick that clears a wave with a successor advances the run instead of ending it. That
-## record is closed before the advance is attempted (Step 8 closes, then checks), so turn
-## 0 names the wave it was played in - same ordering as the Step 5 advance.
+## record is closed before the advance is attempted (`_tick_round()` closes, then checks), so
+## turn 0 names the wave it was played in - the same ordering as the player-phase advance.
 func test_a_round_end_tick_on_a_non_final_wave_advances_the_run() -> void:
 	var sink: MemorySink = MemorySink.new()
 	var ui: TurnUI = TurnUI.new()
@@ -661,7 +635,6 @@ func test_a_round_end_tick_on_a_non_final_wave_advances_the_run() -> void:
 	assert_int(manager.state.current_wave).is_equal(1)
 	assert_int(_animations_for(ui, first_boss)).is_equal(1)
 	assert_bool(_ticked(ui)).is_true()
-	# Closed before the tick's own outcome check, so turn 0 still reads as wave 0.
 	var closed: Dictionary = _turn_ended(sink, 0)
 	var closed_wave: int = closed.get("wave_index", -1)
 	assert_int(closed_wave).is_equal(0)
@@ -677,8 +650,6 @@ func test_a_mutual_round_end_wipe_resolves_as_a_defeat() -> void:
 	var manager: GameManager = _prepare(
 		_waves(_enemy_data("Boss", 1, 1)), _ally_data(2, nuke, nuke), sink, ui
 	)
-	# One stack each: the boss chips the ally down to 1, then the tick takes the last
-	# point off both of them in the same round.
 	manager.state.allies[0].apply_status(Unit.STATUS_GLOOM, 1)
 	manager.state.enemies[0].apply_status(Unit.STATUS_GLOOM, 1)
 
@@ -693,8 +664,8 @@ func test_a_mutual_round_end_wipe_resolves_as_a_defeat() -> void:
 
 #region Endings: a wave cleared during the enemy turn
 ## A wave can be cleared by the enemy turn too - the last enemy dies to its own skill.
-## That path advances the wave and then *falls through* to Step 8, so the round still
-## ticks (unlike the Step 5 advance, which skips it).
+## That path advances the wave and then *falls through* to the round tick, so the round still
+## ticks (unlike the player-phase advance, which returns before it).
 func test_a_wave_cleared_during_the_enemy_turn_still_ticks_the_round() -> void:
 	var sink: MemorySink = MemorySink.new()
 	var ui: TurnUI = TurnUI.new()
@@ -714,8 +685,6 @@ func test_a_wave_cleared_during_the_enemy_turn_still_ticks_the_round() -> void:
 	assert_int(manager.state.current_wave).is_equal(1)
 	assert_bool(first_boss.is_dead).is_true()
 	assert_int(_animations_for(ui, first_boss)).is_equal(1)
-	# The ally's Gloom ticked at Step 8 of turn 0: the enemy-turn clear fell through
-	# instead of short-circuiting the round.
 	assert_bool(_ticked(ui)).is_true()
 	assert_int(ally.current_hp).is_equal(18)
 	var closed: Dictionary = _turn_ended(sink, 0)

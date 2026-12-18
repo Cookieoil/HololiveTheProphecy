@@ -103,8 +103,6 @@ func _check_rig(path: String, failures: PackedStringArray, notes: PackedStringAr
 		failures.append("%s is not a Spine skeleton resource" % path)
 		return
 
-	# The runtime logs a version mismatch and leaves the skeleton unloaded, so
-	# this is the check that catches a rig exported from the wrong version.
 	if resource.call("is_skeleton_data_loaded") != true:
 		var reported: String = str(resource.call("get_version"))
 		if reported.is_empty():

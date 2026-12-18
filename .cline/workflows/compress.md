@@ -35,7 +35,7 @@ as **do not re-read**, so the next turn does not spend its window on a file the 
 
 ## A second compaction merges, it does not re-derive
 
-`repo_verify_summary` writes every KEPT summary to `reports/last_summary.md`, and when that file
+`python Tools/verify_summary.py` writes every KEPT summary to `reports/last_summary.md`, and when that file
 exists `-SmolPrompt` says so and asks for a **merge**: keep the sections the previous summary
 already answers and add only what this session changed. That is Factory's anchored iterative
 summarization, and the failure it prevents is the second `/smol` of a session paraphrasing away the
@@ -54,12 +54,15 @@ fires without asking. It is best-effort there: a trim that could not archive lea
 alone rather than failing the gate that refreshed it.
 
 By hand, `pwsh -File Tools/session_context.ps1 -TrimHandoff` keeps the newest 8 bullets of
-`## Dead ends` and `## Decisions` and archives the older ones into `reports/session_lessons.jsonl` -
-through `Tools/session_lessons.py --archive --note`, so the lesson key is still computed in one
-place - before rewriting the note. It never touches `## Verified` or `## Open questions`: nothing
+`## Dead ends` and `## Decisions` - the snapshot guard's 3 instead when the note is already past
+its cap - and archives the older ones into `reports/session_lessons.jsonl` through
+`Tools/session_lessons.py --archive --note`, so the lesson key is still computed in one place,
+before rewriting the note. It never touches `## Verified` or `## Open questions`: nothing
 archives those, so a trim that dropped them would lose this task's own evidence (`-ResetSession` is
 the mode that retires a finished task wholesale). A failed archive stops the trim, the same way it
-stops a reset.
+stops a reset, and a note still past its cap after a successful trim says so and names
+`-ResetSession`: the trimmable sections are already at their floor, so the rest is stale task
+evidence.
 
 ## Steps
 
@@ -136,7 +139,8 @@ stops a reset.
    and the re-run is one paste instead of a second `/smol` over a transcript that is already gone.
    Without a file to paste into, `--summary` and `--patch` still read the summary from disk and
    print the block by hand. With the `repo` MCP server registered
-   (`.agents/runbooks/repo-mcp.md`), `repo_verify_summary` runs the same five probes against the
+   (`.agents/runbooks/repo-mcp.md`), `repo_session` `mode: after_compact` runs the same five probes
+   against the
    transcript by default - no clipboard, no argument - because that is the one call a session makes
    closest to the window limit, where a copy-paste is the step that gets skipped. Artifact
    recall is the one summaries fail most, which is why the trail is derived from `git status`

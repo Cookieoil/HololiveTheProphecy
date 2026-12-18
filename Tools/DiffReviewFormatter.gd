@@ -52,7 +52,7 @@ static func format_markdown(result: Dictionary) -> String:
 	out.append("")
 	out.append("| area | files |")
 	out.append("| --- | --- |")
-	for area: String in ["game", "tests", "tools", "data", "docs", "other"]:
+	for area: String in ["game", "tests", "tools", "data", "docs", DiffReviewParser.AREA_VENDORED, "other"]:
 		out.append("| %s | %d |" % [area, CodeIndexParser.dict_int(stats, area)])
 	out.append("")
 	out.append_array(_markdown_section("Blocking", CodeIndexParser.dict_array(result, "blocking")))
@@ -178,8 +178,6 @@ static func _gate_line(feature_gated: bool) -> String:
 	return "Feature gate: none — nothing to kill-switch; the change is live as soon as it merges."
 
 
-# Reversibility is not blast radius: a one-way door needs a human sign-off however small the
-# diff, because a revert cannot undo what already left the repo.
 static func _reversibility_markdown(result: Dictionary) -> String:
 	var rev: Dictionary = _dict(result.get("reversibility"))
 	if CodeIndexParser.dict_string(rev, "tier") != OneWayDoorClassifier.ONE_WAY_DOOR:
@@ -236,8 +234,6 @@ static func _markdown_section(title: String, findings: Array) -> PackedStringArr
 	return out
 
 
-# The first `MAX_REPORTED_FINDINGS` of a list, so a broad refactor cannot turn the report
-# into a wall of rows nobody reads.
 static func _capped(findings: Array) -> Array:
 	if findings.size() <= MAX_REPORTED_FINDINGS:
 		return findings

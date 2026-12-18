@@ -46,6 +46,9 @@ const SOURCE_EMPTY: String = "No recipes yet - the inventory has no finished ite
 #region Public Variables
 ## The run whose bag is being read. Set by `setup`.
 var state: GameState
+## Answers `(item_id, instance_id)` true when the window already describes the item, so the
+## floating hover card stays shut instead of repeating the item viewer.
+var tooltip_guard: Callable = Callable()
 #endregion
 
 #region Lifecycle Methods
@@ -114,8 +117,6 @@ func _rows() -> Array[Dictionary]:
 	return rows
 
 
-# Ready first, then the recipe that needs the fewest parts, then by name: the list answers "what
-# can I build now" at its top and "what am I closest to" right under it.
 func _sorts_before(a: Dictionary, b: Dictionary) -> bool:
 	var left: PackedStringArray = _missing_of(a)
 	var right: PackedStringArray = _missing_of(b)
@@ -149,9 +150,6 @@ func _card(entry: Dictionary) -> Control:
 	card.name = "Craft_%s" % definition.item_id
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
 	card.add_theme_stylebox_override("panel", _card_box(ready))
-	# The card says what it is and what it eats in the header a player already reads on the item
-	# panel: the name, then the parts as their own icons. A written-out "Built from ..." line was a
-	# second vocabulary for the same fact.
 	card.tooltip_text = definition.display_name
 	card.set_meta(HudTooltipOverlay.TOOLTIP_BUILDER_META, _tooltip_content.bind(definition))
 	card.mouse_entered.connect(_on_card_hovered.bind(definition.item_id))
@@ -166,8 +164,6 @@ func _card(entry: Dictionary) -> Control:
 	return card
 
 
-# The art is a picture at a fixed width and nothing else: no frame, no fill, no border. It is
-# centred on the row so the name beside it starts at the same x on every card.
 func _art_frame(definition: ItemDefinition) -> Control:
 	var frame: PanelContainer = PanelContainer.new()
 	frame.name = "Art"
@@ -188,19 +184,14 @@ func _art_frame(definition: ItemDefinition) -> Control:
 	return frame
 
 
-# The overview header the slab draws on a hover: the item's name and the bare icons of the parts it
-# is built from, in the same order and the same shape as the item panel's own header row.
 func _tooltip_content(definition: ItemDefinition) -> Control:
-	var header: HBoxContainer = HBoxContainer.new()
-	header.name = "BenchTooltipHeader"
-	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	header.add_theme_constant_override("separation", ROW_SEPARATION)
-	header.add_child(InventoryItemVisuals.label(
-		definition.display_name, HudTooltip.TITLE_FONT_SIZE, InventoryItemVisuals.READOUT_COLOR
-	))
-	var definitions: Dictionary = state.item_definitions() if state != null else {}
-	header.add_child(InventoryItemVisuals.recipe_icon_row(definitions, definition.recipe))
-	return header
+	if state == null or definition == null:
+		return null
+	if tooltip_guard.is_valid():
+		var suppressed: Variant = tooltip_guard.call(definition.item_id, 0)
+		if suppressed == true:
+			return null
+	return InventoryTooltipBuilder.build(state.item_definitions(), definition, [], {})
 
 
 func _card_text(definition: ItemDefinition) -> Control:
@@ -224,8 +215,6 @@ func _card_text(definition: ItemDefinition) -> Control:
 func _craft_button(definition: ItemDefinition, ready: bool) -> Button:
 	var button: Button = Button.new()
 	button.name = "CraftButton_%s" % definition.item_id
-	# An icon button with no label, the square shape the top bar's actions wear: the card is already
-	# narrow, and what the button does is its tooltip.
 	button.icon = InventoryItemVisuals.tier_art(definition)
 	button.expand_icon = true
 	button.custom_minimum_size = CRAFT_BUTTON_SIZE
@@ -238,8 +227,6 @@ func _craft_button(definition: ItemDefinition, ready: bool) -> Button:
 	return button
 
 
-# A card wears the accent down its leading edge once every part is in the bag, so the list reads as
-# "these are the ones you can build" before a single button is read.
 func _card_box(ready: bool) -> StyleBoxFlat:
 	var box: StyleBoxFlat = StyleBoxFlat.new()
 	box.bg_color = CARD_BG_READY if ready else CARD_BG
@@ -256,8 +243,6 @@ func _card_box(ready: bool) -> StyleBoxFlat:
 	return box
 
 
-# Empties the list. Detached before it is freed, because a hover can land while a card is still
-# drawing itself.
 func _clear_children() -> void:
 	for child: Node in get_children():
 		remove_child(child)

@@ -56,12 +56,9 @@ var game_manager: GameManager
 var _root: Node
 var _deck_stat: Control
 var _discard_stat: Control
-# True when this run's flag lets the stats be clicked at all.
 var _interactive: bool = false
 var _deck_hovered: bool = false
 var _discard_hovered: bool = false
-# The pile the viewer is showing, or empty when it is closed. A stat whose pile is open stays
-# lifted after the pointer leaves it for the panel.
 var _open_tab: String = ""
 var _deck_tween: Tween
 var _discard_tween: Tween
@@ -146,9 +143,6 @@ func refresh(state: GameState) -> void:
 
 
 #region Private Methods
-# The stat is an HBoxContainer of an icon and a value label. A TextureRect still takes the
-# click on its own, so a press that lands on the icon would never reach the widget that
-# carries the handler: the children ignore the pointer instead, and the stat is the target.
 func _make_clickable(stat: Control) -> void:
 	if stat == null or not is_instance_valid(stat):
 		return
@@ -167,7 +161,6 @@ func _on_stat_gui_input(event: InputEvent, tab: String) -> void:
 	if state == null or not _active(state):
 		return
 	if popup != null and popup.is_open() and popup.current_tab_key() == tab:
-		# The stat showing its pile closes it again.
 		_open_tab = ""
 		popup.close_popup()
 	else:
@@ -181,9 +174,6 @@ func _active(state: GameState) -> bool:
 	return FeatureFlags.is_active(state.flags, FLAG_NAME)
 
 
-# Turns the click, the cursor and the highlight on or off together, so a run whose flag is
-# off cannot inherit a lit stat from the run before it - and closes a viewer a player still
-# has open when the flag goes off underneath them.
 func _apply_interaction(active: bool) -> void:
 	if not active:
 		_deck_hovered = false
@@ -219,7 +209,6 @@ func _centre_pivot(stat: Control) -> void:
 	stat.pivot_offset = stat.size * 0.5
 
 
-# A stat lifts while the pointer is on it, or while the pile it opens is the one on screen.
 func _refresh_lift(instant: bool = false) -> void:
 	var deck_lit: bool = _interactive and (_deck_hovered or _open_tab == PileViewerPopup.TAB_DECK)
 	var discard_lit: bool = _interactive \
@@ -228,8 +217,6 @@ func _refresh_lift(instant: bool = false) -> void:
 	_fade_stat(_discard_stat, discard_lit, instant)
 
 
-# The same tell the bar's icon buttons give: a slight white tint and a 6% lift, never a hue
-# laid over the art.
 func _fade_stat(stat: Control, lit: bool, instant: bool) -> void:
 	if stat == null or not is_instance_valid(stat):
 		return
@@ -239,7 +226,6 @@ func _fade_stat(stat: Control, lit: bool, instant: bool) -> void:
 		animation.kill()
 	var target_scale: Vector2 = Vector2.ONE * (HOVER_SCALE if lit else 1.0)
 	var target_tint: Color = HOVER_TINT if lit else Color.WHITE
-	# Re-centred every time: the bar's own layout can settle after the binding is wired.
 	_centre_pivot(stat)
 	if instant:
 		animation = null

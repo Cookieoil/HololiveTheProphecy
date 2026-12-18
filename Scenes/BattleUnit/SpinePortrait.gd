@@ -24,6 +24,18 @@ const PORTRAIT_SHADER: Shader = preload("res://Scenes/BattleUnit/SpinePortrait.g
 const BASE_TRACK: int = 0
 const ACTION_COMPLETION_GRACE: float = 0.25
 const FALLBACK_ACTION_DURATION: float = 2.0
+## Seconds a beat lasts when the skeleton cannot play the clip, either because the unit has no
+## rig yet or because the rig does not carry that animation - one per incantation rank plus the
+## Ultimate. The stage sizes its camera move against these (Scenes/BattleScene/BattleStage.gd
+## keeps the same four), so the shot and the action a caller waits for end on the same frame
+## instead of the shot being cut off on its first. They are also the fight's pacing: a plain
+## card is a jab, a merged one a beat, a double merge and an Ultimate something worth watching.
+## Generous on purpose - a beat shorter than the dolly it is spent on turns a camera move into
+## a snap, and the wait costs nothing a reduced-motion or a raised Battle Speed does not shrink.
+const FALLBACK_SKILL_SECONDS: float = 0.5
+const FALLBACK_MERGED_SECONDS: float = 1.35
+const FALLBACK_SIGNATURE_SECONDS: float = 1.95
+const FALLBACK_ULTIMATE_SECONDS: float = 2.55
 
 @export var skeleton_data: Resource
 @export_group("Animations")
@@ -79,10 +91,14 @@ var _next_action_order: int = 0
 var _action_watchdog: float = 0.0
 
 var _action_lead: float = 0.0
-# True while an overlap wait is armed for the running action. Kept separate from
-# the counter so "already elapsed" (negative time) can never be confused with
-# "no lead requested".
 var _action_lead_armed: bool = false
+
+var _fallback_running: bool = false
+var _fallback_name: StringName = &""
+var _fallback_left: float = 0.0
+var _fallback_length: float = 0.0
+var _fallback_lead: float = 0.0
+var _fallback_lead_armed: bool = false
 
 var _hit_cancel_token: int = 0
 
@@ -103,19 +119,16 @@ func _ready() -> void:
 	resized.connect(_fit_sprite)
 
 func _process(delta: float) -> void:
-	# Delayed cues and the overlap beat are plain countdowns, not timers: they follow
-	# Engine.time_scale and Battle Speed's own scale, so a sped-up action and its wait agree.
+	# TIME: countdowns follow Engine.time_scale + Battle Speed; action and wait agree.
 	var scaled_delta: float = delta * BattleSpeedProfile.speed_scale()
 	_tick_pending_delays(scaled_delta)
 	_sync_animation_speed()
+	_advance_fallback_action(scaled_delta)
 
 	if not _action_running:
 		return
 
-	# Deterministic delta counter instead of a timer: the overlap beat is a
-	# slice of the animation itself, so it follows Engine.time_scale for free.
-	# It keeps counting while dying, so a chained caller is released instead of
-	# waiting for the death delay to clear the queue.
+	# TIME: delta counter not timer; keeps counting while dying so the chain releases.
 	if _action_lead_armed:
 		_action_lead -= scaled_delta
 		if _action_lead <= 0.0:
@@ -127,8 +140,6 @@ func _process(delta: float) -> void:
 	_action_watchdog -= scaled_delta
 
 	if _action_watchdog <= 0.0:
-		# Prevents a missing/mismatched Spine completion signal from
-		# permanently blocking every subsequent action.
 		_finish_active_action()
 		
 ## Dynamically update the skeleton data (e.g., if assigned at runtime)
@@ -228,8 +239,10 @@ func play_skill(skill_index: int, rank: int = 0) -> void:
 ##               while this one plays out its wind-down (chained enemy turns).
 func play_skill_and_wait(skill_index: int, rank: int = 0, lead: float = 1.0) -> void:
 	var anim := _get_skill_anim(skill_index, rank)
-	var lead_seconds: float = lead_wait_seconds(_get_animation_duration(anim), lead)
-	if not request_action(anim, ActionBeat.ATTACK, lead_seconds):
+	var duration: float = skill_animation_duration(skill_index, rank)
+	var lead_seconds: float = lead_wait_seconds(duration, lead)
+	if not request_action(anim, ActionBeat.ATTACK, lead_seconds) \
+		and not _request_fallback_action(anim, duration, lead_seconds):
 		return
 	if lead_seconds < 0.0:
 		while (await action_finished) != anim:
@@ -247,6 +260,52 @@ static func lead_wait_seconds(duration: float, lead_fraction: float) -> float:
 		return -1.0
 	return maxf(0.0, duration) * clampf(lead_fraction, 0.0, 1.0)
 
+func _request_fallback_action(anim: StringName, duration: float, lead_seconds: float) -> bool:
+	if _dead or _fallback_running or anim.is_empty():
+		return false
+	_fallback_running = true
+	_fallback_name = anim
+	_fallback_length = maxf(duration, 0.0)
+	_fallback_left = _fallback_length
+	_fallback_lead = lead_seconds
+	_fallback_lead_armed = lead_seconds >= 0.0
+	action_started.emit(anim)
+	return true
+
+
+func _advance_fallback_action(delta: float) -> void:
+	if not _fallback_running:
+		return
+	if _fallback_lead_armed:
+		_fallback_lead -= delta
+		if _fallback_lead <= 0.0:
+			_fallback_lead_armed = false
+			action_lead_reached.emit(_fallback_name)
+	_fallback_left -= delta
+	if _fallback_left <= 0.0:
+		_finish_fallback_action()
+
+
+func _finish_fallback_action() -> void:
+	if not _fallback_running:
+		return
+	var finished := _fallback_name
+	var stranded: bool = _fallback_lead_armed
+	_reset_fallback()
+	if stranded:
+		action_lead_reached.emit(finished)
+	action_finished.emit(finished)
+
+
+func _reset_fallback() -> void:
+	_fallback_running = false
+	_fallback_name = &""
+	_fallback_left = 0.0
+	_fallback_length = 0.0
+	_fallback_lead = 0.0
+	_fallback_lead_armed = false
+
+
 func _get_ultimate_anim() -> StringName:
 	for candidate: StringName in [anim_unique_1, anim_unique, anim_skill1_2, anim_skill1]:
 		if has_animation(candidate):
@@ -255,10 +314,50 @@ func _get_ultimate_anim() -> StringName:
 
 func play_ultimate_and_wait() -> void:
 	var anim := _get_ultimate_anim()
-	if anim.is_empty() or not request_action(anim, ActionBeat.ATTACK):
+	var duration: float = ultimate_animation_duration()
+	if anim.is_empty():
+		anim = anim_unique
+	if not request_action(anim, ActionBeat.ATTACK) \
+		and not _request_fallback_action(anim, duration, -1.0):
 		return
 	while (await action_finished) != anim:
 		pass
+
+
+## Seconds the animation a skill cast would play lasts. The stage measures its camera move
+## against this, so the shot is a share of the action instead of a length of its own. A
+## skeleton that does not carry the clip answers with the fallback beat's length - the same
+## number the caller waits - so the shot and the wait can never disagree. A real clip is
+## floored to the same number, so a short one still gets the beat its rank is worth instead of
+## squeezing a cinematic cut into a third of a second.
+func skill_animation_duration(skill_index: int, rank: int = 0) -> float:
+	var anim: StringName = _get_skill_anim(skill_index, rank)
+	if not has_animation(anim):
+		return fallback_skill_seconds(rank)
+	return maxf(_get_animation_duration(anim), fallback_skill_seconds(rank))
+
+
+## Seconds a rig-less skill beat lasts at `rank`, which is also the length the stage sizes the
+## camera move to. Static so a caller can ask without a portrait in hand, and the only place
+## the per-rank lengths are decided.
+## @param rank - 0 plain, 1 merged, 2 double merged
+static func fallback_skill_seconds(rank: int) -> float:
+	match rank:
+		0:
+			return FALLBACK_SKILL_SECONDS
+		1:
+			return FALLBACK_MERGED_SECONDS
+		_:
+			return FALLBACK_SIGNATURE_SECONDS
+
+
+## Seconds the Ultimate animation lasts, or the fallback beat's length when this skeleton has
+## none.
+func ultimate_animation_duration() -> float:
+	var anim: StringName = _get_ultimate_anim()
+	if anim.is_empty():
+		return FALLBACK_ULTIMATE_SECONDS
+	return _get_animation_duration(anim)
 		
 func _schedule_action_pump() -> void:
 	if _action_pump_scheduled:
@@ -293,8 +392,6 @@ func _pump_action_queue() -> void:
 		BASE_TRACK
 	)
 
-	# The completion signal normally advances the route sooner.
-	# This timeout guarantees advancement even without that signal.
 	_action_watchdog = (
 		_get_animation_duration(_active_action)
 		+ ACTION_COMPLETION_GRACE
@@ -315,7 +412,6 @@ func _on_spine_animation_completed(
 	if track_idx != BASE_TRACK:
 		return
 
-	# Ignore completion notifications from older/interrupted track entries.
 	var raw_anim: Variant = track_entry.call("get_animation")
 	if not (raw_anim is Object):
 		return
@@ -332,6 +428,9 @@ func _clear_action_queue() -> void:
 	var cancelled: Array[StringName] = []
 	if _action_running:
 		cancelled.append(_active_action)
+	if _fallback_running:
+		cancelled.append(_fallback_name)
+	_reset_fallback()
 	for a: Dictionary in _action_queue:
 		var q_anim: StringName = a["anim"]
 		cancelled.append(q_anim)
@@ -358,18 +457,15 @@ func has_animation(anim_name: StringName) -> bool:
 		var raw_data: Variant = skeleton.call("get_data")
 		if raw_data is Object:
 			var data: Object = raw_data
-			# find_animation returns null if not found
 			return data.call("find_animation", anim_name) != null
 	return false
 
 ## Plays a one-shot by default, then automatically returns to idle.
 ## Pass loop = true for persistent states such as sleep, freeze, or giddy.
 func play_animation(anim_name: StringName, loop: bool = false) -> void:
-	# Death is a terminal, latched state. Hits, skills, etc. cannot interrupt it.
 	if _dead:
 		return
 
-	# Idle should always be a persistent looping state.
 	if anim_name == anim_idle:
 		loop = true
 
@@ -387,8 +483,6 @@ func _play_base_animation(
 	if not has_animation(anim_name):
 		return
 
-	# set_animation replaces the current action and its old queued return-to-idle.
-	# This also makes interrupting one action with another safe.
 	_animation_state.call(
 		"set_animation",
 		anim_name,
@@ -396,13 +490,9 @@ func _play_base_animation(
 		BASE_TRACK
 	)
 
-	# Looping animations continue indefinitely. Terminal animations such as
-	# death remain on their final frame.
 	if loop or hold_on_end:
 		return
 
-	# delay = 0 means "when the previous entry finishes", not "immediately".
-	# No timers, completion signals, or per-frame animation checks are needed.
 	if has_animation(anim_idle):
 		_animation_state.call(
 			"add_animation",
@@ -413,8 +503,6 @@ func _play_base_animation(
 		)
 
 func _play_death_animation() -> void:
-	# Darken the shader at the exact instant the death animation starts,
-	# so the black tint never appears before the sprite is actually dying.
 	if _material != null:
 		_material.set_shader_parameter("death_mix", 1.0)
 
@@ -439,8 +527,6 @@ func set_dead(value: bool) -> void:
 			_clear_action_queue()
 			_play_death_animation()
 	else:
-		# Resurrection: clear the tint immediately — that's fine, it's the
-		# "be alive again" cue.
 		if _material != null:
 			_material.set_shader_parameter("death_mix", 0.0)
 		_clear_action_queue()
@@ -455,7 +541,6 @@ func _tick_pending_delays(delta: float) -> void:
 		_pending_hit_delay -= delta
 		if _pending_hit_delay <= 0.0:
 			_pending_hit_delay = -1.0
-			# Superseded by a death or skeleton reload.
 			if _dead or _animation_state == null:
 				return
 			request_action(anim_hit, ActionBeat.REACTION)
@@ -464,7 +549,6 @@ func _tick_pending_delays(delta: float) -> void:
 		_pending_death_delay -= delta
 		if _pending_death_delay <= 0.0:
 			_pending_death_delay = -1.0
-			# Resurrection or skeleton reload cancelled it.
 			if not _dead:
 				return
 			_clear_action_queue()
@@ -485,8 +569,6 @@ func _sync_animation_speed() -> void:
 
 func _create_spine_sprite() -> void:
 	if skeleton_data == null:
-		# Not having a rig yet is a normal configuration: a unit without a
-		# Spine/<char_id>/ export just shows the placeholder art.
 		_show_fallback("SpinePortrait: skeleton_data is not assigned", false)
 		return
 
@@ -608,8 +690,6 @@ func _finish_active_action() -> void:
 		return
 	var finished := _active_action
 
-	# A chained caller may still be waiting on this action's overlap beat (a very
-	# short animation can end before the lead elapses), so release it first.
 	_emit_action_lead()
 
 	_action_running = false
@@ -619,8 +699,6 @@ func _finish_active_action() -> void:
 	action_finished.emit(finished)
 
 
-# Releases a pending overlap wait. Safe to call when nothing is armed, and it
-# never fires twice for the same action because it always disarms first.
 func _emit_action_lead() -> void:
 	if not _action_lead_armed:
 		return

@@ -184,8 +184,6 @@ static func _tab_box(state: String, padding: float) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
 	box.bg_color = _tab_fill(state)
 	box.border_color = ACCENT_BRIGHT if state == "tab_selected" else CLEAR
-	# The accent sits on every tab so the strip's height cannot depend on which one is
-	# selected; only its colour changes.
 	box.set_border_width_all(0)
 	box.border_width_top = TAB_ACCENT_WIDTH
 	box.set_corner_radius_all(0)

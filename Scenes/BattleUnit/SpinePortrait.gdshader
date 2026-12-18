@@ -38,11 +38,11 @@ void fragment() {
 		COLOR = vec4(vec3(v), base.a);
 	} else {
 
-		// --- Restrained shading (applied before bloom so glow isn't dimmed) -----
+		// Restrained shading, applied before bloom so its glow isn't dimmed.
 		float brightness = mix(1.0 + shading_strength * 0.35, 1.0 - shading_strength, UV.y);
 		base.rgb *= brightness;
 
-		// --- Bloom: the art's own color glows where the mask is strong ----------
+		// Bloom: the art's own color glows where the mask is strong.
 		vec3 mask_hue = m.rgb / max(m_max, 1e-4);
 		vec3 glow_col = mix(base.rgb, mask_hue, bloom_tint);
 		vec3 glow = glow_col * mask * bloom_intensity * base.a * (1.0 - death_mix);
@@ -53,13 +53,13 @@ void fragment() {
 			base.rgb = 1.0 - (1.0 - base.rgb) * (1.0 - clamp(glow, 0.0, 1.0)); // screen blend
 		}
 
-		// --- Death / hit flash ---------------------------------------------------
+		// Death and hit flash.
 		float gray = dot(base.rgb, vec3(0.299, 0.587, 0.114));
 		base.rgb = mix(base.rgb, vec3(gray), death_mix);
 		base.rgb = mix(base.rgb, vec3(1.0, 0.82, 0.76), hit_flash);
 		base.a *= 1.0 - death_mix * 0.35;
 
-		// --- Outline (unchanged) -------------------------------------------------
+		// Outline: the surrounding texels' alpha, sampled at the outline width.
 		vec2 offset = TEXTURE_PIXEL_SIZE * outline_width;
 		float surrounding_alpha = 0.0;
 		surrounding_alpha = max(surrounding_alpha, texture(TEXTURE, UV + vec2(offset.x, 0.0)).a);

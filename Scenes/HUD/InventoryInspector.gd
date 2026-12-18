@@ -14,6 +14,10 @@ extends PanelContainer
 #region Signals
 ## A socket was pressed. The window decides whether that fills it from the hand or empties it.
 signal socket_pressed(slot: int)
+## The player asked the panel to stop holding its item against hover changes.
+signal unlock_requested()
+## The player asked to hold the described item in place while a stone is socketed.
+signal lock_requested(instance_id: int)
 #endregion
 
 #region Constants
@@ -48,11 +52,20 @@ const SOCKET_SECONDARY_BG: Color = Color(0.12, 0.16, 0.22, 1.0)
 const SOCKET_PRIMARY_BORDER: Color = Color(0.55, 0.80, 0.95, 0.95)
 const SOCKET_SECONDARY_BORDER: Color = Color(0.34, 0.44, 0.56, 0.95)
 const SOCKET_BORDER_WIDTH: int = 2
+## The lock button's fixed width: a translated lock label trims with an ellipsis (the full word
+## stays in its tooltip) instead of widening the title row and pushing the panel off-screen.
+const LOCK_BUTTON_WIDTH: float = 88.0
 
 const KEY_EMPTY: String = "ui.inventory.inspect.empty"
 const SOURCE_EMPTY: String = "Point at an item - in the inventory, the stash or the bench - to read what it does."
 const KEY_ENEMIES: String = "ui.inventory.scope.enemies"
 const SOURCE_ENEMIES: String = "Enemies"
+const KEY_LOCKED: String = "ui.inventory.inspector.locked"
+const SOURCE_LOCKED: String = "LOCKED"
+const KEY_LOCK: String = "ui.inventory.inspector.lock"
+const SOURCE_LOCK: String = "Lock"
+const KEY_UNLOCK: String = "ui.inventory.inspector.unlock"
+const SOURCE_UNLOCK: String = "Unlock"
 #endregion
 
 #region Public Variables
@@ -60,19 +73,24 @@ const SOURCE_ENEMIES: String = "Enemies"
 var state: GameState
 ## The name the panel draws, so tooling can read back what an inspection produced.
 var name_label: Label
+## The button that releases a locked item, so tooling can press the real one.
+var lock_button: Button
 #endregion
 
 #region Private Variables
 var _shape: VBoxContainer
 var _icon: ItemShapeIcon
 var _art: TextureRect
+var _scroll: ScrollContainer
 var _recipe_icons: HBoxContainer
 var _description: Label
 var _stats_row: Control
 var _sockets: HBoxContainer
 var _empty: Label
+var _lock_badge: Label
 var _item_id: String = ""
 var _instance_id: int = 0
+var _locked: bool = false
 #endregion
 
 #region Lifecycle Methods
@@ -101,6 +119,8 @@ func inspect(item_id: String, instance_id: int = 0) -> void:
 		return
 	_item_id = item_id
 	_instance_id = instance_id
+	if _scroll != null:
+		_scroll.scroll_vertical = 0
 	refresh()
 
 
@@ -112,82 +132,27 @@ func inspected_item_id() -> String:
 ## The instance the panel is reading, or 0 while it describes a definition alone.
 func inspected_instance_id() -> int:
 	return _instance_id
-#endregion
 
-#region Private Methods
-func _build() -> void:
-	var row: HBoxContainer = HBoxContainer.new()
-	row.name = "InspectorRow"
-	row.add_theme_constant_override("separation", COLUMN_GAP)
-	add_child(row)
 
-	# The item's own art, at the top of the left edge and bare: it is what the thing looks like, and
-	# the panel it sits in is the only frame it gets.
-	_art = TextureRect.new()
-	_art.name = "InspectorArt"
-	_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_art.custom_minimum_size = ART_SIZE
-	_art.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_art.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	# The art is a picture, not a target: a control that took the pointer would starve the words.
-	_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(_art)
-
-	var body: VBoxContainer = VBoxContainer.new()
-	body.name = "InspectorBody"
-	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", 4)
-	row.add_child(body)
-	# The name and the parts it is built from share one line, the shape a card's own item row wears:
-	# the parts are bare icons, and a hover names each one.
-	var title: HBoxContainer = HBoxContainer.new()
-	title.name = "InspectorTitle"
-	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	title.add_theme_constant_override("separation", 6)
-	body.add_child(title)
-	name_label = InventoryItemVisuals.label("", NAME_FONT_SIZE, InventoryItemVisuals.READOUT_COLOR)
-	name_label.name = "InspectorName"
-	title.add_child(name_label)
-	_recipe_icons = HBoxContainer.new()
-	_recipe_icons.name = "InspectorRecipeIcons"
-	_recipe_icons.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	title.add_child(_recipe_icons)
-	_stats_row = InventoryItemVisuals.stat_row({})
-	_stats_row.name = "InspectorStats"
-	body.add_child(_stats_row)
-	_description = InventoryItemVisuals.wrapped_label(
-		"", ROW_FONT_SIZE, InventoryItemVisuals.MUTED_COLOR, "InspectorDescription"
+## Holds the described item in place while a stone is socketed into it: the panel keeps the item, and
+## says so, instead of following the pointer away on the next hover.
+func set_locked(locked: bool) -> void:
+	if _locked == locked:
+		return
+	_locked = locked
+	add_theme_stylebox_override(
+		"panel",
+		InventoryChrome.locked_well_box(PADDING) if locked
+		else InventoryChrome.well_box(PADDING, 0, 1)
 	)
-	body.add_child(_description)
-	_sockets = HBoxContainer.new()
-	_sockets.name = "InspectorSockets"
-	_sockets.add_theme_constant_override("separation", SOCKET_GAP)
-	body.add_child(_sockets)
-	_empty = InventoryItemVisuals.wrapped_label(
-		InventoryItemVisuals.copy(KEY_EMPTY, SOURCE_EMPTY), ROW_FONT_SIZE,
-		InventoryItemVisuals.MUTED_COLOR, "InspectorEmpty"
-	)
-	body.add_child(_empty)
-	# The footprint is the item's picture as a player packs it, at the top of the right edge: it is the
-	# one thing a packing decision reads off the panel, and it needs no frame around it.
-	_shape = VBoxContainer.new()
-	_shape.name = "InspectorShape"
-	_shape.custom_minimum_size = Vector2(SHAPE_WIDTH, 0.0)
-	_shape.size_flags_horizontal = Control.SIZE_SHRINK_END
-	_shape.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	row.add_child(_shape)
-	_icon = ItemShapeIcon.new()
-	_icon.name = "InspectorIcon"
-	_icon.size_flags_horizontal = Control.SIZE_SHRINK_END
-	_icon.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_shape.add_child(_icon)
-#endregion
+	refresh()
 
 
+## True while the panel is holding its item against hover changes.
+func is_locked() -> bool:
+	return _locked
 
-#region Public Methods
+
 ## Redraws every line from the bag as it stands. Cheap enough to run on every change: it rebuilds
 ## small rows, never the bag.
 func refresh() -> void:
@@ -204,7 +169,7 @@ func refresh() -> void:
 	var effect: String = ""
 	if known:
 		numbers = StoneEffect.effective_modifiers(definition, stones, _bank_of())
-		effect = _effect_text(definition, stones)
+		effect = InventoryItemVisuals.effect_text(definition, stones)
 	_shape.visible = known
 	_art.visible = known
 	name_label.visible = known
@@ -213,6 +178,12 @@ func refresh() -> void:
 	_stats_row.visible = known and not numbers.is_empty()
 	_sockets.visible = known and definition.has_stone_slots()
 	_empty.visible = not known
+	_lock_badge.visible = known and _locked
+	lock_button.visible = known and _instance_id > 0 and definition.has_stone_slots()
+	lock_button.text = InventoryItemVisuals.copy(
+		KEY_UNLOCK if _locked else KEY_LOCK, SOURCE_UNLOCK if _locked else SOURCE_LOCK
+	)
+	lock_button.tooltip_text = lock_button.text
 	if not known:
 		_swap(_stats_row, InventoryItemVisuals.stat_row({}))
 		_clear(_recipe_icons)
@@ -220,6 +191,7 @@ func refresh() -> void:
 		_icon.setup([], SHAPE_CELL, InventoryChrome.WELL_BG, InventoryChrome.WELL_BORDER, SHAPE_BOX)
 		return
 	name_label.text = definition.display_name
+	name_label.tooltip_text = definition.display_name
 	_description.text = effect
 	_art.texture = InventoryItemVisuals.tier_art(definition)
 	_art.modulate = InventoryItemVisuals.tier_art_tint(definition)
@@ -244,20 +216,116 @@ func socket_button(slot: int) -> Button:
 ## let go over the panel, so a drop on a socket fills that socket instead of being handed to the
 ## cells (or to nothing) behind it.
 func socket_at(point: Vector2) -> int:
-	if _sockets == null or not _sockets.is_visible_in_tree():
+	if _sockets == null or not _sockets.is_visible_in_tree() or _instance_id <= 0:
 		return -1
 	for slot: int in _sockets.get_child_count():
 		var button: Control = _sockets.get_child(slot) as Control
 		if button != null and button.get_global_rect().has_point(point):
 			return slot
 	return -1
+
+
 #endregion
 
-
-
 #region Private Methods
-# The stones in the described instance, in slot order. Empty while the panel describes a definition
-# alone - a bench recipe has no instance yet, so it has nothing socketed.
+func _build() -> void:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.name = "InspectorRow"
+	row.add_theme_constant_override("separation", COLUMN_GAP)
+	add_child(row)
+
+	_art = TextureRect.new()
+	_art.name = "InspectorArt"
+	_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_art.custom_minimum_size = ART_SIZE
+	_art.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_art.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(_art)
+
+	var body: VBoxContainer = VBoxContainer.new()
+	body.name = "InspectorBody"
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 4)
+	row.add_child(body)
+	body.add_child(_build_title())
+	_scroll = ScrollContainer.new()
+	_scroll.name = "InspectorScroll"
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	body.add_child(_scroll)
+	var middle: VBoxContainer = VBoxContainer.new()
+	middle.name = "InspectorMiddle"
+	middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	middle.add_theme_constant_override("separation", 4)
+	_scroll.add_child(middle)
+	_stats_row = InventoryItemVisuals.stat_row({})
+	_stats_row.name = "InspectorStats"
+	middle.add_child(_stats_row)
+	_description = InventoryItemVisuals.wrapped_label(
+		"", ROW_FONT_SIZE, InventoryItemVisuals.MUTED_COLOR, "InspectorDescription"
+	)
+	middle.add_child(_description)
+	_empty = InventoryItemVisuals.wrapped_label(
+		InventoryItemVisuals.copy(KEY_EMPTY, SOURCE_EMPTY), ROW_FONT_SIZE,
+		InventoryItemVisuals.MUTED_COLOR, "InspectorEmpty"
+	)
+	middle.add_child(_empty)
+	_sockets = HBoxContainer.new()
+	_sockets.name = "InspectorSockets"
+	_sockets.add_theme_constant_override("separation", SOCKET_GAP)
+	body.add_child(_sockets)
+	_shape = VBoxContainer.new()
+	_shape.name = "InspectorShape"
+	_shape.custom_minimum_size = Vector2(SHAPE_WIDTH, 0.0)
+	_shape.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_shape.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	row.add_child(_shape)
+	_icon = ItemShapeIcon.new()
+	_icon.name = "InspectorIcon"
+	_icon.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_icon.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_shape.add_child(_icon)
+
+
+func _build_title() -> HBoxContainer:
+	var title: HBoxContainer = HBoxContainer.new()
+	title.name = "InspectorTitle"
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title.add_theme_constant_override("separation", 6)
+	name_label = InventoryItemVisuals.label("", NAME_FONT_SIZE, InventoryItemVisuals.READOUT_COLOR)
+	name_label.name = "InspectorName"
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_label.clip_text = true
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	title.add_child(name_label)
+	_recipe_icons = HBoxContainer.new()
+	_recipe_icons.name = "InspectorRecipeIcons"
+	_recipe_icons.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title.add_child(_recipe_icons)
+	_lock_badge = InventoryItemVisuals.label(
+		InventoryItemVisuals.copy(KEY_LOCKED, SOURCE_LOCKED), SOCKET_LABEL_FONT_SIZE,
+		InventoryChrome.LOCK_ACCENT
+	)
+	_lock_badge.name = "InspectorLockedBadge"
+	title.add_child(_lock_badge)
+	lock_button = Button.new()
+	lock_button.name = "InspectorUnlockButton"
+	lock_button.text = InventoryItemVisuals.copy(KEY_UNLOCK, SOURCE_UNLOCK)
+	lock_button.custom_minimum_size = Vector2(LOCK_BUTTON_WIDTH, 0.0)
+	lock_button.clip_text = true
+	lock_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	lock_button.focus_mode = Control.FOCUS_NONE
+	lock_button.add_theme_font_size_override("font_size", SOCKET_LABEL_FONT_SIZE)
+	lock_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	lock_button.pressed.connect(_on_lock_pressed)
+	title.add_child(lock_button)
+	return title
+
+
 func _stones_of(definitions: Dictionary) -> Array[ItemDefinition]:
 	if state == null or _instance_id <= 0:
 		return []
@@ -267,7 +335,6 @@ func _stones_of(definitions: Dictionary) -> Array[ItemDefinition]:
 	return state.inventory.socketed_definitions(instance, definitions)
 
 
-# What the socket row has banked, so a proc's gains read as the numbers they grew.
 func _bank_of() -> Dictionary:
 	if state == null or _instance_id <= 0:
 		return {}
@@ -277,8 +344,6 @@ func _bank_of() -> Dictionary:
 	return instance.socket_gain
 
 
-# The numbers the item resolves with, captioned when they land on the other side: a bare `- 2 damage`
-# would read as a debuff the squad carries.
 func _stat_row_of(definition: ItemDefinition, numbers: Dictionary) -> Control:
 	var row: Control = InventoryItemVisuals.stat_row(numbers)
 	if definition.scope != ItemDefinition.SCOPE_ENEMIES:
@@ -293,29 +358,17 @@ func _stat_row_of(definition: ItemDefinition, numbers: Dictionary) -> Control:
 	return row
 
 
-# What the item does *now*: its authored line while every socket is empty, the composed mechanic once
-# a stone is in it, and the stone's own roles - it has to say what it will do in a slot it is not in.
-func _effect_text(definition: ItemDefinition, stones: Array[ItemDefinition]) -> String:
-	var lines: PackedStringArray = PackedStringArray()
-	var composed: String = StoneText.describe(definition, stones)
-	if not composed.is_empty():
-		lines.append(composed)
-	if definition.is_stone():
-		var socketable: String = StoneText.describe_stone(definition)
-		if not socketable.is_empty():
-			lines.append(socketable)
-	return "\n".join(lines)
-
-
-# One button per stone slot, in slot order. A held stone goes into the slot on a press and the stone
-# already there hands itself back to the stash, so swapping is the same gesture as filling.
 func _refresh_sockets(definition: ItemDefinition, stones: Array[ItemDefinition]) -> void:
 	_clear(_sockets)
 	for slot: int in definition.stone_slots:
-		_sockets.add_child(_socket_button(definition, slot, StoneEffect.stone_at(stones, slot)))
+		_sockets.add_child(
+			_socket_button(definition, slot, StoneEffect.stone_at(stones, slot), _instance_id > 0)
+		)
 
 
-func _socket_button(definition: ItemDefinition, slot: int, stone: ItemDefinition) -> Button:
+func _socket_button(
+	definition: ItemDefinition, slot: int, stone: ItemDefinition, interactive: bool
+) -> Button:
 	var primary: bool = slot == StoneEffect.SLOT_PRIMARY
 	var button: Button = Button.new()
 	button.name = "Socket_%d" % slot
@@ -323,8 +376,6 @@ func _socket_button(definition: ItemDefinition, slot: int, stone: ItemDefinition
 	button.focus_mode = Control.FOCUS_NONE
 	button.expand_icon = true
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	# A square with no rounded corner, in the same shape as a grid cell: a socket is a cell the stone
-	# goes into, and the primary one is drawn lit because the stone there twists the item itself.
 	var rest: StyleBoxFlat = _socket_box(primary, false)
 	var glow: StyleBoxFlat = _socket_box(primary, true)
 	for state_name: String in ["normal", "disabled"]:
@@ -333,11 +384,18 @@ func _socket_button(definition: ItemDefinition, slot: int, stone: ItemDefinition
 		button.add_theme_stylebox_override(state_name, glow)
 	button.pressed.connect(_on_socket_pressed.bind(slot))
 	var role: String = StoneText.role_label(slot)
+	if not interactive:
+		button.disabled = true
+		button.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if stone == null:
 		button.text = "+"
-		button.tooltip_text = "%s\n%s" % [
-			role, InventoryItemVisuals.copy(StoneText.KEY_SOCKET_FILL, StoneText.SOURCE_SOCKET_FILL)
-		]
+		if interactive:
+			button.tooltip_text = "%s\n%s" % [
+				role,
+				InventoryItemVisuals.copy(StoneText.KEY_SOCKET_FILL, StoneText.SOURCE_SOCKET_FILL)
+			]
+		else:
+			button.tooltip_text = role
 		return button
 	button.icon = InventoryItemVisuals.tier_art(stone)
 	button.tooltip_text = "%s\n%s\n%s" % [
@@ -359,8 +417,6 @@ func _socket_box(primary: bool, lit: bool) -> StyleBoxFlat:
 	return box
 
 
-# Repaints a row that is one child: the new content is moved in child by child so the row keeps its
-# place in the panel, and the wrapper the factory returned is dropped.
 func _swap(row: Control, content: Control) -> void:
 	if row == null or content == null:
 		return
@@ -382,4 +438,11 @@ func _clear(node: Node) -> void:
 #region Signal Handlers
 func _on_socket_pressed(slot: int) -> void:
 	socket_pressed.emit(slot)
+
+
+func _on_lock_pressed() -> void:
+	if _locked:
+		unlock_requested.emit()
+		return
+	lock_requested.emit(_instance_id)
 #endregion

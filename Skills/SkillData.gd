@@ -23,11 +23,14 @@ enum MergedMode {
 ## Leave at 0 for ally skills (uses card merge state instead).
 @export var condition_threshold: int = 0
 
+## A camera move from Core/Stage/CameraChoreography.gd, for a skill that deserves its own
+## shot. Empty - the shipped default - lets the choreography infer one from the skill's own
+## effects, which is what nearly every skill wants.
+@export var camera_preset: String = ""
+
 var base_categories: PackedStringArray = []
 var merged_categories: PackedStringArray = []
 
-# Ensure each instance owns its own arrays
-# (no shared-default-array bug).
 func _init() -> void:
 	base_effects = []
 	merged_effects = []
@@ -58,11 +61,9 @@ func get_active_categories(is_merged: bool) -> PackedStringArray:
 	if not is_merged:
 		return base_categories
 	
-	# If the skill completely replaces the base effect on merge (Mode: OR)
 	if merged_mode == MergedMode.OR:
 		return merged_categories
 	
-	# If it's additive (AND_MERGED_FIRST or AND_BASE_FIRST), combine them without duplicates
 	var combined: PackedStringArray = base_categories.duplicate()
 	for cat in merged_categories:
 		if not cat in combined:

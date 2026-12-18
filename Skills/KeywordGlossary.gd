@@ -82,8 +82,6 @@ const KEYWORDS: Dictionary = {
 #endregion
 
 #region Private Variables
-# Compiled alias patterns, keyed by alias: a hover asks for the same handful of words
-# every time and a RegEx is not worth rebuilding per call.
 static var _alias_patterns: Dictionary[String, RegEx] = {}
 static var _link_pattern: RegEx = null
 static var _alias_ids: Dictionary[String, String] = {}
@@ -171,8 +169,6 @@ static func linkify(text: String) -> String:
 
 
 #region Private Methods
-# The terms the skill itself starts from: what its description says, then what its
-# effects do, because a localized line may paraphrase a term the effect still applies.
 static func _seed_queue(skill: SkillData, is_merged: bool) -> Array[Dictionary]:
 	var queue: Array[Dictionary] = []
 	for id: String in _mentioned_ids(skill.description):
@@ -185,8 +181,6 @@ static func _seed_queue(skill: SkillData, is_merged: bool) -> Array[Dictionary]:
 	return queue
 
 
-# Mirrors GameManager._resolve_skill()'s order, so the glossary explains the effects in
-# the order they will actually resolve.
 static func _effect_ids(skill: SkillData, is_merged: bool) -> PackedStringArray:
 	var ids: PackedStringArray = PackedStringArray()
 	for effect: SkillEffect in skill.get_active_effects(is_merged):
@@ -199,8 +193,6 @@ static func _effect_ids(skill: SkillData, is_merged: bool) -> PackedStringArray:
 	return ids
 
 
-# The structural half of the extraction: an effect that strips shield explains Shield
-# even when the sentence next to it never says the word.
 static func _block_ids(block: EffectBlock) -> PackedStringArray:
 	var ids: PackedStringArray = PackedStringArray()
 	match block.action_type:
@@ -238,9 +230,6 @@ static func _mentions(text: String, alias: String) -> bool:
 	return regex != null and regex.search(text) != null
 
 
-# A spaced script is bounded by a letter or digit on each side, which is what `\b` does
-# for English and what keeps "Gloom" from linking inside "Glooms"; a CJK sentence has no
-# spaces at all, so a term written in one has to match as a plain substring.
 static func _alias_regex(alias: String) -> RegEx:
 	if _alias_patterns.has(alias):
 		return _alias_patterns[alias]
@@ -274,8 +263,6 @@ static func _title(entry: Dictionary, id: String) -> String:
 	)
 
 
-# Translated before the numbers are folded in, so a catalog entry keeps its `%d` token
-# and Tools/validate_localization.py can hold a translator to it.
 static func _body(entry: Dictionary, id: String) -> String:
 	var english: String = str(entry.get("body", ""))
 	var text: String = TranslationLoader.translate_key("ui.keyword.%s.body" % id, english)
@@ -290,8 +277,6 @@ static func _icon_tag(entry: Dictionary, catalog: TooltipIconCatalog) -> String:
 	return "" if icon_entry == null else icon_entry.build_icon_tag()
 
 
-# A status that `Unit.STATUS_DEFS` already calls a debuff is drawn as one here too, so
-# the card's colour cannot disagree with the badge beside the portrait.
 static func _is_debuff(id: String) -> bool:
 	if not Unit.STATUS_DEFS.has(id):
 		return false
@@ -306,8 +291,6 @@ static func _is_debuff(id: String) -> bool:
 	return false
 
 
-# JSON numbers arrive as floats, so a depth is narrowed here rather than cast at the call
-# site: `int(dict["key"])` on a Variant is the call the project's warning gate rejects.
 static func _int_of(source: Dictionary, key: String) -> int:
 	var raw: Variant = source.get(key, 0)
 	if raw is int:
@@ -354,7 +337,6 @@ static func _link_regex() -> RegEx:
 	return regex
 
 
-# Tag by tag, so an image payload and an existing link are both left exactly as they are.
 static func _linkify_walk(text: String, regex: RegEx) -> String:
 	var out: String = ""
 	var length: int = text.length()
@@ -381,7 +363,6 @@ static func _linkify_walk(text: String, regex: RegEx) -> String:
 		if tag_name == "url":
 			url_depth = maxi(0, url_depth + (-1 if tag.begins_with("[/") else 1))
 		elif tag_name == "img":
-			# The payload is a texture path, which can contain any word at all.
 			var close_at: int = text.find("[/img]", cursor)
 			if close_at == -1:
 				out += text.substr(cursor)
@@ -410,7 +391,6 @@ static func _link_plain_run(run: String, regex: RegEx) -> String:
 	return out
 
 
-# The lowercase tag name for the two tags a link has to know about, "" for anything else.
 static func _bbcode_tag_name(tag: String) -> String:
 	if tag.length() < 3 or not tag.begins_with("[") or not tag.ends_with("]"):
 		return ""

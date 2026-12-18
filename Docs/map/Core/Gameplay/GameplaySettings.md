@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Gameplay/GameplaySettings.gd` — `class_name GameplaySettings` extends `RefCounted`
 
-`172` lines · [back to the map](../../../CODEBASE_MAP.md)
+`169` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The player's gameplay preferences, starting with Battle Speed: the record behind the speed gauge on the General page. Pure on purpose, like LanguageSettings and…
 
@@ -36,7 +36,7 @@ Public API:
 Private:
 - L46-48 `_init`
 - L150-157 `_read_speed`
-- L164-170 `_legacy_speed`
+- L161-167 `_legacy_speed`
 
 Uses: —
 Used by: Core/Gameplay/BattleSpeedProfile.gd, GDTest/GameplaySettingsTest.gd, GDTest/GeneralTabPlaytestTest.gd, Scenes/BattleScene/GeneralOptionBinding.gd, Scenes/HUD/GeneralTabView.gd, Scenes/HUD/SettingsPopup.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd

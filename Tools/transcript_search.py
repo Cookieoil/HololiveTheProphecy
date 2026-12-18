@@ -10,9 +10,10 @@ Why this exists: `/smol` replaces the transcript with a summary, and `Tools/veri
 only judge what the keep-list *handed over* - a fact the keep-list never named is gone, and the
 next turn re-derives it by re-exploring the tree. Cursor's *Dynamic context discovery* answers this
 by keeping the history as a file the agent may grep: degrade the summary, keep the evidence
-recoverable. This is that record's reader, for the two shapes a client keeps it in: JSON history
-under `globalStorage/saoudrizwan.claude-dev/tasks/<id>/`, and the SQLite full-text session index
-(`~/.cline/data/db/session-search.db`) a build that writes no JSON uses instead.
+recoverable. This is that record's reader, for the three shapes a client keeps it in: JSON history
+under `globalStorage/saoudrizwan.claude-dev/tasks/<id>/`, the per-session store this build fills
+instead (`~/.cline/data/sessions/<id>/<id>.messages.json`), and the SQLite full-text session index
+(`~/.cline/data/db/session-search.db`) a build that writes no JSON at all uses last.
 
 The checkout gate matters more than the search: a transcript belongs to one workspace, so the tool
 claims one only when its text names *this* checkout's absolute path - and the index is claimed the
@@ -43,8 +44,10 @@ import sqlite3
 import sys
 
 # Every path this tool will look in, in the order it prefers them. `CLINE_TASK_DIR` is the escape
-# hatch: a client that moved its storage, a CLI/Kanban run, or a test fixture names its own dir.
+# hatch: a client that moved its storage, a CLI/Kanban run, or a test fixture names its own dir. The
+# per-session store below has its own, because a build that keeps both should be able to pin one.
 ENV_TASK_DIR = "CLINE_TASK_DIR"
+ENV_SESSIONS_DIR = "CLINE_SESSIONS_DIR"
 # The client whose task storage this reads. One directory per editor flavour, because the editor
 # install owns the path - the same extension writes elsewhere in Insiders and VSCodium, and a CI
 # runner has none of them.
@@ -58,9 +61,22 @@ TRANSCRIPT_SUFFIX = ".json"
 # Never a transcript: the extension's per-task settings, and metadata a client may write beside the
 # history. Reading one would answer a search with a file that holds no conversation.
 NOT_TRANSCRIPT = frozenset({"settings.json", "task_metadata.json", "task_history.json"})
+# The store this build actually fills, and the one the `tasks/<id>/` history above cannot describe:
+# one directory per session holding `<id>.messages.json` (the conversation) and `<id>.compaction.json`
+# (the summaries that replaced one). Neither name is a `TRANSCRIPT_FILES` entry, so a reader that knew
+# only the task history answered "no history" over a checkout whose whole conversation was on disk -
+# the session that prompted this held 1,640 messages and 18.8 MB, and parsed in 0.06 s.
+CLIENT_SESSIONS_DIR = (".cline", "data", "sessions")
+SESSION_MESSAGES_GLOB = "*.messages.json"
+SESSION_COMPACTION_SUFFIX = ".compaction.json"
+# WHY: `<id>.json` names the workspace in 400 bytes, where the text test costs a multi-MB read.
+SESSION_META_SUFFIX = ".json"
+SESSION_META_FIELDS = ("workspace_root", "cwd")
 # A transcript is the largest thing this tool reads, and a task that ran for a day can be tens of
 # megabytes. Past this the file is refused by name rather than truncated into a confident answer.
-MAX_TRANSCRIPT_BYTES = 8_000_000
+# 32 MB rather than 8: the per-session store above measured 18.8 MB for one long session, so the old
+# cap refused exactly the sessions a compaction recovery is about - and parsing 19 MB costs 0.06 s.
+MAX_TRANSCRIPT_BYTES = 32_000_000
 # Keys whose value is bookkeeping or a binary blob rather than conversation: a hit on an id, a
 # timestamp or a base64 image names nothing a reader can act on, and walking one costs the whole blob.
 NOT_CONTENT_KEYS = frozenset({
@@ -111,6 +127,22 @@ def editor_storage_roots(home: pathlib.Path, editor: str) -> list[pathlib.Path]:
     return [base / "User" / "globalStorage" / CLIENT_STORAGE / "tasks" for base in bases]
 
 
+def session_roots() -> list[pathlib.Path]:
+    """The per-session store this build fills: one `<session id>` directory each, the override first.
+
+    Kept separate from `editor_storage_roots` because it is not per-editor - the same `.cline` home
+    holds every client flavour's sessions - and because it is the store a compaction is visible in: the
+    conversation is `<id>.messages.json` and the summary that replaced one is `<id>.compaction.json`.
+    `candidate_roots` appends it to the task history rather than replacing it, so a search reaches both
+    and `Tools/session_health.py` - which asks `choose_transcript` for the newest conversation that
+    names the checkout - ends up reading this store whenever the client fills it.
+    """
+    override = os.environ.get(ENV_SESSIONS_DIR, "").strip()
+    if override:
+        return [pathlib.Path(override)]
+    return [pathlib.Path.home().joinpath(*CLIENT_SESSIONS_DIR)]
+
+
 def candidate_roots() -> list[pathlib.Path]:
     """Every directory a client may keep its task history in, this platform's first."""
     roots: list[pathlib.Path] = []
@@ -120,6 +152,7 @@ def candidate_roots() -> list[pathlib.Path]:
     home = pathlib.Path.home()
     for editor in EDITOR_STORAGE_NAMES:
         roots.extend(editor_storage_roots(home, editor))
+    roots.extend(session_roots())
     return roots
 
 
@@ -145,7 +178,60 @@ def index_key(checkout: pathlib.Path) -> str:
     dropped from both sides of the comparison, because a client that writes one would otherwise read
     as a different folder.
     """
-    return checkout.resolve().as_posix().lower().rstrip("/")
+    return workspace_key(checkout.resolve().as_posix())
+
+
+def workspace_key(spelling: str) -> str:
+    """One workspace spelling normalised the way `index_key` compares: stripped, slashes, lower case.
+
+    One function rather than two spellings of the rule: `index_key` normalises a resolved path and
+    `session_workspace` normalises the metadata's own text, and the comparison between the two is only
+    exact while both run through here. Whitespace is stripped because a field written as `" C:\\Repo "`
+    names the same folder, and a trailing separator is dropped for the same reason it already was.
+    """
+    return spelling.strip().replace("\\", "/").lower().rstrip("/")
+
+
+def session_workspace(path: pathlib.Path) -> str | None:
+    """The workspace a per-session store states for `<id>.messages.json`, normalised like `index_key`.
+
+    The client writes `<id>.json` beside every conversation, naming `workspace_root` and `cwd`. That
+    is the exact ownership test: it refuses a sibling checkout sharing a name prefix (`Repo` against
+    `Repo2`), it cannot be fooled by a command's output that happens to print another checkout's
+    path, and it answers before the multi-megabyte conversation beside it is read. `None` means the
+    path is not a session conversation, or its metadata is missing or unusable, so the caller falls
+    back to the text test a fixture or an older store needs.
+    """
+    suffix = SESSION_MESSAGES_GLOB.lstrip("*")
+    if not path.name.endswith(suffix):
+        return None
+    metadata = path.with_name(path.name[: -len(suffix)] + SESSION_META_SUFFIX)
+    try:
+        decoded = json.loads(metadata.read_text(encoding="utf-8", errors="replace"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    if not isinstance(decoded, dict):
+        return None
+    for field in SESSION_META_FIELDS:
+        value = decoded.get(field)
+        if isinstance(value, str) and value.strip():
+            return workspace_key(value)
+    return None
+
+
+def session_belongs_to(path: pathlib.Path, checkout: pathlib.Path | None) -> bool | None:
+    """Whether one session conversation belongs to `checkout`, tri-state so the caller keeps its fallback.
+
+    `True` is a metadata match on this checkout exactly; `False` is metadata naming another workspace,
+    which no text inside the conversation can overrule; `None` means there is no metadata to ask (a
+    fixture, an older store) or no checkout to ask about, so the text test still runs. Both
+    `choose_transcript` and `sprint_tracker.session_turns` settle ownership here: re-deriving the
+    comparison at a second call site is how the two tools came to disagree about one session's turns.
+    """
+    stated = session_workspace(path)
+    if stated is None or checkout is None:
+        return None
+    return stated == index_key(checkout)
 
 
 def session_db_uri(path: pathlib.Path) -> str:
@@ -228,11 +314,20 @@ def transcript_in(directory: pathlib.Path) -> list[pathlib.Path]:
             named.append(candidate)
     if named:
         return named
+    # The per-session store names its conversation `<id>.messages.json` beside the `<id>.compaction.json`
+    # summaries. Both end in `.json`, and the summary is the half a compaction *kept*: answering a
+    # search from it reports the paraphrase, so it is excluded by name rather than left to the
+    # fallback's ordering - and the conversation is matched first because it is the transcript.
+    session = [entry for entry in directory.glob(SESSION_MESSAGES_GLOB) if entry.is_file()]
+    if session:
+        return sorted(session, key=lambda path: path.stat().st_mtime, reverse=True)
     # A client that renamed its history file still leaves one JSON that is not the settings, so the
     # fallback is the newest such file rather than a hardcoded name a version bump would break.
     extras = [
         entry for entry in directory.glob(f"*{TRANSCRIPT_SUFFIX}")
-        if entry.is_file() and entry.name not in NOT_TRANSCRIPT
+        if entry.is_file()
+        and entry.name not in NOT_TRANSCRIPT
+        and not entry.name.endswith(SESSION_COMPACTION_SUFFIX)
     ]
     return sorted(extras, key=lambda path: path.stat().st_mtime, reverse=True)
 
@@ -305,13 +400,21 @@ def messages(payload: object) -> list[tuple[str, str]]:
 
 
 def checkout_tokens(root: pathlib.Path) -> list[str]:
-    """The spellings a transcript uses for this checkout: its absolute path, in the slash styles."""
+    """The spellings a transcript uses for this checkout: its absolute path, in the slash styles.
+
+    The JSON-escaped backslash spelling is load-bearing: a `.messages.json` written on Windows holds
+    `C:\\Projects\\X` as `C:\\\\Projects\\\\X`, so a raw-text reader that knew only the single-backslash
+    form answered "another workspace" over this one and dropped every turn it held.
+    """
     resolved = root.resolve()
-    return [
+    windows = str(resolved).replace("/", "\\")
+    spellings = [
         resolved.as_posix(),
-        str(resolved).replace("/", "\\"),
+        windows,
+        windows.replace("\\", "\\\\"),
         resolved.as_posix().replace(" ", "%20"),
     ]
+    return list(dict.fromkeys(spellings))
 
 
 def names_checkout(text: str, tokens: list[str]) -> bool:
@@ -344,16 +447,47 @@ def read_transcript(path: pathlib.Path) -> list[tuple[str, str]]:
 def choose_transcript(
     root: pathlib.Path | None, checkout: pathlib.Path | None
 ) -> tuple[pathlib.Path, list[tuple[str, str]]] | None:
-    """The first transcript that parses and, when a checkout is named, belongs to it."""
+    """The first transcript that parses and, when a checkout is named, belongs to it.
+
+    Ownership is settled by the session's own `<id>.json` when it has one: a stated workspace is
+    compared exactly, and a mismatch is skipped before the conversation beside it is read. A file
+    with no metadata (a fixture, an older store) keeps the text test, which needs the parsed rows.
+    """
     tokens = checkout_tokens(checkout) if checkout is not None else []
     for task in task_directories(root)[:SCAN_TASKS]:
         for path in transcript_in(task):
+            owned = session_belongs_to(path, checkout)
+            if owned is False:
+                continue
             try:
                 rows = read_transcript(path)
             except ValueError:
                 continue
-            if not tokens or names_checkout("\n".join(text for _role, text in rows), tokens):
+            if not tokens or owned or names_checkout(
+                "\n".join(text for _role, text in rows), tokens
+            ):
                 return path, rows
+    return None
+
+
+def oversized_transcript(root: pathlib.Path | None) -> tuple[pathlib.Path, int] | None:
+    """The first transcript refused for size alone, as `(path, bytes)`; `None` when none was.
+
+    `choose_transcript` swallows the refusal on purpose - a store with one unreadable task still
+    answers from the next one - but the caller that *reports on* a session cannot afford the same
+    silence: past the cap the answer is `no history`, the reading a card treats as "nothing to see",
+    when the truth is a store so large that the loop which filled it is the reason it was refused.
+    The checkout test cannot run here because it needs the text, so the path and size are reported and
+    the caller says which half of the question it could not answer.
+    """
+    for task in task_directories(root)[:SCAN_TASKS]:
+        for path in transcript_in(task):
+            try:
+                size = path.stat().st_size
+            except OSError:
+                continue
+            if size > MAX_TRANSCRIPT_BYTES:
+                return path, size
     return None
 
 

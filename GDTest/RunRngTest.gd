@@ -113,8 +113,6 @@ func test_the_flag_on_gives_each_stream_its_own_generator() -> void:
 	assert_bool(FeatureFlags.is_active(state.flags, RunRng.FLAG)).is_true()
 	for stream: String in RunRng.ALL_STREAMS:
 		assert_object(state.rng_for(stream)).is_not_same(state.rng)
-	# Asking twice hands back the stream already in flight, not a generator rewound to the
-	# top of its sequence.
 	assert_object(state.rng_for(RunRng.STREAM_DECK)).is_same(state.rng_for(RunRng.STREAM_DECK))
 	assert_object(state.rng_for(RunRng.STREAM_DECK)).is_not_same(
 		state.rng_for(RunRng.STREAM_ENEMY_INTENT)
@@ -201,7 +199,6 @@ func test_only_gamestate_touches_the_single_generator() -> void:
 	var regex: RegEx = RegEx.create_from_string(SINGLE_GENERATOR_PATTERN)
 	var texts: Dictionary = _shipped_sources()
 
-	# A walk that found nothing would make the audit vacuous, so it is asserted first.
 	assert_int(texts.size()).is_greater(20)
 
 	for path: String in texts:

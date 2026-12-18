@@ -240,6 +240,136 @@ check("regions are structure, not comments",
 check("a region is never a violation", not region_errors, str(region_errors))
 
 
+# ------------------------------------------- narration, restatement and block rules
+check("a numbered step is narrated junk",
+      len(slop._junk_run_findings(["func f() -> void:", "\t# Step 2: reset the board", "\tpass"])) == 1)
+check("a plural step range is narrated junk",
+      len(slop._junk_run_findings(["# Steps 1-3: intents, resets, draw", "func f() -> void:",
+                                   "\tpass"])) == 1)
+check("a phase range is narrated junk",
+      len(slop._junk_run_findings(["# Phases 1-2: warm-up", "func f() -> void:", "\tpass"])) == 1)
+check("a numbered list in a `##` contract is not narration",
+      not slop._junk_run_findings(["## 1. the card is in hand", "func f() -> void:", "\tpass"]))
+check("a change-log line is narrated junk",
+      len(slop._junk_run_findings(["# Added for the new flag", "var x: int = 1"])) == 1)
+check("a past-tense domain term is not a change log",
+      not slop._junk_run_findings(["# Fixed timestep keeps the sim stable", "var x: int = 1"]))
+check("a code-shaped comment is narrated junk",
+      len(slop._junk_run_findings(["# reset_allies()", "var x: int = 1"])) == 1)
+check("a parenthetical in prose is not a call",
+      not slop._junk_run_findings(["# fallback (should never be reached)", "var x: int = 1"]))
+check("a label that restates the code below it is junk",
+      len(slop._junk_run_findings(["# update health", "update_health(unit)"])) == 1)
+check("a why that mentions a name is not a restatement",
+      not slop._junk_run_findings(
+          ["# Health is clamped after the heal, or a revive overshoots", "update_health(unit)"]))
+check("a wrapped comment's last line is not read as a restatement",
+      not slop._junk_run_findings(
+          ["# the chain in", "# a function", "_drawer_of(chain)"]))
+
+TRAILING_RESTATE = (
+    "--- a/x.gd\n+++ b/x.gd\n@@ -1,0 +1,1 @@\n"
+    "+var is_dead: bool = current_hp <= 0 # is_dead\n"
+)
+check("a trailing comment that restates its added line is refused",
+      any("trailing comment restates" in m for m in slop._check_added(TRAILING_RESTATE)))
+TRAILING_WHY = (
+    "--- a/x.gd\n+++ b/x.gd\n@@ -1,0 +1,1 @@\n"
+    "+var cap: int = -1 # a negative value disables the cap\n"
+)
+check("a trailing why is not refused as a restatement",
+      not any("trailing comment restates" in m for m in slop._check_added(TRAILING_WHY)))
+check("an untracked file's lines are judged as added",
+      isinstance(slop._untracked_lines(REPO_ROOT), list))
+
+CONDENSE_DIFF = (
+    "--- a/x.gd\n+++ b/x.gd\n@@ -1,8 +1,6 @@\n"
+    + "".join(f"-# prose {i}\n" for i in range(8))
+    + "".join(f"+# prose {i}\n" for i in range(6))
+)
+check("a condensing change is not read as prose instead of code",
+      not any("commentary lines against" in m for m in slop._check_added(CONDENSE_DIFF)))
+GROW_DIFF = (
+    "--- a/x.gd\n+++ b/x.gd\n@@ -1,2 +1,9 @@\n"
+    + "".join(f"+# prose {i}\n" for i in range(8))
+    + " \n"
+)
+check("a prose-growing change is still refused",
+      any("commentary lines against" in m for m in slop._check_added(GROW_DIFF)))
+
+check("an inflected label is the same restatement",
+      len(slop._junk_run_findings(["# updates health", "update_health(unit)"])) == 1)
+check("a plural label is the same restatement",
+      len(slop._junk_run_findings(["# draw cards", "draw_card(1)"])) == 1)
+check("a gerund label is the same restatement",
+      len(slop._junk_run_findings(["# resetting turn state", "reset_turn_state()"])) == 1)
+check("an adverb lead-in folds into the restatement",
+      len(slop._junk_run_findings(["# Now update the UI", "update_ui()"])) == 1)
+check("a why that folds onto a name is still not a restatement",
+      not slop._junk_run_findings(["# clamping stops a revive overshoot", "update_health(unit)"]))
+check("an ordinal step is narrated junk",
+      len(slop._junk_run_findings(["# First, check the target", "var x: int = 1"])) == 1)
+check("a parenthesized step is narrated junk",
+      len(slop._junk_run_findings(["# (1) Check HP", "var x: int = 1"])) == 1)
+check("a bracketed step is narrated junk",
+      len(slop._junk_run_findings(["# [1] Apply buffs", "var x: int = 1"])) == 1)
+check("a changelog colon is narrated junk",
+      len(slop._junk_run_findings(["# Fix: handle a null target", "var x: int = 1"])) == 1)
+check("a changelog dash is narrated junk",
+      len(slop._junk_run_findings(["# FIX - clamp damage", "var x: int = 1"])) == 1)
+check("a dead return is code-shaped junk",
+      len(slop._junk_run_findings(["# return null", "var x: int = 1"])) == 1)
+check("a lone pass is code-shaped junk",
+      len(slop._junk_run_findings(["# pass", "var x: int = 1"])) == 1)
+check("`return the value` is prose, not a dead return",
+      not slop._junk_run_findings(["# return the value", "var x: int = 1"]))
+check("a trailing restatement is junk in the whole-tree run too",
+      len(slop._junk_run_findings(["card.discard() # discard card"])) == 1)
+check("a trailing why is not a restatement",
+      not slop._junk_run_findings(["var cap: int = -1 # a negative value disables the cap"]))
+check("a status glyph is junk",
+      bool(slop._junk_comments("x.gd", 1, "# \u2705 done")))
+check("a specimen of the output below is junk",
+      bool(slop._junk_comments("x.gd", 1, '# Base message: "Goblin deals 5 damage"')))
+check("a label naming the constant below is not a specimen",
+      not slop._junk_comments("x.gd", 1, "# THREAT_CRIMSON"))
+check("a numbered step of a method-named loop is junk",
+      bool(slop._junk_comments("x.gd", 1, "# a lethal turn never reaches Step 8")))
+check("a leading numbered step is caught once as narration",
+      len(slop._junk_run_findings(["# Step 2: reset the shields", "var x: int = 1"])) == 1)
+check("prose about a step size is not a step reference",
+      not slop._junk_comments("x.gd", 1, "# The step size is the die's sides."))
+
+PY_BANNER = (
+    "--- a/Tools/x.py\n+++ b/Tools/x.py\n@@ -1,0 +1,1 @@\n"
+    "+# --- helpers ---\n"
+)
+check("a banner on an added Python line is refused",
+      any("divider-banner" in m for m in slop._check_added(PY_BANNER)))
+PS1_EXCUSE = (
+    "--- a/Tools/x.ps1\n+++ b/Tools/x.ps1\n@@ -1,0 +1,1 @@\n"
+    "+# temp fix: the loader races on startup\n"
+)
+check("an excuse on an added PowerShell line is refused",
+      any("rationalises a hack" in m for m in slop._check_added(PS1_EXCUSE)))
+
+write("blind/x.gd", "func f() -> void:\n\t# update health\n\tupdate_health(unit)\n")
+BLIND_DIFF = "--- a/blind/x.gd\n+++ b/blind/x.gd\n@@ -1,0 +2,1 @@\n+\t# update health\n"
+check("a comment added above an untouched line is still judged when root is given",
+      any("restates the line below it" in m for m in slop._check_added(BLIND_DIFF, None, WORK)))
+check("without root that same comment is the blind spot the root closes",
+      not slop._check_added(BLIND_DIFF))
+
+check("five `#` lines in a row are one run", slop._long_comment_runs(
+    ["# one", "# two", "# three", "# four", "# five"]) == [(1, 5)])
+check("a blank line splits a run",
+      slop._long_comment_runs(["# one", "", "# two"]) == [(1, 1), (3, 1)])
+check("a region marker splits a run",
+      slop._long_comment_runs(["# one", "#endregion", "# two"]) == [(1, 1), (3, 1)])
+check("a `##` doc is not part of a `#` run",
+      slop._long_comment_runs(["# one", "## doc", "# two"]) == [(1, 1), (3, 1)])
+
+
 # ------------------------------------------------------------- doc-block ceilings
 # A member doc and a file-header doc are told apart by what sits above them: a header has only
 # the class_name/extends preamble above it, a member doc has a real declaration above it. Every
@@ -367,6 +497,32 @@ scene({"addons/ThirdParty.gd": TIMER_SCRIPT})
 code, output = run_lint()
 check("addons/ is never linted", code == 0, output)
 
+PRINT_SCRIPT = "extends RefCounted\n\n\nfunc f() -> void:\n\tprint(\"debug\")\n"
+
+scene({"Managers/Thing.gd": PRINT_SCRIPT})
+code, output = run_lint()
+check("a print() in shipped code fails the gate", code == 1 and "print()" in output, output)
+
+scene({"Tools/Thing.gd": PRINT_SCRIPT})
+code, output = run_lint()
+check("a print() in Tools/ is the CLI interface, not slop", code == 0, output)
+
+scene({"GDTest/ThingTest.gd": PRINT_SCRIPT})
+code, output = run_lint()
+check("a print() in GDTest/ is test reporting, not slop", code == 0, output)
+
+_shipped_errors: list = []
+slop._check_shipped_prints("Managers/Thing.gd", ["\tpass  # print() would be a bug\n"], _shipped_errors)
+check("a print() named in a trailing comment is not a leak", not _shipped_errors, _shipped_errors)
+
+_shipped_errors = []
+slop._check_shipped_prints("Managers/Thing.gd", ["\tprints(\"debug\")\n"], _shipped_errors)
+check("prints() is caught like print()", bool(_shipped_errors), _shipped_errors)
+
+_shipped_errors = []
+slop._check_shipped_prints("Managers/Thing.gd", ["\tprint_verbose(\"debug\")\n"], _shipped_errors)
+check("print_verbose() is caught like print()", bool(_shipped_errors), _shipped_errors)
+
 
 # ------------------------------------------------------ end to end: core purity
 scene({"Core/Thing.gd": "extends Node\n"})
@@ -465,11 +621,56 @@ NOISY = "extends RefCounted\n\n\nfunc f() -> void:\n" + "\n".join(
 scene({"Managers/Noisy.gd": NOISY})
 code, output = run_lint()
 check("too many comment lines fails the ceiling", code == 1 and "comment lines" in output, output)
-scene({"Managers/Noisy.gd": NOISY}, {"comments": {"Managers/Noisy.gd": slop.DEFAULT_MAX_COMMENTS + 5}})
+scene({"Managers/Noisy.gd": NOISY}, {"comments": {"Managers/Noisy.gd": slop.DEFAULT_MAX_COMMENTS + 5},
+                                       "comment_block": {"Managers/Noisy.gd": slop.DEFAULT_MAX_COMMENTS + 5}})
 check("a recorded comment count passes", run_lint()[0] == 0)
 
 scene({"Managers/Thing.gd": CLEAN_SCRIPT}, {"comments": {"Managers/Gone.gd": 3}})
 check("a stale comment entry warns too", "Gone.gd" in run_lint()[1])
+
+# A file with slack on its comment ceiling can still absorb a narrated comment, which is why
+# the narration and block rules are their own ratchets rather than part of the `#` count.
+NARRATED = CLEAN_SCRIPT + "\n\n# Step 1: warm up\nvar ready: bool = true\n"
+scene({"Managers/Thing.gd": NARRATED})
+code, output = run_lint()
+check("a numbered step comment fails the gate", code == 1 and "narrated" in output, output)
+check("the narration error names the line", "Managers/Thing.gd:8:" in output, output)
+scene({"Managers/Thing.gd": NARRATED}, {"junk": {"Managers/Thing.gd": 1}})
+check("a recorded narration count passes", run_lint()[0] == 0)
+
+BLOCK_CAP = slop.DEFAULT_MAX_COMMENT_BLOCK_LINES
+OVER_BLOCK = CLEAN_SCRIPT + "\n\n" + "\n".join(
+    "# line %d" % index for index in range(BLOCK_CAP + 1)) + "\n"
+scene({"Managers/Thing.gd": OVER_BLOCK})
+code, output = run_lint()
+check("a `#` block over the block ceiling fails the gate",
+      code == 1 and "consecutive" in output, output)
+scene({"Managers/Thing.gd": OVER_BLOCK}, {"comment_block": {"Managers/Thing.gd": BLOCK_CAP + 1}})
+check("a recorded block length passes", run_lint()[0] == 0)
+scene({"Managers/Thing.gd": CLEAN_SCRIPT + "\n\n" + "\n".join(
+    "# line %d" % index for index in range(BLOCK_CAP)) + "\n"})
+check("a block exactly on the ceiling passes", run_lint()[0] == 0)
+
+LONG_COMMENT = "# " + "x" * slop.DEFAULT_MAX_COMMENT_LINE_CHARS
+long_errors: list = []
+slop._check_comments("x.gd", [LONG_COMMENT, "var x: int = 1"], long_errors)
+check("a standalone `#` line over the char ceiling fails", len(long_errors) == 1, str(long_errors))
+SHORT_COMMENT = "# " + "x" * (slop.DEFAULT_MAX_COMMENT_LINE_CHARS - 2)
+short_errors: list = []
+slop._check_comments("x.gd", [SHORT_COMMENT, "var x: int = 1"], short_errors)
+check("a `#` line exactly on the char ceiling passes", not short_errors, str(short_errors))
+LONG_DIFF = (
+    "+++ b/Core/Card.gd\n@@ -1,0 +2,1 @@\n+"
+    "# " + "x" * slop.DEFAULT_MAX_COMMENT_LINE_CHARS + "\n"
+)
+check("a long `#` line added by a change is refused",
+      any("char ceiling" in message for message in slop._check_added(LONG_DIFF)),
+      str(slop._check_added(LONG_DIFF)))
+
+scene({"Managers/Thing.gd": CLEAN_SCRIPT}, {"junk": {"Managers/Gone.gd": 2}})
+check("a stale junk entry warns too", "Gone.gd" in run_lint()[1])
+scene({"Managers/Thing.gd": CLEAN_SCRIPT}, {"comment_block": {"Managers/Gone.gd": 6}})
+check("a stale block entry warns too", "Gone.gd" in run_lint()[1])
 
 
 # --------------------------------------------------- end to end: region balance
@@ -495,6 +696,32 @@ slop._check_region_balance("x.gd", ["#region Constants", "const A: int = 1"], un
 check("an unclosed #region is an error", len(unclosed) == 1 and "never closed" in unclosed[0],
       str(unclosed))
 check("the unclosed #region reports its opening line", ":1:" in unclosed[0], str(unclosed))
+
+
+INPUT_ACCEPT = ["func _input(event: InputEvent) -> void:", "\taccept_event()"]
+input_accept_errors: list = []
+slop._check_input_accept("x.gd", INPUT_ACCEPT, input_accept_errors)
+check("accept_event() in _input() is reported", len(input_accept_errors) == 1,
+      str(input_accept_errors))
+check("the report names the callback and its line",
+      ":2:" in input_accept_errors[0] and "_input" in input_accept_errors[0],
+      str(input_accept_errors))
+
+GUI_INPUT_ACCEPT = ["func _gui_input(event: InputEvent) -> void:", "\taccept_event()"]
+gui_accept_errors: list = []
+slop._check_input_accept("x.gd", GUI_INPUT_ACCEPT, gui_accept_errors)
+check("accept_event() in _gui_input() is the call that works", not gui_accept_errors,
+      str(gui_accept_errors))
+
+QUOTED_ACCEPT = [
+    "func _input(event: InputEvent) -> void:",
+    "\t# LINT: name the viewport call, never accept_event(), in a modal.",
+    '\tpush_warning("accept_event()")',
+]
+quoted_accept_errors: list = []
+slop._check_input_accept("x.gd", QUOTED_ACCEPT, quoted_accept_errors)
+check("accept_event() named by a comment or a literal is data, not a call",
+      not quoted_accept_errors, str(quoted_accept_errors))
 
 scene({"Managers/Thing.gd": BALANCED})
 code, output = run_lint()
@@ -570,8 +797,69 @@ check("a scoped run does not warn about baselines it never read",
 check("...while the whole-tree strict run still does",
       run_lint(strict=True)[0] == 1)
 
+# ------------------------------------------------- the diff-scoped added-line run (--diff)
+# The whole-tree ratchet holds a total, so a file with slack can absorb one narrated comment
+# and still pass. The diff mode reads the lines a change ADDS, which is the only place an
+# in-progress edit's comment is visible before it becomes someone's baseline.
+DIFF_TEXT = (
+    "diff --git a/Managers/Thing.gd b/Managers/Thing.gd\n"
+    "index 1111111..2222222 100644\n"
+    "--- a/Managers/Thing.gd\n"
+    "+++ b/Managers/Thing.gd\n"
+    "@@ -1,3 +1,5 @@\n"
+    "+# Update health\n"
+    "+update_health(unit)\n"
+    "+# Step 3: reset\n"
+)
+added = slop._added_lines(DIFF_TEXT)
+check("the diff reader keeps the new line numbers",
+      added == [("Managers/Thing.gd", 1, "# Update health"),
+                ("Managers/Thing.gd", 2, "update_health(unit)"),
+                ("Managers/Thing.gd", 3, "# Step 3: reset")], str(added))
+diff_errors = slop._check_added(DIFF_TEXT)
+check("an added restatement and an added step are both refused", len(diff_errors) == 2,
+      str(diff_errors))
 
-# -------------------------------------------------------- the repository itself
+SPLIT_DIFF = (
+    "+++ b/Managers/Thing.gd\n@@ -10,0 +11,1 @@\n+# Update health\n"
+    "+++ b/Managers/Thing.gd\n@@ -200,0 +201,1 @@\n+update_health(unit)\n"
+)
+check("a comment is not read against the line a later hunk adds",
+      not slop._check_added(SPLIT_DIFF), str(slop._check_added(SPLIT_DIFF)))
+
+DOC_DIFF = (
+    "+++ b/Managers/Thing.gd\n@@ -10,0 +11,2 @@\n"
+    "+## The merge keeps the base card's art.\n"
+    "+func merge(base: int) -> int:\n"
+)
+check("an added `##` contract is not refused", not slop._check_added(DOC_DIFF),
+      str(slop._check_added(DOC_DIFF)))
+
+PY_DIFF = "+++ b/Tools/probe.py\n@@ -1,0 +2,1 @@\n+# Step 2: walk the tree\n"
+check("a narrated comment added to a tool is refused",
+      len(slop._check_added(PY_DIFF)) == 1, str(slop._check_added(PY_DIFF)))
+
+RUN_DIFF = (
+    "+++ b/Scenes/HUD/Bar.gd\n@@ -10,0 +11,5 @@\n"
+    + "".join("+# line %d\n" % index for index in range(5))
+)
+check("a 5-line `#` block added by a change is refused",
+      len(slop._check_added(RUN_DIFF)) == 1, str(slop._check_added(RUN_DIFF)))
+
+RATIO_DIFF = (
+    "+++ b/Core/Card.gd\n@@ -10,0 +11,7 @@\n"
+    + "".join("+# the rule %d\n" % index for index in range(6))
+    + "+var x: int = 1\n"
+)
+ratio_errors = slop._check_added(RATIO_DIFF)
+check("a change that writes more commentary than code is refused",
+      any("commentary lines against" in message for message in ratio_errors), str(ratio_errors))
+
+check("a diff over no script is silent", not slop._check_added(
+    "+++ b/Data/json/config.json\n@@ -1,0 +2,1 @@\n+# Step 1\n"))
+
+
+
 clear()
 shutil.rmtree(WORK, ignore_errors=True)
 check(

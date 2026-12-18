@@ -125,7 +125,55 @@ func test_a_scrub_without_a_usable_value_is_refused() -> void:
 	assert_bool(PlaytestActions.ok(unreadable)).is_false()
 	assert_bool(PlaytestActions.error_of(unreadable).contains("value")).is_true()
 
-	# Zero is a real instruction - scrub to the left end - not a missing value.
 	var zero: Dictionary = PlaytestActions.parse("scrub slider:Music 0")
 	assert_bool(PlaytestActions.ok(zero)).is_true()
 	assert_float(PlaytestActions.ratio_of(PlaytestActions.steps_of(zero)[0])).is_equal(0.0)
+
+
+func test_a_record_step_parses_its_shorthands() -> void:
+	var parsed: Dictionary = PlaytestActions.parse("record end_turn 90 stride=2 watch=enemy:0,card:1")
+	assert_bool(PlaytestActions.ok(parsed)).is_true()
+	var step: Dictionary = PlaytestActions.steps_of(parsed)[0]
+	assert_str(PlaytestActions.record_name_of(step)).is_equal("end_turn")
+	assert_int(PlaytestActions.int_of(step, "frames")).is_equal(90)
+	assert_int(PlaytestActions.record_stride_of(step)).is_equal(2)
+	var watched: PackedStringArray = PlaytestActions.watch_of(step)
+	assert_int(watched.size()).is_equal(2)
+	assert_str(watched[0]).is_equal("enemy:0")
+	assert_str(watched[1]).is_equal("card:1")
+
+
+func test_a_record_step_defaults_its_stride_and_takes_a_json_watch_list() -> void:
+	var line: Dictionary = PlaytestActions.parse("record draw 60")
+	assert_bool(PlaytestActions.ok(line)).is_true()
+	assert_int(PlaytestActions.record_stride_of(PlaytestActions.steps_of(line)[0])).is_equal(3)
+
+	var json: Dictionary = PlaytestActions.parse(
+		'[{"action": "record", "name": "deal", "frames": 45, "stride": 1, "watch": ["card:0"]}]'
+	)
+	assert_bool(PlaytestActions.ok(json)).is_true()
+	var step: Dictionary = PlaytestActions.steps_of(json)[0]
+	assert_int(PlaytestActions.record_stride_of(step)).is_equal(1)
+	assert_int(PlaytestActions.watch_of(step).size()).is_equal(1)
+
+
+func test_a_record_step_that_could_write_outside_the_capture_is_refused() -> void:
+	var escaped: Dictionary = PlaytestActions.parse("record ../escape 60")
+	assert_bool(PlaytestActions.ok(escaped)).is_false()
+	assert_bool(PlaytestActions.error_of(escaped).contains("letters")).is_true()
+
+	var spaced: Dictionary = PlaytestActions.parse("record my folder 60")
+	assert_bool(PlaytestActions.ok(spaced)).is_false()
+
+	var no_frames: Dictionary = PlaytestActions.parse("record draw")
+	assert_bool(PlaytestActions.ok(no_frames)).is_false()
+	assert_bool(PlaytestActions.error_of(no_frames).contains("frames")).is_true()
+
+	var zero_stride: Dictionary = PlaytestActions.parse("record draw 60 stride=0")
+	assert_bool(PlaytestActions.ok(zero_stride)).is_false()
+	assert_bool(PlaytestActions.error_of(zero_stride).contains("stride")).is_true()
+
+	var unknown_key: Dictionary = PlaytestActions.parse("record draw 60 colour=red")
+	assert_bool(PlaytestActions.ok(unknown_key)).is_false()
+	assert_bool(PlaytestActions.error_of(unknown_key).contains("colour")).is_true()
+

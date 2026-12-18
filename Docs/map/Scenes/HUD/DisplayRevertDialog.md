@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/DisplayRevertDialog.gd` — `class_name DisplayRevertDialog` extends `Control`
 
-`306` lines · [back to the map](../../../CODEBASE_MAP.md)
+`293` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Confirms a display-mode change before keeping it. Fullscreen, the monitor, the resolution and the aspect ratio can each leave a player looking at a black screen…
 
@@ -42,33 +42,33 @@ State:
 - L70 `countdown_label: Label` — The countdown the player reads, exposed so a test can prove it counts down and stops.
 - L74 `_open: bool = false`
 - L75 `_remaining: float = 0.0`
-- L78 `_shown_seconds: int = -1`
-- L79 `_frame: PanelContainer`
+- L76 `_shown_seconds: int = -1`
+- L77 `_frame: PanelContainer`
 
 Public API:
-- L123-132 `open(duration: float = DEFAULT_DURATION) -> void` — Shows the confirmation and starts the clock. `duration` is a tooling seam; a real run gets DEFAULT_DURATION.
-- L136-137 `is_open() -> bool` — True while a display change is waiting for an answer.
-- L141-142 `remaining_seconds() -> float` — Seconds left before the change reverts itself.
-- L147-153 `advance(delta: float) -> void` — Ticks the clock. Called by `_process`, and directly by a test so a countdown can be spent without waiting the frames a real one would take.
-- L157-161 `keep() -> void` — Keeps the change and closes.
-- L165-169 `revert() -> void` — Puts the previous display mode back and closes.
-- L175-178 `dismiss() -> void` — Closes without answering. Used when the options window is torn down underneath it: there is nothing left to keep and nothing worth putting back, because the rec…
+- L113-122 `open(duration: float = DEFAULT_DURATION) -> void` — Shows the confirmation and starts the clock. `duration` is a tooling seam; a real run gets DEFAULT_DURATION.
+- L126-127 `is_open() -> bool` — True while a display change is waiting for an answer.
+- L131-132 `remaining_seconds() -> float` — Seconds left before the change reverts itself.
+- L137-143 `advance(delta: float) -> void` — Ticks the clock. Called by `_process`, and directly by a test so a countdown can be spent without waiting the frames a real one would take.
+- L147-151 `keep() -> void` — Keeps the change and closes.
+- L155-159 `revert() -> void` — Puts the previous display mode back and closes.
+- L165-168 `dismiss() -> void` — Closes without answering. Used when the options window is torn down underneath it: there is nothing left to keep and nothing worth putting back, because the rec…
 
 Private:
-- L83-90 `_init`
-- L93-100 `_ready`
-- L103-104 `_process`
-- L111-117 `_input`
-- L182-187 `_close`
-- L190-197 `_update_countdown`
-- L200-211 `_sync_to_viewport`
-- L214-243 `_build_ui`
-- L246-261 `_build_buttons`
-- L264-270 `_make_button`
-- L273-282 `_make_label`
-- L285-295 `_make_panel_style`
-- L299-300 `_on_keep_pressed`
-- L303-304 `_on_revert_pressed`
+- L81-87 `_init`
+- L90-94 `_ready`
+- L97-98 `_process`
+- L101-107 `_input`
+- L172-177 `_close`
+- L180-187 `_update_countdown`
+- L190-198 `_sync_to_viewport`
+- L201-230 `_build_ui`
+- L233-248 `_build_buttons`
+- L251-257 `_make_button`
+- L260-269 `_make_label`
+- L272-282 `_make_panel_style`
+- L286-287 `_on_keep_pressed`
+- L290-291 `_on_revert_pressed`
 
 Uses: DebugMenuPopup, SettingsRowChrome
 Used by: GDTest/BattleScenePlaytestTest.gd, GDTest/DisplayRevertPlaytestTest.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Tools/PlaytestRunner.gd

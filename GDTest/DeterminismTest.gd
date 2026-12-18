@@ -61,8 +61,6 @@ func _ally_data(unit_id: String) -> UnitData:
 	var data: UnitData = UnitData.new()
 	data.unit_id = unit_id
 	data.display_name = unit_id
-	# Deep enough to survive both waves, so a swept run exercises the win path rather
-	# than ending in a wipe a few turns in.
 	data.max_hp = 60
 	data.max_moxie = 20
 	data.skill_1 = _damage_skill("%s_1" % unit_id, EffectBlock.TargetMode.ALL_ENEMIES, 4)
@@ -78,10 +76,7 @@ func _enemy_data(unit_id: String, max_hp: int) -> UnitData:
 	data.is_enemy = true
 	data.max_hp = max_hp
 	data.max_moxie = 20
-	# From an enemy caster ALL_ENEMIES resolves to the player's allies, so these are the
-	# enemy's attacks. The two skills deliberately differ: the enemy picks one by rolling
-	# its intent die, so a roll that stopped coming from the run seed would show up as a
-	# different board rather than as the same board reached a different way.
+	# INV: enemy caster ALL_ENEMIES -> player allies; intent die uses the run seed.
 	data.skill_1 = _damage_skill("%s_1" % unit_id, EffectBlock.TargetMode.ALL_ENEMIES, 4)
 	data.skill_2 = _damage_skill("%s_2" % unit_id, EffectBlock.TargetMode.ALL_ENEMIES, 9)
 	data.ultimate = _damage_skill("%s_ult" % unit_id, EffectBlock.TargetMode.ALL_ENEMIES, 4)
@@ -107,8 +102,6 @@ func _config(seed_value: int) -> Dictionary:
 	}
 
 
-# A minimal board - one ally, no enemies - so a fingerprint or an invariant can be read
-# without playing a battle.
 func _fixture_state() -> GameState:
 	var state: GameState = GameState.new()
 	var ally: Unit = Unit.new(_ally_data("fixture"), 0)
@@ -116,7 +109,6 @@ func _fixture_state() -> GameState:
 	return state
 
 
-# A simulator already in the tree, so its GameManager and recorder are ready.
 func _simulator() -> BattleSimulator:
 	var sim: BattleSimulator = BattleSimulator.new()
 	add_child(sim)
@@ -124,16 +116,12 @@ func _simulator() -> BattleSimulator:
 	return sim
 
 
-# Runs one seeded battle to the end. `plan` replays a recorded run instead of playing
-# the policy, which is what makes the replay check possible.
 func _run(seed_value: int, sim: BattleSimulator, plan: Array = []) -> void:
 	var allies: Array[UnitData] = [_ally_data("striker"), _ally_data("healer")]
 	await sim.run(allies, _waves(), _config(seed_value), plan)
 
 
-# Runs `count` battles from `seed_value` and returns every invariant break found,
-# prefixed with the seed that produced it. `shipped` runs the real battle from Data/json
-# instead of the fixture.
+# SWEEP: count battles from seed_value; shipped reads Data/json, else fixture.
 func _sweep_seeds(seed_value: int, count: int, shipped: bool) -> PackedStringArray:
 	var broken: PackedStringArray = PackedStringArray()
 	for offset: int in count:
@@ -154,8 +142,6 @@ func _sweep_seeds(seed_value: int, count: int, shipped: bool) -> PackedStringArr
 	return broken
 
 
-# Every first-party script that ships, so the RNG audit covers the game and not the
-# tooling around it.
 func _shipped_scripts() -> PackedStringArray:
 	var found: PackedStringArray = PackedStringArray()
 	_collect_scripts("res://", found)
@@ -235,7 +221,6 @@ func test_a_recorded_plan_replays_against_a_fresh_board() -> void:
 	assert_int(recorded.recorder.decisions.size()).is_greater(0)
 	assert_bool(replayed.recorder.diverged).is_false()
 	assert_str("|".join(replayed.recorder.trace)).is_equal("|".join(recorded.recorder.trace))
-	# It replayed the plan rather than falling back to the policy.
 	assert_array(replayed.recorder.decisions).is_empty()
 
 
@@ -373,10 +358,8 @@ func test_a_roll_is_reproducible_from_its_generator() -> void:
 		second_rolls.append(str(DiceRoller.roll(6, second)))
 
 	assert_str("|".join(first_rolls)).is_equal("|".join(second_rolls))
-	# And the die is actually a die: every roll lands inside its range.
 	for roll_text: String in first_rolls:
 		assert_int(roll_text.to_int()).is_between(1, 6)
-	# A one-sided die is still a die, not a zero.
 	assert_int(DiceRoller.roll(0, first)).is_equal(1)
 #endregion
 
@@ -394,7 +377,6 @@ func test_no_shipped_script_reaches_for_the_global_rng() -> void:
 			continue
 		offenders.append_array(_rng_calls(rel, path))
 
-	# A walk that found nothing would make the audit vacuous, so it is asserted first.
 	assert_int(scripts.size()).is_greater(20)
 	assert_str("\n".join(offenders)).is_equal("")
 

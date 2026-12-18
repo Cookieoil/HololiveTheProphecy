@@ -34,9 +34,6 @@ var _accent_color: Color = Color(0.49, 0.83, 0.99)
 var _arrow_on_left: bool = true
 var _arrow_local_y: float = 40.0
 var _open_tween: Tween
-# Where the callout comes to rest. The open slide starts 7 px short of it and runs for
-# 0.11 s, while the chained stack is placed on the opening frame, so this is the only
-# position a second slab can dock against without ending up inside the border.
 var _target_position: Vector2 = Vector2.ZERO
 
 var _margin: MarginContainer
@@ -62,8 +59,7 @@ func _build_ui() -> void:
 	_margin = MarginContainer.new()
 	_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_margin)
-	# Anchored rather than full-rect: `show_callout` states the callout's own size, which a
-	# full-rect child would have overridden on the next resize (the engine warns about it).
+	# GODOT: top-left preset; full-rect would override show_callout size on resize.
 	_margin.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	var content_w: float = _apply_side_margins()
 
@@ -81,8 +77,6 @@ func _build_ui() -> void:
 	_vbox.add_child(_build_footer(content_w))
 
 
-# The title row: the skill's name on the left, the (currently off) category icons on the
-# right, so a header never has to be re-laid out when the icons come back.
 func _build_header_row() -> HBoxContainer:
 	var top_row: HBoxContainer = HBoxContainer.new()
 	top_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -132,13 +126,9 @@ func _build_body(content_w: float) -> RichTextLabel:
 	_body_rtl.size = Vector2(content_w, 0.0)
 	_body_rtl.add_theme_font_size_override("normal_font_size", 13)
 	_body_rtl.add_theme_font_size_override("bold_font_size", 14)
-	# Inline keyword icons ([img]) need a little vertical breathing room so the 16px glyph
-	# never touches the line above.
 	_body_rtl.add_theme_constant_override("line_separation", 3)
 	_body_rtl.add_theme_color_override("default_color", NORMAL_BODY)
 	_body_rtl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# The body is the only surface that carries links, so it is the only one that ever asks
-	# for the pointer - and only while `set_interactive(true)` says the callout is inspectable.
 	_body_rtl.meta_hover_started.connect(_on_meta_hover_started)
 	_body_rtl.meta_hover_ended.connect(_on_meta_hover_ended)
 	_body_rtl.meta_clicked.connect(_on_meta_clicked)
@@ -185,7 +175,6 @@ func show_callout(data: Dictionary, anchor_rect: Rect2) -> void:
 		return
 
 	var vp_size := get_viewport_rect().size
-	# Place callout to the right of anchor if it fits; flip left near right edge
 	var space_right := vp_size.x - anchor_rect.end.x - SCREEN_MARGIN
 	_arrow_on_left = space_right >= (CARD_WIDTH + 10.0)
 	var content_w := _apply_side_margins()
@@ -210,7 +199,6 @@ func show_callout(data: Dictionary, anchor_rect: Rect2) -> void:
 	var categories_val: PackedStringArray = data.get("categories", PackedStringArray())
 	_rebuild_category_icons(categories_val)
 
-	# Make visible before measuring so Container sorting is active on the very first hover
 	var was_visible := visible
 	if not was_visible:
 		size = Vector2(CARD_WIDTH, MIN_CARD_HEIGHT)
@@ -311,9 +299,6 @@ func is_arrow_on_left() -> bool:
 	return _arrow_on_left
 
 
-# One palette for the whole callout, so the four text surfaces can never disagree
-# about whether the player asked for high-contrast text. The footer carries no shipped
-# override, so it is handed one only while the option is on and dropped again after.
 func _apply_text_contrast() -> void:
 	var high_contrast: bool = AccessibilityProfile.high_contrast_text
 	_header_label.add_theme_color_override(
@@ -370,22 +355,18 @@ func _draw() -> void:
 
 	draw_rect(Rect2(box_rect.position + Vector2(0, 5), box_rect.size), Color(0, 0, 0, 0.48), true)
 
-	# Main slate panel + subtle top accent bar
 	var bg_col := Color(0.08, 0.09, 0.13, _panel_alpha())
 	draw_rect(box_rect, bg_col, true)
 	draw_rect(Rect2(box_rect.position, Vector2(box_rect.size.x, 3.0)), _accent_color, true)
 	draw_rect(box_rect.grow(-1.0), Color(1.0, 1.0, 1.0, 0.06), false, 1.0)
 	draw_rect(box_rect, _accent_color * Color(1, 1, 1, 0.85), false, 1.5)
 
-	# Pinned: a heavier frame and a dot on the header bar, so a callout the player locked
-	# cannot be mistaken for one that a pointer happens to be resting on.
 	if _locked:
 		draw_rect(box_rect, Color(_accent_color.r, _accent_color.g, _accent_color.b, 0.95), false, 2.5)
 		var pin := Vector2(box_rect.end.x - 10.0, 9.0)
 		draw_circle(pin, 3.2, _accent_color)
 		draw_arc(pin, 5.0, 0.0, TAU, 18, Color(_accent_color.r, _accent_color.g, _accent_color.b, 0.75), 1.2, true)
 
-	# Pointer beak facing the hovered unit / card / dice / orb
 	var ay := _arrow_local_y
 	if _arrow_on_left:
 		var tri := PackedVector2Array([

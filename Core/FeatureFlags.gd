@@ -143,6 +143,24 @@ static func evaluate(definitions: Dictionary, overrides: Dictionary, rollout_key
 ## True when a run's evaluated flag set has this flag on.
 static func is_active(flags: Dictionary, flag_name: String) -> bool:
 	return flags.has(flag_name)
+
+
+## True when the registry switches this flag off for every run alike - the `enabled` kill switch is
+## off, or the rollout is 0 - so only an explicit override could turn it on. A flag the registry
+## does not declare answers false, so a caller never drops an override over a name it cannot judge.
+## `resolve()` is the per-run answer; this is the run-independent one every tool asks.
+## @param definitions - the registry entries, name -> {enabled, rollout_percent, description}
+## @param flag_name - the flag to judge
+static func is_switched_off(definitions: Dictionary, flag_name: String) -> bool:
+	if not definitions.has(flag_name):
+		return false
+	var entry: Variant = definitions[flag_name]
+	if not (entry is Dictionary):
+		return false
+	var fields: Dictionary = entry
+	if not _to_bool(fields.get(KEY_ENABLED, false), false):
+		return true
+	return _to_int(fields.get(KEY_ROLLOUT, DEFAULT_ROLLOUT), DEFAULT_ROLLOUT) <= 0
 #endregion
 
 #region Private Methods
@@ -206,8 +224,6 @@ static func _read_description(flag_name: String, entry: Dictionary, errors: Pack
 	return description
 
 
-# Reads the optional `canary` reason. Present means "staged on purpose"; a blank one is a
-# mistake, because saying *something* is the whole job of the field.
 static func _read_canary(flag_name: String, entry: Dictionary, errors: PackedStringArray) -> String:
 	if not entry.has(KEY_CANARY):
 		return ""
@@ -227,10 +243,7 @@ static func _read_canary(flag_name: String, entry: Dictionary, errors: PackedStr
 	return reason
 
 
-# The default is every run: 100 needs no argument, and a share below it is the one number
-# a player cannot see for themselves - a switch on a quarter of the runs is a switch three
-# players in four never find. So a staged share has to be argued for in the entry, and a
-# full share must not keep an argument it no longer needs.
+# RULE: rollout<100 needs canary reason; 100 forbids stale canary.
 static func _check_rollout_reason(
 	flag_name: String,
 	percent: int,
@@ -259,13 +272,6 @@ static func _is_valid_name(flag_name: String) -> bool:
 	return regex.search(flag_name) != null
 
 
-# Reads `rollout_percent` strictly: a whole number, 0..BUCKETS.
-#
-# Anything else - a string, a bool (which GDScript does not treat as a number), a
-# fraction, a value out of range - is an error and returns -1, which the caller stores
-# as 0. Failing closed matters here: the old fallback was DEFAULT_ROLLOUT, so an
-# unreadable value meant a full rollout to every player. The -1 also keeps the broken
-# value from being read as "staged", which would ask for a `canary` reason as well.
 static func _read_rollout(flag_name: String, raw: Variant, errors: PackedStringArray) -> int:
 	var number: float = 0.0
 	if raw is int:

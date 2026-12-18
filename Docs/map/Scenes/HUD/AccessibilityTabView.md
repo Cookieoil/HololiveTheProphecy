@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/AccessibilityTabView.gd` — `class_name AccessibilityTabView` extends `VBoxContainer`
 
-`246` lines · [back to the map](../../../CODEBASE_MAP.md)
+`243` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The Accessibility page of the options window: colour-blind correction and its strength, UI scale, reduced motion, reduced flashes and high-contrast text. View-o…
 
@@ -31,32 +31,32 @@ State:
 - L44 `reduce_flashes_check: CheckBox`
 - L45 `high_contrast_check: CheckBox`
 - L49 `_source: AccessibilitySettings`
-- L52 `_syncing: bool = false`
+- L51 `_syncing: bool = false`
 
 Public API:
-- L64-68 `refresh(settings: AccessibilitySettings) -> void` — Pushes a record into the controls without emitting any change signal.
+- L63-67 `refresh(settings: AccessibilitySettings) -> void` — Pushes a record into the controls without emitting any change signal.
 
 Private:
-- L56-59 `_init`
-- L73-82 `_build_layout`
-- L85-93 `_build_colorblind_row`
-- L96-116 `_build_intensity_row`
-- L119-124 `_build_high_contrast_row`
-- L127-135 `_build_scale_row`
-- L138-143 `_build_reduced_motion_row`
-- L146-151 `_build_reduce_flashes_row`
-- L154-172 `_apply_values`
-- L175-180 `_step_colorblind`
-- L183-188 `_step_scale`
-- L193-194 `_apply_inactive`
-- L199-200 `_on_colorblind_prev`
-- L203-204 `_on_colorblind_next`
-- L207-212 `_on_intensity_changed`
-- L215-220 `_on_high_contrast_toggled`
-- L223-224 `_on_scale_prev`
-- L227-228 `_on_scale_next`
-- L231-236 `_on_reduced_motion_toggled`
-- L239-244 `_on_reduce_flashes_toggled`
+- L55-58 `_init`
+- L72-81 `_build_layout`
+- L84-92 `_build_colorblind_row`
+- L95-115 `_build_intensity_row`
+- L118-123 `_build_high_contrast_row`
+- L126-134 `_build_scale_row`
+- L137-142 `_build_reduced_motion_row`
+- L145-150 `_build_reduce_flashes_row`
+- L153-171 `_apply_values`
+- L174-179 `_step_colorblind`
+- L182-187 `_step_scale`
+- L190-191 `_apply_inactive`
+- L196-197 `_on_colorblind_prev`
+- L200-201 `_on_colorblind_next`
+- L204-209 `_on_intensity_changed`
+- L212-217 `_on_high_contrast_toggled`
+- L220-221 `_on_scale_prev`
+- L224-225 `_on_scale_next`
+- L228-233 `_on_reduced_motion_toggled`
+- L236-241 `_on_reduce_flashes_toggled`
 
 Uses: AccessibilitySettings, HudOptionsChrome, SettingsRowChrome
 Used by: GDTest/AccessibilityPlaytestTest.gd, GDTest/BattleScenePlaytestTest.gd, Scenes/HUD/SettingsPopup.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/RunRngTest.gd` — `class_name RunRngTest` extends `GdUnitTestSuite`
 
-`225` lines · [back to the map](../../CODEBASE_MAP.md)
+`222` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the named-stream split (Core/RunRng.gd): a purpose's stream advances only when that purpose draws, so an extra shuffle or a spawned tester card no longer…
 
@@ -18,13 +18,13 @@ Public API:
 - L83-92 `test_every_stream_gets_its_own_seed() -> void`
 - L95-99 `test_a_different_seed_moves_every_stream() -> void`
 - L104-108 `test_the_flag_off_keeps_the_single_generator() -> void`
-- L111-121 `test_the_flag_on_gives_each_stream_its_own_generator() -> void`
-- L124-130 `test_a_new_seed_reseeds_every_stream() -> void`
-- L135-142 `test_a_deck_shuffle_does_not_move_the_enemy_intent_stream() -> void`
-- L145-151 `test_a_debug_spawn_does_not_move_the_enemy_intent_stream() -> void`
-- L156-169 `test_the_single_generator_still_couples_the_draws() -> void` — The same two scenarios on the single generator. Both must diverge, or the cases above would pass on a build where the flag does nothing.
-- L174-190 `test_the_same_seed_replays_the_shuffles_and_the_rolls() -> void`
-- L199-223 `test_only_gamestate_touches_the_single_generator() -> void` — A draw site that reaches for `state.rng` directly quietly re-couples the streams, and the cases above would not notice: they only cover the sites they call. So…
+- L111-119 `test_the_flag_on_gives_each_stream_its_own_generator() -> void`
+- L122-128 `test_a_new_seed_reseeds_every_stream() -> void`
+- L133-140 `test_a_deck_shuffle_does_not_move_the_enemy_intent_stream() -> void`
+- L143-149 `test_a_debug_spawn_does_not_move_the_enemy_intent_stream() -> void`
+- L154-167 `test_the_single_generator_still_couples_the_draws() -> void` — The same two scenarios on the single generator. Both must diverge, or the cases above would pass on a build where the flag does nothing.
+- L172-188 `test_the_same_seed_replays_the_shuffles_and_the_rolls() -> void`
+- L197-220 `test_only_gamestate_touches_the_single_generator() -> void` — A draw site that reaches for `state.rng` directly quietly re-couples the streams, and the cases above would not notice: they only cover the sites they call. So…
 
 Private:
 - L26-35 `_state`

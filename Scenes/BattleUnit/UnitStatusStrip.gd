@@ -37,7 +37,6 @@ var _placeholder: Texture2D
 var _catalog: StatusIconCatalog
 var _last_signature: String = ""
 var _manual_statuses: Array[Dictionary] = []
-# Set whenever the unit's status list changes, so the strip only rebuilds then.
 var _dirty: bool = true
 var _pending_timer: float = -1.0
 #endregion
@@ -88,7 +87,6 @@ func note_status_change(delay: float, unit: Unit) -> void:
 	if delay <= 0.0 or unit == null or unit.is_dead:
 		_dirty = true
 		return
-	# Keep the earliest deadline so several statuses from one skill land together.
 	if _pending_timer < 0.0:
 		_pending_timer = delay
 
@@ -112,8 +110,6 @@ func refresh(unit: Unit) -> void:
 	_dirty = false
 	_last_signature = _signature(statuses)
 
-	# remove_child + queue_free keeps the grid from drawing both the old and the new
-	# badges during the rebuild frame.
 	for child: Node in _grid.get_children():
 		_grid.remove_child(child)
 		child.queue_free()
@@ -126,7 +122,6 @@ func refresh(unit: Unit) -> void:
 #endregion
 
 #region Private Methods
-# Compact signature of a strip, so a rebuild can be recognised from its parts.
 func _signature(statuses: Array[Dictionary]) -> String:
 	var parts: PackedStringArray = []
 	for st: Dictionary in statuses:
@@ -141,7 +136,6 @@ func _signature(statuses: Array[Dictionary]) -> String:
 func _create_badge(tex: Texture2D, count: int, is_debuff: bool) -> Control:
 	var box := Panel.new()
 	box.custom_minimum_size = Vector2(BADGE_SIZE, BADGE_SIZE)
-	# The counter is allowed to overhang the bottom-right corner.
 	box.clip_contents = false
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
@@ -158,8 +152,6 @@ func _create_badge(tex: Texture2D, count: int, is_debuff: bool) -> Control:
 	bg.corner_radius_bottom_right = 4
 	box.add_theme_stylebox_override("panel", bg)
 
-	# The art keeps its own colors (Color.WHITE), so a 128x128 SVG and a 1000x1000 PNG
-	# both scale into the same square without tint or stretch.
 	var icon_rect := TextureRect.new()
 	icon_rect.texture = tex if tex != null else _placeholder
 	icon_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -174,8 +166,6 @@ func _create_badge(tex: Texture2D, count: int, is_debuff: bool) -> Control:
 	icon_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(icon_rect)
 
-	# Count badge: bottom-right corner, white with a heavy dark outline so the number stays
-	# readable over any icon (Legends of Runeterra style).
 	var count_lbl := Label.new()
 	var display_count: int = maxi(1, count)
 	if display_count > COUNT_DISPLAY_MAX:

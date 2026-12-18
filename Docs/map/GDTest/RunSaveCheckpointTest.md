@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/RunSaveCheckpointTest.gd` — `class_name RunSaveCheckpointTest` extends `GdUnitTestSuite`
 
-`214` lines · [back to the map](../../CODEBASE_MAP.md)
+`211` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the seam between one run and the file it is kept in (`Core/Save/RunCheckpoint.gd`), plus the two moments the turn machine owns: the checkpoint it takes fo…
 
@@ -21,20 +21,20 @@ State:
 Public API:
 - L56-59 `before_test() -> void`
 - L62-64 `after_test() -> void`
-- L127-135 `test_a_captured_run_is_what_the_next_launch_loads() -> void`
-- L138-146 `test_clearing_the_seam_drops_every_copy() -> void`
-- L149-157 `test_a_manager_with_no_seam_writes_nothing() -> void`
-- L161-189 `test_a_bag_move_reaches_the_checkpoint() -> void`
-- L192-197 `test_a_bag_edit_outside_the_players_turn_writes_nothing() -> void`
-- L202-210 `test_finishing_a_battle_drops_the_stored_run() -> void`
+- L126-134 `test_a_captured_run_is_what_the_next_launch_loads() -> void`
+- L137-145 `test_clearing_the_seam_drops_every_copy() -> void`
+- L148-156 `test_a_manager_with_no_seam_writes_nothing() -> void`
+- L160-186 `test_a_bag_move_reaches_the_checkpoint() -> void`
+- L189-194 `test_a_bag_edit_outside_the_players_turn_writes_nothing() -> void`
+- L199-207 `test_finishing_a_battle_drops_the_stored_run() -> void`
 
 Private:
 - L67-77 `_remove_tree`
 - L80-81 `_db`
 - L84-88 `_config`
-- L92-106 `_state`
-- L109-118 `_manager`
-- L121-122 `_stored`
+- L91-105 `_state`
+- L108-117 `_manager`
+- L120-121 `_stored`
 
 Uses: DataLoader, EnemyIntent, GameDatabase, GameManager, GameState, GameUI, PlacedItem, RunCheckpoint, RunRng, RunSaveSerializer, RunSaveStore, TelemetrySchema, UnitData
 Used by: —

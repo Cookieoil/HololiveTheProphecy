@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/KeywordTooltipStack.gd` — `class_name KeywordTooltipStack` extends `Control`
 
-`372` lines · [back to the map](../../../CODEBASE_MAP.md)
+`359` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The glossary cards chained beside an open skill callout. One card per inspected term, stacked in reading order: the term the pointer is on first, then the term…
 
@@ -43,32 +43,32 @@ State:
 - L71 `_shown_ids: PackedStringArray = PackedStringArray()`
 
 Public API:
-- L96-122 `show_keywords(cards: Array, callout_rect: Rect2, callout_on_right: bool) -> int` — Draws one card per entry of `cards`, docked beside `callout_rect`. belongs on its far side
-- L126-129 `hide_keywords() -> void` — Takes the stack off screen and frees its cards, so the next hover starts clean.
-- L133-134 `is_open() -> bool` — Whether the stack is on screen right now.
-- L138-139 `card_count() -> int` — How many cards the open stack is showing.
-- L143-144 `showing_ids() -> PackedStringArray` — The term ids the open stack is showing, in reading order.
-- L149-156 `set_interactive(enabled: bool) -> void` — Lets the cards take the pointer so a term inside a definition can be hovered or tapped. Off while the stack is hidden, and off for the whole of a card drag.
-- L161-162 `get_stack_rect() -> Rect2` — The rect the open stack covers, so a pointer test can ask whether the callout's card is under the hand without reaching into the node tree.
+- L96-120 `show_keywords(cards: Array, callout_rect: Rect2, callout_on_right: bool) -> int` — Draws one card per entry of `cards`, docked beside `callout_rect`. belongs on its far side
+- L124-127 `hide_keywords() -> void` — Takes the stack off screen and frees its cards, so the next hover starts clean.
+- L131-132 `is_open() -> bool` — Whether the stack is on screen right now.
+- L136-137 `card_count() -> int` — How many cards the open stack is showing.
+- L141-142 `showing_ids() -> PackedStringArray` — The term ids the open stack is showing, in reading order.
+- L147-154 `set_interactive(enabled: bool) -> void` — Lets the cards take the pointer so a term inside a definition can be hovered or tapped. Off while the stack is hidden, and off for the whole of a card drag.
+- L159-160 `get_stack_rect() -> Rect2` — The rect the open stack covers, so a pointer test can ask whether the callout's card is under the hand without reaching into the node tree.
 
 Private:
 - L76-85 `_init`
-- L167-179 `_build_card`
-- L184-198 `_card_style`
-- L201-226 `_build_title_row`
-- L231-253 `_build_body`
-- L256-261 `_accent_of`
-- L266-271 `_flag_of`
-- L274-282 `_int_of`
-- L287-290 `_body_of`
-- L293-297 `_icon_texture`
-- L302-318 `_place`
-- L321-331 `_open`
-- L334-341 `_clear_cards`
-- L344-347 `_kill_tween`
-- L352-356 `_on_meta_hover_started`
-- L359-363 `_on_meta_hover_ended`
-- L366-370 `_on_meta_clicked`
+- L165-177 `_build_card`
+- L180-194 `_card_style`
+- L197-222 `_build_title_row`
+- L225-247 `_build_body`
+- L250-255 `_accent_of`
+- L258-263 `_flag_of`
+- L266-274 `_int_of`
+- L277-280 `_body_of`
+- L283-287 `_icon_texture`
+- L291-307 `_place`
+- L310-320 `_open`
+- L323-330 `_clear_cards`
+- L333-336 `_kill_tween`
+- L339-343 `_on_meta_hover_started`
+- L346-350 `_on_meta_hover_ended`
+- L353-357 `_on_meta_clicked`
 
 Uses: AccessibilityProfile, KeywordGlossary, TooltipIconCatalog, TooltipIconEntry
 Used by: GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/HudTooltipTest.gd, GDTest/KeywordInspectionTest.gd, GDTest/TooltipInspectionPlaytestTest.gd, Scenes/HUD/BattleOverlayController.gd

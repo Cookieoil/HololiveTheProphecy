@@ -60,12 +60,9 @@ var _errors: PackedStringArray = PackedStringArray()
 var _warnings: PackedStringArray = PackedStringArray()
 var _skip_workbook: bool = false
 var _strict: bool = false
-# The rule engine (Tools/GameDataValidator.gd). It owns the rule diagnostics; this Node
-# owns the file reads, the workbook smoke test, the DataLoader integration check, the
-# CLI and the reporting, and records its own failures into the same run.
+# SPLIT: rule engine owns diagnostics; this node owns reads/CLI/reporting.
 var _rules: GameDataValidator = GameDataValidator.new()
 
-# Raw JSON text per res:// path, so diagnostics can be located in the source.
 var _raw_text: Dictionary = {}
 
 var _summary_path: String = ""
@@ -89,8 +86,6 @@ func _ready() -> void:
 	_check_loader_integration()
 	_report()
 
-# Flags arrive after "--", i.e. OS.get_cmdline_user_args(). The summary path
-# also falls back to GITHUB_STEP_SUMMARY, so CI needs no extra arguments.
 func _parse_arguments() -> void:
 	_summary_path = OS.get_environment(ENV_STEP_SUMMARY)
 	var arguments: PackedStringArray = OS.get_cmdline_args()
@@ -113,8 +108,6 @@ func _parse_arguments() -> void:
 #region Private Methods
 func _report() -> void:
 	print("")
-	# The rule engine keeps its own diagnostics, so the two lists are merged here: this
-	# node's own failures (a missing file, the workbook, the loader) first, then the rules'.
 	var errors: PackedStringArray = _all_errors()
 	var warnings: PackedStringArray = _all_warnings()
 	var exit_code: int = 0
@@ -143,13 +136,11 @@ func _report() -> void:
 func _fail(message: String) -> void:
 	_errors.append(message)
 
-# Warnings are de-duplicated so a repeated typo does not flood the log.
 func _warn(message: String) -> void:
 	if not _warnings.has(message):
 		_warnings.append(message)
 
-# Every problem found: this node's own first (a missing file, the workbook, the loader),
-# then the rule engine's, which is the order the run happened in.
+# ORDER: this node errors first, then the rule engine errors.
 func _all_errors() -> PackedStringArray:
 	var merged: PackedStringArray = _errors.duplicate()
 	merged.append_array(_rules.errors)
@@ -160,9 +151,6 @@ func _all_warnings() -> PackedStringArray:
 	merged.append_array(_rules.warnings)
 	return merged
 
-# Smoke test for the bulk-entry workbook (authoring tool, never read at runtime).
-# Only its own internal consistency is checked (the JSON is authoritative), so a
-# stale workbook that still parses cleanly will not fail the build.
 func _validate_workbook() -> void:
 	print("--- workbook: %s ---" % WORKBOOK_PATH)
 	if not FileAccess.file_exists(WORKBOOK_PATH):
@@ -202,8 +190,6 @@ func _bundle_count(bundle: Dictionary, key: String) -> int:
 
 func _validate_runtime_json() -> void:
 	print("--- runtime json: %s ---" % JSON_DIR)
-	# Deliberately no reset here: the workbook check above may already have recorded
-	# failures, and the reads below append their own before the rules run.
 	var bundle: Dictionary = {
 		"skills": _read_json_object(SKILLS_PATH, "skills.json"),
 		"allies": _read_json_object(ALLIES_PATH, "allies.json"),
@@ -214,13 +200,10 @@ func _validate_runtime_json() -> void:
 	}
 	_validate_bundle(bundle)
 
-# Hands an already-parsed bundle to the rule engine. The engine starts from a clean slate
-# of its own, so the workbook failures recorded above survive in this node's list and are
-# merged back in by `_all_errors()`.
+# INV: rule engine starts clean; node errors survive and merge in _all_errors().
 func _validate_bundle(bundle: Dictionary) -> void:
 	_rules.validate(bundle)
 
-# Reads a JSON file whose root must be an object.
 func _read_json_object(path: String, label: String) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		_fail("%s is missing (%s)" % [label, path])
@@ -244,8 +227,6 @@ func _read_json_object(path: String, label: String) -> Dictionary:
 		_fail("%s is empty" % label)
 	return data
 
-# Runs the exact loader path the running game uses, so a data file that passes
-# the schema checks but still breaks DataLoader is caught too.
 func _check_loader_integration() -> void:
 	print("--- DataLoader integration ---")
 	var database: GameDatabase = DataLoader.load_database()
@@ -300,8 +281,7 @@ func _write_step_summary(exit_code: int) -> void:
 	file.store_string(ValidationReporter.step_summary(exit_code, _all_errors(), _all_warnings(), counts))
 	file.close()
 
-# Proves the loaded database matches the raw JSON one-to-one (nothing was
-# silently dropped) and that loading is deterministic across reloads.
+# INV: loaded DB matches raw JSON 1:1; reload is deterministic.
 func _validate_loader_consistency(database: GameDatabase) -> void:
 	if database == null:
 		return
@@ -346,8 +326,6 @@ func _validate_loaded_units(units_json: Dictionary, label: String, loaded: Dicti
 		var unit: UnitData = unit_raw
 		var context: String = "%s '%s'" % [label, unit_id]
 		for slot: String in GameDataValidator.UNIT_SKILL_SLOTS:
-			# A non-string slot is already an error from the rule pass, so this pass only
-			# needs to know whether there is anything to resolve.
 			var slot_raw: Variant = entry.get(slot, "")
 			var slot_text: String = slot_raw if slot_raw is String else ""
 			if slot_text.strip_edges().is_empty():

@@ -61,8 +61,7 @@ var mute_unfocused_box: CheckBox
 #endregion
 
 #region Private Variables
-# True while `refresh()` is writing into the widgets: a programmatic slider move must not
-# echo back out as a player edit.
+# SYNC: refresh() writes widgets; a programmatic slider must not echo as an edit.
 var _syncing: bool = false
 #endregion
 

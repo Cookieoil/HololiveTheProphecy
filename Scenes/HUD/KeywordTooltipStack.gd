@@ -99,8 +99,6 @@ func show_keywords(cards: Array, callout_rect: Rect2, callout_on_right: bool) ->
 		hide_keywords()
 		return 0
 
-	# Made visible before the column is measured, so container sorting is already live on
-	# the first hover and the callout and the stack can be placed in the same frame.
 	visible = true
 	modulate.a = 0.0
 	for raw: Variant in cards:
@@ -179,8 +177,6 @@ func _build_card(card: Dictionary) -> Control:
 	return frame
 
 
-# The slate the callout draws, dimmed a step and carrying a left accent stripe instead of
-# a top bar, so a chained card reads as a footnote to the callout rather than a second one.
 func _card_style(card: Dictionary) -> StyleBoxFlat:
 	var high_contrast: bool = AccessibilityProfile.high_contrast_text
 	var accent: Color = _accent_of(card)
@@ -226,8 +222,6 @@ func _build_title_row(card: Dictionary) -> Control:
 	return row
 
 
-# Not wrapped by the Label the callout uses: this body is BBCode (the glossary inlines
-# its own keyword icons), so a RichTextLabel is the only node that can draw it.
 func _build_body(card: Dictionary) -> RichTextLabel:
 	var body := RichTextLabel.new()
 	body.bbcode_enabled = true
@@ -261,8 +255,6 @@ func _accent_of(card: Dictionary) -> Color:
 	return DEBUFF_INK if _flag_of(card, "is_debuff") else BUFF_INK
 
 
-# A card is built by hand in a test as often as it is built by the glossary, so its flags are
-# narrowed here rather than cast at the call site.
 func _flag_of(card: Dictionary, key: String) -> bool:
 	var raw: Variant = card.get(key, false)
 	if raw is bool:
@@ -282,8 +274,6 @@ func _int_of(card: Dictionary, key: String) -> int:
 	return 0
 
 
-# The RichTextLabel a card frame holds, found by type rather than by path so a layout change
-# does not silently stop the interactivity switch from reaching it.
 func _body_of(card_root: Node) -> RichTextLabel:
 	for node: Node in card_root.find_children("*", "RichTextLabel", true, false):
 		return node as RichTextLabel
@@ -297,8 +287,7 @@ func _icon_texture(card: Dictionary) -> Texture2D:
 	return null if entry == null else entry.icon
 
 
-# Away from the anchor first, toward the window when the far side has no room: the stack
-# must never sit on the unit the callout is describing.
+# PLACE: away from anchor first, toward window if no room; never cover the unit.
 func _place(callout_rect: Rect2, callout_on_right: bool) -> void:
 	var area: Vector2 = get_viewport_rect().size
 	var right_x: float = callout_rect.end.x + GAP_FROM_CALLOUT
@@ -347,8 +336,6 @@ func _kill_tween() -> void:
 	_fade_tween = null
 
 
-# The depth is bound per body, so a term inside the first card reports one hop further than a
-# term inside the callout: the controller uses it to grow or trim the chain it is showing.
 func _on_meta_hover_started(meta: Variant, depth: int) -> void:
 	var id: String = KeywordGlossary.id_of_meta(meta)
 	if id.is_empty():

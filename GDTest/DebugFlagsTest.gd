@@ -40,8 +40,6 @@ func test_the_flags_tab_lists_a_toggle_per_staged_flag() -> void:
 	if toggle == null:
 		return
 	assert_bool(toggle.button_pressed).is_false()
-	# The tooltip is the flag's own description: what the experiment is trying to find
-	# out, which the data gate requires every flag to carry.
 	assert_bool(toggle.tooltip_text.contains("under test")).is_true()
 
 

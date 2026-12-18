@@ -30,6 +30,15 @@ spec = importlib.util.spec_from_file_location("transcript_search", MODULE)
 transcript_search = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(transcript_search)
 
+# The machine's own history must never reach a case: every assertion here is about which store a reader
+# prefers, and a real session on this box is a task dir naming another checkout - which turns "this
+# checkout is not indexed" into "a task dir holds somebody else's conversation". Both stores are pinned
+# to one empty directory, and a case that needs a store of its own overwrites them for its own block.
+NO_HISTORY = WORK / "no-history"
+NO_HISTORY.mkdir(parents=True, exist_ok=True)
+os.environ[transcript_search.ENV_TASK_DIR] = str(NO_HISTORY)
+os.environ[transcript_search.ENV_SESSIONS_DIR] = str(NO_HISTORY)
+
 results: list[tuple[str, bool, str]] = []
 
 
@@ -268,6 +277,105 @@ corrupt = task_dir("corrupt-task", {"api_conversation_history.json": "{not json"
 code, out, _err = run_cli("was not readable", "--task-dir", str(corrupt))
 check("an unreadable transcript is skipped instead of read as a match",
       code == 0 and "no transcript" in out, out)
+
+# ------------------------------------------------ the per-session store this build actually fills
+# One directory per session holding `<id>.messages.json` beside the `<id>.compaction.json` summaries.
+# Neither name is a task-history name, so a reader that knew only `tasks/<id>/` answered "no history"
+# over a checkout whose whole conversation was on disk. The summary is the half a compaction *kept*, so
+# it is not the transcript: answering a search from it reports the paraphrase.
+sessions = history("sessions", {
+    "1797_aaa": {
+        "1797_aaa.messages.json": {"version": 1, "messages": [
+            {"role": "user", "content": f"work in {CHECKOUT.as_posix()}"},
+            {"role": "assistant", "content": "the answer from the session store"},
+        ]},
+        "1797_aaa.compaction.json": {"messages": [{"content": "a summary that must not be searched"}]},
+    },
+    "1797_bbb": {"1797_bbb.messages.json": {"messages": [
+        {"role": "user", "content": "work in C:/Somewhere/Else entirely"},
+    ]}},
+})
+saved_sessions = os.environ.get(transcript_search.ENV_SESSIONS_DIR)
+saved_tasks = os.environ.get(transcript_search.ENV_TASK_DIR)
+os.environ[transcript_search.ENV_SESSIONS_DIR] = str(sessions)
+os.environ[transcript_search.ENV_TASK_DIR] = str(WORK / "no-tasks")
+try:
+    code, out, _err = run_cli("the answer from the session store", "--root", str(CHECKOUT))
+    check("a client that keeps one conversation per session is searched, not read as no history",
+          code == 0 and "belongs here" not in out and "session store" in out, out)
+
+    code, out, _err = run_cli("a summary that must not be searched", "--root", str(CHECKOUT))
+    check("...and the compaction summary beside the conversation is not read as the transcript",
+          code == 0 and "no matches" in out, out)
+
+    code, out, _err = run_cli("--locate", "--root", str(CHECKOUT))
+    check("--locate names the conversation file, not the summary that replaced an earlier one",
+          out.startswith("transcript: ") and ".messages.json" in out and ".compaction.json" not in out, out)
+finally:
+    for key, value in ((transcript_search.ENV_SESSIONS_DIR, saved_sessions),
+                       (transcript_search.ENV_TASK_DIR, saved_tasks)):
+        if value is None:
+            os.environ.pop(key, None)
+        else:
+            os.environ[key] = value
+
+# WHY: `<id>.json` names its workspace, so a sibling whose path only shares the prefix is refused.
+meta_parent = history("session-meta", {
+    "meta-mine": {
+        "meta-mine.messages.json": {"messages": [
+            {"role": "assistant", "content": "the answer from the metadata store"},
+        ]},
+        "meta-mine.json": {"workspace_root": str(CHECKOUT.resolve()).replace("/", "\\")},
+    },
+    "meta-prefix": {
+        "meta-prefix.messages.json": {"messages": [
+            {"role": "assistant", "content": "must not leak from the prefixed checkout"},
+        ]},
+        "meta-prefix.json": {"cwd": str(CHECKOUT.resolve()) + "2"},
+    },
+})
+metadata_workspace = transcript_search.session_workspace(meta_parent / "meta-mine" / "meta-mine.messages.json")
+check("a session's own metadata states its workspace in the normalised form",
+      metadata_workspace == transcript_search.index_key(CHECKOUT), str(metadata_workspace))
+check("...and a file that is not a session conversation states nothing",
+      transcript_search.session_workspace(api_history / "api_conversation_history.json") is None)
+spellings = transcript_search.checkout_tokens(CHECKOUT)
+check("the checkout's spellings include the JSON-escaped Windows path a raw-text reader needs",
+      str(CHECKOUT.resolve()).replace("/", "\\\\") in spellings, str(spellings))
+check("...once each, so a token list is not padded with duplicates",
+      len(spellings) == len(set(spellings)), str(spellings))
+padded = "  " + str(CHECKOUT.resolve()).replace("/", "\\") + "\\  "
+check("a padded, trailing-separator workspace spelling names the same folder as the checkout",
+      transcript_search.workspace_key(padded) == transcript_search.index_key(CHECKOUT), repr(padded))
+meta_mine_path = meta_parent / "meta-mine" / "meta-mine.messages.json"
+meta_prefix_path = meta_parent / "meta-prefix" / "meta-prefix.messages.json"
+check("a session's metadata answers True for its own checkout and False for a prefixed sibling",
+      transcript_search.session_belongs_to(meta_mine_path, CHECKOUT) is True
+      and transcript_search.session_belongs_to(meta_prefix_path, CHECKOUT) is False,
+      f"{transcript_search.session_belongs_to(meta_mine_path, CHECKOUT)} / "
+      f"{transcript_search.session_belongs_to(meta_prefix_path, CHECKOUT)}")
+check("...and a conversation with no metadata answers None, so the text test still runs",
+      transcript_search.session_belongs_to(api_history / "api_conversation_history.json", CHECKOUT) is None)
+
+meta_sessions = os.environ.get(transcript_search.ENV_SESSIONS_DIR)
+meta_tasks = os.environ.get(transcript_search.ENV_TASK_DIR)
+os.environ[transcript_search.ENV_SESSIONS_DIR] = str(meta_parent)
+os.environ[transcript_search.ENV_TASK_DIR] = str(WORK / "no-tasks")
+try:
+    code, out, _err = run_cli("the answer from the metadata store", "--root", str(CHECKOUT))
+    check("a session whose conversation never names the checkout is claimed by its metadata",
+          code == 0 and "metadata store" in out, out)
+
+    code, out, _err = run_cli("must not leak from the prefixed checkout", "--root", str(CHECKOUT))
+    check("a sibling checkout sharing the name prefix is refused, so a substring cannot claim it",
+          code == 0 and "must not leak" not in out, out)
+finally:
+    for key, value in ((transcript_search.ENV_SESSIONS_DIR, meta_sessions),
+                       (transcript_search.ENV_TASK_DIR, meta_tasks)):
+        if value is None:
+            os.environ.pop(key, None)
+        else:
+            os.environ[key] = value
 
 # --------------------------------------------- the store a build that writes no JSON uses
 # The index is the reason a search is not blind here: this client keeps every message in SQLite and

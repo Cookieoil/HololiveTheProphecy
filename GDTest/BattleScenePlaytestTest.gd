@@ -159,8 +159,6 @@ func test_every_display_page_control_takes_a_real_click() -> void:
 	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(graphics.fullscreen_check))).is_true()
 	await _frames(SETTLE_FRAMES)
 	assert_bool(display.settings.fullscreen != fullscreen_before).is_true()
-	# Fullscreen is a mode change, so it is confirmed before it is kept: keep it, and the rest
-	# of the page stays clickable.
 	var dialog: DisplayRevertDialog = display.revert_dialog
 	assert_object(dialog).is_not_null()
 	if dialog != null:
@@ -204,8 +202,6 @@ func test_a_keyboard_drives_the_settings_window_to_the_accessibility_switch() ->
 	if tabs == null or display == null:
 		return
 
-	# A window that becomes visible focuses nothing on its own, so opening it has to put the
-	# keyboard somewhere: otherwise every press below lands on the board behind it.
 	var holder: Control = _focused()
 	assert_bool(holder != null and popup.is_ancestor_of(holder)).is_true()
 	assert_bool(tabs.get_tab_bar().has_focus()).is_true()
@@ -223,8 +219,6 @@ func test_a_keyboard_drives_the_settings_window_to_the_accessibility_switch() ->
 	assert_bool(display.accessibility.high_contrast_text).is_true()
 	assert_bool(popup.is_dirty()).is_true()
 
-	# Closing hands the keyboard back: a hidden window that kept the focus would swallow
-	# the next Escape.
 	_driver.press_key(KEY_ESCAPE)
 	await _frames(SETTLE_FRAMES)
 	assert_bool(popup.is_open()).is_false()
@@ -292,8 +286,6 @@ func test_player_plays_a_card_on_striker_and_answers_the_target_prompt() -> void
 	var card: CardUI = _card_ui(0)
 	assert_object(card).is_not_null()
 
-	# The card is played onto the Striker, whose kit damages enemies and therefore asks
-	# which enemy to hit. Those prompts are answered by clicking units, as a player does.
 	var report: Dictionary = _driver.drag_control_to(card, _ally_control(0))
 	assert_bool(UiInteractionDriver.report_ok(report)).is_true()
 	await _frames(SETTLE_FRAMES)
@@ -351,7 +343,6 @@ func test_player_opens_the_hotkeys_page_and_rebinds_a_key() -> void:
 	assert_str(keycap.text).is_equal("Spc")
 	assert_int(int(scene.hotkey_settings.get_key(HotkeySettings.ACTION_END_TURN))).is_equal(int(KEY_SPACE))
 
-	# Cancel is the whole point of the staged edit: every key goes back.
 	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(popup.cancel_button))).is_true()
 	await _frames(SETTLE_FRAMES)
 	assert_bool(popup.is_open()).is_false()
@@ -432,8 +423,6 @@ func test_player_selects_a_card_and_plays_it_by_keyboard() -> void:
 	assert_bool(scene.hotkeys.is_selection_active()).is_true()
 
 	_press_slot_key(scene, HotkeySettings.ACTION_ALLY_1)
-	# The Striker's kit asks which enemy to hit, so the prompt is answered with a
-	# slot key too instead of a click.
 	assert_bool(await _answer_target_prompts_by_key(scene)).is_true()
 	await _frames(SETTLE_FRAMES)
 
@@ -469,7 +458,6 @@ func test_player_quick_casts_a_card_onto_the_hovered_ally() -> void:
 	assert_bool(hovered != null).is_true()
 	await _frames(SETTLE_FRAMES)
 	_press_slot_key(scene, HotkeySettings.ACTION_CARD_1)
-	# Quick cast commits the play without ever selecting the card by hand.
 	assert_bool(scene.hotkeys.is_selection_active()).is_false()
 	assert_bool(await _answer_target_prompts_by_key(scene)).is_true()
 	await _frames(SETTLE_FRAMES)
@@ -690,7 +678,6 @@ func _open() -> BattleScene:
 	scene.hotkey_settings_path_override = HOTKEY_PATH
 	scene.language_settings_path_override = DISPLAY_DIR.path_join("language.json")
 	scene.display_settings_dir_override = DISPLAY_DIR
-	# The combat hotkeys sit behind a kill switch: force it on and play the key path on purpose.
 	scene.flag_overrides = {BattleScene.HOTKEY_FLAG: true}
 	add_child(scene)
 	auto_free(scene)
@@ -702,7 +689,6 @@ func _open() -> BattleScene:
 	return scene
 
 
-# The disclosure is shown once per launch and never headless, so this clicks only when it is up.
 func _dismiss_consent() -> void:
 	if _scene.consent_popup == null or not _scene.consent_popup.is_open():
 		return

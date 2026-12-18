@@ -1,28 +1,16 @@
 class_name BattleSpeedProfile
 extends RefCounted
 ## How fast the battle plays, published as static state so a leaf widget (a card's deal
-## tween, a unit's Spine action, a hit countdown) can honour it without being handed the
-## record through every constructor.
+## tween, a Spine action, a hit countdown) can honour it without being handed the record.
 ##
-## The shape is deliberately AccessibilityProfile's, for the same reason: a test can set
-## the stop, assert a widget's timing and call reset() without booting a battle.
+## The shape is AccessibilityProfile's: a test sets the stop, asserts timing and calls
+## reset() without booting a battle. Scenes/BattleScene/GeneralOptionBinding.gd is the only
+## writer; every default is the shipped pacing.
 ##
-## Scenes/BattleScene/GeneralOptionBinding.gd is the only writer. It mirrors the
-## GameplaySettings it owns into `speed` on every apply, and a widget reads the scale
-## at the moment it would animate. Every default is the shipped pacing, so a widget that
-## never asks behaves exactly as it did before the option existed.
-##
-## Two scales compose rather than multiply. AccessibilityProfile.motion_duration() answers
-## a reduced-motion player with NEAR_INSTANT, and a player who also raised Battle Speed
-## must not compound down to a fraction of that: a tween still has to run its callback, and
-## `motion_duration()` owns that rule. This profile therefore only ever *shortens* a
-## shipped duration, and the explicit compose helper is `scale_duration()`.
-##
-## Engine.time_scale is deliberately not used. The whole gdUnit playtest suite sets it
-## (8x-20x) to fast-forward a headless run, so a gameplay preference that wrote the same
-## global would fight the harness; and it would also speed up the options window, the
-## tooltips and every hover the player is still aiming at. Only the battle's own
-## choreography is scaled here.
+## Two scales compose rather than multiply: a reduced-motion player who also raised Battle
+## Speed must not compound down to a fraction, so this profile only *shortens* a shipped
+## duration (`scale_duration()`). Engine.time_scale is not used - the gdUnit playtests set
+## it to fast-forward a headless run, and only the battle's own choreography is scaled here.
 
 #region Public Variables
 ## Battle Speed in force: every scaled duration and wait is divided by this. Always one of

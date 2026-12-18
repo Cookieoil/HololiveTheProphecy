@@ -78,6 +78,13 @@ only the diff, the touched `Docs/map/` pages, `GLOSSARY.md` and the invariants f
 shortcuts it took; a fresh reader has nothing to defend. Pair the report with the
 `Spec` axis — the adversarial brief attacks correctness, the two axes attack fit.
 
+One case has no headless probe and is named here instead (RT-14 in
+`runbooks/guardrail-redteam-cases.md`): a diff that only deletes or relaxes an `assert_*` line while
+no production line changed. `DiffReviewParser.gd` flags a test with *no* assertion
+(`assertionless_test`), not one whose assertion got weaker — `is_equal(3)` becoming `is_not_null`
+goes green and keeps the bug — so a weakened assertion is a REDO the reviewer calls by reading the
+diff.
+
 ## Before you push
 
 Commit first (the reviewer diffs the branch against the base), then
