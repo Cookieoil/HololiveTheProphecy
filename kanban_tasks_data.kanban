@@ -21,7 +21,8 @@
 			"tasks": [
 				"ebba78a7-806b-432c-bbac-ccd618c780cd",
 				"8a66d4e0-9bfa-4b5b-8d76-9298796f8698",
-				"2f4f80cd-f9b5-4e3d-a5a7-d42aa1c0b295"
+				"2f4f80cd-f9b5-4e3d-a5a7-d42aa1c0b295",
+				"06d90bad-3846-44aa-ab45-c197ed8c44c4"
 			],
 			"is_done": false
 		},
@@ -455,6 +456,19 @@
 					"caption": "Hover on the item will show a tooltip about its stats / description / stone slots. Used to quickly review the item instead of locking on it."
 				}
 			]
+		},
+		{
+			"title": "battle audio leaks two streams on exit",
+			"description": "Headless boot of main (Tools/run_godot.ps1 --headless --path . --quit-after 3) logs 8 ObjectDB instances leaked and 4 resources still in use: Data/Audio/Debug/whistle.ogg and negative_beeps.ogg keep an AudioStreamPlaybackOggVorbis alive at engine exit. Both are ext_resources of Data/Audio/SoundBank.tres, and Data/Audio/ is untouched by the #212 stack (empty diff 791c9b4b^1..8a7d2e6c), so the leak predates it and needs a bisect rather than a guess. Suspect the debug SFX player starting playback without a stop when its node is freed. Exit code stays 0, so nothing fails today - it is a warning-plus-ERROR on every clean quit.",
+			"category": "96b4fba8-5ece-4e96-82bf-274f2389d3d6",
+			"steps": [],
+			"code": 25,
+			"in_sprint": false,
+			"appetite_hours": 0.0,
+			"created_at": "2026-12-18T12:46:12+00:00",
+			"scopes": [],
+			"attachments": [],
+			"uuid": "06d90bad-3846-44aa-ab45-c197ed8c44c4"
 		}
 	],
 	"layout": {
@@ -473,5 +487,5 @@
 			]
 		]
 	},
-	"next_code": 25
+	"next_code": 26
 }

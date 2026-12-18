@@ -207,6 +207,27 @@ else {
     }
     $untracked = @(& $git.Source 'ls-files' '--others' '--exclude-standard' 2>$null)
     if ($untracked) { $changedPaths += $untracked }
+
+    # A commit landed after a full sweep leaves `git diff HEAD` empty, so without this a sweep of
+    # A certifies B - measured: `main` fast-forwarded 791c9b4b -> 8a7d2e6c and this gate still
+    # said VERIFIED over a tree the sweep never saw. The commit wrote those paths, so they carry a
+    # newer mtime than the ledger and the loop below is what judges them; a file the sweep already
+    # read as dirty is older than the ledger and rides. The scoped branch does this in its domain
+    # loop, and a subset sweep was never a proof of a commit.
+    if ($sweepMode -match '^full') {
+        $landedFrom = ''
+        if ($sweepHead -match '^(?<sha>[0-9a-f]{7,40})\b') { $landedFrom = $Matches['sha'] }
+        if ($landedFrom) {
+            & $git.Source 'rev-parse' '--verify' '--quiet' ($landedFrom + '^{commit}') 2>$null | Out-Null
+            if ($LASTEXITCODE -ne 0) {
+                $problems += ('  the ledger names HEAD ' + $sweepHead + ', which git cannot diff against this tree, so what landed after that sweep is unproven')
+            }
+            else {
+                $landedSince = @(& $git.Source 'diff' '--name-only' '--diff-filter=ACMRD' $landedFrom 'HEAD' 2>$null)
+                if ($landedSince) { $changedPaths += $landedSince }
+            }
+        }
+    }
 }
 
 $stale = @()

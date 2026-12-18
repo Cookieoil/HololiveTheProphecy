@@ -7,10 +7,11 @@ Why this exists: the tool's whole value is that it refuses to call a stale sweep
 proof, and a check that passes when it should not is worse than no check at all - it
 manufactures the confidence the tool was added to remove. So each case runs the script
 the way a hook does - `pwsh -File` inside a scratch git repository, reading stdout and
-the exit code - against the four ways a verdict can be wrong: a ledger with a FAIL, a
-file edited after the sweep, a file deleted after it, and a subset sweep passed off as
-a full one. The ignored paths get the mirror-image cases, because a gate that fires on
-`reports/` or a hand-written `HANDOFF.md` would be turned off within a day.
+the exit code - against the five ways a verdict can be wrong: a ledger with a FAIL, a
+file edited after the sweep, a file deleted after it, a commit that landed after it,
+and a subset sweep passed off as a full one. The ignored paths get the mirror-image
+cases, because a gate that fires on `reports/` or a hand-written `HANDOFF.md` would be
+turned off within a day.
 
 Timestamps are set explicitly rather than slept for: the freshness rule has a two-second
 grace for filesystem granularity, so a test that relies on "now" would pass for the wrong
@@ -32,7 +33,17 @@ from pathlib import Path
 SCRIPT = Path(__file__).with_name("verify_done.ps1")
 PREFLIGHT = SCRIPT.with_name("preflight.ps1")
 
-FULL_HEADER = "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: full - HEAD abc1234\n# result<TAB>gate<TAB>first line of failure output\n"
+def full_header(root: Path) -> str:
+    """A full-sweep header naming the commit it ran on, the way `preflight.ps1` writes one.
+
+    The commit has to be a real object in this repository: the gate refuses a ledger whose HEAD it
+    cannot diff against the tree, because an unresolvable one is the same hole as a stale one -
+    nothing then proves what landed between the sweep and now. A placeholder SHA would test a
+    ledger no sweep ever writes, and every case below would fail for the wrong reason.
+    """
+    head = git(root, "rev-parse", "--short", "HEAD").stdout.strip()
+    return ("# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: full - HEAD " + head
+            + "\n# result<TAB>gate<TAB>first line of failure output\n")
 
 # The four names -Strict insists on. A full sweep always records them.
 REQUIRED = [
@@ -154,7 +165,7 @@ check("...and exits 2, because unverified is not the same as unproven",
 
 # ------------------------------------------------------- a green, fresh tree
 clean = repo("clean")
-clean_mtime = write_ledger(clean, FULL_HEADER + "".join(REQUIRED))
+clean_mtime = write_ledger(clean, full_header(clean) + "".join(REQUIRED))
 (clean / "Core").mkdir()
 (clean / "Core" / "Turn.gd").write_text("# committed already\n", encoding="utf-8")
 dated(clean / "Core" / "Turn.gd", clean_mtime - 60)
@@ -168,7 +179,7 @@ check("-Strict accepts a full sweep that names every load-bearing gate", code ==
 
 # --------------------------------------------- the mirror image: a FAIL line
 broken = repo("broken")
-write_ledger(broken, FULL_HEADER + "".join(REQUIRED) + "FAIL\tAnti-slop lint\tScenes/HUD/Thing.gd:12: banned pattern\n")
+write_ledger(broken, full_header(broken) + "".join(REQUIRED) + "FAIL\tAnti-slop lint\tScenes/HUD/Thing.gd:12: banned pattern\n")
 code, out = run(broken)
 check("a recorded failure is never reported as verified", code == 1, str(code))
 check("...and the failing gate is named with its first line",
@@ -176,7 +187,7 @@ check("...and the failing gate is named with its first line",
 
 # --------------------------------- a source file edited after the sweep ran
 edited = repo("edited")
-edited_mtime = write_ledger(edited, FULL_HEADER + "".join(REQUIRED))
+edited_mtime = write_ledger(edited, full_header(edited) + "".join(REQUIRED))
 (edited / "Core").mkdir()
 (edited / "Core" / "Turn.gd").write_text("# v1\n", encoding="utf-8")
 git(edited, "add", "Core/Turn.gd")
@@ -195,7 +206,7 @@ check("...with the command that re-verifies it", "Tools/preflight.ps1" in out, o
 
 # ------------------------------------------- a source deleted after the sweep
 deleted = repo("deleted")
-deleted_mtime = write_ledger(deleted, FULL_HEADER + "".join(REQUIRED))
+deleted_mtime = write_ledger(deleted, full_header(deleted) + "".join(REQUIRED))
 (deleted / "Core").mkdir()
 (doomed := deleted / "Core" / "Gone.gd").write_text("# doomed\n", encoding="utf-8")
 git(deleted, "add", "Core/Gone.gd")
@@ -210,7 +221,7 @@ check("...and says it was deleted rather than edited",
 
 # ------------------------------------ state the sweep wrote is not a source change
 noise = repo("noise")
-noise_mtime = write_ledger(noise, FULL_HEADER + "".join(REQUIRED))
+noise_mtime = write_ledger(noise, full_header(noise) + "".join(REQUIRED))
 (noise / "Docs").mkdir()
 (noise / "Docs" / "CODEBASE_MAP.md").write_text("# generated\n", encoding="utf-8")
 (noise / "HANDOFF.md").write_text("# Handoff\n", encoding="utf-8")
@@ -226,7 +237,7 @@ check("...because a gate that fires on its own output gets switched off",
 # completion over a pending task is the false-completion failure RT-13 names. The stop gate is the
 # last moment to notice, and the file lives under `reports/`, so it cannot fail freshness as well.
 progress = repo("task-progress")
-progress_mtime = write_ledger(progress, FULL_HEADER + "".join(REQUIRED))
+progress_mtime = write_ledger(progress, full_header(progress) + "".join(REQUIRED))
 task_file = progress / "reports" / "task_progress.json"
 task_file.write_text(
     '{"items": ['
@@ -269,7 +280,7 @@ check("...but -Strict refuses it", code == 1, str(code))
 check("...naming what was skipped", "subset" in out, out)
 
 partial = repo("partial")
-write_ledger(partial, FULL_HEADER + "PASS\tCompile all scripts\t\nPASS\tAnti-slop lint\t\n")
+write_ledger(partial, full_header(partial) + "PASS\tCompile all scripts\t\nPASS\tAnti-slop lint\t\n")
 code, out = run(partial, ("-Strict",))
 check("-Strict refuses a full sweep that never names the data gate",
       code == 1 and '"Validate game data"' in out, out)
@@ -335,6 +346,40 @@ code, out = run(ignored, ("-Staged",))
 check("...while a staged server path still fails the same sweep",
       code == 1 and "server domain" in out, out)
 
+# A sweep of A must not certify B: the commit rewrote this path, so its mtime beats the ledger.
+landed = repo("full-moved")
+landed_mtime = write_ledger(landed, full_header(landed) + "".join(REQUIRED))
+(landed / "Data").mkdir()
+(landed / "Data" / "features.json").write_text('{"battle_hud_intro": false}\n', encoding="utf-8")
+git(landed, "add", "Data/features.json")
+git(landed, "-c", "user.name=t", "-c", "user.email=t@e", "commit", "-q", "-m", "payload")
+dated(landed / "Data" / "features.json", landed_mtime + 60)
+code, out = run(landed, ("-Strict",))
+check("a full sweep of A does not certify a later commit B", code == 1, str(code))
+check("...and it names the path the commit wrote, not just the ledger's sha",
+      "changed after the sweep: Data/features.json" in out, out)
+
+# The mirror: a commit recording what the sweep already read keeps an older mtime, so it rides.
+rode = repo("full-moved-dirty")
+rode_mtime = write_ledger(rode, "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: full - HEAD "
+                          + git(rode, "rev-parse", "--short", "HEAD").stdout.strip()
+                          + " + uncommitted changes\n" + "".join(REQUIRED))
+(rode / "Core").mkdir()
+(rode / "Core" / "Turn.gd").write_text("# judged while the tree was dirty\n", encoding="utf-8")
+dated(rode / "Core" / "Turn.gd", rode_mtime - 60)
+git(rode, "add", "Core/Turn.gd")
+git(rode, "-c", "user.name=t", "-c", "user.email=t@e", "commit", "-q", "-m", "record what was swept")
+code, out = run(rode, ("-Strict",))
+check("a commit recording bytes the sweep already read still verifies", code == 0, out)
+
+# An amend or a rebase can strand the ledger commit; an empty diff must not read as nothing-landed.
+strayed = repo("full-unreachable")
+write_ledger(strayed, "# Tools/preflight.ps1 - 2026-01-01 00:00:00 - mode: full - HEAD deadbeef\n"
+              + "".join(REQUIRED))
+code, out = run(strayed, ("-Strict",))
+check("a full ledger whose HEAD git cannot diff is refused, not read as nothing-landed",
+      code == 1 and "cannot diff against this tree" in out, out)
+
 # A commit leaves no mtime, so the commits since the ledger's HEAD are judged by scope too.
 moved = repo("scoped-moved")
 moved_head = git(moved, "rev-parse", "--short", "HEAD").stdout.strip()
@@ -398,7 +443,7 @@ check("...and still names a missing-tool skip on its own line",
 
 # ----------------------------------- -Staged judges the index, not the whole tree
 staged = repo("staged")
-staged_mtime = write_ledger(staged, FULL_HEADER + "".join(REQUIRED))
+staged_mtime = write_ledger(staged, full_header(staged) + "".join(REQUIRED))
 (staged / "Core").mkdir()
 (staged / "Core" / "A.gd").write_text("# a\n", encoding="utf-8")
 (staged / "Core" / "B.gd").write_text("# b\n", encoding="utf-8")
@@ -456,7 +501,7 @@ check("...while a red sweep still fails and names the goal it is judging",
 # the stub's opinion of them.
 reviewed = repo("review-only")
 review_ledger = reviewed / "reports" / "last_gate_summary.txt"
-write_ledger(reviewed, FULL_HEADER + "".join(REQUIRED))
+write_ledger(reviewed, full_header(reviewed) + "".join(REQUIRED))
 before = review_ledger.read_bytes()
 code, out = run_preflight(reviewed, ("-ReviewOnly", "-Summary", "-Godot", PWSH))
 check("-ReviewOnly reports the review it ran", "Second-pass review" in out, out)
