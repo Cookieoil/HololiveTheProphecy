@@ -93,8 +93,11 @@ jobs:
     # The Variables tab is the documented home for these (neither is sensitive), but a
     # repository that filed one under Secrets is read too - the alternative is a job that
     # skips with a notice nobody reads while the edge silently never updates.
+    #
+    # `CLOUDFLARE_API_TOKEN` is NOT here: it is scoped to the two steps that read it, because a
+    # job-level env is inherited by every step, and a token that can deploy a Worker should not
+    # be readable by a step that renders a TOML file or curls a probe.
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
       SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF || secrets.SUPABASE_PROJECT_REF }}
     steps:
@@ -107,6 +110,8 @@ jobs:
       # real step below keys on its output.
       - name: Check configuration
         id: config
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           set -euo pipefail
           missing=""
@@ -241,6 +246,8 @@ jobs:
       - name: Deploy the Worker
         if: steps.config.outputs.configured == 'true'
         working-directory: Server/gateway
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: npx --yes "wrangler@${WRANGLER_VERSION}" deploy
 
       # A deploy that reported success is not a deploy that works, and the edge is the one
