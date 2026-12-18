@@ -61,6 +61,12 @@ jobs:
     name: Poll the telemetry store
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # The environment holds this job's three secrets (`SUPABASE_DB_URL`, `ALERT_WEBHOOK_URL`,
+    # `HEALTHCHECK_PING_URL`) and is restricted to `main`, so a rogue branch cannot reach them.
+    # It deliberately carries NO required reviewers: this job is the hourly cron, and a review
+    # gate would park every run until somebody clicked approve - which is the silent-monitoring
+    # failure OPS_RUNBOOK.md section 4b exists to prevent.
+    environment: monitoring
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
