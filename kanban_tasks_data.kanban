@@ -21,8 +21,7 @@
 			"tasks": [
 				"ebba78a7-806b-432c-bbac-ccd618c780cd",
 				"8a66d4e0-9bfa-4b5b-8d76-9298796f8698",
-				"2f4f80cd-f9b5-4e3d-a5a7-d42aa1c0b295",
-				"45aa1df1-d3b4-415b-89d2-d6c337913e6a"
+				"2f4f80cd-f9b5-4e3d-a5a7-d42aa1c0b295"
 			],
 			"is_done": false
 		},
@@ -54,7 +53,8 @@
 				"31c2f2a9-5bd2-4359-be65-5572811e98eb",
 				"cca31f3a-18a2-45b7-a7fe-ea5c08d23926",
 				"bade1e60-fe4b-4d94-bc4a-307a88c52d09",
-				"bea9c58a-c30d-4df0-87e3-af0b58e218da"
+				"bea9c58a-c30d-4df0-87e3-af0b58e218da",
+				"45aa1df1-d3b4-415b-89d2-d6c337913e6a"
 			],
 			"is_done": false
 		}
