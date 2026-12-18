@@ -2,8 +2,10 @@
 
 The exact command behind every gate `.clinerules` names, plus what a red one means. Run from the
 repo root: these are the same commands CI runs, so a local pass is the runner's pass modulo the
-tool being installed. `pwsh -File Tools/preflight.ps1` runs all of them in this order; reach for a
-single command only when you are diagnosing that one gate.
+tool being installed. `pwsh -File Tools/preflight.ps1` runs all of them in this order; `-Scoped`
+reports a domain this branch never touched as SKIP and records which domains it judged, and
+`Tools/verify_done.ps1` refuses a commit whose path sits in a domain that scope left out. Reach
+for a single command only when you are diagnosing that one gate.
 
 **Never commit past a red gate.** Fix the root cause; do not weaken the gate, add an ignore entry
 or narrow the scope. A gate that is wrong is fixed in the gate, with a case in its own

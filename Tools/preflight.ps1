@@ -15,6 +15,7 @@
 #   pwsh -File Tools/preflight.ps1 -Summary           # one line per gate, failing log head only
 #   pwsh -File Tools/preflight.ps1 -Toolchain         # where each external tool resolves, then exit
 #   pwsh -File Tools/preflight.ps1 -SequentialPython  # run the Python suites one at a time
+#   pwsh -File Tools/preflight.ps1 -Scoped            # report a domain this branch never touched as SKIP
 #
 # Exits 0 when every gate is green, 1 otherwise.
 param(
@@ -29,7 +30,8 @@ param(
     [switch]$ReviewOnly,
     [switch]$Summary,
     [switch]$Toolchain,
-    [switch]$SequentialPython
+    [switch]$SequentialPython,
+    [switch]$Scoped
 )
 
 $ErrorActionPreference = 'Continue'
@@ -136,6 +138,82 @@ function Add-GateResult {
     $script:gateResults += [pscustomobject]@{ Name = $Name; Status = $Status; Detail = $Detail; Ms = $DurationMs }
 }
 
+# A scoped sweep is the edit loop: it reports the domains this branch never touched as SKIP
+# instead of re-proving the harness and the server over a one-file change. CI still runs the full
+# sweep, and the ledger records the domains this run judged, so Tools/verify_done.ps1 can refuse a
+# commit from a domain the sweep skipped.
+# SYNC: these prefixes must match Tools/verify_done.ps1's $DOMAIN_PATTERNS.
+$script:DOMAIN_PATTERNS = [ordered]@{
+    tools  = '^(Tools/|\.githooks/|\.agents/|\.cline/|\.clinerules$|AGENTS\.md$)'
+    server = '^(Server/|supabase/)'
+    ci     = '^\.github/'
+}
+$script:skipTools = 'Tools/ unchanged on this branch diff (-Scoped)'
+$script:skipServer = 'Server/ unchanged on this branch diff (-Scoped)'
+$script:skipCi = '.github/ unchanged on this branch diff (-Scoped)'
+$script:scopeDomains = @($script:DOMAIN_PATTERNS.Keys)
+$script:scopeBaseLabel = 'origin/main'
+# -Fast is a subset in its own right and wins the label: a ledger reading `scoped` over a -Fast run
+# would let Tools/verify_done.ps1 -Strict accept a sweep that ran neither the data nor the unit gate.
+if ($Scoped -and -not $Fast) {
+    $scopeGit = Get-Command git -ErrorAction SilentlyContinue
+    if ($scopeGit) {
+        # The branch's whole diff, not the working tree alone: a WIP commit that carried a Tools/ edit
+        # must not let a later commit claim its domain was never touched.
+        $scopePaths = @()
+        $scopePaths += @(& $scopeGit.Source 'diff' '--name-only' '--diff-filter=ACMRD' 'HEAD' 2>$null)
+        $scopePaths += @(& $scopeGit.Source 'ls-files' '--others' '--exclude-standard' 2>$null)
+        # The branch's own remote when it has one: a stacked branch is dozens of commits above main,
+        # so a diff against main re-proves every domain and narrows nothing. Pushes run CI over the
+        # history behind the remote, which is where a WIP commit's own domains are judged.
+        # @{upstream} first, because a branch cut from a parked parent and not yet pushed has no
+        # remote of its own: its upstream is that parent, which is the only diff that narrows.
+        $scopeBaseRef = 'origin/main'
+        $upstreamRef = & $scopeGit.Source 'rev-parse' '--abbrev-ref' '--symbolic-full-name' '@{upstream}' 2>$null
+        if ($LASTEXITCODE -eq 0 -and $upstreamRef -and ([string]$upstreamRef).Trim()) {
+            $scopeBaseRef = ([string]$upstreamRef).Trim()
+        }
+        else {
+            $scopeBranch = & $scopeGit.Source 'rev-parse' '--abbrev-ref' 'HEAD' 2>$null
+            if ($scopeBranch -and ([string]$scopeBranch).Trim() -ne 'HEAD') {
+                $remoteRef = 'origin/' + ([string]$scopeBranch).Trim()
+                & $scopeGit.Source 'rev-parse' '--verify' '--quiet' $remoteRef 2>$null | Out-Null
+                if ($LASTEXITCODE -eq 0) { $scopeBaseRef = $remoteRef }
+            }
+        }
+        $script:scopeBaseLabel = $scopeBaseRef
+        $scopeBase = & $scopeGit.Source 'merge-base' $scopeBaseRef 'HEAD' 2>$null
+        if ($LASTEXITCODE -eq 0 -and $scopeBase) {
+            $scopePaths += @(& $scopeGit.Source 'diff' '--name-only' '--diff-filter=ACMRD' ([string]$scopeBase).Trim() 2>$null)
+            $scopePaths = @($scopePaths | ForEach-Object { ([string]$_).Trim() -replace '\\', '/' } | Where-Object { $_ })
+            $script:scopeDomains = @()
+            foreach ($domain in $script:DOMAIN_PATTERNS.Keys) {
+                if (@($scopePaths | Where-Object { $_ -match $script:DOMAIN_PATTERNS[$domain] }).Count -gt 0) {
+                    $script:scopeDomains += $domain
+                }
+            }
+        }
+        else {
+            # No base means no evidence of what the branch leaves untouched, so every domain runs:
+            # narrowing on a partial diff is the direction that certifies a tree nobody looked at.
+            Write-Host ('Scoped sweep: no merge base with ' + $scopeBaseRef + ', so every domain runs.') -ForegroundColor DarkGray
+        }
+    }
+    $judged = ($script:scopeDomains -join ', ')
+    if (-not $judged) { $judged = 'none' }
+    Write-Host ('Scoped sweep: judging ' + $judged + ' vs ' + $script:scopeBaseLabel + ' (plus every game gate); the rest reads SKIP.') -ForegroundColor DarkGray
+}
+
+# A gate this sweep did not judge is recorded, never dropped: the ledger names every gate, and the
+# skip carries its domain reason. `$script:skipped` and the ledger both, because the caller reads
+# one and Tools/session_context.ps1 reads the other.
+function Skip-Gate {
+    param([string]$Name, [string]$Reason)
+    Write-Host ('SKIPPED: ' + $Name + ' - ' + $Reason) -ForegroundColor Yellow
+    $script:skipped += $Name
+    Add-GateResult -Name $Name -Status 'SKIP' -Detail $Reason
+}
+
 # `reports/` is gitignored, so this is state, not source: one line per gate plus the first
 # line of whatever the failing gate printed. The detail is capped because the point of the
 # file is a screen the next session can read in one call, not a transcript.
@@ -165,6 +243,7 @@ function Write-GateSummary {
     # describes HEAD. Both are the difference between "the gates are green" and "the gates
     # were green when this file did not exist yet" for whoever reads it next.
     $mode = 'full'
+    if ($Scoped -and -not $Fast) { $mode = 'scoped' }
     if ($Fast) { $mode = 'fast (subset)' }
     $head = 'unknown'
     $gitExe = Get-Command git -ErrorAction SilentlyContinue
@@ -183,6 +262,12 @@ function Write-GateSummary {
         ('# Tools/preflight.ps1 - ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + ' - mode: ' + $mode + ' - HEAD ' + $head),
         '# result<TAB>gate<TAB>first line of failure output (read by Tools/session_context.ps1)'
     )
+    if ($Scoped -and -not $Fast) {
+        $scopeText = ($script:scopeDomains -join ',')
+        if (-not $scopeText) { $scopeText = 'none' }
+        $lines += ('# scope: ' + $scopeText)
+        $lines += ('# scope-vs: ' + $script:scopeBaseLabel + ' - the domains above are what this sweep judged')
+    }
     foreach ($entry in $entries) {
         $detail = ([string]$entry.Detail) -replace '\s+', ' '
         if ($detail.Length -gt 300) { $detail = $detail.Substring(0, 300) }
@@ -818,6 +903,14 @@ else {
         # are pinned: a line printed for a session that opened each file once, a loop named with no
         # path in it, and a poisoned compaction summary counted as evidence rather than as a claim.
         @{ Name = 'Session health (re-read loop)'; Script = 'Tools/session_health_test.py' },
+        # The board writer shares `kanban_tasks_data.kanban` with the Godot plugin, so its silent
+        # failures are pinned: a duplicate `#code` (the handle an agent is told to trust), a
+        # formatting drift that turns one edit into a whole-file diff, and media the editor would
+        # import and the export plugin would ship.
+        @{ Name = 'Kanban board CLI'; Script = 'Tools/kanban_board_test.py' },
+        # The pace ledger asks a human to stop working, so both ways it can be wrong are pinned: an
+        # alarm on a healthy day, and a bedtime read off the wrong clock or the agent's own output.
+        @{ Name = 'Sprint pace guard'; Script = 'Tools/sprint_tracker_test.py' },
         # The red team is the guardrails' own adversary: 22 realistic AI malfunctions - token
         # overruns, tool-substitution loops, edit oscillation, poisoned summaries, a breaker that
         # alternates steps - each scored against the shipped rule, so a blind spot cannot be
@@ -845,17 +938,29 @@ else {
         # pinned offline - the suite fetches nothing, so a red gate is this tool and not the network.
         @{ Name = 'Research ingest'; Script = 'Tools/fetch_research_test.py' }
     )
-    if ($SequentialPython) {
-        foreach ($suite in $pythonSuites) {
-            Invoke-Gate -Name $suite.Name -FilePath $python.Source -Arguments @([string]$suite.Script)
+    if ($script:scopeDomains -contains 'tools') {
+        if ($SequentialPython) {
+            foreach ($suite in $pythonSuites) {
+                Invoke-Gate -Name $suite.Name -FilePath $python.Source -Arguments @([string]$suite.Script)
+            }
+        }
+        else {
+            Invoke-GateParallel -PythonPath $python.Source -Suites $pythonSuites
         }
     }
     else {
-        Invoke-GateParallel -PythonPath $python.Source -Suites $pythonSuites
+        # The harness answers a question a game edit never asks, so a scoped sweep reports each
+        # suite as skipped with the reason instead of spending ~130 s of wall clock on it.
+        foreach ($suite in $pythonSuites) { Skip-Gate -Name $suite.Name -Reason $script:skipTools }
     }
     # The audit itself, once its rules are pinned above: a repository whose flags or
     # signals have drifted fails here instead of on the next reader who trusts them.
     Invoke-Gate -Name 'Entropy audit' -FilePath $python.Source -Arguments @('Tools/audit_entropy.py')
+    # The committed plan is hand-edited prose no suite reads: a milestone with no date, a bet with
+    # no scope, or a leftover `## Today` only surfaces on the day it costs the sprint. It lints
+    # ROADMAP.md rather than Tools/, so -Scoped runs it every time: at 0.1 s it saves nothing and a
+    # skipped run would let a ROADMAP.md edit ride a sweep whose scope line never covered it.
+    Invoke-Gate -Name 'Roadmap lint' -FilePath $python.Source -Arguments @('Tools/sprint_tracker.py', '--check')
 }
 
 # The Python tooling is a gate suite in its own right - its output is read as evidence -
@@ -949,7 +1054,10 @@ else {
 Write-Host ''
 Write-Host '=== Telemetry ingest tests (Node) ===' -ForegroundColor Cyan
 $node = Get-Command node -ErrorAction SilentlyContinue
-if (-not $node) {
+if ($script:scopeDomains -notcontains 'server') {
+    Skip-Gate -Name 'Telemetry ingest tests' -Reason $script:skipServer
+}
+elseif (-not $node) {
     Write-Host 'FAILED: node not found (required for the telemetry-ingest suite)' -ForegroundColor Red
     $failed += 'Telemetry ingest tests'
 }
@@ -963,7 +1071,10 @@ else {
 # job runs.
 Write-Host ''
 Write-Host '=== Edge gateway tests (Node) ===' -ForegroundColor Cyan
-if (-not $node) {
+if ($script:scopeDomains -notcontains 'server') {
+    Skip-Gate -Name 'Edge gateway tests' -Reason $script:skipServer
+}
+elseif (-not $node) {
     Write-Host 'FAILED: node not found (required for the edge gateway suite)' -ForegroundColor Red
     $failed += 'Edge gateway tests'
 }
@@ -989,7 +1100,10 @@ else {
 Write-Host ''
 Write-Host '=== Deno entrypoint types (deno check) ===' -ForegroundColor Cyan
 $deno = Get-Command deno -ErrorAction SilentlyContinue
-if (-not $deno) {
+if ($script:scopeDomains -notcontains 'server') {
+    Skip-Gate -Name 'Deno entrypoint types' -Reason $script:skipServer
+}
+elseif (-not $deno) {
     Write-Host 'FAILED: deno not found (required for `deno check` on the two Deno entrypoints).' -ForegroundColor Red
     Write-Host '       See the install command in the comment above this gate.' -ForegroundColor DarkGray
     $failed += 'Deno entrypoint types'
@@ -1021,7 +1135,13 @@ else {
 Write-Host ''
 Write-Host '=== Workflow lint (actionlint) ===' -ForegroundColor Cyan
 $actionlint = Get-Command actionlint -ErrorAction SilentlyContinue
-if (-not $actionlint) {
+if ($script:scopeDomains -notcontains 'ci') {
+    # Both halves are named even though only one gate ran: a ledger that dropped the shellcheck
+    # row would read as "the workflow lint passed" over a scope that never looked at it.
+    Skip-Gate -Name 'Workflow lint' -Reason $script:skipCi
+    Skip-Gate -Name 'Workflow lint (shellcheck)' -Reason $script:skipCi
+}
+elseif (-not $actionlint) {
     Write-Host 'SKIPPED: actionlint not found. Use the curl.exe recipe in the comment above to run this locally; CI downloads the pinned release on every pull request.' -ForegroundColor Yellow
     $skipped += 'Workflow lint'
 }
@@ -1220,7 +1340,10 @@ function Invoke-ClusterControl {
 Write-Host ''
 Write-Host '=== Migration parity (PostgreSQL) ===' -ForegroundColor Cyan
 $psql = Get-Command psql -ErrorAction SilentlyContinue
-if (-not $psql) {
+if ($script:scopeDomains -notcontains 'server') {
+    Skip-Gate -Name 'Migration parity' -Reason $script:skipServer
+}
+elseif (-not $psql) {
     Write-Host 'SKIPPED: psql not found. Install PostgreSQL 13+ and set PGHOST/PGUSER/PGPASSWORD to run this locally; CI runs it on every pull request.' -ForegroundColor Yellow
     $skipped += 'Migration parity'
 }
@@ -1396,7 +1519,7 @@ if ($Review) {
 
 Write-Host ''
 if ($skipped.Count -gt 0) {
-    Write-Host ('PRE-FLIGHT SKIPPED (missing tool, CI runs them): ' + ($skipped -join ', ')) -ForegroundColor Yellow
+    Write-Host ('PRE-FLIGHT SKIPPED (missing tool, or a domain -Scoped left out; CI runs them): ' + ($skipped -join ', ')) -ForegroundColor Yellow
 }
 Write-Host ''
 Write-GateSummary

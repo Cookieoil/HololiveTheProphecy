@@ -4,7 +4,7 @@ name: Deploy Server
 # Continuous deployment for the telemetry server. A merge to main that touches
 # Server/supabase/ applies the pending migrations and redeploys the Edge Function, so the
 # deployed schema and the deployed function are the ones the merge was validated with - the
-# `validate` job has already applied 001-022 to a real PostgreSQL, and this is the same
+# `validate` job has already applied 001-027 to a real PostgreSQL, and this is the same
 # chain against the real project.
 #
 # It then probes the deployed endpoint, because a deploy that reported success is not a deploy
@@ -138,8 +138,8 @@ jobs:
 
       # What the CLI reads locally next to what the project already has - the evidence a
       # `db push` rests on, and the first thing to read when the two disagree. The migrations
-      # are named 001..022, and the CLI's own parser (`^([0-9]+)_(.*)\.sql$`) is what turns
-      # that prefix into the version it compares.
+      # carry a numeric prefix, and the CLI's own parser (`^([0-9]+)_(.*)\.sql$`) is what
+      # turns that prefix into the version it compares.
       #
       # `--remote` on every command that reaches the database, because the CLI defaults to a
       # *local* stack: without it `db push` dials 127.0.0.1:54322 and dies on ECONNREFUSED
@@ -209,8 +209,9 @@ jobs:
           # names its key in SUPABASE_PUBLISHABLE_KEY; production may keep using project.godot's.
           key="${SUPABASE_PUBLISHABLE_KEY:-}"
           if [ -z "${key}" ] && [ "${TARGET_ENVIRONMENT}" = "production" ]; then
-            # `../project.godot` because this job's working directory is Server/.
-            key=$(sed -n 's/^anon_key="\(.*\)"$/\1/p' ../project.godot | head -n 1)
+            # `../project.godot` because this job's working directory is Server/. Section-scoped,
+            # so another `[section]`'s `anon_key` cannot be read as `[telemetry]`'s.
+            key=$(awk -F'"' '/^\[telemetry\]/{s=1;next} /^\[/{s=0} s && /^anon_key=/{print $2; exit}' ../project.godot)
           fi
           if [ -z "${key:-}" ]; then
             echo "::warning::no publishable key for the ${TARGET_ENVIRONMENT} deployment: set SUPABASE_PUBLISHABLE_KEY on that GitHub Environment (production falls back to project.godot). The probe falls back to the unkeyed pass rule, which proves the route and NOT that the function boots."

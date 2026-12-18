@@ -54,6 +54,6 @@ Private:
 - L251-256 `_step_hold`
 
 Uses: —
-Used by: GDTest/TooltipInspectionPlaytestTest.gd, GDTest/TooltipInspectionStateTest.gd, Scenes/HUD/BattleOverlayController.gd
+Used by: GDTest/InventoryModalPlaytestTest.gd, GDTest/TooltipInspectionPlaytestTest.gd, GDTest/TooltipInspectionStateTest.gd, Scenes/HUD/BattleOverlayController.gd
 Loads: —
 

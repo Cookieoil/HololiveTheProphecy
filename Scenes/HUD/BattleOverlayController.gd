@@ -113,7 +113,7 @@ func _input(event: InputEvent) -> void:
 func _handle_click(click: InputEventMouseButton) -> void:
 	if not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
 		return
-	if inventory_panel != null and inventory_panel.is_open():
+	if _top_bar_panel_open():
 		return
 	if not _inspection.is_open():
 		_open_ally_kit_at(click.position)
@@ -134,6 +134,12 @@ func _click_with_panel_open(click: InputEventMouseButton) -> void:
 		_pin_inspection()
 
 
+func _top_bar_panel_open() -> bool:
+	if inventory_panel != null and inventory_panel.is_open():
+		return true
+	return pile_viewer != null and pile_viewer.is_open()
+
+
 func _handle_escape(key: InputEventKey) -> bool:
 	if key.keycode != KEY_ESCAPE:
 		return false
@@ -150,7 +156,7 @@ func _handle_escape(key: InputEventKey) -> bool:
 
 func _handle_touch(touch: InputEventScreenTouch) -> void:
 	_finger_down = touch.pressed
-	if inventory_panel != null and inventory_panel.is_open():
+	if _top_bar_panel_open():
 		return
 	if not _inspection.is_open():
 		return

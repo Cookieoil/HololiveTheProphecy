@@ -220,8 +220,10 @@ func _lean_for(unit_ui: Control) -> void:
 
 #region Signal Handlers
 func _on_damage_dealt(source: Unit, target: Unit, amount: int, hp_lost: int) -> void:
+	if stage == null or not stage.is_active():
+		return
 	var strength: float = ImpactPolicy.significance(source, target, amount, hp_lost)
-	if stage != null and strength > 0.0:
+	if strength > 0.0:
 		stage.impact_for(source, target, strength)
 
 

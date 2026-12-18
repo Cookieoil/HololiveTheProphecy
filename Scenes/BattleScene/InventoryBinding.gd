@@ -22,6 +22,8 @@ const POPUP_NAME: String = "InventoryPopup"
 ## Where the button goes: the bar's right group, before Convert, End Turn and Settings.
 const BUTTON_PARENT_PATH: String = "HUD/TopBar/Margin/HBox/RightGroup"
 const BUTTON_NAME: String = "InventoryButton"
+## The board's one hover slab, handed to the window so a piece in the hand can hold it shut.
+const TOOLTIP_OVERLAY_PATH: String = "HudTooltipLayer/HudTooltipOverlay"
 ## The square the bar's three action icons wear, so the inventory is a fourth of the same kind.
 const BUTTON_SIZE: Vector2 = Vector2(28.0, 28.0)
 ## The placeholder logo every top-bar icon draws until the art pass gives each one its own.
@@ -65,6 +67,7 @@ func setup(root: Node) -> void:
 
 	popup = InventoryPopup.new()
 	popup.name = POPUP_NAME
+	popup.tooltip_overlay = root.get_node_or_null(TOOLTIP_OVERLAY_PATH) as HudTooltipOverlay
 	layer.add_child(popup)
 	popup.inventory_changed.connect(_on_inventory_changed)
 	popup.closed.connect(_on_popup_closed)

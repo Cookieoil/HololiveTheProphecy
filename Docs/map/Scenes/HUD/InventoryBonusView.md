@@ -28,6 +28,6 @@ Private:
 - L76-79 `_clear`
 
 Uses: DebugMenuPopup, GameState, InventoryItemVisuals, ItemDefinition
-Used by: GDTest/InventoryWindowPlaytestTest.gd, Scenes/HUD/InventoryPopup.gd
+Used by: GDTest/InventoryWindowPlaytestTest.gd, Scenes/HUD/InventorySidebar.gd
 Loads: —
 

@@ -141,6 +141,7 @@ var _http: HTTPRequest
 var _retry_timer: Timer
 var _jitter_rng: RandomNumberGenerator
 var _busy: bool = false
+var _orphans_promoted: bool = false
 var _pending_files: PackedStringArray = PackedStringArray()
 var _current_file: String = ""
 var _current_batches: Array = []
@@ -179,9 +180,7 @@ func is_enabled() -> bool:
 		return true
 	if DisplayServer.get_name() == "headless":
 		return false
-	if not TelemetryConsent.answered_this_launch():
-		return false
-	return TelemetryConsent.load_from().is_granted()
+	return _consent_granted()
 
 
 func endpoint() -> String:
@@ -246,16 +245,18 @@ func rejected_path() -> String:
 	return telemetry_root + "/" + REJECTED_DIR.get_file()
 
 
-## The Stage 1 spool, swept for crash orphans when a server is configured.
+## The Stage 1 spool, swept once per launch for crash orphans when the uploader is enabled.
 func spool_path() -> String:
 	return telemetry_root + "/" + JsonlFileSink.DEFAULT_DIR.get_file()
 
 
 ## Starts one drain pass. Safe to call often: a second call while a pass is in
-## flight is ignored, and a disabled uploader does nothing.
+## flight is ignored, and a disabled uploader does nothing. The first pass of a
+## launch also recovers crash orphans from the spool (see `_promote_orphans`).
 func drain() -> void:
 	if _busy or not is_enabled():
 		return
+	_promote_orphans()
 	_sent = 0
 	_failed = 0
 	_rejected = 0
@@ -317,9 +318,14 @@ func _list_files(dir_path: String) -> PackedStringArray:
 	return files
 
 
+func _consent_granted() -> bool:
+	return TelemetryConsent.answered_this_launch() and TelemetryConsent.load_from().is_granted()
+
+
 func _promote_orphans() -> void:
-	if endpoint().is_empty():
+	if _orphans_promoted or not is_enabled():
 		return
+	_orphans_promoted = true
 	for file_name: String in _list_files(spool_path()):
 		_move_to(outbox_path(), file_name, spool_path())
 

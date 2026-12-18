@@ -536,6 +536,27 @@ func is_awaiting_player_action() -> bool:
 	return _awaiting_player_action
 
 
+## True while any window that owns the screen is up - the options window, the pause menu, the
+## consent gate, the result cutscene, the run-save offer, the bag or the pile viewer - so the
+## keyboard and the gamepad controllers gate the board on one shared answer.
+func has_blocking_modal_open() -> bool:
+	if settings_popup != null and settings_popup.is_open():
+		return true
+	if pause_menu != null and pause_menu.is_open():
+		return true
+	if consent_popup != null and consent_popup.is_open():
+		return true
+	if result_overlay != null and result_overlay.is_showing():
+		return true
+	if RunSaveBinding.offer_is_open(self):
+		return true
+	if battle_overlay == null:
+		return false
+	if battle_overlay.inventory_panel != null and battle_overlay.inventory_panel.is_open():
+		return true
+	return battle_overlay.pile_viewer != null and battle_overlay.pile_viewer.is_open()
+
+
 ## Ends the run as a Defeat because the player asked to stop. A board parked on the player's
 ## action ends through the same queue a real decision uses, so the turn machine is the only
 ## thing that closes a run; anywhere else (mid enemy turn, inside a skill prompt) the request

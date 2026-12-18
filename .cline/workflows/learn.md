@@ -5,7 +5,7 @@ description: Turn a URL or a talk into a bounded, cited note the Plan model can 
 # Learn
 
 The repository can answer "what is here" better than almost any checkout (`Docs/symbols.tsv`,
-`repo_context`, `repo_hydrate`), and `context7` answers for a library whose docs it already holds.
+`repo_context`), and `context7` answers for a library whose docs it already holds.
 What neither covers is the third source an engine upgrade actually needs: a GDC talk, a Godot
 proposal thread, a Spine-Mono changelog, a blog post about the technique someone just shipped.
 Pasting one into the conversation costs tens of KB of HTML boilerplate and a YouTube link yields a

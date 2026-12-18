@@ -22,6 +22,12 @@ var __categories: Dictionary
 var __stages: Dictionary
 var __tasks: Dictionary
 
+## The next `#code` to hand out; persisted so a deleted task's code is never recycled.
+var next_code: int = 1:
+	set(value):
+		next_code = value
+		__notify_changed()
+
 
 ## Generates a json representation of the board.
 func to_json() -> Dictionary:
@@ -37,6 +43,8 @@ func to_json() -> Dictionary:
 	dict["tasks"] = task_data
 
 	dict["layout"] = layout.to_json()
+
+	dict["next_code"] = next_code
 
 	return dict
 
@@ -56,6 +64,11 @@ func save(path: String) -> void:
 
 ## Initializes the board state from json data.
 func from_json(json: Dictionary) -> void:
+	# ORDER: read the counter before tasks, or a repaired code mints a deleted task's number.
+	if json.get("next_code") is float or json.get("next_code") is int:
+		next_code = maxi(next_code, int(float(json["next_code"])))
+	next_code = maxi(next_code, 1)
+
 	__instantiate_uuid_array(json.get("categories", null), __Category, __add_category)
 	__instantiate_uuid_array(json.get("stages", null), __Stage, __add_stage)
 	__instantiate_uuid_array(json.get("tasks", null), __Task, __add_task)
@@ -230,6 +243,7 @@ func __add_stage(stage: __Stage, uuid: String = "") -> String:
 # Internal version of `add_task` which can be provided with an uuid suggestion.
 func __add_task(task: __Task, uuid: String = "") -> String:
 	task.changed.connect(__notify_changed)
+	__allocate_code(task)
 
 	if __tasks.has(uuid):
 		push_warning("The uuid " + uuid + ' is already used. A new one will be generated for the task "' + task.title + '".')
@@ -242,6 +256,25 @@ func __add_task(task: __Task, uuid: String = "") -> String:
 
 	__tasks[uuid] = task
 	return uuid
+
+
+# The one place a `#code` is minted: duplicates arrive with a used code, legacy tasks with 0.
+func __allocate_code(task: __Task) -> void:
+	if task.code <= 0 or __code_in_use(task.code):
+		var candidate: int = maxi(next_code, 1)
+		while __code_in_use(candidate):
+			candidate += 1
+		task.code = candidate
+	next_code = maxi(next_code, task.code + 1)
+
+
+func __code_in_use(value: int) -> bool:
+	if value <= 0:
+		return true
+	for other in __tasks.values():
+		if other.code == value:
+			return true
+	return false
 
 
 # HACK: `array` should have the type `Array` but then `null` could not be passed.

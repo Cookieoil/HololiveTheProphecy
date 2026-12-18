@@ -64,7 +64,9 @@ persists the conversation it wrote that summary into, so the summary is read str
 it - the JSON history beside the task when the build writes one, and otherwise the full-text session
 index the build keeps instead (`Tools/transcript_search.py` owns that lookup, so this tool and the
 post-compaction grep cannot disagree about where history lives). Two shapes count as a summary: the
-keep-list's seven sections, and the five the client writes itself when an automatic compaction fires -
+keep-list's seven sections, marked by the `## Session intent` heading every answer opens with (a
+`HANDOFF.md` dump answers five of the seven and never that one, so it is a tool result rather than
+the answer), and the five the client writes itself when an automatic compaction fires -
 the second is the note a session actually resumes from after a compaction nobody asked for, so a
 checker that only knew `/smol`'s headings refused the one summary in the transcript. The row
 judged is the newest one that answers in either skeleton and carries none of the
@@ -100,6 +102,7 @@ import re
 import subprocess
 import sys
 from datetime import datetime
+from typing import NamedTuple
 
 import session_health
 import transcript_search
@@ -168,6 +171,8 @@ SKELETON = (
 # How much of the skeleton a block has to use before it reads as a summary rather than a note that
 # happens to open with one of those headings. Three is the floor: `/smol` answers all seven.
 SKELETON_MINIMUM = 3
+# WHY: HANDOFF.md answers 5 of the 7 headings and never Session intent - 48/49 live /smol matches.
+SMOL_MARKER = ("Session intent",)
 # The summary the client writes itself when an automatic compaction fires: no `/smol`, no keep-list, no
 # skeleton this tool asked for. It is judged all the same, because it is the note a session actually
 # resumes from - and a checker that knew only `/smol`'s headings answered "the newest reply does not
@@ -229,6 +234,14 @@ CLIPBOARD_WRITERS = {
     "darwin": ((["pbcopy"], "utf-8"),),
     "posix": ((["wl-copy"], "utf-8"), (["xclip", "-selection", "clipboard"], "utf-8")),
 }
+
+
+class CompactSummary(NamedTuple):
+    """The client's own summary beside a transcript: its row, its text, and the messages it replaced."""
+
+    label: str
+    text: str
+    source_count: int
 
 
 def platform_key() -> str:
@@ -312,12 +325,13 @@ def skeleton_kind(text: str) -> str:
     `""` is neither, and the distinction is not cosmetic: the two call for different repairs. A block
     that answers neither shape is not a summary this tool can judge, while the client's own
     auto-compaction summary is one to judge *and* to read back, because it is the note already in the
-    transcript that the next turn resumes from. The automatic shape is recognised by its opening marker
-    rather than by its headings alone: a tool result that happened to print `## Goal`, `## State` and
-    `## Next` - a command whose own text does - answered three of the five headings and was judged as
-    the session's summary, which reported fifteen decisions dropped from a file dump.
+    transcript that the next turn resumes from. Each shape is recognised by a marker rather than by its
+    headings alone, because a tool result that prints a skeleton's headings is not that summarizer's
+    answer: the automatic shape needs its opening marker (a command printing `## Goal`, `## State` and
+    `## Next` once reported fifteen decisions dropped from a file dump), and the keep-list's shape needs
+    `## Session intent` (a `HANDOFF.md` dump answers five of the seven headings and never that one).
     """
-    if skeleton_count(text) >= SKELETON_MINIMUM:
+    if skeleton_count(text) >= SKELETON_MINIMUM and skeleton_count(text, SMOL_MARKER) >= 1:
         return "smol"
     if text.lstrip().startswith(COMPACTION_MARKER) and (
         skeleton_count(text, COMPACT_SKELETON) >= COMPACT_MINIMUM
@@ -351,7 +365,9 @@ def is_summary(label: str, text: str, assistant_only: bool) -> bool:
     return skeleton_kind(text) != ""
 
 
-def summary_in_transcript(rows: list[tuple[str, str]]) -> tuple[str, str] | None:
+def summary_in_transcript(
+    rows: list[tuple[str, str]], assistant_only: bool | None = None
+) -> tuple[str, str] | None:
     """The newest row that answers in the keep-list's skeleton, as `(label, text)`; else None.
 
     Newest first, because the summary that replaced a transcript is the last one written. Two
@@ -360,22 +376,52 @@ def summary_in_transcript(rows: list[tuple[str, str]]) -> tuple[str, str] | None
     summary is also inserted into the conversation as a message of its own and a client is free to
     label that whatever it likes. A transcript holding the keep-list but no answer is therefore an
     honest None instead of a check run against the question.
+
+    `assistant_only` runs one pass alone, so a caller can hold the authoritative summary a session
+    actually resumed from above a coincidental match: the assistant's answer when it postdates the
+    `<id>.compaction.json` that superseded the transcript, the compaction file otherwise, then any
+    row as the client-inserted fallback.
     """
-    for assistant_only in (True, False):
+    passes = (assistant_only,) if assistant_only is not None else (True, False)
+    for only_assistant in passes:
         for label, text in reversed(rows):
-            if is_summary(label, text, assistant_only):
+            if is_summary(label, text, only_assistant):
                 return (label, text)
     return None
 
 
-def compaction_summary(transcript: pathlib.Path) -> tuple[str, str] | None:
-    """The summary an automatic compaction wrote beside `transcript`, as `(label, text)`; else None.
+def row_position(label: str) -> int | None:
+    """The conversation index a transcript label names, or None when it names none.
+
+    Two label shapes reach this: the transcript's own `m90 assistant`, and the session index's
+    `<session>/m652 assistant`, whose id rides in front (`Tools/transcript_search.py`).
+    """
+    match = re.search(r"(?:^|/)m(-?\d+)\b", label)
+    return int(match.group(1)) if match else None
+
+
+def before_compaction(label: str, source_count: int) -> bool:
+    """Whether the row `label` names is one the compaction replaced, so it is stale evidence.
+
+    The count is what the client replaced, and it names those rows inclusively: `m<count>` is the
+    last message the summary overwrote (`source_last_message_key` pins it), so a row at or under it
+    describes a transcript that no longer exists. A file recording no count proves no chronology at
+    all, so it never outranks an answer.
+    """
+    position = row_position(label)
+    return source_count > 0 and position is not None and position <= source_count
+
+
+def compaction_summary(transcript: pathlib.Path) -> CompactSummary | None:
+    """The summary a compaction wrote beside `transcript`, with the row count it replaced; else None.
 
     The store this client fills keeps the conversation in `<id>.messages.json` and the text that
     replaced a transcript in `<id>.compaction.json`, so the summary is not a row of the conversation at
     all: a checker that read only the transcript answered "none answers in that shape" over a directory
     that held the summary. The newest such file beside the transcript wins, and a file that will not
-    parse is an absence rather than a crash - a session writes itself while it is being read.
+    parse is an absence rather than a crash - a session writes itself while it is being read. The
+    `source_message_count` it carries travels with the answer, because which rows the summary replaced
+    is what decides between it and an older `/smol` answer in the same directory.
     """
 
     def newest_first(path: pathlib.Path) -> float:
@@ -398,9 +444,12 @@ def compaction_summary(transcript: pathlib.Path) -> tuple[str, str] | None:
         messages = payload.get("messages") if isinstance(payload, dict) else payload
         if not isinstance(messages, list):
             continue
+        recorded = payload.get("source_message_count") if isinstance(payload, dict) else None
+        source = int(recorded) if isinstance(recorded, (int, float)) else 0
         for index, message in enumerate(messages):
             if session_health.is_compaction(message):
-                return (f"{path.name} message {index}", session_health.summary_text(message))
+                label = f"{path.name} message {index}"
+                return CompactSummary(label, session_health.summary_text(message), source)
     return None
 
 
@@ -944,9 +993,17 @@ def print_stats(rows: list[dict[str, object]], as_json: bool = False) -> None:
     so the `/smol` keep-list is tightened where it actually loses evidence instead of everywhere.
     `as_json` is the same answer for a caller that parses it, because `--json` must mean the same
     thing in every mode: a `--stats --json` that printed prose would be a request silently ignored.
+    The rate divides by the runs that *judged* a probe (`PASS` or `FAIL`) - the denominator
+    `Tools/eval_workflow.py` applies to the same history - and a probe nothing judged reports `n/a`
+    in prose and `null` here, never a passing 0%.
     """
     total = len(rows)
     kept = sum(1 for row in rows if row.get("passed"))
+    # JUDGED: a NOTE or ? is not a verdict; per-row rates disagreed with the eval (85.7 vs 100%).
+    judged = {
+        probe: sum(1 for row in rows if probe_status(row, probe) in ("PASS", "FAIL"))
+        for probe in PROBES
+    }
     failures = {probe: sum(1 for row in rows if probe_status(row, probe) == "FAIL") for probe in PROBES}
     if as_json:
         print(json.dumps({
@@ -956,9 +1013,10 @@ def print_stats(rows: list[dict[str, object]], as_json: bool = False) -> None:
                 {
                     "probe": probe,
                     "failed": failures[probe],
-                    "rate": round(100 * failures[probe] / total, 1) if total else 0.0,
+                    "judged": judged[probe],
+                    "rate": round(100 * failures[probe] / judged[probe], 1) if judged[probe] else None,
                     # A probe failing more often than not is a keep-list problem, not a bad summary.
-                    "tune_keep_list": total > 0 and failures[probe] * 2 > total,
+                    "tune_keep_list": judged[probe] > 0 and failures[probe] * 2 > judged[probe],
                 }
                 for probe in PROBES
             ],
@@ -978,11 +1036,16 @@ def print_stats(rows: list[dict[str, object]], as_json: bool = False) -> None:
         return
     print(f"verify_summary --stats: {total} run(s), {kept} KEPT, {total - kept} REDO")
     for probe in PROBES:
-        rate = 100 * failures[probe] / total
+        runs = judged[probe]
         # A probe failing more often than not is the one the keep-list should name first: that is a
         # habit problem, not a bad summary, and the fix belongs in `-SmolPrompt`, not in re-runs.
-        note = "  <- tune the keep-list here" if failures[probe] * 2 > total else ""
-        print(f"  {probe:<13} failed {failures[probe]:>3}/{total}  {rate:>5.1f}% of runs{note}")
+        note = "  <- tune the keep-list here" if runs and failures[probe] * 2 > runs else ""
+        if runs:
+            rate = 100 * failures[probe] / runs
+            print(f"  {probe:<13} failed {failures[probe]:>3}/{runs}  {rate:>5.1f}% of judged runs{note}")
+        else:
+            # An unjudged probe is not a 0% pass: the table has no evidence to report either way.
+            print(f"  {probe:<13} failed   0/0    n/a (no run judged it)")
     print("  recent (newest last):")
     for row in rows[-RECENT:]:
         verdict = "KEPT" if row.get("passed") else "REDO"
@@ -1119,12 +1182,14 @@ def main(argv: list[str]) -> int:
                 "nothing was deleted, so nothing is recoverable here - paste the summary text with "
                 "--clipboard, or point --task-dir at the task that holds it",
             )
-        found = summary_in_transcript(rows)
+        compact = compaction_summary(pathlib.Path(where))
+        found = summary_in_transcript(rows, assistant_only=True)
+        # CHRONOLOGY: the compaction replaced every row before its count, so an older answer is stale.
+        if compact is not None and (found is None or before_compaction(found[0], compact.source_count)):
+            found = (compact.label, compact.text)
         if found is None:
-            # The summary may not be a row of the conversation at all: this client keeps it beside the
-            # transcript, in a `<id>.compaction.json` the conversation never repeats. Asking only the
-            # rows refused the one summary on disk and sent the reader to re-run `/smol`.
-            found = compaction_summary(pathlib.Path(where))
+            # FALLBACK: a client may insert the summary as its own message, so any row is last.
+            found = summary_in_transcript(rows, assistant_only=False)
         if found is None:
             return refuse(
                 arguments,

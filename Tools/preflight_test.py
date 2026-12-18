@@ -116,6 +116,19 @@ check("...and the start and the stop each carry the clock that bounds them",
       and "WaitForExit($ClockMs)" in source,
       "expected one bounded start and one bounded stop through the helper")
 
+# SYNC: the same table lives in preflight.ps1; a key added to one copy alone is silent in both.
+def domain_patterns(path: Path) -> dict[str, str]:
+    text = path.read_text(encoding="utf-8")
+    start = text.index("DOMAIN_PATTERNS = [ordered]@{")
+    block = text[start:text.index("}", start)]
+    return dict(re.findall(r"^\s*(\w+)\s*=\s*'([^']*)'", block, re.M))
+
+sweep_patterns = domain_patterns(SCRIPT)
+stop_patterns = domain_patterns(SCRIPT.with_name("verify_done.ps1"))
+check("preflight.ps1 and verify_done.ps1 declare the same -Scoped domains",
+      sweep_patterns == stop_patterns and bool(sweep_patterns),
+      f"preflight={sweep_patterns}\nverify_done={stop_patterns}")
+
 failed = [name for name, passed, _detail in results if not passed]
 for name, passed, detail in results:
     print(f"{'ok  ' if passed else 'FAIL'} {name}")
