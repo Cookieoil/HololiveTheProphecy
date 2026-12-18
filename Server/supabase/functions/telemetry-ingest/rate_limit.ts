@@ -387,7 +387,13 @@ export const enforceRateLimit = async (
   }
 
   if (!decision.allowed) {
-    const limit = decision.scope === "global" ? config.globalMaxRequests : config.maxRequests;
+    // The advertised ceiling must be the one the counter enforced: with a sharded breaker that
+    // is one shard's share (`checkBuckets` passes the same `perShardCap`), not the total - a 429
+    // naming the whole ceiling would contradict the `remaining` beside it and the bucket that
+    // refused the request. At the default single shard the two are the same number.
+    const limit = decision.scope === "global"
+      ? perShardCap(config.globalMaxRequests, config.globalShards)
+      : config.maxRequests;
     log?.({
       stage: "rate_limit",
       scope: decision.scope,
