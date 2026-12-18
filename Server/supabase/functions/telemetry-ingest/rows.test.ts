@@ -722,11 +722,22 @@ test("a deep payload with nothing to repair is still refused", () => {
   assert.equal(boundedJson(nest(16000, "clean")), null);
   assert.deepEqual(boundedJson(nest(4, "clean")), { n: [{ n: ["clean"] }] });
 
+  // The edge is exact and shared with the repaired path: 32 containers survive, 33 do not,
+  // whether or not a NUL forces the copy.
+  assert.notEqual(boundedJson(nest(32, "clean")), null);
+  assert.notEqual(boundedJson(nest(32, "x\u0000y")), null);
+  assert.equal(boundedJson(nest(33, "x\u0000y")), null);
+
   // A bracket inside a string literal is text, not nesting, and an escaped quote cannot end it.
   const brackets = "[[[".repeat(200);
   assert.deepEqual(boundedJson({ s: brackets }), { s: brackets });
   const quoted = '"' + brackets;
   assert.deepEqual(boundedJson({ s: quoted }), { s: quoted });
+
+  // A string ending in a backslash serialises as `\\` before its closing quote; reading that
+  // run as one escape would swallow the quote and hide every bracket after it.
+  assert.equal(boundedJson({ a: "\\", deep: nest(33, "clean") }), null);
+  assert.notEqual(boundedJson({ a: "\\", deep: nest(31, "clean") }), null);
 });
 
 test("a literal backslash-u0000 is not a NUL byte and is kept without a copy", () => {
