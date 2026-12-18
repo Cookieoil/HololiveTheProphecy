@@ -11,9 +11,9 @@
 			"uuid": "9bf5da1f-f556-41fb-a370-5326a0a8ac0c",
 			"title": "Backend",
 			"tasks": [
-				"2a7d2146-394c-46a0-b49f-40be6a314c96",
-				"0f347e93-a40f-4243-a5cc-7f7182706fc6"
-			]
+				"a3737118-544c-431c-926e-027a017bcc53"
+			],
+			"is_done": false
 		},
 		{
 			"uuid": "15f5c248-18c5-463e-b70f-1111190e3510",
@@ -21,18 +21,23 @@
 			"tasks": [
 				"ebba78a7-806b-432c-bbac-ccd618c780cd",
 				"8a66d4e0-9bfa-4b5b-8d76-9298796f8698",
-				"2f4f80cd-f9b5-4e3d-a5a7-d42aa1c0b295"
-			]
+				"2f4f80cd-f9b5-4e3d-a5a7-d42aa1c0b295",
+				"45aa1df1-d3b4-415b-89d2-d6c337913e6a"
+			],
+			"is_done": false
 		},
 		{
 			"uuid": "d24f122b-fb36-49ec-a4ba-566c7a28681c",
 			"title": "Touch Grass",
-			"tasks": []
+			"tasks": [],
+			"is_done": false
 		},
 		{
 			"uuid": "ad808fe2-5756-455e-8508-c095cfae22a0",
 			"title": "Done",
 			"tasks": [
+				"0f347e93-a40f-4243-a5cc-7f7182706fc6",
+				"2a7d2146-394c-46a0-b49f-40be6a314c96",
 				"690b4a52-3fbb-46c0-9b7c-039851f4241f",
 				"1123dfaa-782d-4cfc-8237-d490a01e159d",
 				"6307d856-42e9-4321-a133-698b920e7b88",
@@ -50,7 +55,8 @@
 				"cca31f3a-18a2-45b7-a7fe-ea5c08d23926",
 				"bade1e60-fe4b-4d94-bc4a-307a88c52d09",
 				"bea9c58a-c30d-4df0-87e3-af0b58e218da"
-			]
+			],
+			"is_done": false
 		}
 	],
 	"tasks": [
@@ -60,7 +66,12 @@
 			"description": "Fix the status icon catalogs to be suitable for the current data in excel",
 			"category": "96b4fba8-5ece-4e96-82bf-274f2389d3d6",
 			"steps": [],
-			"code": 1
+			"code": 1,
+			"in_sprint": false,
+			"appetite_hours": 0.0,
+			"created_at": "",
+			"scopes": [],
+			"attachments": []
 		},
 		{
 			"uuid": "ebba78a7-806b-432c-bbac-ccd618c780cd",
@@ -68,7 +79,12 @@
 			"description": "",
 			"category": "96b4fba8-5ece-4e96-82bf-274f2389d3d6",
 			"steps": [],
-			"code": 2
+			"code": 2,
+			"in_sprint": false,
+			"appetite_hours": 0.0,
+			"created_at": "",
+			"scopes": [],
+			"attachments": []
 		},
 		{
 			"uuid": "edec03dc-fe42-41a6-a27d-8c586679be38",
@@ -76,7 +92,12 @@
 			"description": "rename the icon catalog to card icon catalog",
 			"category": "96b4fba8-5ece-4e96-82bf-274f2389d3d6",
 			"steps": [],
-			"code": 3
+			"code": 3,
+			"in_sprint": false,
+			"appetite_hours": 0.0,
+			"created_at": "",
+			"scopes": [],
+			"attachments": []
 		},
 		{
 			"uuid": "31c2f2a9-5bd2-4359-be65-5572811e98eb",
@@ -93,7 +114,12 @@
 					"done": false
 				}
 			],
-			"code": 4
+			"code": 4,
+			"in_sprint": false,
+			"appetite_hours": 0.0,
+			"created_at": "",
+			"scopes": [],
+			"attachments": []
 		},
 		{
 			"uuid": "8a66d4e0-9bfa-4b5b-8d76-9298796f8698",
@@ -101,7 +127,12 @@
 			"description": "Replace the placeholder icons with handrawn icons",
 			"category": "96b4fba8-5ece-4e96-82bf-274f2389d3d6",
 			"steps": [],
-			"code": 5
+			"code": 5,
+			"in_sprint": false,
+			"appetite_hours": 0.0,
+			"created_at": "",
+			"scopes": [],
+			"attachments": []
 		},
 		{
 			"uuid": "79f83019-950f-40b1-bd82-043422f4c9ea",
@@ -109,7 +140,12 @@
 			"description": "",
 			"category": "96b4fba8-5ece-4e96-82bf-274f2389d3d6",
 			"steps": [],
-			"code": 6
+			"code": 6,
+			"in_sprint": false,
+			"appetite_hours": 0.0,
+			"created_at": "",
+			"scopes": [],
+			"attachments": []
 		},
 		{
 			"uuid": "bade1e60-fe4b-4d94-bc4a-307a88c52d09",
@@ -117,7 +153,12 @@
 			"description": "Add moxie UI to battle scene",
 			"category": "96b4fba8-5ece-4e96-82bf-274f2389d3d6",
 			"steps": [],
-			"code": 7
+			"code": 7,
+			"in_sprint": false,
+			"appetite_hours": 0.0,
+			"created_at": "",
+			"scopes": [],
+			"attachments": []
 		},
 		{
 			"uuid": "dcefedab-d114-4a7e-a713-d6593ec93b26",
@@ -138,7 +179,12 @@
 					"done": false
 				}
 			],
-			"code": 8
+			"code": 8,
+			"in_sprint": false,
+			"appetite_hours": 0.0,
+			"created_at": "",
+			"scopes": [],
+			"attachments": []
 		},
 		{
 			"uuid": "6307d856-42e9-4321-a133-698b920e7b88",
@@ -146,7 +192,12 @@
 			"description": "customize godot engine for 2D bone animation and ultra-fast 2D texture decompression",
 			"category": "96b4fba8-5ece-4e96-82bf-274f2389d3d6",
 			"steps": [],
-			"code": 9
+			"code": 9,
+			"in_sprint": false,
+			"appetite_hours": 0.0,
+			"created_at": "",
+			"scopes": [],
+			"attachments": []
 		},
 		{
 			"uuid": "1123dfaa-782d-4cfc-8237-d490a01e159d",
@@ -163,7 +214,12 @@
 					"done": false
 				}
 			],
-			"code": 10
+			"code": 10,
+			"in_sprint": false,
+			"appetite_hours": 0.0,
+			"created_at": "",
+			"scopes": [],
+			"attachments": []
 		},
 		{
 			"uuid": "690b4a52-3fbb-46c0-9b7c-039851f4241f",
@@ -192,7 +248,12 @@
 					"done": false
 				}
 			],
-			"code": 11
+			"code": 11,
+			"in_sprint": false,
+			"appetite_hours": 0.0,
+			"created_at": "",
+			"scopes": [],
+			"attachments": []
 		},
 		{
 			"uuid": "258ca0ab-7514-4d3e-b7ba-ad11dc4ad6ba",
@@ -213,7 +274,12 @@
 					"done": false
 				}
 			],
-			"code": 12
+			"code": 12,
+			"in_sprint": false,
+			"appetite_hours": 0.0,
+			"created_at": "",
+			"scopes": [],
+			"attachments": []
 		},
 		{
 			"uuid": "591fc37c-7d63-4f48-a283-d9feabaa7cdd",
@@ -221,7 +287,12 @@
 			"description": "add QOL button to speed up the game X2",
 			"category": "96b4fba8-5ece-4e96-82bf-274f2389d3d6",
 			"steps": [],
-			"code": 13
+			"code": 13,
+			"in_sprint": false,
+			"appetite_hours": 0.0,
+			"created_at": "",
+			"scopes": [],
+			"attachments": []
 		},
 		{
 			"uuid": "cca31f3a-18a2-45b7-a7fe-ea5c08d23926",
@@ -229,7 +300,12 @@
 			"description": "",
 			"category": "96b4fba8-5ece-4e96-82bf-274f2389d3d6",
 			"steps": [],
-			"code": 14
+			"code": 14,
+			"in_sprint": false,
+			"appetite_hours": 0.0,
+			"created_at": "",
+			"scopes": [],
+			"attachments": []
 		},
 		{
 			"uuid": "bea9c58a-c30d-4df0-87e3-af0b58e218da",
@@ -237,7 +313,12 @@
 			"description": "Add UI for tooltip ",
 			"category": "96b4fba8-5ece-4e96-82bf-274f2389d3d6",
 			"steps": [],
-			"code": 15
+			"code": 15,
+			"in_sprint": false,
+			"appetite_hours": 0.0,
+			"created_at": "",
+			"scopes": [],
+			"attachments": []
 		},
 		{
 			"uuid": "5361585b-8897-45f3-82e1-8de82a2e037d",
@@ -245,7 +326,12 @@
 			"description": "add icons to Tooltip, similar to LOR card description. Name it as TooltipIconCatalog",
 			"category": "96b4fba8-5ece-4e96-82bf-274f2389d3d6",
 			"steps": [],
-			"code": 16
+			"code": 16,
+			"in_sprint": false,
+			"appetite_hours": 0.0,
+			"created_at": "",
+			"scopes": [],
+			"attachments": []
 		},
 		{
 			"uuid": "2f4f80cd-f9b5-4e3d-a5a7-d42aa1c0b295",
@@ -253,7 +339,12 @@
 			"description": "change the tooltip description Chain ultimate to only Ultimate:",
 			"category": "96b4fba8-5ece-4e96-82bf-274f2389d3d6",
 			"steps": [],
-			"code": 17
+			"code": 17,
+			"in_sprint": false,
+			"appetite_hours": 0.0,
+			"created_at": "",
+			"scopes": [],
+			"attachments": []
 		},
 		{
 			"uuid": "a3ca0e61-e7ba-4a0d-9290-ba24b0e29c59",
@@ -261,7 +352,12 @@
 			"description": "",
 			"category": "96b4fba8-5ece-4e96-82bf-274f2389d3d6",
 			"steps": [],
-			"code": 18
+			"code": 18,
+			"in_sprint": false,
+			"appetite_hours": 0.0,
+			"created_at": "",
+			"scopes": [],
+			"attachments": []
 		},
 		{
 			"uuid": "59d40d14-a636-4871-a7de-141eaa7aa120",
@@ -269,7 +365,12 @@
 			"description": "record another devlog to show them I'm smart",
 			"category": "96b4fba8-5ece-4e96-82bf-274f2389d3d6",
 			"steps": [],
-			"code": 19
+			"code": 19,
+			"in_sprint": false,
+			"appetite_hours": 0.0,
+			"created_at": "",
+			"scopes": [],
+			"attachments": []
 		},
 		{
 			"uuid": "df00be59-c397-44c4-9b70-6c4443f8f23b",
@@ -277,7 +378,12 @@
 			"description": "download any necessary tools / plugins to maximine speed and not reply on guessing",
 			"category": "96b4fba8-5ece-4e96-82bf-274f2389d3d6",
 			"steps": [],
-			"code": 20
+			"code": 20,
+			"in_sprint": false,
+			"appetite_hours": 0.0,
+			"created_at": "",
+			"scopes": [],
+			"attachments": []
 		},
 		{
 			"uuid": "2a7d2146-394c-46a0-b49f-40be6a314c96",
@@ -288,11 +394,12 @@
 			"code": 21,
 			"in_sprint": true,
 			"appetite_hours": 6.0,
+			"created_at": "2026-12-14T10:53:54-07:00",
 			"scopes": [
 				"kanban",
 				"sprint"
 			],
-			"created_at": "2026-12-14T10:53:54-07:00"
+			"attachments": []
 		},
 		{
 			"uuid": "0f347e93-a40f-4243-a5cc-7f7182706fc6",
@@ -300,7 +407,54 @@
 			"description": "fix the kanban on  http://100.72.54.89:3484/hololivetheprophecy on my iphone. I can't open it even though the VS code of the project is up on the main computer.\n",
 			"category": "96b4fba8-5ece-4e96-82bf-274f2389d3d6",
 			"steps": [],
-			"code": 22
+			"code": 22,
+			"in_sprint": false,
+			"appetite_hours": 0.0,
+			"created_at": "",
+			"scopes": [],
+			"attachments": []
+		},
+		{
+			"uuid": "a3737118-544c-431c-926e-027a017bcc53",
+			"title": "Trimming",
+			"description": "If possible, trim the code tax down as long as the benefit outweight the code.",
+			"category": "96b4fba8-5ece-4e96-82bf-274f2389d3d6",
+			"steps": [],
+			"code": 23,
+			"in_sprint": false,
+			"appetite_hours": 0.0,
+			"created_at": "2026-12-14T19:44:55+00:00",
+			"scopes": [],
+			"attachments": []
+		},
+		{
+			"uuid": "45aa1df1-d3b4-415b-89d2-d6c337913e6a",
+			"title": "inventory UI",
+			"description": "overhault inventory clunky UI with better UI design and navigation, inspired by Mobalytics UI design.\n\nC:\\Users\\vmv03\\AppData\\Local\\Programs\\mobalytics-desktop\n\nhttps://mobalytics.gg/tft/comp-builder?map=AwTgrA7M3ATBsAcsCGwAmsBGNoGMAzIggRjDBN2OJJAGYoZqiT0AWMK5u9O2XVrCHAwIWGwHpKJAGwySwpsxkgSjaMwIA6YGzaJNRIA%3D~EzI%3D~\n\n",
+			"category": "96b4fba8-5ece-4e96-82bf-274f2389d3d6",
+			"steps": [],
+			"code": 24,
+			"in_sprint": true,
+			"appetite_hours": 0.0,
+			"created_at": "2026-12-14T21:58:18+00:00",
+			"scopes": [],
+			"attachments": [
+				{
+					"path": "kanban_media/T24_1797286154_791133.png",
+					"kind": "image",
+					"caption": "Could be a much better interface inside Inventory. You can double click to lock the item on the item viewer, so you can drag stones  into its slots."
+				},
+				{
+					"path": "kanban_media/T24_1797286227_864579.png",
+					"kind": "image",
+					"caption": "Switch back-and-forth between items / stones easy"
+				},
+				{
+					"path": "kanban_media/T24_1797286352_989389.png",
+					"kind": "image",
+					"caption": "Hover on the item will show a tooltip about its stats / description / stone slots. Used to quickly review the item instead of locking on it."
+				}
+			]
 		}
 	],
 	"layout": {
@@ -319,5 +473,5 @@
 			]
 		]
 	},
-	"next_code": 23
+	"next_code": 25
 }
