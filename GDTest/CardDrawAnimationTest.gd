@@ -90,10 +90,16 @@ func _tilt(ui: CardUI, param: StringName) -> float:
 
 
 func _assert_face_fits_the_surface(face: Control, rig: CardSurfaceRig) -> void:
+	assert_int(face.grow_horizontal).is_equal(Control.GROW_DIRECTION_END)
+	assert_int(face.grow_vertical).is_equal(Control.GROW_DIRECTION_END)
 	assert_vector(face.position).is_equal(CardSurfaceRig.CARD_PADDING)
 	assert_vector(face.size).is_equal(CardSurfaceRig.CARD_SIZE)
+	# SCALE: surface.size is physical pixels; the face's rect is logical. Compare in one space.
 	var surface_rect := Rect2(Vector2.ZERO, Vector2(rig.surface.size))
-	assert_bool(surface_rect.encloses(face.get_rect())).is_true()
+	var drawn: Rect2 = rig.surface.canvas_transform * face.get_rect()
+	assert_bool(surface_rect.encloses(drawn)).override_failure_message(
+		"the face lands at %s inside a %s surface" % [str(drawn), str(surface_rect)]
+	).is_true()
 
 
 func test_every_card_owns_its_fake_3d_material() -> void:
@@ -331,6 +337,13 @@ func test_the_card_footprint_matches_its_layout_slot() -> void:
 func test_the_card_face_lands_inside_the_surface_it_is_composited_into() -> void:
 	var ui: CardUI = _make_card_ui(Card.new(6))
 	await _frames(2)
+	_assert_face_fits_the_surface(ui.hover_visual, ui._rig)
+
+	ui._rig.set_multiplier(2.0)
+	_assert_face_fits_the_surface(ui.hover_visual, ui._rig)
+	ui._rig.set_multiplier(0.5)
+	_assert_face_fits_the_surface(ui.hover_visual, ui._rig)
+	ui._rig.set_multiplier(1.0)
 	_assert_face_fits_the_surface(ui.hover_visual, ui._rig)
 
 	var plate: ForgePlate = ui.make_merge_plate()

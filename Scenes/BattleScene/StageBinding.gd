@@ -69,6 +69,7 @@ func is_active() -> bool:
 ## @param state - the run to read, left untouched
 func apply_flag(state: GameState) -> void:
 	if stage != null and state != null:
+		stage.set_motion_enabled(FeatureFlags.is_active(state.flags, BattleStage.MOTION_FLAG_NAME))
 		stage.set_active(FeatureFlags.is_active(state.flags, BattleStage.FLAG_NAME))
 
 
@@ -220,7 +221,7 @@ func _lean_for(unit_ui: Control) -> void:
 
 #region Signal Handlers
 func _on_damage_dealt(source: Unit, target: Unit, amount: int, hp_lost: int) -> void:
-	if stage == null or not stage.is_active():
+	if stage == null or not stage.is_active() or not stage.is_motion_enabled():
 		return
 	var strength: float = ImpactPolicy.significance(source, target, amount, hp_lost)
 	if strength > 0.0:

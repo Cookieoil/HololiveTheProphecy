@@ -503,8 +503,10 @@ func _make_visual_copy() -> PanelContainer:
 	visual.name = "DragCardVisual"
 
 	visual.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	visual.position = Vector2.ZERO
+	visual.grow_horizontal = Control.GROW_DIRECTION_END
+	visual.grow_vertical = Control.GROW_DIRECTION_END
 	visual.size = DRAG_PREVIEW_SIZE
+	visual.position = Vector2.ZERO
 	visual.custom_minimum_size = DRAG_PREVIEW_SIZE
 	visual.pivot_offset = DRAG_PREVIEW_SIZE * 0.5
 	visual.modulate = Color.WHITE

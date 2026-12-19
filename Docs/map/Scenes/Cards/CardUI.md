@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/Cards/CardUI.gd` — `class_name CardUI` extends `PanelContainer`
 
-`689` lines · [back to the map](../../../CODEBASE_MAP.md)
+`691` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Visual representation of one Card in hand. Drag source (play / merge) and drop target (merge only). The card is rendered into an offscreen SubViewport and that…
 
@@ -118,16 +118,16 @@ Private:
 - L454-455 `_refresh`
 - L462-484 `_get_drag_data`
 - L487-499 `_make_drag_preview`
-- L501-520 `_make_visual_copy`
-- L525-545 `_notification`
-- L548-554 `_restore_if_unconsumed`
-- L557-567 `_cancel_return_animation`
-- L570-610 `_animate_return_to_hand`
-- L613-623 `_on_return_finished`
-- L628-647 `_can_drop_data`
-- L650-665 `_drop_data`
-- L668-671 `_resolve_hand_bar`
-- L676-687 `_on_card_value_changed`
+- L501-522 `_make_visual_copy`
+- L527-547 `_notification`
+- L550-556 `_restore_if_unconsumed`
+- L559-569 `_cancel_return_animation`
+- L572-612 `_animate_return_to_hand`
+- L615-625 `_on_return_finished`
+- L630-649 `_can_drop_data`
+- L652-667 `_drop_data`
+- L670-673 `_resolve_hand_bar`
+- L678-689 `_on_card_value_changed`
 
 Uses: AccessibilityProfile, Card, CardAnimator, CardDrag, CardFace, CardIconCatalog, CardSurfaceRig, ForgePlate, GameState, HandBar, OutlineGlow
 Used by: GDTest/AccessibilityProfileCoverageTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/CardDrawAnimationTest.gd, GDTest/CardMergeAnimationTest.gd, GDTest/CardUITest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/PileViewerPlaytestTest.gd, GDTest/TooltipInspectionPlaytestTest.gd, Scenes/Cards/HandBar.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd, Tools/UiInteractionDriver.gd

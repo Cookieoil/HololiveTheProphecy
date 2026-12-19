@@ -29,6 +29,8 @@ const CUT_RISE_FRAMES: int = 5
 const LEAN_SETTLE_SECONDS: float = 0.9
 ## The canvas layer the stage mounts its near planes on (`BattleStage._build`).
 const STAGE_FORE_NAME: String = "StageFore"
+## The canvas layer the far planes sit on (`BattleStage._build`).
+const STAGE_BACK_NAME: String = "StageBack"
 ## The largest magnification change one frame of a whole turn may carry. Zoom is the channel a
 ## teleport shows up in however far the camera is travelling, which is why it is the measure
 ## here: a legitimate pan across the board covers hundreds of pixels in a frame and no zoom.
@@ -99,7 +101,8 @@ func _wait_game_seconds(seconds: float) -> void:
 		left -= get_process_delta_time()
 
 
-func _open(stage_on: bool) -> BattleScene:
+# TEST: motion defaults on so a cut case measures one; the static cases pass it off.
+func _open(stage_on: bool, motion_on: bool = true) -> BattleScene:
 	TelemetryConsent.reset_launch_flag()
 	TelemetryConsentPopup.reset_launch_flag()
 	var packed: PackedScene = load(SCENE_PATH) as PackedScene
@@ -114,6 +117,7 @@ func _open(stage_on: bool) -> BattleScene:
 	scene.flag_overrides = {
 		RunSaveBinding.FLAG_NAME: true,
 		BattleStage.FLAG_NAME: stage_on,
+		BattleStage.MOTION_FLAG_NAME: stage_on and motion_on,
 	}
 	add_child(scene)
 	auto_free(scene)
@@ -191,6 +195,11 @@ func _first_fore_sprite() -> Sprite2D:
 	for node: Node in fore.find_children("*", "Sprite2D", true, false):
 		return node as Sprite2D
 	return null
+
+
+func _first_fore_origin() -> Vector2:
+	var sprite: Sprite2D = _first_fore_sprite()
+	return Vector2.ZERO if sprite == null else sprite.global_position
 
 #endregion
 
@@ -546,6 +555,105 @@ func test_an_enemy_action_leans_the_planes_and_leaves_the_board_still() -> void:
 #endregion
 
 
+#region The shipped static backdrop
+## The pair `Data/json/features.json` ships: the street drawn for every run, its motion parked
+## until the Spine2D portraits land. The planes are the backdrop, so they have to be there; the
+## cuts, shake, lean and drift are what a parked stage must not do, and the board a player aims
+## at has to sit exactly where it was authored.
+func test_the_shipped_static_backdrop_draws_the_planes_and_never_moves() -> void:
+	var shipped: Dictionary = DataLoader.db().flags
+	assert_bool(shipped.has(BattleStage.FLAG_NAME)).is_true()
+	assert_bool(shipped.has(BattleStage.MOTION_FLAG_NAME)).is_true()
+	assert_bool(FeatureFlags.is_switched_off(shipped, BattleStage.FLAG_NAME)).is_false()
+	assert_bool(FeatureFlags.is_switched_off(shipped, BattleStage.MOTION_FLAG_NAME)).is_true()
+
+	var scene: BattleScene = await _open(true, false)
+	Engine.time_scale = 1.0
+	assert_bool(_stage().is_active()).is_true()
+	assert_bool(_stage().is_motion_enabled()).is_false()
+	assert_int(_stage().plane_count()).is_equal(_stage().theme.layers.size())
+	assert_object(_first_fore_sprite()).is_not_null()
+	var back: CanvasLayer = _stage().get_node_or_null(STAGE_BACK_NAME) as CanvasLayer
+	var fore: CanvasLayer = _stage().get_node_or_null(STAGE_FORE_NAME) as CanvasLayer
+	assert_object(back).is_not_null()
+	assert_object(fore).is_not_null()
+	assert_bool(back.visible).is_true()
+	assert_bool(fore.visible).is_true()
+
+	var target: Control = _first_enemy_ui()
+	var top_bar: Control = scene.get_node_or_null("HUD/TopBar") as Control
+	assert_object(target).is_not_null()
+	assert_object(top_bar).is_not_null()
+	scene.stage_binding.focus_ultimate(target)
+	_stage().impact(1.0)
+	_stage().lean_toward_enemies(true)
+	var rest_offset: Vector2 = _stage().rig.camera_offset()
+	var rest_plane: Vector2 = _first_fore_origin()
+	await _frames(CUT_RISE_FRAMES)
+	assert_bool(_stage().rig.is_cutting()).is_false()
+	assert_bool(_is_identity(_overlay().transform)).is_true()
+	assert_float(_stage().rig.letterbox_amount()).is_equal_approx(0.0, 0.001)
+	assert_vector(rest_offset).is_equal(Vector2.ZERO)
+	assert_vector(_stage().rig.camera_offset()).is_equal(rest_offset)
+	assert_vector(_first_fore_origin()).is_equal(rest_plane)
+	assert_float(top_bar.modulate.a).is_equal_approx(1.0, 0.001)
+	assert_bool(_stage().is_processing()).is_false()
+	assert_bool(UiInteractionDriver.report_ok(_driver.interactable(target))).is_true()
+
+
+## A cast is the route a cut actually takes, so the static backdrop is proved through the method
+## the turn loop calls: the action plays, the picture does not move, and the release after it
+## returns instead of waiting on a shot that was never played.
+func test_a_cast_on_the_static_backdrop_plays_without_moving_the_picture() -> void:
+	var scene: BattleScene = await _open(true, false)
+	Engine.time_scale = 1.0
+	var ally: UnitUI = _first_ally_ui() as UnitUI
+	assert_object(ally).is_not_null()
+	var raw: Variant = DataLoader.db().skills.get("striker_1")
+	assert_bool(raw is SkillData).is_true()
+	var skill: SkillData = raw
+	var top_bar: Control = scene.get_node_or_null("HUD/TopBar") as Control
+	assert_object(top_bar).is_not_null()
+
+	await scene.play_unit_skill(
+		ally.unit, 1, CameraChoreography.SIGNATURE_RANK, 1.0, skill, [], false
+	)
+	await scene.stage_binding.release_and_wait()
+	assert_bool(_is_identity(_overlay().transform)).is_true()
+	assert_float(_stage().rig.letterbox_amount()).is_equal_approx(0.0, 0.001)
+	assert_float(top_bar.modulate.a).is_equal_approx(1.0, 0.001)
+	assert_bool(_stage().rig.is_cutting()).is_false()
+
+
+## A flag that flips between two states is the rollback route, and it can land mid-cut: the
+## picture has to come home, the chrome come back, and a caller already awaiting the shot be
+## answered rather than left hanging on a signal a parked stage will never emit.
+func test_parking_the_motion_mid_cut_lands_the_picture_and_answers_a_waiting_release() -> void:
+	var scene: BattleScene = await _open(true, true)
+	Engine.time_scale = 1.0
+	var top_bar: Control = scene.get_node_or_null("HUD/TopBar") as Control
+	var enemy: Control = _first_enemy_ui()
+	assert_object(top_bar).is_not_null()
+	assert_object(enemy).is_not_null()
+	scene.stage_binding.focus_ultimate(enemy)
+	await _wait_for_frame(0.3)
+	assert_bool(_is_identity(_overlay().transform)).is_false()
+	assert_float(top_bar.modulate.a).is_less(1.0)
+
+	_stage().set_motion_enabled(false)
+	assert_bool(_stage().is_processing()).is_false()
+	assert_bool(_stage().is_moving()).is_false()
+	assert_bool(_is_identity(_overlay().transform)).is_true()
+	assert_float(_stage().rig.letterbox_amount()).is_equal_approx(0.0, 0.001)
+	assert_float(top_bar.modulate.a).is_equal_approx(1.0, 0.001)
+	await scene.stage_binding.release_and_wait()
+	await _settle()
+
+	_stage().set_motion_enabled(true)
+	assert_bool(_stage().is_processing()).is_true()
+#endregion
+
+
 #region The flag
 ## A resize re-measures the planes and rebuilds them. It must replace them, not stack a
 ## second copy of every layer: a display change would otherwise double the town's opacity
@@ -584,6 +692,7 @@ func test_an_off_stage_builds_no_plane_and_is_never_ticked() -> void:
 	assert_int(_stage().plane_count()).is_equal(0)
 	_stage().settle_now()
 	assert_object(_first_fore_sprite()).is_null()
+	_stage().set_motion_enabled(true)
 	_stage().set_active(true)
 	assert_bool(_stage().is_processing()).is_true()
 	assert_int(_stage().plane_count()).is_equal(_stage().theme.layers.size())
