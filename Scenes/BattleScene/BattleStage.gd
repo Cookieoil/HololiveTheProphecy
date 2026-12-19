@@ -13,9 +13,9 @@ extends Node
 ##
 ## Input is the one thing this must never break: every plane is a Node2D, never a Control,
 ## so a foreground silhouette cannot swallow a click meant for a card, and the unit row only
-## takes a camera transform while a cut or a hit is in flight. Behind the flag
-## `battle_parallax_stage`; off for a run leaves the flat backdrop the scene shipped with and
-## rollback is one JSON edit.
+## takes a camera transform while a cut or a hit is in flight. Drawn by `battle_parallax_stage`,
+## moved by `battle_stage_motion`: off for a run leaves the flat backdrop the scene shipped with
+## and rollback is one JSON edit.
 
 #region Signals
 ## Emitted on the frame the picture comes to rest after a shot or a hit's shake, so a caller
@@ -26,6 +26,10 @@ signal shot_finished
 #region Constants
 ## Staged feature flag that bounds the stage (Core/FeatureFlags.gd).
 const FLAG_NAME: String = "battle_parallax_stage"
+## The flag that permits motion on an active stage: cuts, hit shake, turn lean and idle drift.
+## Parked off leaves the planes drawn exactly where they were authored, so a backdrop can ship
+## before the portraits that give a cut something to frame do.
+const MOTION_FLAG_NAME: String = "battle_stage_motion"
 ## Above the scene's flat backdrop (-1) and below the unit row (1): still inside the
 ## Environment's `background_canvas_max_layer`, so the far planes take the glow.
 const BACK_LAYER: int = 0
@@ -79,6 +83,7 @@ var _viewport: Vector2 = Vector2(1280.0, 720.0)
 var _drift: float = 0.0
 var _built: bool = false
 var _active: bool = false
+var _motion_enabled: bool = true
 var _root_viewport: Viewport
 var _was_moving: bool = false
 #endregion
@@ -111,7 +116,7 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
-	if not _built or not _active:
+	if not _built or not _active or not _motion_enabled:
 		return
 	if _current_viewport() != _viewport:
 		rebuild()
@@ -144,7 +149,7 @@ func set_active(active: bool) -> void:
 	if _active == active:
 		return
 	_active = active
-	set_process(active)
+	set_process(active and _motion_enabled)
 	if _active:
 		if not _built:
 			_build()
@@ -153,6 +158,32 @@ func set_active(active: bool) -> void:
 	_set_layers_visible(active)
 	if not active:
 		rig.reset()
+		_apply_camera()
+		_was_moving = false
+		shot_finished.emit()
+
+
+## Whether the stage may move this run: off draws the planes where they were authored.
+func is_motion_enabled() -> bool:
+	return _motion_enabled
+
+
+## Allows or forbids motion on an active stage. Off parks it: the rig lands on its rest pose and
+## the idle terms are zeroed, so the planes draw exactly where they were authored, the frame
+## clock stops so nothing is ticked that cannot move, and a caller awaiting `shot_finished` is
+## answered rather than left hanging. Turning it back on resumes the clock, which rewrites both
+## idle terms from the run's accessibility profile; a static run costs no per-frame work.
+## @param enabled - whether this run's flags allow cuts, shake, lean and drift
+func set_motion_enabled(enabled: bool) -> void:
+	if _motion_enabled == enabled:
+		return
+	_motion_enabled = enabled
+	set_process(_active and _motion_enabled)
+	if not _motion_enabled:
+		rig.sway_pixels = 0.0
+		rig.turn_lean_range = Vector2.ZERO
+		rig.reset()
+		_drift = 0.0
 		_apply_camera()
 		_was_moving = false
 		shot_finished.emit()
@@ -182,7 +213,7 @@ func rebuild() -> void:
 func play_skill_cue(
 	caster: Control, targets: Array[Control], preset: StringName, anim_duration: float
 ) -> void:
-	if not _active or caster == null or not is_instance_valid(caster):
+	if not _active or not _motion_enabled or caster == null or not is_instance_valid(caster):
 		return
 	if AccessibilityProfile.reduced_motion:
 		return
@@ -244,7 +275,7 @@ static func fallback_anim_seconds(rank: int) -> float:
 ## of hits reads as one long shake rather than as a burst of separate ones.
 ## @param strength - how hard the hit landed, 0..1
 func impact(strength: float) -> void:
-	if not _active or AccessibilityProfile.reduced_motion:
+	if not _active or not _motion_enabled or AccessibilityProfile.reduced_motion:
 		return
 	rig.impact(strength)
 
@@ -255,7 +286,7 @@ func impact(strength: float) -> void:
 ## @param target - who took it
 ## @param strength - how hard the hit landed, 0..1
 func impact_for(source: Unit, target: Unit, strength: float) -> void:
-	if not _active or AccessibilityProfile.reduced_motion:
+	if not _active or not _motion_enabled or AccessibilityProfile.reduced_motion:
 		return
 	var from: Control = unit_control(source)
 	var to: Control = unit_control(target)
@@ -272,7 +303,7 @@ func impact_for(source: Unit, target: Unit, strength: float) -> void:
 ## `release_to_neutral()` instead, so the player never watches the picture snap. A parked
 ## stage has nothing to land, so this writes nothing.
 func settle_now() -> void:
-	if not _active:
+	if not _active or not _motion_enabled:
 		return
 	rig.settle_now()
 	_apply_camera()
@@ -282,7 +313,7 @@ func settle_now() -> void:
 ## frame the board becomes aimable is also the frame nothing is sliding under the pointer.
 ## @param duration - seconds the ease home may take
 func release_to_neutral(duration: float) -> void:
-	if not _active:
+	if not _active or not _motion_enabled:
 		return
 	if AccessibilityProfile.reduced_motion:
 		settle_now()
@@ -293,7 +324,7 @@ func release_to_neutral(duration: float) -> void:
 
 ## Whether the picture is still moving.
 func is_moving() -> bool:
-	return _active and rig.is_moving()
+	return _active and _motion_enabled and rig.is_moving()
 
 
 ## Whether a shot is still playing.
@@ -310,7 +341,7 @@ func shot_time_left() -> float:
 ## player's own. Planes only: the board never moves, so this cannot cost a click.
 ## @param active - whether an enemy is the side acting right now
 func lean_toward_enemies(active: bool) -> void:
-	if not _active:
+	if not _active or not _motion_enabled:
 		return
 	rig.lean_toward_enemies(active)
 

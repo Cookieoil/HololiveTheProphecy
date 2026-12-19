@@ -89,6 +89,19 @@ func _tilt(ui: CardUI, param: StringName) -> float:
 	return value
 
 
+func _assert_face_fits_the_surface(face: Control, rig: CardSurfaceRig) -> void:
+	assert_int(face.grow_horizontal).is_equal(Control.GROW_DIRECTION_END)
+	assert_int(face.grow_vertical).is_equal(Control.GROW_DIRECTION_END)
+	assert_vector(face.position).is_equal(CardSurfaceRig.CARD_PADDING)
+	assert_vector(face.size).is_equal(CardSurfaceRig.CARD_SIZE)
+	# SCALE: surface.size is physical pixels; the face's rect is logical. Compare in one space.
+	var surface_rect := Rect2(Vector2.ZERO, Vector2(rig.surface.size))
+	var drawn: Rect2 = rig.surface.canvas_transform * face.get_rect()
+	assert_bool(surface_rect.encloses(drawn)).override_failure_message(
+		"the face lands at %s inside a %s surface" % [str(drawn), str(surface_rect)]
+	).is_true()
+
+
 func test_every_card_owns_its_fake_3d_material() -> void:
 	var first: CardUI = _make_card_ui(Card.new(3))
 	var second: CardUI = _make_card_ui(Card.new(4))
@@ -313,6 +326,32 @@ func test_the_card_footprint_matches_its_layout_slot() -> void:
 	assert_vector(ui._rig.quad.size).is_equal(CardUI.QUAD_SIZE)
 	assert_vector(ui._rig.quad.position).is_equal(-CardUI.CARD_PADDING)
 	assert_vector(CardUI.QUAD_SIZE).is_equal(CardUI.CARD_SIZE + CardUI.CARD_PADDING * 2.0)
+
+
+## The complaint this covers: an idle hand was invisible while the cards being dealt, merged or
+## dragged still showed. A control that grows in both directions re-centres itself on every size
+## change, and the face is resized from a fresh SubViewport's height down to the card's own on
+## the way in, so it settled at (226, 203.5) inside a 140x185 surface - entirely outside it.
+## Every resting card composited an empty surface; only the copies taken before the rig, and the
+## card backs the warp draws a moving card, were ever visible.
+func test_the_card_face_lands_inside_the_surface_it_is_composited_into() -> void:
+	var ui: CardUI = _make_card_ui(Card.new(6))
+	await _frames(2)
+	_assert_face_fits_the_surface(ui.hover_visual, ui._rig)
+
+	ui._rig.set_multiplier(2.0)
+	_assert_face_fits_the_surface(ui.hover_visual, ui._rig)
+	ui._rig.set_multiplier(0.5)
+	_assert_face_fits_the_surface(ui.hover_visual, ui._rig)
+	ui._rig.set_multiplier(1.0)
+	_assert_face_fits_the_surface(ui.hover_visual, ui._rig)
+
+	var plate: ForgePlate = ui.make_merge_plate()
+	ui._mount_merge_plate(plate, Vector2(200.0, 500.0), CardUI.FORGE_PLATE_A)
+	await _frames(2)
+	var plate_face: Control = plate._rig.surface.get_child(0) as Control
+	_assert_face_fits_the_surface(plate_face, plate._rig)
+	ui._clear_merge_plates()
 
 
 func test_hover_scales_the_card_without_warping_it() -> void:
