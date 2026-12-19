@@ -75,8 +75,11 @@ func build(host: Control, face: Control, draw_back: bool = true) -> void:
 	else:
 		surface.add_child(face)
 	face.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	face.position = CARD_PADDING
+	# GODOT: grow-both re-centres on every size change; the face lands outside the surface.
+	face.grow_horizontal = Control.GROW_DIRECTION_END
+	face.grow_vertical = Control.GROW_DIRECTION_END
 	face.size = CARD_SIZE
+	face.position = CARD_PADDING
 	face.pivot_offset = Vector2.ZERO
 
 	quad = TextureRect.new()
