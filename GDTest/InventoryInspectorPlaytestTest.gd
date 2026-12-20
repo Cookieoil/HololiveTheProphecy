@@ -248,6 +248,41 @@ func test_a_socket_scrolled_out_of_view_is_not_a_drop_target() -> void:
 	assert_int(popup.inspector.socket_at(socket.get_global_rect().get_center())).is_equal(
 		StoneEffect.SLOT_PRIMARY
 	)
+
+
+## The viewer keeps the height its content needs instead of stretching into the window's floor, and
+## the tray starts one row gap under it in the same column: a stone carried from the tray crosses the
+## gap to the sockets beside it, never the grid.
+func test_the_viewer_keeps_its_height_and_the_tray_sits_under_it() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var stashed: PlacedItem = state.inventory.stash_item(state.item_definition("whetstone"))
+	var blade: PlacedItem = state.grant_item("warblade")
+	assert_object(stashed).is_not_null()
+	assert_object(blade).is_not_null()
+	if stashed == null or blade == null:
+		return
+	var popup: InventoryPopup = await _show_bag(scene)
+	await _frames(SETTLE_FRAMES)
+	assert_float(popup.inspector.size.y).is_equal(InventoryInspector.HEIGHT)
+	var gap: float = popup.stash_view.get_global_rect().position.y \
+		- popup.inspector.get_global_rect().end.y
+	assert_float(gap).is_greater_equal(0.0)
+	assert_float(gap).is_less_equal(float(InventoryScreenFit.ROW_SEPARATION) + 1.0)
+	assert_float(popup.stash_view.size.y).is_greater(InventoryStashView.MIN_HEIGHT)
+	var panel: Control = popup.get_node_or_null("Center/Panel") as Control
+	assert_object(panel).is_not_null()
+	if panel == null:
+		return
+	assert_bool(panel.get_global_rect().encloses(popup.stash_view.get_global_rect())).is_true()
+	var chip: Control = popup.stash_control(stashed.instance_id)
+	assert_object(chip).is_not_null()
+	if chip == null:
+		return
+	var report: Dictionary = _driver.interactable(chip)
+	assert_bool(UiInteractionDriver.report_ok(report)).override_failure_message(
+		UiInteractionDriver.report_reason(report)
+	).is_true()
 #endregion
 
 

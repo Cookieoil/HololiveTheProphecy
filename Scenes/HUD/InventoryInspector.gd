@@ -21,12 +21,12 @@ signal lock_requested(instance_id: int)
 #endregion
 
 #region Constants
-## The well the panel sits in, and the floor its height is allowed to fall to. The floor is the tallest
-## thing the panel ever draws - a picture, the numbers it moves, a description of up to five wrapped
-## lines and the socket row - so hovering from one item to the next never reflows the bench underneath
-## it. A socketed item's line is generated from its compiled mechanic and can run longer than the
-## authored one, which is what the extra height is for.
+## The viewer's height: the tallest thing it draws - art, the numbers it moves, a description of a few
+## wrapped lines and the socket row - held fixed so hovering between items never reflows the tray
+## docked under it. A socketed item's line is compiled from its mechanic and can run past the panel;
+## the scroll answers that, and `COMPACT_HEIGHT` is the stop a shrunk window pays for instead.
 const HEIGHT: float = 204.0
+const COMPACT_HEIGHT: float = 172.0
 const PADDING: int = 10
 ## The gap between the item's footprint and the words beside it.
 const COLUMN_GAP: int = 12
@@ -62,8 +62,6 @@ const KEY_EMPTY: String = "ui.inventory.inspect.empty"
 const SOURCE_EMPTY: String = "Point at an item - in the inventory, the stash or the bench - to read what it does."
 const KEY_ENEMIES: String = "ui.inventory.scope.enemies"
 const SOURCE_ENEMIES: String = "Enemies"
-const KEY_LOCKED: String = "ui.inventory.inspector.locked"
-const SOURCE_LOCKED: String = "LOCKED"
 const KEY_LOCK: String = "ui.inventory.inspector.lock"
 const SOURCE_LOCK: String = "Lock"
 const KEY_UNLOCK: String = "ui.inventory.inspector.unlock"
@@ -90,7 +88,6 @@ var _description: Label
 var _stats_row: Control
 var _sockets: HBoxContainer
 var _empty: Label
-var _lock_badge: Label
 var _item_id: String = ""
 var _instance_id: int = 0
 var _locked: bool = false
@@ -165,6 +162,15 @@ func set_frame_width(width: float) -> void:
 	_fit_title()
 
 
+## Sets the height the detail column handed this panel: `HEIGHT` at full size, `COMPACT_HEIGHT` on a
+## window too short to pay for it. The rows inside scroll, so a shorter panel never clips a socket.
+func set_panel_height(height: float) -> void:
+	var wanted: float = maxf(height, 0.0)
+	if is_equal_approx(custom_minimum_size.y, wanted):
+		return
+	custom_minimum_size.y = wanted
+
+
 ## Redraws every line from the bag as it stands. Cheap enough to run on every change: it rebuilds
 ## small rows, never the bag.
 func refresh() -> void:
@@ -190,7 +196,6 @@ func refresh() -> void:
 	_stats_row.visible = known and not numbers.is_empty()
 	_sockets.visible = known and definition.has_stone_slots()
 	_empty.visible = not known
-	_lock_badge.visible = known and _locked
 	lock_button.visible = known and _instance_id > 0 and definition.has_stone_slots()
 	lock_button.text = InventoryItemVisuals.copy(
 		KEY_UNLOCK if _locked else KEY_LOCK, SOURCE_UNLOCK if _locked else SOURCE_LOCK
@@ -330,12 +335,6 @@ func _build_title() -> HBoxContainer:
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title.add_child(spacer)
-	_lock_badge = InventoryItemVisuals.label(
-		InventoryItemVisuals.copy(KEY_LOCKED, SOURCE_LOCKED), SOCKET_LABEL_FONT_SIZE,
-		InventoryChrome.LOCK_ACCENT
-	)
-	_lock_badge.name = "InspectorLockedBadge"
-	title.add_child(_lock_badge)
 	lock_button = Button.new()
 	lock_button.name = "InspectorUnlockButton"
 	lock_button.text = InventoryItemVisuals.copy(KEY_UNLOCK, SOURCE_UNLOCK)
@@ -465,7 +464,7 @@ func _fit_title() -> void:
 		return
 	var taken: float = 0.0
 	var gaps: int = 1
-	for part: Control in [_recipe_icons, _lock_badge, lock_button]:
+	for part: Control in [_recipe_icons, lock_button]:
 		if part != null and part.visible:
 			taken += part.get_combined_minimum_size().x
 			gaps += 1

@@ -72,8 +72,10 @@ func test_the_bag_window_stays_on_screen_at_every_ui_scale() -> void:
 		await _frames(SETTLE_FRAMES)
 		assert_bool(popup.is_open()).is_true()
 		var screen := Rect2(Vector2.ZERO, popup.get_viewport_rect().size)
-		assert_float(screen.size.y).is_less(InventoryScreenFit.PANEL_HEIGHT)
-		assert_float(popup.canvas.cell_size).is_less(InventoryGridCanvas.CELL_SIZE)
+		assert_float(popup.canvas.cell_size).is_less_equal(InventoryGridCanvas.CELL_SIZE)
+		if is_equal_approx(scale, 1.5):
+			assert_float(screen.size.y).is_less(InventoryScreenFit.PANEL_HEIGHT)
+			assert_float(popup.canvas.cell_size).is_less(InventoryGridCanvas.CELL_SIZE)
 		var panel: Control = popup.get_node_or_null("Center/Panel") as Control
 		assert_object(panel).is_not_null()
 		if panel == null:

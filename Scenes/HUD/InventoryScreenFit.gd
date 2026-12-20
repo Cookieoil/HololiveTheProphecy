@@ -1,16 +1,18 @@
 class_name InventoryScreenFit
 extends RefCounted
 ## The bag window's layout metrics and screen fit: the spacing its pieces use, the panel size, the
-## grid cell size and the tray height that keep it inside the logical viewport at every UI scale.
+## grid cell and the viewer and tray heights that keep it inside the logical viewport at every scale.
 
 
-## One screen's fitted layout: the grid cell, the tray height that paid for it and the bag column
-## width that goes with the cell. `fit` returns all three together because the tray decides the
-## height budget the cell was measured against.
+## One screen's fitted layout: the grid cell, the viewer and tray heights that go with it and the bag
+## column width the cell leaves. They come from one call because the detail column's floors decide
+## the height budget the cell was measured against.
 class Fit extends RefCounted:
 	## The grid cell size the panel fits.
 	var cell_size: float = InventoryGridCanvas.CELL_SIZE
-	## The tray height the cell was measured with.
+	## The item viewer's height on this screen: its full envelope or the compact stop.
+	var inspector_height: float = InventoryInspector.HEIGHT
+	## The floor the tray docked under the viewer reserves.
 	var stash_height: float = InventoryStashView.MIN_HEIGHT
 	## The bag column's minimum width for the cell.
 	var bag_width: float = 0.0
@@ -25,8 +27,8 @@ const BORDER_WIDTH: int = 2
 ## The well the grid sits in is padded less than a text panel: the cells carry their own gap, and
 ## every pixel here is a pixel the squares cannot use.
 const GRID_PAD: int = 8
-const PANEL_WIDTH: float = 1180.0
-const PANEL_HEIGHT: float = 688.0
+const PANEL_WIDTH: float = 1000.0
+const PANEL_HEIGHT: float = 560.0
 const VIEWPORT_MARGIN: float = 16.0
 ## How wide the bag column is: the grid well at full cell size, with the item viewer beside it.
 const BAG_COLUMN_WIDTH: float = 440.0
@@ -49,8 +51,10 @@ static func panel_size(screen: Vector2) -> Vector2:
 
 
 ## The layout `panel` supports for a `bag` of the given shape and `band` measurements: the grid
-## cell, the tray height that cell was measured with, and the bag column's width. All three come
-## from one call so the tray and the cell can never disagree at a scale between two stops.
+## cell, the viewer and tray heights the detail column can pay for, and the bag column's width. All
+## of them come from one call so two of the pieces can never disagree at a scale between two stops.
+## The tray sits beside the grid, not under it, so the grid keeps the height the tray used to take:
+## only the detail column's floors can ask for the compact stop, and the cell shrinks on its own.
 static func fit(
 	panel: Vector2, bag: Vector2i, band: Vector2, inset: float,
 	row_gap: float, column_gap: float, grid_pad: int
@@ -59,19 +63,22 @@ static func fit(
 	var body_h: float = inner.y - HEADER_RESERVE - row_gap
 	var main_w: float = inner.x - InventorySidebar.RAIL_WIDTH - column_gap
 	var band_h: float = maxf(band.y, BAND_RESERVE)
-	var width_cell: float = _cell_for_width(main_w, bag.x, column_gap, grid_pad)
-	var stash_h: float = InventoryStashView.MIN_HEIGHT
-	var cell: float = minf(
-		width_cell, _cell_for_height(body_h, band_h, stash_h, bag.y, row_gap, grid_pad)
+	var full_detail: float = (
+		band_h + row_gap * 2.0 + InventoryInspector.HEIGHT + InventoryStashView.MIN_HEIGHT
 	)
-	if cell < InventoryGridCanvas.CELL_SIZE:
-		stash_h = InventoryStashView.COMPACT_HEIGHT
-		cell = minf(
-			width_cell, _cell_for_height(body_h, band_h, stash_h, bag.y, row_gap, grid_pad)
-		)
+	var compact: bool = full_detail > body_h
 	var result: Fit = Fit.new()
+	result.inspector_height = (
+		InventoryInspector.COMPACT_HEIGHT if compact else InventoryInspector.HEIGHT
+	)
+	result.stash_height = (
+		InventoryStashView.COMPACT_HEIGHT if compact else InventoryStashView.MIN_HEIGHT
+	)
+	var cell: float = minf(
+		_cell_for_width(main_w, bag.x, column_gap, grid_pad),
+		_cell_for_height(body_h, band_h, bag.y, row_gap, grid_pad)
+	)
 	result.cell_size = clampf(cell, MIN_CELL_SIZE, InventoryGridCanvas.CELL_SIZE)
-	result.stash_height = stash_h
 	result.bag_width = _bag_width(result.cell_size, bag.x, band.x, grid_pad)
 	return result
 
@@ -100,9 +107,9 @@ static func _cell_for_width(main_w: float, cells: int, column_gap: float, grid_p
 
 
 static func _cell_for_height(
-	body_h: float, band_h: float, stash_h: float, cells: int, row_gap: float, grid_pad: int
+	body_h: float, band_h: float, cells: int, row_gap: float, grid_pad: int
 ) -> float:
-	var budget: float = body_h - band_h - row_gap * 2.0 - stash_h
+	var budget: float = body_h - band_h - row_gap
 	return _cell_for(budget, cells, grid_pad)
 
 

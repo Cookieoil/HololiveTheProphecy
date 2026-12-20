@@ -4,10 +4,10 @@ extends Control
 ## yet, the item viewer beside it and the tray under both; tools live in the sidebar rail.
 ##
 ## The layout follows the decision. The bag is the window's subject, so it takes the upper left at
-## the largest cell size the tray under it leaves; the item viewer is the column beside it, and the
-## tray spans the width under both, split between items and stones. Crafting and the squad bonus
-## live in a rail on the left (`Scenes/HUD/InventorySidebar.gd`) that opens over the bag, so neither
-## crowds it and the grid never reflows when one opens.
+## the largest cell size the window leaves; the item viewer with the stash tray docked under it is
+## the column beside it, so a stone travels a short way from the tray to the sockets it fills.
+## Crafting and the squad bonus live in a rail on the left (`Scenes/HUD/InventorySidebar.gd`) that
+## opens over the bag, so neither crowds it and the grid never reflows when one opens.
 ##
 ## A piece in hand is answered from the pointer, never from the control under it; the release that
 ## lands it is read in `_input()`, because Godot delivers a release to whichever control took the
@@ -369,6 +369,7 @@ func _apply_screen_fit(panel_size: Vector2) -> void:
 	if inspector != null:
 		inspector.set_frame_width(panel_size.x - inset - layout.bag_width
 			- float(InventorySidebar.RAIL_WIDTH + InventoryScreenFit.COLUMN_SEPARATION * 2))
+		inspector.set_panel_height(layout.inspector_height)
 	_sync_body_min_size()
 
 
