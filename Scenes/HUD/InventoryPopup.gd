@@ -366,6 +366,9 @@ func _apply_screen_fit(panel_size: Vector2) -> void:
 		canvas.set_cell_size(layout.cell_size)
 	if _bag_column != null:
 		_bag_column.custom_minimum_size = Vector2(layout.bag_width, 0.0)
+	if inspector != null:
+		inspector.set_frame_width(panel_size.x - inset - layout.bag_width
+			- float(InventorySidebar.RAIL_WIDTH + InventoryScreenFit.COLUMN_SEPARATION * 2))
 	_sync_body_min_size()
 
 
@@ -532,9 +535,7 @@ func _hold(instance_id: int) -> void:
 	_drag_origin = _pointer
 	if held_preview != null:
 		held_preview.grab_offset = canvas.grab_offset_for(instance, canvas.local_point(_pointer))
-		held_preview.show_item(
-			canvas, held_definition, _held_rotation, _to_local_point(_pointer)
-		)
+		held_preview.show_item(canvas, held_definition, _held_rotation, _to_local_point(_pointer))
 	_preview_at_pointer()
 	_sync_stash_drop()
 	_set_tooltip_suppressed(true)

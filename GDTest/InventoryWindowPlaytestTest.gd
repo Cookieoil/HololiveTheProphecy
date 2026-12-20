@@ -2,7 +2,7 @@ class_name InventoryWindowPlaytestTest
 extends GdUnitTestSuite
 ## Locks the bag window's own furniture through real input: the eight-by-eight grid it now draws, the
 ## chip a stashed item is lifted as and the travel home when it is let go over the tray, the slot a
-## dragged piece is previewed in, the translucent piece that tracks the pointer over the grid
+## dragged piece is previewed in, the solid piece that tracks the pointer over the grid
 ## highlight, the two pictures that bracket the item panel's words, and the header a recipe card
 ## states itself with on a hover.
 ##
@@ -325,9 +325,10 @@ func test_a_dragged_piece_is_previewed_in_the_slot_it_will_take() -> void:
 		assert_bool(box.border_color.is_equal_approx(Color.WHITE)).is_true()
 
 
-## The piece in the hand stays translucent so the grid's landing highlight reads underneath it: the
-## cells it would fill glow green where it fits and red where it cannot, and an invalid landing
-## tints the piece itself as well. The highlight never draws past the grid onto the tray below.
+## The piece in the hand is drawn solid, the item it will become with nothing showing through it,
+## while the grid marks the cells it would fill: green where it fits and red where it cannot, an
+## invalid landing tinting the piece itself as well. The highlight never draws past the grid
+## onto the tray below.
 func test_the_piece_in_hand_shows_the_cells_it_would_fill() -> void:
 	var scene: BattleScene = await _open()
 	var state: GameState = _clear_bag(scene)
@@ -351,7 +352,7 @@ func test_the_piece_in_hand_shows_the_cells_it_would_fill() -> void:
 	assert_float(silhouette.modulate.a).is_equal(1.0)
 	for node: Node in popup.held_preview.find_children("*", "Panel", true, false):
 		var tile: Panel = node as Panel
-		assert_float(tile.modulate.a).is_equal_approx(InventoryHeldPreview.PREVIEW_ALPHA, 0.001)
+		assert_float(tile.modulate.a).is_equal(1.0)
 	var top: Control = popup.canvas.find_child("Ghost_0_0", true, false) as Control
 	var below: Control = popup.canvas.find_child("Ghost_0_1", true, false) as Control
 	assert_object(top).is_not_null()

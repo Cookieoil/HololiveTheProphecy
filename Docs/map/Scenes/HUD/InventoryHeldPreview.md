@@ -9,8 +9,8 @@ Sections: Constants · Public Variables · Private Variables · Lifecycle Method
 
 Constants:
 - L19 `PREVIEW_CELL: float = InventoryGridCanvas.CELL_SIZE` — How big one cell of the carried piece is drawn: a grid cell, exactly, so the carried piece is the item rather than a scaled sketch of it.
-- L22 `PREVIEW_ALPHA: float = 0.8` — Translucent enough that the grid's green/red landing highlight reads through the carried piece when the pointer lines the two up, solid enough that the piece st…
-- L25 `INVALID_TINT: Color = Color(1.0, 0.42, 0.42)` — What the piece is tinted when it cannot land where the pointer is: the refusal is said by both the piece and the red cells of the grid highlight under it.
+- L22 `PREVIEW_ALPHA: float = 1.0` — Solid, like the item it becomes on the grid: nothing shows through the piece a player carries, so what is in the hand is what lands.
+- L25 `INVALID_TINT: Color = Color(1.0, 0.42, 0.42)` — What the piece is tinted when it cannot land where the pointer is: the refusal is said by the piece itself, with the grid's red cells marking the landing it ref…
 
 State:
 - L30 `canvas: InventoryGridCanvas = null` — The canvas the silhouette is built with, so the carried piece wears the same tiles as the grid.
@@ -51,6 +51,6 @@ Private:
 - L241-245 `_on_return_finished`
 
 Uses: InventoryGridCanvas, InventoryItemVisuals, ItemDefinition
-Used by: GDTest/InventoryWindowPlaytestTest.gd, Scenes/HUD/InventoryPopup.gd
+Used by: Scenes/HUD/InventoryPopup.gd
 Loads: —
 

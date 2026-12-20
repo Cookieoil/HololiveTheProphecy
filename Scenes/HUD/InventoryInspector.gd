@@ -30,6 +30,8 @@ const HEIGHT: float = 204.0
 const PADDING: int = 10
 ## The gap between the item's footprint and the words beside it.
 const COLUMN_GAP: int = 12
+## The gap between the pieces of the title row: the name, the parts it is built from and the lock.
+const TITLE_SEPARATION: int = 6
 ## The footprint is one size for every item: a one-cell component is drawn at the same cell size as a
 ## three-cell one, in a box every shape shares, so the words never reflow and two items never change
 ## the panel's own width.
@@ -91,6 +93,7 @@ var _lock_badge: Label
 var _item_id: String = ""
 var _instance_id: int = 0
 var _locked: bool = false
+var _frame_width: float = 0.0
 #endregion
 
 #region Lifecycle Methods
@@ -153,6 +156,13 @@ func is_locked() -> bool:
 	return _locked
 
 
+## Tells the panel how wide the column it sits in is, so a long item name trims inside the room the
+## recipe icons and the lock button leave it instead of pushing them out of the panel.
+func set_frame_width(width: float) -> void:
+	_frame_width = maxf(width, 0.0)
+	_fit_title()
+
+
 ## Redraws every line from the bag as it stands. Cheap enough to run on every change: it rebuilds
 ## small rows, never the bag.
 func refresh() -> void:
@@ -189,6 +199,7 @@ func refresh() -> void:
 		_clear(_recipe_icons)
 		_clear(_sockets)
 		_icon.setup([], SHAPE_CELL, InventoryChrome.WELL_BG, InventoryChrome.WELL_BORDER, SHAPE_BOX)
+		_fit_title()
 		return
 	name_label.text = definition.display_name
 	name_label.tooltip_text = definition.display_name
@@ -203,6 +214,7 @@ func refresh() -> void:
 	_swap(_stats_row, _stat_row_of(definition, numbers))
 	_swap(_recipe_icons, InventoryItemVisuals.recipe_icon_row(definitions, definition.recipe))
 	_refresh_sockets(definition, stones)
+	_fit_title()
 
 
 ## The socket button of one slot, so tooling can press the real one instead of calling the handler.
@@ -268,15 +280,15 @@ func _build() -> void:
 		"", ROW_FONT_SIZE, InventoryItemVisuals.MUTED_COLOR, "InspectorDescription"
 	)
 	middle.add_child(_description)
+	_sockets = HBoxContainer.new()
+	_sockets.name = "InspectorSockets"
+	_sockets.add_theme_constant_override("separation", SOCKET_GAP)
+	middle.add_child(_sockets)
 	_empty = InventoryItemVisuals.wrapped_label(
 		InventoryItemVisuals.copy(KEY_EMPTY, SOURCE_EMPTY), ROW_FONT_SIZE,
 		InventoryItemVisuals.MUTED_COLOR, "InspectorEmpty"
 	)
 	middle.add_child(_empty)
-	_sockets = HBoxContainer.new()
-	_sockets.name = "InspectorSockets"
-	_sockets.add_theme_constant_override("separation", SOCKET_GAP)
-	body.add_child(_sockets)
 	_shape = VBoxContainer.new()
 	_shape.name = "InspectorShape"
 	_shape.custom_minimum_size = Vector2(SHAPE_WIDTH, 0.0)
@@ -294,10 +306,10 @@ func _build_title() -> HBoxContainer:
 	var title: HBoxContainer = HBoxContainer.new()
 	title.name = "InspectorTitle"
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	title.add_theme_constant_override("separation", 6)
+	title.add_theme_constant_override("separation", TITLE_SEPARATION)
 	name_label = InventoryItemVisuals.label("", NAME_FONT_SIZE, InventoryItemVisuals.READOUT_COLOR)
 	name_label.name = "InspectorName"
-	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	name_label.clip_text = true
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_label.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -306,6 +318,11 @@ func _build_title() -> HBoxContainer:
 	_recipe_icons.name = "InspectorRecipeIcons"
 	_recipe_icons.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title.add_child(_recipe_icons)
+	var spacer: Control = Control.new()
+	spacer.name = "InspectorTitleSpacer"
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title.add_child(spacer)
 	_lock_badge = InventoryItemVisuals.label(
 		InventoryItemVisuals.copy(KEY_LOCKED, SOURCE_LOCKED), SOCKET_LABEL_FONT_SIZE,
 		InventoryChrome.LOCK_ACCENT
@@ -433,6 +450,32 @@ func _clear(node: Node) -> void:
 	for child: Node in node.get_children():
 		node.remove_child(child)
 		child.queue_free()
+
+
+# NAME: the label hugs its text and trims with an ellipsis only when the row leaves it less room.
+func _fit_title() -> void:
+	if name_label == null or _frame_width <= 0.0:
+		return
+	var body_w: float = (
+		_frame_width - float(PADDING) * 2.0 - ART_SIZE.x - SHAPE_WIDTH - float(COLUMN_GAP) * 2.0
+	)
+	var taken: float = 0.0
+	var gaps: int = 1
+	for part: Control in [_recipe_icons, _lock_badge, lock_button]:
+		if part != null and part.visible:
+			taken += part.get_combined_minimum_size().x
+			gaps += 1
+	var room: float = maxf(0.0, body_w - taken - float(TITLE_SEPARATION) * float(gaps))
+	name_label.custom_minimum_size.x = minf(ceilf(_name_width(name_label.text)), room)
+
+
+func _name_width(text: String) -> float:
+	var font: Font = name_label.get_theme_font("font")
+	if font == null:
+		return 0.0
+	return font.get_string_size(
+		text, HORIZONTAL_ALIGNMENT_LEFT, -1, name_label.get_theme_font_size("font_size")
+	).x
 #endregion
 
 #region Signal Handlers

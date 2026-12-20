@@ -49,8 +49,8 @@ const FINISHED_BG: Color = Color(0.26, 0.18, 0.33, 1.0)
 const STONE_BG: Color = Color(0.36, 0.27, 0.10, 1.0)
 const STONE_BORDER: Color = Color(0.96, 0.78, 0.34, 0.85)
 const ITEM_BORDER: Color = Color(0.45, 0.78, 0.95, 0.75)
-## The highlight that marks the cells the piece in hand would fill: bright enough to read through
-## the translucent carried piece that hangs over it, and clipped to the grid it belongs to.
+## The highlight that marks the cells the piece in hand would fill: bright enough to read around the
+## carried piece that hangs over it, and clipped to the grid it belongs to.
 const PREVIEW_OK: Color = Color(0.25, 0.92, 0.50, 0.85)
 const PREVIEW_BAD: Color = Color(0.94, 0.26, 0.26, 0.85)
 const PREVIEW_BORDER_WIDTH: int = 2

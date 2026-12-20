@@ -1,0 +1,49 @@
+<!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
+# `GDTest/InventoryInspectorPlaytestTest.gd` — `class_name InventoryInspectorPlaytestTest` extends `GdUnitTestSuite`
+
+`247` lines · [back to the map](../../CODEBASE_MAP.md)
+
+> Locks the item viewer's layout through real input: the recipe icons sit right beside the item's name, the socket row sits right under the item's description ins…
+
+Sections: Constants · Private Variables · Lifecycle Methods · Tests · Private Methods
+
+Constants:
+- L11 `SCENE_PATH: String`
+- L12 `SEED: int = 424247`
+- L13 `MAX_WAIT_FRAMES: int = 900`
+- L14 `SETTLE_FRAMES: int = 24`
+- L16 `TIME_SCALE: float = 8.0` — The intro, the deal and every reaction are animation-driven, and a headless run has no vsync.
+- L18 `CONSENT_PATH: String = "user://_bag_inspector_consent.json"` — Throwaway settings files, so a gate run never overwrites a real answer.
+- L19 `AUDIO_PATH: String = "user://_bag_inspector_audio.json"`
+- L20 `HOTKEY_PATH: String = "user://_bag_inspector_hotkeys.json"`
+- L21 `CONTROLLER_PATH: String = "user://_bag_inspector_controller.json"`
+- L22 `LANGUAGE_PATH: String = "user://_bag_inspector_language.json"`
+- L23 `DISPLAY_DIR: String = "user://_bag_inspector_display"`
+
+State:
+- L27 `_scene: BattleScene`
+- L28 `_driver: UiInteractionDriver`
+
+Public API:
+- L32-34 `before_test() -> void`
+- L37-44 `after_test() -> void`
+- L51-79 `test_the_socket_row_sits_under_the_items_description() -> void` — The stone slots are a line under the description, not a footer at the panel's floor: the row follows the words it belongs to with the panel's own small gap, ins…
+- L85-112 `test_the_recipe_icons_sit_beside_the_item_name() -> void` — The parts an item is built from are read with its name: the bare icons sit right after the name text on the same line, with the lock button still at the row's r…
+- L118-147 `test_a_long_item_name_trims_before_the_lock_button() -> void` — A translated name longer than the row can hold trims with an ellipsis inside the room the recipe icons and the lock button leave it: the icons and the lock stay…
+
+Private:
+- L152-171 `_open`
+- L174-178 `_dismiss_consent`
+- L181-189 `_click`
+- L192-195 `_bag_button`
+- L198-202 `_clear_bag`
+- L205-210 `_show_bag`
+- L213-220 `_name_text_width`
+- L223-225 `_frames`
+- L228-233 `_wait_for_player_action`
+- L236-244 `_remove_tree`
+
+Uses: AccessibilityProfile, BattleScene, BattleSpeedProfile, GameState, InventoryBinding, InventoryInspector, InventoryPopup, PlacedItem, TelemetryConsent, UiInteractionDriver
+Used by: —
+Loads: res://Scenes/BattleScene/BattleScene.tscn
+

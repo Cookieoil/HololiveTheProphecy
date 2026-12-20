@@ -7,7 +7,7 @@ extends Control
 ## The silhouette is the grid's own - one tile per occupied cell, its cells the grid's own size -
 ## so the piece in hand is exactly the piece that lands and a turn is visible the frame it
 ## happens. It hangs freely on the pointer wherever it goes, held by the grab offset it was lifted
-## from, and stays translucent enough for the grid's landing highlight to read under it.
+## from, while the grid marks the cells it would fill under it.
 ##
 ## Display-only: `MOUSE_FILTER_IGNORE` all the way down, so the pointer keeps reaching the cells
 ## and socket controls under it. The owner drives it from `_input()`, the one place real and
@@ -17,11 +17,11 @@ extends Control
 ## How big one cell of the carried piece is drawn: a grid cell, exactly, so the carried piece is the
 ## item rather than a scaled sketch of it.
 const PREVIEW_CELL: float = InventoryGridCanvas.CELL_SIZE
-## Translucent enough that the grid's green/red landing highlight reads through the carried piece
-## when the pointer lines the two up, solid enough that the piece still reads as the item itself.
-const PREVIEW_ALPHA: float = 0.8
-## What the piece is tinted when it cannot land where the pointer is: the refusal is said by both
-## the piece and the red cells of the grid highlight under it.
+## Solid, like the item it becomes on the grid: nothing shows through the piece a player carries, so
+## what is in the hand is what lands.
+const PREVIEW_ALPHA: float = 1.0
+## What the piece is tinted when it cannot land where the pointer is: the refusal is said by the
+## piece itself, with the grid's red cells marking the landing it refuses.
 const INVALID_TINT: Color = Color(1.0, 0.42, 0.42)
 #endregion
 
