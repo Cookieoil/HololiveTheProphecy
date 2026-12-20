@@ -738,7 +738,9 @@ func test_a_piece_is_grabbed_where_the_pointer_is() -> void:
 	assert_object(source).is_not_null()
 	if source == null:
 		return
-	await _click(source)
+	var grab: Vector2 = source.get_global_rect().position + Vector2(6.0, 6.0)
+	_driver.click_at(grab)
+	await _frames(2)
 	var origin: Control = popup.canvas.cell_control(Vector2i(0, 0))
 	assert_object(origin).is_not_null()
 	if origin == null:

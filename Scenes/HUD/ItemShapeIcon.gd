@@ -6,6 +6,10 @@ extends Control
 ## the stash, the inspector or the crafting bench takes no click per cell, so it is drawn here
 ## with two rectangles per cell instead of a node per cell - which is why a bench listing a dozen
 ## recipes costs no more than the labels it already draws.
+##
+## Cells that touch are drawn as one piece: each cell's fill reaches across the gap to its
+## neighbour and the border is painted once, on the sides that face out, so an L reads as an L
+## instead of as three squares that happen to sit next to each other.
 
 #region Constants
 const DEFAULT_CELL_SIZE: float = 8.0
@@ -22,6 +26,8 @@ var cell_size: float = DEFAULT_CELL_SIZE
 var cell_gap: float = DEFAULT_CELL_GAP
 var fill_color: Color = DEFAULT_FILL
 var border_color: Color = DEFAULT_BORDER
+## How thick the piece's own outline is drawn, in pixels. The grid wears a thicker one than a chip.
+var outline_width: float = OUTLINE_WIDTH
 ## The box the silhouette is drawn inside, in cells. Zero draws it at its own footprint; a set box
 ## reserves the same square for every shape, so a one-cell item is not drawn smaller than a
 ## three-cell one and the column holding it never changes width between two items.
@@ -70,13 +76,51 @@ func cell_extent() -> Vector2i:
 		extent.x = maxi(extent.x, cell.x + 1)
 		extent.y = maxi(extent.y, cell.y + 1)
 	return extent
+
+
+## The rectangle one cell of a silhouette fills: the cell grown by half the gap on every side, so two
+## cells that touch meet exactly, a lone cell stands the same distance out all round, and a corner
+## where the shape turns inwards is a right angle instead of a gap square with a rim to repair.
+## @param p_gap  the grid's gap; the piece takes half of it from each side of the seam
+static func fill_rect(cell: Vector2i, p_cell_size: float, p_gap: float) -> Rect2:
+	var step: float = p_cell_size + p_gap
+	var grow: float = p_gap * 0.5
+	return Rect2(
+		Vector2(float(cell.x) * step - grow, float(cell.y) * step - grow),
+		Vector2(step, step)
+	)
+
+
+## Where a silhouette's border is painted: one rectangle per side that faces out, inside the cell's
+## own rect, so the outline runs once around the piece and the sides that face a neighbour carry
+## nothing at all.
+static func border_rects(
+	p_cells: Array[Vector2i], p_cell_size: float, p_gap: float, width: float
+) -> Array[Rect2]:
+	var occupied: Dictionary = {}
+	for cell: Vector2i in p_cells:
+		occupied[cell] = true
+	var thick: float = clampf(width, 0.0, p_cell_size)
+	var made: Array[Rect2] = []
+	for cell: Vector2i in p_cells:
+		var rect: Rect2 = fill_rect(cell, p_cell_size, p_gap)
+		if not occupied.has(cell + Vector2i.LEFT):
+			made.append(Rect2(rect.position.x, rect.position.y, thick, rect.size.y))
+		if not occupied.has(cell + Vector2i.RIGHT):
+			made.append(Rect2(rect.end.x - thick, rect.position.y, thick, rect.size.y))
+		if not occupied.has(cell + Vector2i.UP):
+			made.append(Rect2(rect.position.x, rect.position.y, rect.size.x, thick))
+		if not occupied.has(cell + Vector2i.DOWN):
+			made.append(Rect2(rect.position.x, rect.end.y - thick, rect.size.x, thick))
+	return made
 #endregion
 
 #region Private Methods
 func _draw() -> void:
-	var step: float = cell_size + cell_gap
+	if cells.is_empty():
+		return
 	for cell: Vector2i in cells:
-		var rect: Rect2 = Rect2(Vector2(float(cell.x) * step, float(cell.y) * step), Vector2(cell_size, cell_size))
-		draw_rect(rect, fill_color)
-		draw_rect(rect, border_color, false, OUTLINE_WIDTH)
+		draw_rect(fill_rect(cell, cell_size, cell_gap), fill_color)
+	for rect: Rect2 in border_rects(cells, cell_size, cell_gap, outline_width):
+		draw_rect(rect, border_color)
 #endregion

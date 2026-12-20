@@ -217,19 +217,17 @@ func build_silhouette(
 	var offsets: Array[Vector2i] = definition.shape.rotated(p_rotation).cells
 	silhouette.custom_minimum_size = _footprint_of(offsets, p_cell_size)
 	silhouette.size = silhouette.custom_minimum_size
-	var step: float = p_cell_size + CELL_GAP
+	silhouette.modulate = Color(1.0, 1.0, 1.0, alpha)
 	for offset: Vector2i in offsets:
 		var tile: Panel = Panel.new()
 		tile.name = "Held_%d_%d" % [offset.x, offset.y]
-		tile.position = Vector2(float(offset.x) * step, float(offset.y) * step)
-		tile.size = Vector2(
-			p_cell_size + (CELL_GAP if offsets.has(offset + Vector2i.RIGHT) else 0.0),
-			p_cell_size + (CELL_GAP if offsets.has(offset + Vector2i.DOWN) else 0.0)
-		)
-		tile.add_theme_stylebox_override("panel", _item_box(definition, offset, offsets))
-		tile.modulate = Color(1.0, 1.0, 1.0, alpha)
+		var rect: Rect2 = ItemShapeIcon.fill_rect(offset, p_cell_size, CELL_GAP)
+		tile.position = rect.position
+		tile.size = rect.size
+		tile.add_theme_stylebox_override("panel", _fill_box(definition))
 		tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		silhouette.add_child(tile)
+	silhouette.add_child(_outline_of(definition, offsets, false, p_cell_size))
 	return silhouette
 
 
@@ -336,7 +334,13 @@ func _item_node(instance: PlacedItem) -> Control:
 	wrapper.position = _cell_rect(instance.origin).position
 	wrapper.size = _footprint_size(offsets)
 	for offset: Vector2i in offsets:
-		wrapper.add_child(_item_tile(instance, definition, offset, offsets, held))
+		wrapper.add_child(_item_tile(instance, definition, offset, held))
+	var outline: ItemShapeIcon = _outline_of(
+		definition, offsets, instance.instance_id == locked_instance_id, cell_size
+	)
+	if held:
+		outline.modulate = Color(1.0, 1.0, 1.0, HELD_ALPHA)
+	wrapper.add_child(outline)
 	if not held:
 		var pips: Control = _socket_pips(instance)
 		if pips != null:
@@ -345,21 +349,16 @@ func _item_node(instance: PlacedItem) -> Control:
 
 
 func _item_tile(
-	instance: PlacedItem, definition: ItemDefinition, offset: Vector2i,
-	offsets: Array[Vector2i], held: bool
+	instance: PlacedItem, definition: ItemDefinition, offset: Vector2i, held: bool
 ) -> Control:
 	var tile: Panel = Panel.new()
 	tile.name = "%s%d_%d_%d" % [
 		TILE_PREFIX, instance.instance_id, instance.origin.x + offset.x, instance.origin.y + offset.y
 	]
-	tile.position = _cell_rect(offset).position
-	tile.size = Vector2(
-		cell_size + (CELL_GAP if offsets.has(offset + Vector2i.RIGHT) else 0.0),
-		cell_size + (CELL_GAP if offsets.has(offset + Vector2i.DOWN) else 0.0)
-	)
-	tile.add_theme_stylebox_override(
-		"panel", _item_box(definition, offset, offsets, instance.instance_id == locked_instance_id)
-	)
+	var rect: Rect2 = ItemShapeIcon.fill_rect(offset, cell_size, CELL_GAP)
+	tile.position = rect.position
+	tile.size = rect.size
+	tile.add_theme_stylebox_override("panel", _fill_box(definition))
 	tile.modulate = Color(1.0, 1.0, 1.0, HELD_ALPHA) if held else Color.WHITE
 	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE if held else Control.MOUSE_FILTER_STOP
 	if not held:
@@ -499,19 +498,26 @@ func _grid_size() -> Vector2:
 	)
 
 
-func _item_box(
-	definition: ItemDefinition, offset: Vector2i, offsets: Array[Vector2i], locked: bool = false
-) -> StyleBoxFlat:
+func _fill_box(definition: ItemDefinition) -> StyleBoxFlat:
 	var box: StyleBoxFlat = StyleBoxFlat.new()
 	box.bg_color = fill_of(definition)
-	box.border_color = LOCK_BORDER_COLOR if locked else border_of(definition)
-	var width: int = LOCK_BORDER_WIDTH if locked else TILE_BORDER_WIDTH
-	box.border_width_left = 0 if offsets.has(offset + Vector2i.LEFT) else width
-	box.border_width_right = 0 if offsets.has(offset + Vector2i.RIGHT) else width
-	box.border_width_top = 0 if offsets.has(offset + Vector2i.UP) else width
-	box.border_width_bottom = 0 if offsets.has(offset + Vector2i.DOWN) else width
 	box.set_corner_radius_all(TILE_CORNER_RADIUS)
 	return box
+
+
+# EDGE: one border around the footprint; drawn per tile it leaves a stub in the notch.
+func _outline_of(
+	definition: ItemDefinition, offsets: Array[Vector2i], locked: bool, p_cell_size: float
+) -> ItemShapeIcon:
+	var outline: ItemShapeIcon = ItemShapeIcon.new()
+	outline.name = "ItemOutline"
+	outline.outline_width = float(LOCK_BORDER_WIDTH if locked else TILE_BORDER_WIDTH)
+	outline.setup(
+		offsets, p_cell_size, Color(0.0, 0.0, 0.0, 0.0),
+		LOCK_BORDER_COLOR if locked else border_of(definition), Vector2i.ZERO
+	)
+	outline.size = outline.custom_minimum_size
+	return outline
 
 
 func _preview_box(valid: bool) -> StyleBoxFlat:
