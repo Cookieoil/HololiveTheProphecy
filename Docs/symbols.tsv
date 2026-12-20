@@ -3025,7 +3025,7 @@ _bag	func	GDTest/ItemSocketTest.gd:136-137	() -> GridInventory
 _bag_band	var	Scenes/HUD/InventoryPopup.gd:90-90	: Control
 _bag_button	func	GDTest/InventoryDragPlaytestTest.gd:273-276	(scene: Node) -> Button
 _bag_button	func	GDTest/InventoryGuardPlaytestTest.gd:823-826	(scene: Node) -> Button
-_bag_button	func	GDTest/InventoryInspectorPlaytestTest.gd:330-333	(scene: Node) -> Button
+_bag_button	func	GDTest/InventoryInspectorPlaytestTest.gd:355-358	(scene: Node) -> Button
 _bag_button	func	GDTest/InventoryModalPlaytestTest.gd:304-307	(scene: Node) -> Button
 _bag_button	func	GDTest/InventoryPlaytestTest.gd:128-131	(scene: Node) -> Button
 _bag_button	func	GDTest/InventoryViewportPlaytestTest.gd:282-285	(scene: Node) -> Button
@@ -3417,7 +3417,7 @@ _clear_action_queue	func	Scenes/BattleUnit/SpinePortrait.gd:427-450	() -> void
 _clear_all_moxie	func	Managers/GameManager.gd:659-663	() -> void
 _clear_bag	func	GDTest/InventoryDragPlaytestTest.gd:279-283	(scene: BattleScene) -> GameState
 _clear_bag	func	GDTest/InventoryGuardPlaytestTest.gd:829-833	(scene: BattleScene) -> GameState
-_clear_bag	func	GDTest/InventoryInspectorPlaytestTest.gd:336-340	(scene: BattleScene) -> GameState
+_clear_bag	func	GDTest/InventoryInspectorPlaytestTest.gd:361-365	(scene: BattleScene) -> GameState
 _clear_bag	func	GDTest/InventoryModalPlaytestTest.gd:331-335	(scene: BattleScene) -> GameState
 _clear_bag	func	GDTest/InventoryPlaytestTest.gd:138-142	(scene: BattleScene) -> GameState
 _clear_bag	func	GDTest/InventoryViewportPlaytestTest.gd:288-292	(scene: BattleScene) -> GameState
@@ -3438,7 +3438,7 @@ _clear_shot	func	Core/Stage/BattleCameraRig.gd:432-436	() -> void
 _clear_statuses	func	Managers/DebugCommandRunner.gd:380-383	(ui: GameUI, units: Array[Unit]) -> void
 _click	func	GDTest/InventoryDragPlaytestTest.gd:262-270	(control: Control) -> void
 _click	func	GDTest/InventoryGuardPlaytestTest.gd:812-820	(control: Control) -> void
-_click	func	GDTest/InventoryInspectorPlaytestTest.gd:319-327	(control: Control) -> void
+_click	func	GDTest/InventoryInspectorPlaytestTest.gd:344-352	(control: Control) -> void
 _click	func	GDTest/InventoryModalPlaytestTest.gd:293-301	(control: Control) -> void
 _click	func	GDTest/InventoryPlaytestTest.gd:117-125	(control: Control) -> void
 _click	func	GDTest/InventoryViewportPlaytestTest.gd:271-279	(control: Control) -> void
@@ -3677,7 +3677,7 @@ _dismiss_consent	func	GDTest/GeneralTabPlaytestTest.gd:441-445	() -> void
 _dismiss_consent	func	GDTest/HudTooltipOverlayPlaytestTest.gd:277-281	() -> void
 _dismiss_consent	func	GDTest/InventoryDragPlaytestTest.gd:255-259	() -> void
 _dismiss_consent	func	GDTest/InventoryGuardPlaytestTest.gd:805-809	() -> void
-_dismiss_consent	func	GDTest/InventoryInspectorPlaytestTest.gd:312-316	() -> void
+_dismiss_consent	func	GDTest/InventoryInspectorPlaytestTest.gd:337-341	() -> void
 _dismiss_consent	func	GDTest/InventoryModalPlaytestTest.gd:286-290	() -> void
 _dismiss_consent	func	GDTest/InventoryPlaytestTest.gd:90-94	() -> void
 _dismiss_consent	func	GDTest/InventoryViewportPlaytestTest.gd:264-268	() -> void
@@ -4028,7 +4028,7 @@ _frames	func	GDTest/GeneralTabPlaytestTest.gd:465-467	(count: int) -> void
 _frames	func	GDTest/HudTooltipOverlayPlaytestTest.gd:315-317	(count: int) -> void
 _frames	func	GDTest/InventoryDragPlaytestTest.gd:294-296	(count: int) -> void
 _frames	func	GDTest/InventoryGuardPlaytestTest.gd:850-852	(count: int) -> void
-_frames	func	GDTest/InventoryInspectorPlaytestTest.gd:361-363	(count: int) -> void
+_frames	func	GDTest/InventoryInspectorPlaytestTest.gd:386-388	(count: int) -> void
 _frames	func	GDTest/InventoryModalPlaytestTest.gd:346-348	(count: int) -> void
 _frames	func	GDTest/InventoryPlaytestTest.gd:97-99	(count: int) -> void
 _frames	func	GDTest/InventoryViewportPlaytestTest.gd:295-297	(count: int) -> void
@@ -4696,7 +4696,7 @@ _music_tween	var	Managers/AudioManager.gd:47-47	: Tween
 _mute_button	func	GDTest/AudioSystemTest.gd:349-354	(popup: SettingsPopup, bus: String) -> Button
 _mute_button_for	func	Scenes/HUD/SoundTabView.gd:197-202	(bus: String) -> Button
 _mutes	var	Core/Audio/AudioSettings.gd:63-63	: Dictionary = {}
-_name_text_width	func	GDTest/InventoryInspectorPlaytestTest.gd:351-358	(popup: InventoryPopup) -> float
+_name_text_width	func	GDTest/InventoryInspectorPlaytestTest.gd:376-383	(popup: InventoryPopup) -> float
 _name_width	func	Scenes/HUD/InventoryInspector.gd:481-487	(text: String) -> float
 _names_of	func	GDTest/InventoryModalPlaytestTest.gd:358-362	(controls: Array[Control]) -> String
 _nav_delta	func	Scenes/BattleScene/BattleControllerInput.gd:343-347	static (action_id: String) -> int
@@ -4992,7 +4992,7 @@ _open	func	GDTest/GeneralTabPlaytestTest.gd:417-438	(speed_on: bool = true) -> B
 _open	func	GDTest/HudTooltipOverlayPlaytestTest.gd:257-274	(extra_flags: Dictionary = {}) -> BattleScene
 _open	func	GDTest/InventoryDragPlaytestTest.gd:233-252	() -> BattleScene
 _open	func	GDTest/InventoryGuardPlaytestTest.gd:783-802	() -> BattleScene
-_open	func	GDTest/InventoryInspectorPlaytestTest.gd:290-309	() -> BattleScene
+_open	func	GDTest/InventoryInspectorPlaytestTest.gd:315-334	() -> BattleScene
 _open	func	GDTest/InventoryModalPlaytestTest.gd:261-283	() -> BattleScene
 _open	func	GDTest/InventoryPlaytestTest.gd:65-87	(bag_enabled: bool) -> BattleScene
 _open	func	GDTest/InventoryViewportPlaytestTest.gd:242-261	() -> BattleScene
@@ -5424,7 +5424,7 @@ _remove_tree	func	GDTest/GraphicsSettingsTest.gd:27-35	(path: String) -> void
 _remove_tree	func	GDTest/HotkeySettingsTest.gd:40-47	(path: String) -> void
 _remove_tree	func	GDTest/InventoryDragPlaytestTest.gd:307-315	(path: String) -> void
 _remove_tree	func	GDTest/InventoryGuardPlaytestTest.gd:863-871	(path: String) -> void
-_remove_tree	func	GDTest/InventoryInspectorPlaytestTest.gd:374-382	(path: String) -> void
+_remove_tree	func	GDTest/InventoryInspectorPlaytestTest.gd:399-407	(path: String) -> void
 _remove_tree	func	GDTest/InventoryModalPlaytestTest.gd:373-381	(path: String) -> void
 _remove_tree	func	GDTest/InventoryPlaytestTest.gd:54-62	(path: String) -> void
 _remove_tree	func	GDTest/InventoryViewportPlaytestTest.gd:308-316	(path: String) -> void
@@ -5797,7 +5797,7 @@ _shots	var	Tools/SnapshotRunner.gd:90-90	: Array[Dictionary] = []
 _should_show_glow	func	Scenes/HUD/MoxieOrbUI.gd:298-304	() -> bool
 _show_bag	func	GDTest/InventoryDragPlaytestTest.gd:286-291	(scene: BattleScene) -> InventoryPopup
 _show_bag	func	GDTest/InventoryGuardPlaytestTest.gd:836-841	(scene: BattleScene) -> InventoryPopup
-_show_bag	func	GDTest/InventoryInspectorPlaytestTest.gd:343-348	(scene: BattleScene) -> InventoryPopup
+_show_bag	func	GDTest/InventoryInspectorPlaytestTest.gd:368-373	(scene: BattleScene) -> InventoryPopup
 _show_bag	func	GDTest/InventoryModalPlaytestTest.gd:338-343	(scene: BattleScene) -> InventoryPopup
 _show_bag	func	GDTest/InventoryWindowPlaytestTest.gd:134-139	(scene: BattleScene) -> InventoryPopup
 _show_fallback	func	Scenes/BattleUnit/SpinePortrait.gd:650-664	(reason: String, is_failure: bool = true) -> void
@@ -6310,7 +6310,7 @@ _wait_for_player_action	func	GDTest/GeneralTabPlaytestTest.gd:448-453	() -> void
 _wait_for_player_action	func	GDTest/HudTooltipOverlayPlaytestTest.gd:284-289	() -> void
 _wait_for_player_action	func	GDTest/InventoryDragPlaytestTest.gd:299-304	() -> void
 _wait_for_player_action	func	GDTest/InventoryGuardPlaytestTest.gd:855-860	() -> void
-_wait_for_player_action	func	GDTest/InventoryInspectorPlaytestTest.gd:366-371	() -> void
+_wait_for_player_action	func	GDTest/InventoryInspectorPlaytestTest.gd:391-396	() -> void
 _wait_for_player_action	func	GDTest/InventoryModalPlaytestTest.gd:365-370	() -> void
 _wait_for_player_action	func	GDTest/InventoryPlaytestTest.gd:109-114	() -> void
 _wait_for_player_action	func	GDTest/InventoryViewportPlaytestTest.gd:300-305	() -> void
@@ -8729,7 +8729,7 @@ test_a_log_line_is_indented_under_the_action_line	func	GDTest/SkillContextFactor
 test_a_long_hold_keeps_drifting_instead_of_freezing	func	GDTest/StageCameraRigTest.gd:459-471	() -> void
 test_a_long_holding_hint_keeps_the_window_on_screen_at_the_largest_scale	func	GDTest/InventoryViewportPlaytestTest.gd:144-178	() -> void
 test_a_long_item_name_trims_before_the_lock_button	func	GDTest/InventoryInspectorPlaytestTest.gd:120-169	() -> void
-test_a_long_name_keeps_the_panel_on_screen_when_the_window_shrinks	func	GDTest/InventoryInspectorPlaytestTest.gd:175-203	() -> void
+test_a_long_name_keeps_the_panel_on_screen_when_the_window_shrinks	func	GDTest/InventoryInspectorPlaytestTest.gd:200-228	() -> void
 test_a_long_translation_keeps_the_window_and_lock_button_on_screen	func	GDTest/InventoryViewportPlaytestTest.gd:109-139	() -> void
 test_a_long_translation_widens_the_window_and_keeps_its_buttons_reachable	func	GDTest/SettingsViewportPlaytestTest.gd:93-119	() -> void
 test_a_long_unbroken_ascii_token_splits_at_the_column_edge	func	GDTest/InventoryTooltipWrapTest.gd:14-17	() -> void
@@ -8946,7 +8946,7 @@ test_a_snapshot_with_no_cards_is_refused	func	GDTest/RunSaveSerializerTest.gd:51
 test_a_snapshot_with_no_run_block_is_refused	func	GDTest/RunSaveSerializerTest.gd:487-495	() -> void
 test_a_socket_hover_previews_the_item_with_that_stone_in_it	func	GDTest/StoneTextTest.gd:214-217	() -> void
 test_a_socket_pip_sits_inside_the_cell_it_marks	func	GDTest/InventoryGuardPlaytestTest.gd:519-548	() -> void
-test_a_socket_scrolled_out_of_view_is_not_a_drop_target	func	GDTest/InventoryInspectorPlaytestTest.gd:210-250	() -> void
+test_a_socket_scrolled_out_of_view_is_not_a_drop_target	func	GDTest/InventoryInspectorPlaytestTest.gd:235-275	() -> void
 test_a_socketed_stone_and_its_banked_growth_survive_the_trip	func	GDTest/RunSaveSerializerTest.gd:355-375	() -> void
 test_a_socketed_stone_cannot_be_moved_or_stashed_on_its_own	func	GDTest/ItemSocketTest.gd:289-296	() -> void
 test_a_socketed_stone_is_not_a_free_component	func	GDTest/ItemSocketTest.gd:279-286	() -> void
@@ -9739,6 +9739,7 @@ test_the_list_opens_on_the_board_and_a_click_chooses_an_entry	func	GDTest/Canvas
 test_the_list_tiles_are_the_hand_card_face	func	GDTest/PileViewerPlaytestTest.gd:367-399	() -> void
 test_the_local_spool_is_pruned_to_the_cap	func	GDTest/TelemetryUploaderTest.gd:857-867	() -> void
 test_the_lock_button_keeps_a_carried_stone_in_hand	func	GDTest/InventoryGuardPlaytestTest.gd:96-125	() -> void
+test_the_longest_shipped_name_fits_the_row_the_lock_button_shares	func	GDTest/InventoryInspectorPlaytestTest.gd:176-194	() -> void
 test_the_loop_ends_the_battle_as_soon_as_the_final_wave_dies	func	GDTest/BattleEndTest.gd:376-393	() -> void
 test_the_loop_shows_no_cli_help_or_turn_banner	func	GDTest/TurnLoopTest.gd:357-370	() -> void
 test_the_loop_stops_after_a_debug_preview	func	GDTest/BattleEndTest.gd:441-452	() -> void
@@ -9894,7 +9895,7 @@ test_the_valid_bundle_is_clean	func	GDTest/GameDataValidatorTest.gd:179-183	() -
 test_the_value_sort_button_reads_the_draw_pile_from_either_end	func	GDTest/PileViewerPlaytestTest.gd:271-299	() -> void
 test_the_vendored_settings_resource_loads_as_the_renamed_class	func	GDTest/VendoredPluginsSmokeTest.gd:52-59	() -> void
 test_the_victory_banner_uses_its_placeholder_emblem_and_flat_colours	func	GDTest/BattleEndTest.gd:542-555	() -> void
-test_the_viewer_keeps_its_height_and_the_tray_sits_under_it	func	GDTest/InventoryInspectorPlaytestTest.gd:256-285	() -> void
+test_the_viewer_keeps_its_height_and_the_tray_sits_under_it	func	GDTest/InventoryInspectorPlaytestTest.gd:281-310	() -> void
 test_the_whole_change_is_bounded_by_one_feature_flag	func	GDTest/DisplayOptionBindingTest.gd:136-137	() -> void
 test_the_widget_opts_out_of_the_engine_tooltip_popup	func	GDTest/HudTooltipTest.gd:278-282	() -> void
 test_the_window_builds_one_row_per_bus	func	GDTest/AudioSystemTest.gd:365-384	() -> void

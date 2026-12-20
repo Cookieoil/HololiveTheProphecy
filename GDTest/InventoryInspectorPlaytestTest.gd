@@ -169,6 +169,31 @@ func test_a_long_item_name_trims_before_the_lock_button() -> void:
 	definition.display_name = original_name
 
 
+## The locked row is the widest chrome the title ever carries - the lock button and the item's recipe
+## icons share it - and a name that trims there is one a player cannot read. The longest shipped item
+## name has to fit with the icons still beside it, or the row needs a second look before a new name
+## ships through it.
+func test_the_longest_shipped_name_fits_the_row_the_lock_button_shares() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var idol: PlacedItem = state.grant_item("hollow_idol")
+	assert_object(idol).is_not_null()
+	if idol == null:
+		return
+	var popup: InventoryPopup = await _show_bag(scene)
+	var report: Dictionary = _driver.double_click_control(
+		popup.canvas.item_control(idol.instance_id)
+	)
+	assert_bool(UiInteractionDriver.report_ok(report)).override_failure_message(
+		UiInteractionDriver.report_reason(report)
+	).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_bool(popup.inspector.is_locked()).is_true()
+	assert_bool(popup.inspector.lock_button.is_visible_in_tree()).is_true()
+	var name_rect: Rect2 = popup.inspector.name_label.get_global_rect()
+	assert_float(name_rect.size.x).is_greater_equal(_name_text_width(popup))
+
+
 ## A panel showing a long item name still shrinks back inside a smaller window: the room the fitted
 ## column promises bounds the name, so the row's content minimum cannot hold the window open at a
 ## size the window no longer has room for.
