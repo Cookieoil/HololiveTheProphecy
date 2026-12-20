@@ -29,8 +29,9 @@ signal rotate_requested()
 #endregion
 
 #region Constants
-## The bag is the window's subject, so its squares are the largest thing on screen: an 8x8 grid at
-## this size leaves the tray under it room to show two rows of chips on a 720-high window.
+## The bag is the window's subject, so its squares are the largest thing on screen: the widest cell
+## the 1000-wide window fits beside the 440-wide detail column, and `InventoryScreenFit` shrinks it
+## from here on a tighter viewport.
 const CELL_SIZE: float = 48.0
 const CELL_GAP: float = 3.0
 ## A cell is its own tile one step above the well behind the grid, so an empty bag reads as a grid
@@ -125,8 +126,8 @@ func setup(p_inventory: GridInventory, p_definitions: Dictionary) -> void:
 
 
 ## Resizes every cell so the bag fits a smaller viewport, rebuilding the drawn grid once it moved.
-func set_cell_size(size: float) -> void:
-	var next: float = maxf(size, 1.0)
+func set_cell_size(p_cell_size: float) -> void:
+	var next: float = maxf(p_cell_size, 1.0)
 	if is_equal_approx(cell_size, next):
 		return
 	cell_size = next
@@ -198,7 +199,7 @@ static func border_of(definition: ItemDefinition) -> Color:
 	return ITEM_BORDER
 
 
-## The silhouette of `definition`, turned `rotation`, as a free-standing control: one tile per
+## The silhouette of `definition`, turned `p_rotation`, as a free-standing control: one tile per
 ## occupied cell with the seams inside the shape filled in. The grid uses it for a placed item, the
 ## window for the piece a player is carrying, so both draw one shape from one piece of code - and
 ## neither writes the item's name on it, because a piece is read by its shape: the words live in the
@@ -206,14 +207,14 @@ static func border_of(definition: ItemDefinition) -> Color:
 ## @param p_cell_size  how big one cell of the silhouette is
 ## @param alpha        the whole piece's opacity, 1.0 for a solid one
 func build_silhouette(
-	definition: ItemDefinition, rotation: int, p_cell_size: float, alpha: float
+	definition: ItemDefinition, p_rotation: int, p_cell_size: float, alpha: float
 ) -> Control:
 	var silhouette: Control = Control.new()
 	silhouette.name = "Silhouette"
 	silhouette.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if definition == null:
 		return silhouette
-	var offsets: Array[Vector2i] = definition.shape.rotated(rotation).cells
+	var offsets: Array[Vector2i] = definition.shape.rotated(p_rotation).cells
 	silhouette.custom_minimum_size = _footprint_of(offsets, p_cell_size)
 	silhouette.size = silhouette.custom_minimum_size
 	var step: float = p_cell_size + CELL_GAP
@@ -246,11 +247,11 @@ func rebuild() -> void:
 	_refresh_preview()
 
 
-## Shows where `item_id`, turned `rotation`, would land if it were dropped on `cell`. An empty id
+## Shows where `item_id`, turned `p_rotation`, would land if it were dropped on `cell`. An empty id
 ## clears the preview.
-func set_preview(item_id: String, rotation: int, cell: Vector2i) -> void:
+func set_preview(item_id: String, p_rotation: int, cell: Vector2i) -> void:
 	preview_item_id = item_id
-	preview_rotation = rotation
+	preview_rotation = p_rotation
 	_hover_cell = cell
 	_refresh_preview()
 
@@ -421,8 +422,8 @@ func _pip_size(count: int) -> float:
 
 
 # PIP: the row's own width, which a Control outside a container never gets from its children.
-func _pip_width(count: int, size: float) -> float:
-	return float(count) * size + float(maxi(count - 1, 0) * PIP_GAP)
+func _pip_width(count: int, p_size: float) -> float:
+	return float(count) * p_size + float(maxi(count - 1, 0) * PIP_GAP)
 
 
 # PIP: the border thins with the pip, so a shrunk primary still shows its stone, not a white square.

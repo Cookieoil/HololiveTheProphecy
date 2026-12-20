@@ -170,28 +170,41 @@ func test_a_long_item_name_trims_before_the_lock_button() -> void:
 
 
 ## The locked row is the widest chrome the title ever carries - the lock button and the item's recipe
-## icons share it - and a name that trims there is one a player cannot read. The longest shipped item
-## name has to fit with the icons still beside it, or the row needs a second look before a new name
-## ships through it.
-func test_the_longest_shipped_name_fits_the_row_the_lock_button_shares() -> void:
+## icons share it - and a name that trims there is one a player cannot read. Every socketed item the
+## catalog ships is read from `Data/json`, never named here, so a longer name added later fails this
+## test instead of reaching a player trimmed.
+func test_every_shipped_socketed_name_fits_the_row_the_lock_button_shares() -> void:
 	var scene: BattleScene = await _open()
 	var state: GameState = _clear_bag(scene)
-	var idol: PlacedItem = state.grant_item("hollow_idol")
-	assert_object(idol).is_not_null()
-	if idol == null:
-		return
+	var instances: Array[PlacedItem] = []
+	for raw_id: Variant in state.item_definitions().keys():
+		var definition: ItemDefinition = state.item_definition(str(raw_id))
+		if definition == null or not definition.has_stone_slots():
+			continue
+		var instance: PlacedItem = state.grant_item(definition.item_id)
+		assert_object(instance).is_not_null()
+		if instance != null:
+			instances.append(instance)
+	assert_bool(instances.is_empty()).is_false()
 	var popup: InventoryPopup = await _show_bag(scene)
-	var report: Dictionary = _driver.double_click_control(
-		popup.canvas.item_control(idol.instance_id)
-	)
-	assert_bool(UiInteractionDriver.report_ok(report)).override_failure_message(
-		UiInteractionDriver.report_reason(report)
-	).is_true()
-	await _frames(SETTLE_FRAMES)
-	assert_bool(popup.inspector.is_locked()).is_true()
-	assert_bool(popup.inspector.lock_button.is_visible_in_tree()).is_true()
-	var name_rect: Rect2 = popup.inspector.name_label.get_global_rect()
-	assert_float(name_rect.size.x).is_greater_equal(_name_text_width(popup))
+	for instance: PlacedItem in instances:
+		var report: Dictionary = _driver.double_click_control(
+			popup.canvas.item_control(instance.instance_id)
+		)
+		assert_bool(UiInteractionDriver.report_ok(report)).override_failure_message(
+			UiInteractionDriver.report_reason(report)
+		).is_true()
+		await _frames(SETTLE_FRAMES)
+		assert_bool(popup.inspector.is_locked()).is_true()
+		assert_int(popup.inspector.inspected_instance_id()).is_equal(instance.instance_id)
+		assert_bool(popup.inspector.lock_button.is_visible_in_tree()).is_true()
+		var name_rect: Rect2 = popup.inspector.name_label.get_global_rect()
+		assert_float(name_rect.size.x).override_failure_message(
+			"%s trims in the row the lock button shares" % instance.item_id
+		).is_greater_equal(_name_text_width(popup))
+		await _click(popup.inspector.lock_button)
+		await _frames(SETTLE_FRAMES)
+		assert_bool(popup.inspector.is_locked()).is_false()
 
 
 ## A panel showing a long item name still shrinks back inside a smaller window: the room the fitted

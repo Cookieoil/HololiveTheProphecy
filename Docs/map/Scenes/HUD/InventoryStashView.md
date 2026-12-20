@@ -20,7 +20,7 @@ Constants:
 - L32 `CORNER_RADIUS: int = 0`
 - L33 `PAD: int = 8`
 - L36 `MIN_HEIGHT: float = 132.0` — Two rows of chips under the switch, so a tray with a few pieces in it still shows them without a scroll.
-- L39 `COMPACT_HEIGHT: float = 96.0` — The shorter tray the window asks for when the grid had to shrink to fit the viewport: one chip row, with the rest of the pile behind the tray's own scroll.
+- L39 `COMPACT_HEIGHT: float = 96.0` — The shorter tray the window asks for when the detail column's full floors do not fit the body: one chip row, with the rest of the pile behind the tray's own scr…
 - L43 `DROP_BORDER: Color = Color.WHITE` — The tray lights up while a piece is over it: the one surface in the window that takes a *drag* has to say so before the player lets go, or the drop is a guess.…
 - L44 `DROP_WIDTH: int = 2`
 - L46 `PREVIEW_ALPHA: float = 0.45` — What the chip that is about to appear is drawn at: enough to read, plainly not there yet.
