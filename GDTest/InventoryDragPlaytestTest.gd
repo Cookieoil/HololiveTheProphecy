@@ -140,6 +140,62 @@ func test_hovering_the_gap_between_cells_keeps_the_landing_cell_lit() -> void:
 		).is_true()
 
 
+## A piece pulled past the top-left edge by a tile other than its corner reads refused instead of
+## losing its landing: the highlight marks the cells of it that are inside the bag in the refusal
+## colour, the carried piece wears its refusal tint, and a click on the cell it hangs over places
+## nothing until the pointer carries it back onto the grid.
+func test_a_piece_dragged_past_the_grids_edge_reads_refused() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var bulwark: PlacedItem = state.grant_item("bulwark")
+	assert_object(bulwark).is_not_null()
+	if bulwark == null:
+		return
+	var popup: InventoryPopup = await _show_bag(scene)
+	var far: Control = popup.canvas.find_child(
+		"Tile_%d_1_1" % bulwark.instance_id, true, false
+	) as Control
+	assert_object(far).is_not_null()
+	if far == null:
+		return
+	await _click(far)
+	assert_int(popup.held_instance_id()).is_equal(bulwark.instance_id)
+	var corner: Control = popup.canvas.cell_control(Vector2i(0, 0))
+	assert_object(corner).is_not_null()
+	if corner == null:
+		return
+	_driver.hover_control(corner)
+	await _frames(2)
+	assert_bool(popup.held_preview.placement_valid()).is_false()
+	var refused: Control = popup.canvas.find_child("Ghost_1_1", true, false) as Control
+	assert_object(refused).is_not_null()
+	if refused != null:
+		assert_bool(
+			refused.get_global_rect().position.is_equal_approx(corner.get_global_rect().position)
+		).is_true()
+	assert_object(popup.canvas.find_child("Ghost_0_0", true, false)).is_null()
+	await _click(corner)
+	assert_int(popup.held_instance_id()).is_equal(bulwark.instance_id)
+	assert_vector(bulwark.origin).is_equal(Vector2i(0, 0))
+	var target: Control = popup.canvas.cell_control(Vector2i(3, 3))
+	_driver.hover_control(target)
+	await _frames(2)
+	assert_bool(popup.held_preview.placement_valid()).is_true()
+	var landing: Control = popup.canvas.find_child("Ghost_0_0", true, false) as Control
+	var landing_cell: Control = popup.canvas.cell_control(Vector2i(2, 2))
+	assert_object(landing).is_not_null()
+	assert_object(landing_cell).is_not_null()
+	if landing != null and landing_cell != null:
+		assert_bool(
+			landing.get_global_rect().position.is_equal_approx(
+				landing_cell.get_global_rect().position
+			)
+		).is_true()
+	_driver.press_key(KEY_ESCAPE)
+	await _frames(2)
+	assert_int(popup.held_instance_id()).is_equal(0)
+
+
 ## Cancelling a hold with Escape puts the lifted piece back on the grid whole: the tile the player
 ## picked up is solid and reachable again, instead of staying the faint, input-ignoring ghost the
 ## lift left behind until something else redrew the bag.

@@ -36,13 +36,13 @@
 | [`Core/Input/ControllerSettings.gd`](map/Core/Input/ControllerSettings.md) | `ControllerSettings` | 418 | The player's gamepad bindings, plus the switch that turns ga… |
 | [`Core/Input/HotkeySettings.gd`](map/Core/Input/HotkeySettings.md) | `HotkeySettings` | 512 | The player's keyboard bindings, plus the quick-cast rules th… |
 | [`Core/Input/SteamInputDetector.gd`](map/Core/Input/SteamInputDetector.md) | `SteamInputDetector` | 319 | Answers one question: does Steam Input own this player's con… |
-| [`Core/Inventory/CompiledItemEffect.gd`](map/Core/Inventory/CompiledItemEffect.md) | `CompiledItemEffect` | 59 | One bag item folded into what it actually does: the numbers… |
+| [`Core/Inventory/CompiledItemEffect.gd`](map/Core/Inventory/CompiledItemEffect.md) | `CompiledItemEffect` | 72 | One bag item folded into what it actually does: the numbers… |
 | [`Core/Inventory/GridInventory.gd`](map/Core/Inventory/GridInventory.md) | `GridInventory` | 455 | The squad's shared bag: a fixed grid every placed item sits… |
 | [`Core/Inventory/InventorySockets.gd`](map/Core/Inventory/InventorySockets.md) | `InventorySockets` | 117 | The two calls the bag window needs to move a stone between t… |
 | [`Core/Inventory/ItemDefinition.gd`](map/Core/Inventory/ItemDefinition.md) | `ItemDefinition` | 256 | One entry of `res://Data/json/items.json`: what an item is c… |
 | [`Core/Inventory/ItemShape.gd`](map/Core/Inventory/ItemShape.md) | `ItemShape` | 121 | The cells of the inventory grid an item occupies, as offsets… |
 | [`Core/Inventory/PlacedItem.gd`](map/Core/Inventory/PlacedItem.md) | `PlacedItem` | 108 | One item instance the bag owns: which definition it is, wher… |
-| [`Core/Inventory/StoneEffect.gd`](map/Core/Inventory/StoneEffect.md) | `StoneEffect` | 416 | The vocabulary a completed item and a stone share, and the c… |
+| [`Core/Inventory/StoneEffect.gd`](map/Core/Inventory/StoneEffect.md) | `StoneEffect` | 417 | The vocabulary a completed item and a stone share, and the c… |
 | [`Core/Inventory/StoneRunner.gd`](map/Core/Inventory/StoneRunner.md) | `StoneRunner` | 205 | Runs a compiled item effect when something happens on the bo… |
 | [`Core/Inventory/StoneText.gd`](map/Core/Inventory/StoneText.md) | `StoneText` | 308 | Turns a compiled item effect into the sentence the inventory… |
 | [`Core/Localization/FontFallbackPlan.gd`](map/Core/Localization/FontFallbackPlan.md) | `FontFallbackPlan` | 241 | The scripts the interface has to draw, and the font layers t… |
@@ -128,12 +128,12 @@
 | [`Scenes/HUD/InventoryBodyView.gd`](map/Scenes/HUD/InventoryBodyView.md) | `InventoryBodyView` | 142 | The bag window's body furniture, built in one place so the w… |
 | [`Scenes/HUD/InventoryBonusView.gd`](map/Scenes/HUD/InventoryBonusView.md) | `InventoryBonusView` | 81 | The squad bonus: what the items placed in the bag add to eve… |
 | [`Scenes/HUD/InventoryChrome.gd`](map/Scenes/HUD/InventoryChrome.md) | `InventoryChrome` | 167 | The boxes the shared inventory draws its surfaces with: the… |
-| [`Scenes/HUD/InventoryGridCanvas.gd`](map/Scenes/HUD/InventoryGridCanvas.md) | `InventoryGridCanvas` | 564 | The drawn half of the shared inventory: one cell per grid sq… |
+| [`Scenes/HUD/InventoryGridCanvas.gd`](map/Scenes/HUD/InventoryGridCanvas.md) | `InventoryGridCanvas` | 561 | The drawn half of the shared inventory: one cell per grid sq… |
 | [`Scenes/HUD/InventoryHeaderView.gd`](map/Scenes/HUD/InventoryHeaderView.md) | `InventoryHeaderView` | 80 | The bag window's header: the title with the cells counter be… |
 | [`Scenes/HUD/InventoryHeldPreview.gd`](map/Scenes/HUD/InventoryHeldPreview.md) | `InventoryHeldPreview` | 247 | The piece a player is carrying, drawn under the pointer inst… |
-| [`Scenes/HUD/InventoryInspector.gd`](map/Scenes/HUD/InventoryInspector.md) | `InventoryInspector` | 492 | The panel that explains one item: the item's own art and its… |
+| [`Scenes/HUD/InventoryInspector.gd`](map/Scenes/HUD/InventoryInspector.md) | `InventoryInspector` | 502 | The panel that explains one item: the item's own art and its… |
 | [`Scenes/HUD/InventoryItemVisuals.gd`](map/Scenes/HUD/InventoryItemVisuals.md) | `InventoryItemVisuals` | 282 | The small factories the shared inventory draws its items wit… |
-| [`Scenes/HUD/InventoryPopup.gd`](map/Scenes/HUD/InventoryPopup.md) | `InventoryPopup` | 899 | The shared inventory window: the grid the squad is packing,… |
+| [`Scenes/HUD/InventoryPopup.gd`](map/Scenes/HUD/InventoryPopup.md) | `InventoryPopup` | 900 | The shared inventory window: the grid the squad is packing,… |
 | [`Scenes/HUD/InventoryScreenFit.gd`](map/Scenes/HUD/InventoryScreenFit.md) | `InventoryScreenFit` | 115 | The bag window's layout metrics and screen fit: the spacing… |
 | [`Scenes/HUD/InventorySidebar.gd`](map/Scenes/HUD/InventorySidebar.md) | `InventorySidebar` | 239 | The bag window's left rail: Crafting and Squad Bonus folded… |
 | [`Scenes/HUD/InventoryStashView.gd`](map/Scenes/HUD/InventoryStashView.md) | `InventoryStashView` | 440 | The stash tray: the items the bag has no room for yet, where… |
@@ -165,7 +165,7 @@
 | [`Tools/DiffReviewParser.gd`](map/Tools/DiffReviewParser.md) | `DiffReviewParser` | 849 | Pure review layer behind Tools/review_diff.gd. Every functio… |
 | [`Tools/FontProbe.gd`](map/Tools/FontProbe.md) | — | 474 | Measures how sharp the project's UI text is at each canvas s… |
 | [`Tools/GameDataValidator.gd`](map/Tools/GameDataValidator.md) | `GameDataValidator` | 884 | Pure schema and semantic rules for the game data in res://Da… |
-| [`Tools/ItemRules.gd`](map/Tools/ItemRules.md) | `ItemRules` | 666 | The data gate's inventory chapter: the rules `res://Data/jso… |
+| [`Tools/ItemRules.gd`](map/Tools/ItemRules.md) | `ItemRules` | 674 | The data gate's inventory chapter: the rules `res://Data/jso… |
 | [`Tools/OneWayDoorClassifier.gd`](map/Tools/OneWayDoorClassifier.md) | `OneWayDoorClassifier` | 136 | Reversibility classification behind Tools/review_diff.gd: is… |
 | [`Tools/PlaytestActions.gd`](map/Tools/PlaytestActions.md) | `PlaytestActions` | 394 | Pure parser for a playtest action script: a list of things a… |
 | [`Tools/PlaytestFlags.gd`](map/Tools/PlaytestFlags.md) | `PlaytestFlags` | 95 | Merges a runner's `--flag name=true\|false` arguments into a… |
@@ -251,17 +251,17 @@
 | [`GDTest/HudTooltipOverlayPlaytestTest.gd`](map/GDTest/HudTooltipOverlayPlaytestTest.md) | `HudTooltipOverlayPlaytestTest` | 356 | Locks where a hovered top-bar widget's tooltip is drawn, thr… |
 | [`GDTest/HudTooltipTest.gd`](map/GDTest/HudTooltipTest.md) | `HudTooltipTest` | 600 | Locks the top-bar hover tooltips (HudTooltip) and the slab t… |
 | [`GDTest/ImpactPolicyTest.gd`](map/GDTest/ImpactPolicyTest.md) | `ImpactPolicyTest` | 116 | Locks what a landed hit is worth to the camera (Core/Stage/I… |
-| [`GDTest/InventoryDragPlaytestTest.gd`](map/GDTest/InventoryDragPlaytestTest.md) | `InventoryDragPlaytestTest` | 261 | Locks the bag's drag gestures through real input: a piece li… |
+| [`GDTest/InventoryDragPlaytestTest.gd`](map/GDTest/InventoryDragPlaytestTest.md) | `InventoryDragPlaytestTest` | 317 | Locks the bag's drag gestures through real input: a piece li… |
 | [`GDTest/InventoryGuardPlaytestTest.gd`](map/GDTest/InventoryGuardPlaytestTest.md) | `InventoryGuardPlaytestTest` | 872 | Locks the bag window's guard rails through real input: a loc… |
-| [`GDTest/InventoryInspectorPlaytestTest.gd`](map/GDTest/InventoryInspectorPlaytestTest.md) | `InventoryInspectorPlaytestTest` | 247 | Locks the item viewer's layout through real input: the recip… |
+| [`GDTest/InventoryInspectorPlaytestTest.gd`](map/GDTest/InventoryInspectorPlaytestTest.md) | `InventoryInspectorPlaytestTest` | 350 | Locks the item viewer's layout through real input: the recip… |
 | [`GDTest/InventoryModalPlaytestTest.gd`](map/GDTest/InventoryModalPlaytestTest.md) | `InventoryModalPlaytestTest` | 384 | Locks the modal contract of the bag window and the pile view… |
 | [`GDTest/InventoryPlaytestTest.gd`](map/GDTest/InventoryPlaytestTest.md) | `InventoryPlaytestTest` | 893 | Locks the player's own route through the shared bag: mount t… |
 | [`GDTest/InventoryScreenFitTest.gd`](map/GDTest/InventoryScreenFitTest.md) | `InventoryScreenFitTest` | 40 | Pins the single screen-fit call: the grid cell, the tray hei… |
 | [`GDTest/InventoryTooltipWrapTest.gd`](map/GDTest/InventoryTooltipWrapTest.md) | `InventoryTooltipWrapTest` | 37 | Locks the hover card's effect wrap: a translated line with n… |
 | [`GDTest/InventoryViewportPlaytestTest.gd`](map/GDTest/InventoryViewportPlaytestTest.md) | `InventoryViewportPlaytestTest` | 316 | Holds the bag window inside the logical viewport every acces… |
 | [`GDTest/InventoryWindowPlaytestTest.gd`](map/GDTest/InventoryWindowPlaytestTest.md) | `InventoryWindowPlaytestTest` | 899 | Locks the bag window's own furniture through real input: the… |
-| [`GDTest/ItemRulesTest.gd`](map/GDTest/ItemRulesTest.md) | `ItemRulesTest` | 446 | Locks every rule the game-data gate enforces on `items.json`… |
-| [`GDTest/ItemSocketTest.gd`](map/GDTest/ItemSocketTest.md) | `ItemSocketTest` | 631 | Locks the compositional socket system in `Core/Inventory/`:… |
+| [`GDTest/ItemRulesTest.gd`](map/GDTest/ItemRulesTest.md) | `ItemRulesTest` | 450 | Locks every rule the game-data gate enforces on `items.json`… |
+| [`GDTest/ItemSocketTest.gd`](map/GDTest/ItemSocketTest.md) | `ItemSocketTest` | 634 | Locks the compositional socket system in `Core/Inventory/`:… |
 | [`GDTest/KanbanPluginTest.gd`](map/GDTest/KanbanPluginTest.md) | `KanbanPluginTest` | 154 | Locks the vendored Kanban board's schema and the scripts thi… |
 | [`GDTest/KeywordGlossaryTest.gd`](map/GDTest/KeywordGlossaryTest.md) | `KeywordGlossaryTest` | 371 | Locks the chained keyword extraction down: the cards a skill… |
 | [`GDTest/KeywordInspectionTest.gd`](map/GDTest/KeywordInspectionTest.md) | `KeywordInspectionTest` | 212 | Locks the two surfaces a player points at, driven by real po… |

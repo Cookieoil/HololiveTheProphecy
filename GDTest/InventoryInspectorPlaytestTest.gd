@@ -36,6 +36,7 @@ func before_test() -> void:
 
 func after_test() -> void:
 	Engine.time_scale = 1.0
+	get_tree().root.content_scale_factor = 1.0
 	AccessibilityProfile.reset()
 	BattleSpeedProfile.reset()
 	for path: String in [CONSENT_PATH, AUDIO_PATH, HOTKEY_PATH, CONTROLLER_PATH, LANGUAGE_PATH]:
@@ -114,7 +115,8 @@ func test_the_recipe_icons_sit_beside_the_item_name() -> void:
 
 ## A translated name longer than the row can hold trims with an ellipsis inside the room the recipe
 ## icons and the lock button leave it: the icons and the lock stay on screen and reachable instead
-## of being pushed out of the panel.
+## of being pushed out of the panel, and locking the item (whose frame is one pixel wider) re-fits
+## the row to the frame that is actually drawn.
 func test_a_long_item_name_trims_before_the_lock_button() -> void:
 	var scene: BattleScene = await _open()
 	var state: GameState = _clear_bag(scene)
@@ -126,7 +128,9 @@ func test_a_long_item_name_trims_before_the_lock_button() -> void:
 	_driver.hover_control(popup.canvas.item_control(blade.instance_id))
 	await _frames(2)
 	assert_bool(popup.inspector.lock_button.is_visible_in_tree()).is_true()
-	state.item_definition("warblade").display_name = "Verstärkter Kriegsklingenaufsatz für alle Verbündeten"
+	var definition: ItemDefinition = state.item_definition("warblade")
+	var original_name: String = definition.display_name
+	definition.display_name = "Verstärkter Kriegsklingenaufsatz für alle Verbündeten"
 	popup.refresh()
 	await _frames(SETTLE_FRAMES)
 	var recipe: Control = popup.inspector.find_child(
@@ -145,6 +149,105 @@ func test_a_long_item_name_trims_before_the_lock_button() -> void:
 	assert_bool(UiInteractionDriver.report_ok(report)).override_failure_message(
 		UiInteractionDriver.report_reason(report)
 	).is_true()
+	var lock_report: Dictionary = _driver.double_click_control(
+		popup.canvas.item_control(blade.instance_id)
+	)
+	assert_bool(UiInteractionDriver.report_ok(lock_report)).override_failure_message(
+		UiInteractionDriver.report_reason(lock_report)
+	).is_true()
+	await _frames(SETTLE_FRAMES)
+	assert_bool(popup.inspector.is_locked()).is_true()
+	assert_bool(popup.inspector.get_global_rect().encloses(recipe.get_global_rect())).is_true()
+	assert_bool(
+		popup.inspector.get_global_rect().encloses(popup.inspector.lock_button.get_global_rect())
+	).is_true()
+	var locked_report: Dictionary = _driver.interactable(popup.inspector.lock_button)
+	assert_bool(UiInteractionDriver.report_ok(locked_report)).override_failure_message(
+		UiInteractionDriver.report_reason(locked_report)
+	).is_true()
+	# SHARED: item definitions come from the cached database, so the renamed warblade is put back.
+	definition.display_name = original_name
+
+
+## A panel showing a long item name still shrinks back inside a smaller window: the room the fitted
+## column promises bounds the name, so the row's content minimum cannot hold the window open at a
+## size the window no longer has room for.
+func test_a_long_name_keeps_the_panel_on_screen_when_the_window_shrinks() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var blade: PlacedItem = state.grant_item("warblade")
+	assert_object(blade).is_not_null()
+	if blade == null:
+		return
+	var popup: InventoryPopup = await _show_bag(scene)
+	_driver.hover_control(popup.canvas.item_control(blade.instance_id))
+	await _frames(2)
+	var definition: ItemDefinition = state.item_definition("warblade")
+	var original_name: String = definition.display_name
+	definition.display_name = "Verstärkter Kriegsklingenaufsatz für alle Verbündeten"
+	popup.refresh()
+	await _frames(SETTLE_FRAMES)
+	var window: Window = scene.get_window()
+	assert_object(window).is_not_null()
+	if window == null:
+		definition.display_name = original_name
+		return
+	window.content_scale_factor = 1.5
+	await _frames(SETTLE_FRAMES)
+	var screen := Rect2(Vector2.ZERO, popup.get_viewport_rect().size)
+	assert_float(screen.size.y).is_less(InventoryScreenFit.PANEL_HEIGHT)
+	assert_bool(screen.encloses(popup.inspector.get_global_rect())).is_true()
+	assert_bool(
+		popup.inspector.get_global_rect().encloses(popup.inspector.lock_button.get_global_rect())
+	).is_true()
+	definition.display_name = original_name
+
+
+## A socket the scroll has pushed out of the item viewer's view is not a drop target: the button still
+## reports itself visible from under the clip, and a stone let go over the tray beneath it has to
+## stay in the hand instead of filling a slot the player cannot see. Scrubbing it into view makes the
+## same socket a target again.
+func test_a_socket_scrolled_out_of_view_is_not_a_drop_target() -> void:
+	var scene: BattleScene = await _open()
+	var state: GameState = _clear_bag(scene)
+	var blade: PlacedItem = state.grant_item("warblade")
+	assert_object(blade).is_not_null()
+	if blade == null:
+		return
+	var popup: InventoryPopup = scene.battle_overlay.inventory_panel.popup
+	var window: Window = scene.get_window()
+	assert_object(window).is_not_null()
+	if window == null:
+		return
+	window.content_scale_factor = 1.5
+	await _frames(SETTLE_FRAMES)
+	await _click(_bag_button(scene))
+	await _frames(SETTLE_FRAMES)
+	_driver.hover_control(popup.canvas.item_control(blade.instance_id))
+	await _frames(2)
+	var description: Label = popup.inspector.find_child(
+		"InspectorDescription", true, false
+	) as Label
+	var scroll: ScrollContainer = popup.inspector.find_child(
+		"InspectorScroll", true, false
+	) as ScrollContainer
+	var socket: Button = popup.inspector.socket_button(StoneEffect.SLOT_PRIMARY)
+	assert_object(description).is_not_null()
+	assert_object(scroll).is_not_null()
+	assert_object(socket).is_not_null()
+	if description == null or scroll == null or socket == null:
+		return
+	description.text = "After you play a card, gain 1 Moxie and 1 Shield for every ally. ".repeat(12)
+	await _frames(SETTLE_FRAMES)
+	assert_float(scroll.get_v_scroll_bar().max_value).is_greater(scroll.size.y)
+	assert_bool(scroll.get_global_rect().encloses(socket.get_global_rect())).is_false()
+	assert_int(popup.inspector.socket_at(socket.get_global_rect().get_center())).is_equal(-1)
+	scroll.ensure_control_visible(socket)
+	await _frames(SETTLE_FRAMES)
+	assert_bool(scroll.get_global_rect().encloses(socket.get_global_rect())).is_true()
+	assert_int(popup.inspector.socket_at(socket.get_global_rect().get_center())).is_equal(
+		StoneEffect.SLOT_PRIMARY
+	)
 #endregion
 
 

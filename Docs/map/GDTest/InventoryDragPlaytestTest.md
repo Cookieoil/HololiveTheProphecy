@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/InventoryDragPlaytestTest.gd` — `class_name InventoryDragPlaytestTest` extends `GdUnitTestSuite`
 
-`261` lines · [back to the map](../../CODEBASE_MAP.md)
+`317` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the bag's drag gestures through real input: a piece lifted off the grid hangs where the hand picked it up, the grid keeps the landing cell lit while the p…
 
@@ -29,18 +29,19 @@ Public API:
 - L38-45 `after_test() -> void`
 - L52-111 `test_a_piece_lifted_by_its_far_tile_hangs_there_and_lands_on_the_highlighted_cells() -> void` — An L-shaped piece picked up by a tile away from its first cell does not jump its corner under the pointer: the piece hangs where the hand grabbed it, the grid g…
 - L117-140 `test_hovering_the_gap_between_cells_keeps_the_landing_cell_lit() -> void` — The three pixels between two cells are still part of the grid: a held piece crossing a gap keeps the landing cell lit instead of flickering off, so the highligh…
-- L146-172 `test_cancelling_a_hold_restores_the_lifted_item_to_the_grid() -> void` — Cancelling a hold with Escape puts the lifted piece back on the grid whole: the tile the player picked up is solid and reachable again, instead of staying the f…
+- L147-196 `test_a_piece_dragged_past_the_grids_edge_reads_refused() -> void` — A piece pulled past the top-left edge by a tile other than its corner reads refused instead of losing its landing: the highlight marks the cells of it that are…
+- L202-228 `test_cancelling_a_hold_restores_the_lifted_item_to_the_grid() -> void` — Cancelling a hold with Escape puts the lifted piece back on the grid whole: the tile the player picked up is solid and reachable again, instead of staying the f…
 
 Private:
-- L177-196 `_open`
-- L199-203 `_dismiss_consent`
-- L206-214 `_click`
-- L217-220 `_bag_button`
-- L223-227 `_clear_bag`
-- L230-235 `_show_bag`
-- L238-240 `_frames`
-- L243-248 `_wait_for_player_action`
-- L251-259 `_remove_tree`
+- L233-252 `_open`
+- L255-259 `_dismiss_consent`
+- L262-270 `_click`
+- L273-276 `_bag_button`
+- L279-283 `_clear_bag`
+- L286-291 `_show_bag`
+- L294-296 `_frames`
+- L299-304 `_wait_for_player_action`
+- L307-315 `_remove_tree`
 
 Uses: AccessibilityProfile, BattleScene, BattleSpeedProfile, GameState, InventoryBinding, InventoryGridCanvas, InventoryPopup, PlacedItem, TelemetryConsent, UiInteractionDriver
 Used by: —

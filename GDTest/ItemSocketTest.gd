@@ -90,7 +90,7 @@ func _stones() -> Dictionary:
 	var catalogue: Dictionary = {}
 	catalogue["damage_stone"] = _stone("damage_stone", {
 		"primary": {"op": StoneEffect.OP_EMPOWER, "scale": 1.5},
-		"secondary": {"op": StoneEffect.OP_EMPOWER, "percent": 25},
+		"secondary": {"op": StoneEffect.OP_EMPOWER, "amount": 1},
 	})
 	catalogue["regen_stone"] = _stone("regen_stone", {
 		"primary": {
@@ -433,14 +433,14 @@ func test_two_riders_of_one_kind_add_up() -> void:
 
 #region Support
 ## A support stone compounds on whatever the row already built, which is why socketing order is a
-## build decision rather than a cosmetic one: the blade's grown six becomes eight.
+## build decision rather than a cosmetic one: the blade's grown six becomes seven.
 func test_a_support_stone_compounds_on_the_primary() -> void:
 	var catalogue: Dictionary = _catalogue()
 	var bag: GridInventory = _bag()
 	var host: PlacedItem = _host(catalogue, bag, "blade")
 	_socket(catalogue, bag, host, "damage_stone", StoneEffect.SLOT_PRIMARY)
 	_socket(catalogue, bag, host, "damage_stone", StoneEffect.SLOT_PRIMARY + 1)
-	assert_float(_amount(_numbers(catalogue, bag, host, "blade"), "damage_dealt_flat")).is_equal(8.0)
+	assert_float(_amount(_numbers(catalogue, bag, host, "blade"), "damage_dealt_flat")).is_equal(7.0)
 
 
 func test_three_stones_stack_in_socket_order() -> void:
@@ -480,14 +480,17 @@ func test_an_echo_stone_widens_the_rows_ceiling_and_its_second_roll() -> void:
 	assert_int(ModifierKeys.count(payload.get(StoneEffect.KEY_CAP, 0))).is_equal(15)
 
 
-## The two slots grow different depths, which is what makes them two slots: a support empower turns the
-## item's always-on numbers and leaves its mechanic paying exactly what it paid before.
+## The two slots grow different depths, which is what makes them two slots: a support empower adds its
+## step to the item's always-on numbers - a negative the item carries deepens instead of shrinking to
+## zero - and leaves its mechanic paying exactly what it paid before.
 func test_a_support_empower_grows_the_numbers_and_leaves_the_payoff_alone() -> void:
 	var catalogue: Dictionary = _catalogue()
 	var bag: GridInventory = _bag()
 	var host: PlacedItem = _host(catalogue, bag, "aegis")
 	_socket(catalogue, bag, host, "damage_stone", StoneEffect.SLOT_PRIMARY + 1)
-	assert_float(_amount(_numbers(catalogue, bag, host, "aegis"), "shield_flat")).is_equal(3.0)
+	var numbers: Dictionary = _numbers(catalogue, bag, host, "aegis")
+	assert_float(_amount(numbers, "shield_flat")).is_equal(3.0)
+	assert_float(_amount(numbers, "damage_taken_flat")).is_equal(-2.0)
 	var compiled: CompiledItemEffect = StoneEffect.compile(
 		_def(catalogue, "aegis"), bag.socketed_definitions(host, catalogue)
 	)

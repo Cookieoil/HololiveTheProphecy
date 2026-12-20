@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/InventoryInspector.gd` — `class_name InventoryInspector` extends `PanelContainer`
 
-`492` lines · [back to the map](../../../CODEBASE_MAP.md)
+`502` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The panel that explains one item: the item's own art and its footprint, its name, and the bare icons of the parts it is built from and of the numbers it moves.…
 
@@ -52,45 +52,46 @@ State:
 - L85 `_art: TextureRect`
 - L86 `_scroll: ScrollContainer`
 - L87 `_recipe_icons: HBoxContainer`
-- L88 `_description: Label`
-- L89 `_stats_row: Control`
-- L90 `_sockets: HBoxContainer`
-- L91 `_empty: Label`
-- L92 `_lock_badge: Label`
-- L93 `_item_id: String = ""`
-- L94 `_instance_id: int = 0`
-- L95 `_locked: bool = false`
-- L96 `_frame_width: float = 0.0`
+- L88 `_title: HBoxContainer`
+- L89 `_description: Label`
+- L90 `_stats_row: Control`
+- L91 `_sockets: HBoxContainer`
+- L92 `_empty: Label`
+- L93 `_lock_badge: Label`
+- L94 `_item_id: String = ""`
+- L95 `_instance_id: int = 0`
+- L96 `_locked: bool = false`
+- L97 `_frame_width: float = 0.0`
 
 Public API:
-- L114-116 `setup(run: GameState) -> void` — Binds the panel to `run` and redraws whatever it was describing.
-- L120-127 `inspect(item_id: String, instance_id: int = 0) -> void` — Describes `item_id`, reading the instance `instance_id` when one is named.
-- L131-132 `inspected_item_id() -> String` — The item currently described, or an empty id while the prompt is showing.
-- L136-137 `inspected_instance_id() -> int` — The instance the panel is reading, or 0 while it describes a definition alone.
-- L142-151 `set_locked(locked: bool) -> void` — Holds the described item in place while a stone is socketed into it: the panel keeps the item, and says so, instead of following the pointer away on the next ho…
-- L155-156 `is_locked() -> bool` — True while the panel is holding its item against hover changes.
-- L161-163 `set_frame_width(width: float) -> void` — Tells the panel how wide the column it sits in is, so a long item name trims inside the room the recipe icons and the lock button leave it instead of pushing th…
-- L168-217 `refresh() -> void` — Redraws every line from the bag as it stands. Cheap enough to run on every change: it rebuilds small rows, never the bag.
-- L221-224 `socket_button(slot: int) -> Button` — The socket button of one slot, so tooling can press the real one instead of calling the handler.
-- L230-237 `socket_at(point: Vector2) -> int` — The slot whose socket button contains `point`, or -1. Read by the window when a carried stone is let go over the panel, so a drop on a socket fills that socket…
+- L115-117 `setup(run: GameState) -> void` — Binds the panel to `run` and redraws whatever it was describing.
+- L121-128 `inspect(item_id: String, instance_id: int = 0) -> void` — Describes `item_id`, reading the instance `instance_id` when one is named.
+- L132-133 `inspected_item_id() -> String` — The item currently described, or an empty id while the prompt is showing.
+- L137-138 `inspected_instance_id() -> int` — The instance the panel is reading, or 0 while it describes a definition alone.
+- L143-152 `set_locked(locked: bool) -> void` — Holds the described item in place while a stone is socketed into it: the panel keeps the item, and says so, instead of following the pointer away on the next ho…
+- L156-157 `is_locked() -> bool` — True while the panel is holding its item against hover changes.
+- L163-165 `set_frame_width(width: float) -> void` — Tells the panel how wide the column it sits in is. The fit is the one bound a long name cannot talk its way past: the name's own minimum width feeds the panel's…
+- L170-219 `refresh() -> void` — Redraws every line from the bag as it stands. Cheap enough to run on every change: it rebuilds small rows, never the bag.
+- L223-226 `socket_button(slot: int) -> Button` — The socket button of one slot, so tooling can press the real one instead of calling the handler.
+- L233-242 `socket_at(point: Vector2) -> int` — The slot whose socket button contains `point`, or -1. Read by the window when a carried stone is let go over the panel, so a drop on a socket fills that socket…
 
 Private:
-- L100-105 `_init`
-- L108-109 `_ready`
-- L243-302 `_build`
-- L305-343 `_build_title`
-- L346-352 `_stones_of`
-- L355-361 `_bank_of`
-- L364-375 `_stat_row_of`
-- L378-383 `_refresh_sockets`
-- L386-421 `_socket_button`
-- L425-434 `_socket_box`
-- L437-444 `_swap`
-- L447-452 `_clear`
-- L456-469 `_fit_title`
-- L472-478 `_name_width`
-- L482-483 `_on_socket_pressed`
-- L486-490 `_on_lock_pressed`
+- L101-106 `_init`
+- L109-110 `_ready`
+- L248-307 `_build`
+- L310-350 `_build_title`
+- L353-359 `_stones_of`
+- L362-368 `_bank_of`
+- L371-382 `_stat_row_of`
+- L385-390 `_refresh_sockets`
+- L393-428 `_socket_button`
+- L432-441 `_socket_box`
+- L444-451 `_swap`
+- L454-459 `_clear`
+- L463-479 `_fit_title`
+- L482-488 `_name_width`
+- L492-493 `_on_socket_pressed`
+- L496-500 `_on_lock_pressed`
 
 Uses: GameState, InventoryChrome, InventoryGridCanvas, InventoryItemVisuals, ItemDefinition, ItemShapeIcon, PlacedItem, StoneEffect, StoneText
 Used by: GDTest/InventoryGuardPlaytestTest.gd, GDTest/InventoryInspectorPlaytestTest.gd, Scenes/HUD/InventoryBodyView.gd, Scenes/HUD/InventoryPopup.gd

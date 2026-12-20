@@ -607,7 +607,10 @@ func _preview_at_pointer() -> void:
 		return
 	_hover_cell = _drop_origin_cell()
 	canvas.preview_force_valid = InventorySockets.can_fill_slot(state, _held_instance_id, _instance_under_pointer())
-	canvas.set_preview(instance.item_id, _held_rotation, _hover_cell)
+	if _pointer_over(canvas):
+		canvas.set_preview(instance.item_id, _held_rotation, _hover_cell)
+	else:
+		canvas.clear_preview()
 	_sync_held_preview()
 
 
@@ -641,9 +644,8 @@ func _drop_at_pointer() -> void:
 	if _pointer_over_stash_drop():
 		_stash_held()
 		return
-	var cell: Vector2i = _drop_origin_cell()
-	if cell.x >= 0:
-		_on_cell_pressed(cell)
+	if _pointer_over(canvas):
+		_on_cell_pressed(_drop_origin_cell())
 
 
 func _socket_at_drop() -> bool:
@@ -806,9 +808,8 @@ func _on_backdrop_input(event: InputEvent) -> void:
 func _on_cell_pressed(cell: Vector2i) -> void:
 	if state == null or _held_instance_id <= 0:
 		return
-	var origin: Vector2i = _drop_origin_cell()
-	if origin.x >= 0:
-		cell = origin
+	if _pointer_over(canvas):
+		cell = _drop_origin_cell()
 	if not state.move_inventory_item(_held_instance_id, cell, _held_rotation):
 		return
 	_let_go()

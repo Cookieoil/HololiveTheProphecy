@@ -85,6 +85,7 @@ var _icon: ItemShapeIcon
 var _art: TextureRect
 var _scroll: ScrollContainer
 var _recipe_icons: HBoxContainer
+var _title: HBoxContainer
 var _description: Label
 var _stats_row: Control
 var _sockets: HBoxContainer
@@ -156,8 +157,9 @@ func is_locked() -> bool:
 	return _locked
 
 
-## Tells the panel how wide the column it sits in is, so a long item name trims inside the room the
-## recipe icons and the lock button leave it instead of pushing them out of the panel.
+## Tells the panel how wide the column it sits in is. The fit is the one bound a long name cannot
+## talk its way past: the name's own minimum width feeds the panel's, so a panel shaped only by the
+## row it drew could never shrink back once that name was long.
 func set_frame_width(width: float) -> void:
 	_frame_width = maxf(width, 0.0)
 	_fit_title()
@@ -226,9 +228,12 @@ func socket_button(slot: int) -> Button:
 
 ## The slot whose socket button contains `point`, or -1. Read by the window when a carried stone is
 ## let go over the panel, so a drop on a socket fills that socket instead of being handed to the
-## cells (or to nothing) behind it.
+## cells (or to nothing) behind it. A socket scrolled out of the panel's view is not a target: the
+## scroll clips it, so its rect is not on screen even while the button reports itself visible.
 func socket_at(point: Vector2) -> int:
 	if _sockets == null or not _sockets.is_visible_in_tree() or _instance_id <= 0:
+		return -1
+	if _scroll != null and not _scroll.get_global_rect().has_point(point):
 		return -1
 	for slot: int in _sockets.get_child_count():
 		var button: Control = _sockets.get_child(slot) as Control
@@ -307,6 +312,8 @@ func _build_title() -> HBoxContainer:
 	title.name = "InspectorTitle"
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title.add_theme_constant_override("separation", TITLE_SEPARATION)
+	title.resized.connect(_fit_title)
+	_title = title
 	name_label = InventoryItemVisuals.label("", NAME_FONT_SIZE, InventoryItemVisuals.READOUT_COLOR)
 	name_label.name = "InspectorName"
 	name_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -454,18 +461,21 @@ func _clear(node: Node) -> void:
 
 # NAME: the label hugs its text and trims with an ellipsis only when the row leaves it less room.
 func _fit_title() -> void:
-	if name_label == null or _frame_width <= 0.0:
+	if name_label == null or _title == null or _frame_width <= 0.0:
 		return
-	var body_w: float = (
-		_frame_width - float(PADDING) * 2.0 - ART_SIZE.x - SHAPE_WIDTH - float(COLUMN_GAP) * 2.0
-	)
 	var taken: float = 0.0
 	var gaps: int = 1
 	for part: Control in [_recipe_icons, _lock_badge, lock_button]:
 		if part != null and part.visible:
 			taken += part.get_combined_minimum_size().x
 			gaps += 1
-	var room: float = maxf(0.0, body_w - taken - float(TITLE_SEPARATION) * float(gaps))
+	var separations: float = float(TITLE_SEPARATION) * float(gaps)
+	# CHROME: measured off the drawn row, so art, footprint, padding and border need no second copy.
+	var chrome: float = maxf(size.x - _title.size.x, 0.0)
+	var body_w: float = _frame_width - chrome
+	if _title.size.x > 0.0:
+		body_w = minf(body_w, _title.size.x)
+	var room: float = maxf(0.0, body_w - taken - separations)
 	name_label.custom_minimum_size.x = minf(ceilf(_name_width(name_label.text)), room)
 
 

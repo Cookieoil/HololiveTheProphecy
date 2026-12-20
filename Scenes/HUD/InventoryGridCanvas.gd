@@ -50,7 +50,7 @@ const STONE_BG: Color = Color(0.36, 0.27, 0.10, 1.0)
 const STONE_BORDER: Color = Color(0.96, 0.78, 0.34, 0.85)
 const ITEM_BORDER: Color = Color(0.45, 0.78, 0.95, 0.75)
 ## The highlight that marks the cells the piece in hand would fill: bright enough to read around the
-## carried piece that hangs over it, and clipped to the grid it belongs to.
+## solid piece that hangs over it, and only drawn for cells inside the grid.
 const PREVIEW_OK: Color = Color(0.25, 0.92, 0.50, 0.85)
 const PREVIEW_BAD: Color = Color(0.94, 0.26, 0.26, 0.85)
 const PREVIEW_BORDER_WIDTH: int = 2
@@ -151,16 +151,14 @@ func cell_at(point: Vector2) -> Vector2i:
 
 
 ## The origin cell a piece grabbed at `grab_offset` (canvas-local pixels from its top-left corner)
-## lands on when the pointer is at `point`, or (-1, -1) when that origin falls outside the grid.
+## lands on when the pointer is at `point`. Not clamped to the grid: a piece dragged past the top or
+## left edge has an origin outside it, and the preview reads that as a refusal.
 func origin_at(point: Vector2, grab_offset: Vector2) -> Vector2i:
 	if inventory == null:
 		return Vector2i(-1, -1)
 	var step: float = cell_size + CELL_GAP
 	var origin: Vector2 = point - grab_offset
-	var cell: Vector2i = Vector2i(int(roundf(origin.x / step)), int(roundf(origin.y / step)))
-	if not inventory.is_inside(cell):
-		return Vector2i(-1, -1)
-	return cell
+	return Vector2i(int(roundf(origin.x / step)), int(roundf(origin.y / step)))
 
 
 ## The offset from `instance`'s footprint top-left corner to `point` (canvas-local pixels), so a
@@ -451,12 +449,11 @@ func _refresh_preview() -> void:
 	_preview_valid = true
 	if inventory == null or preview_item_id.is_empty():
 		return
-	if not inventory.is_inside(_hover_cell):
-		return
 	var definition: ItemDefinition = ItemDefinition.find(definitions, preview_item_id)
 	if definition == null:
 		return
 	var offsets: Array[Vector2i] = definition.shape.rotated(preview_rotation).cells
+	# DROP: an out-of-grid origin still marks its in-grid cells, so an edge drag reads refused.
 	_preview_valid = preview_force_valid or inventory.can_place_offsets(
 		offsets, _hover_cell, preview_ignore_id
 	)
