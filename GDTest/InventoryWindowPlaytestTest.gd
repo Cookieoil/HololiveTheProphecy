@@ -2,8 +2,9 @@ class_name InventoryWindowPlaytestTest
 extends GdUnitTestSuite
 ## Locks the bag window's own furniture through real input: the eight-by-eight grid it now draws, the
 ## chip a stashed item is lifted as and the travel home when it is let go over the tray, the slot a
-## dragged piece is previewed in, the solid piece that follows the pointer, the two pictures that
-## bracket the item panel's words, and the header a recipe card states itself with on a hover.
+## dragged piece is previewed in, the translucent piece that tracks the pointer over the grid
+## highlight, the two pictures that bracket the item panel's words, and the header a recipe card
+## states itself with on a hover.
 ##
 ## Nothing here calls `_hold()`, `_stash_held()` or `_tooltip_content()` directly. Every step is a real
 ## `InputEvent` at the coordinate a player aims at, read back through `Tools/UiInteractionDriver.gd`,
@@ -324,10 +325,10 @@ func test_a_dragged_piece_is_previewed_in_the_slot_it_will_take() -> void:
 		assert_bool(box.border_color.is_equal_approx(Color.WHITE)).is_true()
 
 
-## The piece in the hand is the item itself, drawn solid: at full opacity the slot borders underneath
-## cannot show through it. What the landing ghost used to say in colour the piece now says itself, so
-## the ghost turning red is replaced by the piece turning red.
-func test_the_piece_in_hand_is_solid_and_refuses_where_the_bag_is_full() -> void:
+## The piece in the hand stays translucent so the grid's landing highlight reads underneath it: the
+## cells it would fill glow green where it fits and red where it cannot, and an invalid landing
+## tints the piece itself as well. The highlight never draws past the grid onto the tray below.
+func test_the_piece_in_hand_shows_the_cells_it_would_fill() -> void:
 	var scene: BattleScene = await _open()
 	var state: GameState = _clear_bag(scene)
 	var buckler: PlacedItem = state.grant_item("buckler")
@@ -350,12 +351,30 @@ func test_the_piece_in_hand_is_solid_and_refuses_where_the_bag_is_full() -> void
 	assert_float(silhouette.modulate.a).is_equal(1.0)
 	for node: Node in popup.held_preview.find_children("*", "Panel", true, false):
 		var tile: Panel = node as Panel
-		assert_float(tile.modulate.a).is_equal(1.0)
+		assert_float(tile.modulate.a).is_equal_approx(InventoryHeldPreview.PREVIEW_ALPHA, 0.001)
+	var top: Control = popup.canvas.find_child("Ghost_0_0", true, false) as Control
+	var below: Control = popup.canvas.find_child("Ghost_0_1", true, false) as Control
+	assert_object(top).is_not_null()
+	assert_object(below).is_not_null()
+	if top != null:
+		assert_bool(
+			top.get_global_rect().position.is_equal_approx(
+				popup.canvas.cell_control(Vector2i(2, 2)).get_global_rect().position
+			)
+		).is_true()
+	if below != null:
+		assert_bool(
+			below.get_global_rect().position.is_equal_approx(
+				popup.canvas.cell_control(Vector2i(2, 3)).get_global_rect().position
+			)
+		).is_true()
 
 	_driver.hover_control(popup.canvas.cell_control(Vector2i(0, 7)))
 	await _frames(2)
 	assert_bool(popup.held_preview.placement_valid()).is_false()
 	assert_bool(silhouette.modulate.r > silhouette.modulate.g).is_true()
+	assert_object(popup.canvas.find_child("Ghost_0_0", true, false)).is_not_null()
+	assert_object(popup.canvas.find_child("Ghost_0_1", true, false)).is_null()
 
 
 ## The item panel brackets its words with two pictures of the item: the item's own art at the top of
@@ -820,11 +839,10 @@ func test_the_panel_rewrites_a_socketed_items_line() -> void:
 		return
 	assert_str((tile.get_child(0) as Label).text).is_equal("+ 4")
 
-## The carried piece travels to the spot it is heading for instead of being written there. The frame
-## the pointer lands on a far cell it is still where it was - the glide has begun, not finished - and
-## the frames after that put it on the cell. Postponing the position per frame like that is what makes
-## a drag read as an item being carried rather than as the window stuttering under the hand.
-func test_the_carried_piece_glides_to_the_cell_it_is_heading_for() -> void:
+## The carried piece tracks the pointer the frame it moves, with no glide behind the hand: it is
+## drawn at the pointer minus its grab offset, free of the grid's cell corners, while the grid
+## highlight stays on the cell the drop would land on.
+func test_the_carried_piece_tracks_the_pointer_wherever_it_goes() -> void:
 	var scene: BattleScene = await _open()
 	var state: GameState = _clear_bag(scene)
 	var buckler: PlacedItem = state.grant_item("buckler")
@@ -834,18 +852,25 @@ func test_the_carried_piece_glides_to_the_cell_it_is_heading_for() -> void:
 	var popup: InventoryPopup = await _show_bag(scene)
 	await _click(popup.canvas.item_control(buckler.instance_id))
 	assert_bool(popup.held_preview.has_item()).is_true()
-	var lifted: Vector2 = popup.held_preview.content_position()
 	var cell: Control = popup.canvas.cell_control(Vector2i(6, 6))
 	assert_object(cell).is_not_null()
 	if cell == null:
 		return
 	var landing: Vector2 = cell.get_global_rect().position
-	assert_float(lifted.distance_to(landing)).is_greater(1.0)
-
-	_driver.hover_control(cell)
-	assert_bool(popup.held_preview.content_position().is_equal_approx(lifted)).is_true()
-	await _frames(2)
-	assert_bool(popup.held_preview.content_position().is_equal_approx(landing)).is_true()
+	var centre: Vector2 = cell.get_global_rect().get_center()
+	var hold: Vector2 = popup.held_preview.grab_offset
+	_driver.move_to(centre)
+	assert_bool(
+		popup.held_preview.content_position().is_equal_approx(centre - hold)
+	).is_true()
+	var off: Vector2 = centre + Vector2(11.0, -9.0)
+	_driver.move_to(off)
+	await _frames(1)
+	assert_bool(
+		popup.held_preview.content_position().is_equal_approx(off - hold)
+	).is_true()
+	assert_bool(popup.held_preview.content_position().is_equal_approx(landing)).is_false()
+	assert_object(popup.canvas.find_child("Ghost_0_0", true, false)).is_not_null()
 
 
 ## A recipe preview describes an item the bag does not own yet, so its socket row must not offer a

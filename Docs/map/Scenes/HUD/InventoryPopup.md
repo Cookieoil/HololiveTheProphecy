@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/InventoryPopup.gd` — `class_name InventoryPopup` extends `Control`
 
-`899` lines · [back to the map](../../../CODEBASE_MAP.md)
+`898` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The shared inventory window: the grid the squad is packing, the stash of items that do not fit yet, the item viewer beside it and the tray under both; tools liv…
 
@@ -101,44 +101,45 @@ Private:
 - L452-455 `_stone_focus`
 - L458-477 `_lock_inspected`
 - L493-504 `_track_lock_gesture`
-- L507-540 `_hold`
-- L543-546 `_let_go`
-- L549-563 `_release_hand`
-- L566-582 `_track_pointer`
-- L586-594 `_move_pointer`
-- L597-606 `_preview_at_pointer`
-- L609-620 `_cell_under_pointer`
-- L623-632 `_instance_under_pointer`
-- L635-643 `_drop_at_pointer`
-- L646-657 `_socket_at_drop`
-- L660-672 `_sync_held_preview`
-- L676-687 `_sync_stash_drop`
-- L690-695 `_pointer_over`
-- L699-702 `_pointer_over_stash_drop`
-- L705-706 `_to_local_point`
-- L709-711 `_apply_change`
-- L714-724 `_socket_held_into`
-- L727-738 `_stash_held`
-- L742-756 `_return_held_to_stash`
-- L759-761 `_fill_stash_slot`
-- L764-766 `_reveal_in_stash`
-- L769-778 `_announce_craft`
-- L783-786 `_on_sidebar_section_changed`
-- L789-790 `_on_close_pressed`
-- L793-799 `_on_scrim_input`
-- L802-806 `_on_backdrop_input`
-- L809-815 `_on_cell_pressed`
-- L818-820 `_on_cell_hovered`
-- L823-829 `_on_item_pressed`
-- L832-839 `_on_item_alt_pressed`
-- L842-843 `_on_stash_drop_pressed`
-- L846-849 `_on_stash_instance_pressed`
-- L852-862 `_on_instance_hovered`
-- L865-870 `_on_item_hovered`
-- L873-883 `_on_socket_pressed`
-- L886-897 `_on_craft_pressed`
+- L507-541 `_hold`
+- L544-547 `_let_go`
+- L550-567 `_release_hand`
+- L570-586 `_track_pointer`
+- L590-598 `_move_pointer`
+- L601-610 `_preview_at_pointer`
+- L613-616 `_pointer_cell`
+- L619-622 `_drop_origin_cell`
+- L625-634 `_instance_under_pointer`
+- L637-645 `_drop_at_pointer`
+- L648-659 `_socket_at_drop`
+- L662-668 `_sync_held_preview`
+- L672-683 `_sync_stash_drop`
+- L686-691 `_pointer_over`
+- L695-698 `_pointer_over_stash_drop`
+- L701-702 `_to_local_point`
+- L705-707 `_apply_change`
+- L710-720 `_socket_held_into`
+- L723-734 `_stash_held`
+- L738-752 `_return_held_to_stash`
+- L755-757 `_fill_stash_slot`
+- L760-762 `_reveal_in_stash`
+- L765-774 `_announce_craft`
+- L779-782 `_on_sidebar_section_changed`
+- L785-786 `_on_close_pressed`
+- L789-795 `_on_scrim_input`
+- L798-802 `_on_backdrop_input`
+- L805-814 `_on_cell_pressed`
+- L817-819 `_on_cell_hovered`
+- L822-828 `_on_item_pressed`
+- L831-838 `_on_item_alt_pressed`
+- L841-842 `_on_stash_drop_pressed`
+- L845-848 `_on_stash_instance_pressed`
+- L851-861 `_on_instance_hovered`
+- L864-869 `_on_item_hovered`
+- L872-882 `_on_socket_pressed`
+- L885-896 `_on_craft_pressed`
 
 Uses: AccessibilityProfile, GameState, GridInventory, HudTooltipOverlay, InventoryBenchView, InventoryBodyView, InventoryChrome, InventoryGridCanvas, InventoryHeaderView, InventoryHeldPreview, InventoryInspector, InventoryItemVisuals, InventoryScreenFit, InventorySidebar, InventorySockets, InventoryStashView, ItemDefinition, PlacedItem
-Used by: GDTest/InventoryGuardPlaytestTest.gd, GDTest/InventoryModalPlaytestTest.gd, GDTest/InventoryPlaytestTest.gd, GDTest/InventoryViewportPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, Scenes/BattleScene/InventoryBinding.gd
+Used by: GDTest/InventoryDragPlaytestTest.gd, GDTest/InventoryGuardPlaytestTest.gd, GDTest/InventoryModalPlaytestTest.gd, GDTest/InventoryPlaytestTest.gd, GDTest/InventoryViewportPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, Scenes/BattleScene/InventoryBinding.gd
 Loads: —
 

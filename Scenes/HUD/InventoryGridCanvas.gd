@@ -49,8 +49,11 @@ const FINISHED_BG: Color = Color(0.26, 0.18, 0.33, 1.0)
 const STONE_BG: Color = Color(0.36, 0.27, 0.10, 1.0)
 const STONE_BORDER: Color = Color(0.96, 0.78, 0.34, 0.85)
 const ITEM_BORDER: Color = Color(0.45, 0.78, 0.95, 0.75)
-const PREVIEW_OK: Color = Color(0.30, 0.80, 0.45, 0.55)
-const PREVIEW_BAD: Color = Color(0.88, 0.28, 0.28, 0.55)
+## The highlight that marks the cells the piece in hand would fill: bright enough to read through
+## the translucent carried piece that hangs over it, and clipped to the grid it belongs to.
+const PREVIEW_OK: Color = Color(0.25, 0.92, 0.50, 0.85)
+const PREVIEW_BAD: Color = Color(0.94, 0.26, 0.26, 0.85)
+const PREVIEW_BORDER_WIDTH: int = 2
 const TILE_BORDER_WIDTH: int = 2
 const TILE_CORNER_RADIUS: int = 0
 ## The outline the item the viewer is holding wears: the same accent the locked panel frames.
@@ -128,6 +131,50 @@ func set_cell_size(size: float) -> void:
 		return
 	cell_size = next
 	rebuild()
+
+
+## `point` (in the viewport's canvas space) in this canvas's own pixels.
+func local_point(point: Vector2) -> Vector2:
+	return get_global_transform_with_canvas().affine_inverse() * point
+
+
+## The cell a canvas-local `point` sits in, or (-1, -1) outside the bag's grid. A point in the gap
+## between two cells belongs to the cell before it, so a drag never loses its target for three pixels.
+func cell_at(point: Vector2) -> Vector2i:
+	if inventory == null:
+		return Vector2i(-1, -1)
+	var step: float = cell_size + CELL_GAP
+	var cell: Vector2i = Vector2i(int(floorf(point.x / step)), int(floorf(point.y / step)))
+	if not inventory.is_inside(cell):
+		return Vector2i(-1, -1)
+	return cell
+
+
+## The origin cell a piece grabbed at `grab_offset` (canvas-local pixels from its top-left corner)
+## lands on when the pointer is at `point`, or (-1, -1) when that origin falls outside the grid.
+func origin_at(point: Vector2, grab_offset: Vector2) -> Vector2i:
+	if inventory == null:
+		return Vector2i(-1, -1)
+	var step: float = cell_size + CELL_GAP
+	var origin: Vector2 = point - grab_offset
+	var cell: Vector2i = Vector2i(int(roundf(origin.x / step)), int(roundf(origin.y / step)))
+	if not inventory.is_inside(cell):
+		return Vector2i(-1, -1)
+	return cell
+
+
+## The offset from `instance`'s footprint top-left corner to `point` (canvas-local pixels), so a
+## piece lifted off the grid stays under the hand that picked it up instead of jumping its first
+## cell under the pointer. A stash instance has no footprint, so it answers the first cell's centre.
+func grab_offset_for(instance: PlacedItem, point: Vector2) -> Vector2:
+	var half: Vector2 = Vector2(cell_size, cell_size) * 0.5
+	if instance == null or not instance.is_placed():
+		return half
+	var step: float = cell_size + CELL_GAP
+	var top_left: Vector2 = Vector2(float(instance.origin.x) * step, float(instance.origin.y) * step)
+	var offset: Vector2 = point - top_left
+	var extent: Vector2 = _footprint_size(instance.offsets())
+	return Vector2(clampf(offset.x, 0.0, extent.x), clampf(offset.y, 0.0, extent.y))
 
 
 ## The fill an item's own cells are drawn with: the finished tone for a built item, the warm stone
@@ -415,9 +462,12 @@ func _refresh_preview() -> void:
 	)
 	var valid: bool = _preview_valid
 	for offset: Vector2i in offsets:
+		var cell: Vector2i = _hover_cell + offset
+		if not inventory.is_inside(cell):
+			continue
 		var ghost: Panel = Panel.new()
 		ghost.name = "Ghost_%d_%d" % [offset.x, offset.y]
-		ghost.position = _cell_rect(_hover_cell + offset).position
+		ghost.position = _cell_rect(cell).position
 		ghost.size = Vector2(cell_size, cell_size)
 		ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		ghost.add_theme_stylebox_override("panel", _preview_box(valid))
@@ -470,7 +520,7 @@ func _preview_box(valid: bool) -> StyleBoxFlat:
 	var box: StyleBoxFlat = StyleBoxFlat.new()
 	box.bg_color = PREVIEW_OK if valid else PREVIEW_BAD
 	box.border_color = box.bg_color.lightened(0.35)
-	box.set_border_width_all(1)
+	box.set_border_width_all(PREVIEW_BORDER_WIDTH)
 	box.set_corner_radius_all(TILE_CORNER_RADIUS)
 	return box
 
