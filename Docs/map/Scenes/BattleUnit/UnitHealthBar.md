@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleUnit/UnitHealthBar.gd` — `class_name UnitHealthBar` extends `RefCounted`
 
-`851` lines · [back to the map](../../../CODEBASE_MAP.md)
+`875` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Owns the HP / shield bar of one `UnitUI`: the display lag behind the model, the damage chip, the shield flash, the dynamic bar scale, the death shatter and ever…
 
@@ -89,47 +89,49 @@ State:
 
 Public API:
 - L172-200 `step(delta: float, unit: Unit, delays: Dictionary, canvas_size: Vector2) -> Dictionary` — One frame of the bar. `delays` carries the sprite's two reaction delays (`hit_flash`, `death`); `canvas_size` is the canvas it draws on. Returns the side effect…
-- L220-234 `draw(canvas: Control, unit: Unit) -> void` — Draws the bar into `canvas`, which is the whole of `HealthShieldContainer/BarCanvas`. A dead unit draws only the shatter: there is no bar left to show.
-- L239-260 `reset(unit: Unit) -> void` — Starts a fresh binding for `unit`: the bar is filled from the model, and nothing of a previous life (shards, a pending death, hits still in flight) survives.
-- L265-266 `mark_dirty() -> void` — Forces the next `step()` to ask for a redraw, for a change the bar cannot see on its own (the accessibility profile repainting the bezel, a theme swap).
-- L271-276 `set_frame_state(state: FrameState) -> void` — Pins the frame the bar wears, whatever the unit looks like (a warded boss, an executing debuff). `clear_frame_state_pin()` hands the bar back to `resolve_frame_…
-- L280-284 `clear_frame_state_pin() -> void` — Releases the pin, so the frame follows the unit again.
-- L289-294 `resolve_frame_state(unit: Unit) -> FrameState` — The frame this bar wears for `unit`: the pinned state when one was set, else the boss bezel for a boss template, else the neutral steel rail.
-- L298-302 `set_shield_type(kind: ShieldType) -> void` — The shield family the segment wears; a family change repaints on the next step.
-- L307-312 `set_execute_threshold(hp: float) -> void` — The HP a skill would execute below, marked on the rail with a notch; 0 draws none. The threshold is in the unit's own HP, so a rescale moves the notch with the…
-- L318-329 `record_damage(hp_lost: int, shield_lost: int, delay: float) -> bool` — The model already changed: hold the bar at its pre-hit values until the hit animation connects, then drop everything in one go. Returns false when there is noth…
-- L334-337 `clear_pending_hits() -> void` — Drops every hit that has not landed yet, so a death or a reset cannot leave the bar showing a value the unit no longer has.
-- L343-361 `trigger_death_shatter(canvas_size: Vector2) -> void` — Fills the bar with shards of itself, thrown outwards from the split, and starts the shatter clock. The scatter comes from a generator re-seeded here, so the sam…
+- L221-235 `draw(canvas: Control, unit: Unit) -> void` — Draws the bar into `canvas`, which is the whole of `HealthShieldContainer/BarCanvas`. A dead unit draws only the shatter: there is no bar left to show. Every ra…
+- L240-261 `reset(unit: Unit) -> void` — Starts a fresh binding for `unit`: the bar is filled from the model, and nothing of a previous life (shards, a pending death, hits still in flight) survives.
+- L266-267 `mark_dirty() -> void` — Forces the next `step()` to ask for a redraw, for a change the bar cannot see on its own (the accessibility profile repainting the bezel, a theme swap).
+- L272-277 `set_frame_state(state: FrameState) -> void` — Pins the frame the bar wears, whatever the unit looks like (a warded boss, an executing debuff). `clear_frame_state_pin()` hands the bar back to `resolve_frame_…
+- L281-285 `clear_frame_state_pin() -> void` — Releases the pin, so the frame follows the unit again.
+- L290-295 `resolve_frame_state(unit: Unit) -> FrameState` — The frame this bar wears for `unit`: the pinned state when one was set, else the boss bezel for a boss template, else the neutral steel rail.
+- L299-303 `set_shield_type(kind: ShieldType) -> void` — The shield family the segment wears; a family change repaints on the next step.
+- L308-313 `set_execute_threshold(hp: float) -> void` — The HP a skill would execute below, marked on the rail with a notch; 0 draws none. The threshold is in the unit's own HP, so a rescale moves the notch with the…
+- L319-330 `record_damage(hp_lost: int, shield_lost: int, delay: float) -> bool` — The model already changed: hold the bar at its pre-hit values until the hit animation connects, then drop everything in one go. Returns false when there is noth…
+- L335-338 `clear_pending_hits() -> void` — Drops every hit that has not landed yet, so a death or a reset cannot leave the bar showing a value the unit no longer has.
+- L344-362 `trigger_death_shatter(canvas_size: Vector2) -> void` — Fills the bar with shards of itself, thrown outwards from the split, and starts the shatter clock. The scatter comes from a generator re-seeded here, so the sam…
 
 Private:
 - L203-215 `_step_result`
-- L366-379 `_step_death_timer`
-- L382-397 `_step_revival`
-- L400-424 `_land_matured_hits`
-- L428-438 `_arm_damage_chip`
-- L441-460 `_step_shatter`
-- L463-480 `_step_hp_and_shield`
-- L483-487 `_approach`
-- L490-512 `_step_chip_and_cap`
-- L516-550 `_make_shard`
-- L553-566 `_draw_death_shatter`
-- L569-583 `_draw_shatter_beam`
-- L586-608 `_draw_shatter_split`
-- L611-636 `_draw_shatter_shards`
-- L639-659 `_draw_frame`
-- L662-691 `_draw_bar_segments`
-- L694-709 `_draw_shaded_fill`
-- L712-719 `_shield_body`
-- L722-724 `_draw_damage_chip`
-- L727-741 `_draw_shield_segment`
-- L744-748 `_seam_rect`
-- L751-760 `_draw_bar_ticks`
-- L763-773 `_tick_rect`
-- L776-787 `_tick_positions`
-- L790-806 `_draw_execute_notch`
-- L809-832 `_draw_frame_accents`
-- L835-838 `_bar_rect`
-- L841-849 `_get_tick_step`
+- L367-380 `_step_death_timer`
+- L383-398 `_step_revival`
+- L401-425 `_land_matured_hits`
+- L429-439 `_arm_damage_chip`
+- L442-461 `_step_shatter`
+- L464-481 `_step_hp_and_shield`
+- L484-488 `_approach`
+- L491-513 `_step_chip_and_cap`
+- L517-551 `_make_shard`
+- L554-567 `_draw_death_shatter`
+- L570-584 `_draw_shatter_beam`
+- L587-609 `_draw_shatter_split`
+- L612-637 `_draw_shatter_shards`
+- L640-660 `_draw_frame`
+- L663-692 `_draw_bar_segments`
+- L695-710 `_draw_shaded_fill`
+- L713-720 `_shield_body`
+- L723-725 `_draw_damage_chip`
+- L728-742 `_draw_shield_segment`
+- L745-746 `_seam_rect`
+- L749-762 `_snap_span`
+- L765-774 `_screen_snap`
+- L777-787 `_draw_bar_ticks`
+- L790-797 `_tick_rect`
+- L800-811 `_tick_positions`
+- L814-830 `_draw_execute_notch`
+- L833-856 `_draw_frame_accents`
+- L859-862 `_bar_rect`
+- L865-873 `_get_tick_step`
 
 Uses: AccessibilityProfile, Unit
 Used by: GDTest/UnitHealthBarTest.gd, Scenes/BattleUnit/UnitUI.gd

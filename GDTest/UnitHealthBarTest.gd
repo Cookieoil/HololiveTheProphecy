@@ -468,6 +468,45 @@ func test_a_tick_lands_on_whole_pixels_inside_the_rail() -> void:
 	assert_float(seam.end.x).is_less_equal(rail.end.x)
 
 
+## A camera pose hands the unit overlay a fractional zoom, so a tick counted in local pixels
+## covers two device columns beside a one-column neighbour - the blurred rails a 1080p capture
+## shows. Every tick of a class must land on a whole device pixel at one device width.
+func test_a_tick_keeps_one_device_width_under_a_fractional_zoom() -> void:
+	var bar := UnitHealthBar.new()
+	assert_bool(bar._screen_snap(null) == Transform2D.IDENTITY).is_true()
+	var rail := Rect2(Vector2(3.0, 3.0), Vector2(116.0, 8.0))
+	for zoom: float in [1.06, 1.25, 1.5, 1.75]:
+		var snap := Transform2D(Vector2(zoom, 0.0), Vector2(0.0, zoom), Vector2(100.37, 0.0))
+		var rail_hi: float = roundf(snap.origin.x + rail.end.x * zoom)
+		var minor_w: float = -1.0
+		var major_w: float = -1.0
+		for step: int in 22:
+			var is_major: bool = step % 5 == 4
+			var rect: Rect2 = bar._tick_rect(rail, 6.0 + float(step) * 4.3, is_major, snap)
+			var phys_left: float = snap.origin.x + rect.position.x * zoom
+			var phys_w: float = rect.size.x * zoom
+			assert_float(phys_left).is_equal_approx(roundf(phys_left), 0.001)
+			assert_float(phys_w).is_equal_approx(roundf(phys_w), 0.001)
+			assert_float(phys_left + phys_w).is_less_equal(rail_hi)
+			if is_major:
+				if major_w < 0.0:
+					major_w = phys_w
+				assert_float(phys_w).is_equal_approx(major_w, 0.001)
+			else:
+				if minor_w < 0.0:
+					minor_w = phys_w
+				assert_float(phys_w).is_equal_approx(minor_w, 0.001)
+		assert_float(minor_w).is_greater_equal(1.0)
+		assert_float(major_w).is_greater(minor_w)
+
+		var seam: Rect2 = bar._seam_rect(rail, 62.37, snap)
+		var seam_left: float = snap.origin.x + seam.position.x * zoom
+		var seam_w: float = seam.size.x * zoom
+		assert_float(seam_left).is_equal_approx(roundf(seam_left), 0.001)
+		assert_float(seam_w).is_equal_approx(roundf(seam_w), 0.001)
+		assert_float(seam_w).is_greater_equal(1.0)
+
+
 ## A hit the shield ate is shield loss, never health loss: no chunk may appear behind a shield
 ## that still stands, which is what drew a red trail over an untouched HP bar.
 func test_a_shield_absorbed_hit_arms_no_hp_chip() -> void:

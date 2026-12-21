@@ -216,7 +216,8 @@ func _step_result(
 
 
 ## Draws the bar into `canvas`, which is the whole of `HealthShieldContainer/BarCanvas`.
-## A dead unit draws only the shatter: there is no bar left to show.
+## A dead unit draws only the shatter: there is no bar left to show. Every rail is snapped to
+## whole device pixels, since the camera pose scales this overlay by a fractional zoom.
 func draw(canvas: Control, unit: Unit) -> void:
 	if canvas == null or unit == null:
 		return
@@ -736,20 +737,46 @@ func _draw_shield_segment(
 	_draw_shaded_fill(canvas, sh_rect, _shield_body())
 	if sh_flash > 0.01:
 		canvas.draw_rect(sh_rect, Color(1.0, 1.0, 1.0, sh_flash * 0.35), true)
-	canvas.draw_rect(_seam_rect(rail, sh_rect.position.x), FRAME_INK, true)
+	canvas.draw_rect(_seam_rect(rail, sh_rect.position.x, _screen_snap(canvas)), FRAME_INK, true)
 	if sh_flash > 0.01:
 		canvas.draw_rect(sh_rect.grow(1.0), Color(1.0, 1.0, 1.0, sh_flash * 0.75), false, 1.2)
 
 
-func _seam_rect(rail: Rect2, at_x: float) -> Rect2:
-	var left: float = clampf(
-		roundf(at_x - 0.5), rail.position.x, maxf(rail.position.x, rail.end.x - 1.0)
+func _seam_rect(rail: Rect2, at_x: float, snap: Transform2D = Transform2D.IDENTITY) -> Rect2:
+	return _snap_span(rail, at_x, 1.0, rail.size.y, snap)
+
+
+func _snap_span(
+	rail: Rect2, at_x: float, width: float, height: float, snap: Transform2D
+) -> Rect2:
+	var scale_x: float = snap.x.x
+	var origin_x: float = snap.origin.x
+	var phys_w: float = maxf(1.0, roundf(width * scale_x))
+	var phys_lo: float = roundf(origin_x + rail.position.x * scale_x)
+	var phys_hi: float = roundf(origin_x + rail.end.x * scale_x)
+	var phys_left: float = clampf(
+		roundf(origin_x + (rail.position.x + at_x) * scale_x - phys_w * 0.5),
+		phys_lo,
+		maxf(phys_lo, phys_hi - phys_w)
 	)
-	return Rect2(left, rail.position.y, 1.0, rail.size.y)
+	return Rect2((phys_left - origin_x) / scale_x, rail.position.y, phys_w / scale_x, height)
+
+
+func _screen_snap(canvas: Control) -> Transform2D:
+	if canvas == null or not canvas.is_inside_tree():
+		return Transform2D.IDENTITY
+	var xform: Transform2D = canvas.get_global_transform_with_canvas()
+	var window: Window = canvas.get_window()
+	if window != null:
+		xform = window.get_final_transform() * xform
+	if xform.x.x <= 0.0:
+		return Transform2D.IDENTITY
+	return xform
 
 
 func _draw_bar_ticks(canvas: Control, rail: Rect2, filled_end: float) -> void:
 	var high_contrast: bool = AccessibilityProfile.high_contrast_text
+	var snap: Transform2D = _screen_snap(canvas)
 	# TICKS: hanging minors and full-height majors, running on across the shield cap.
 	for tick: Dictionary in _tick_positions(filled_end, rail.size.x):
 		var is_major: bool = tick["major"]
@@ -757,20 +784,17 @@ func _draw_bar_ticks(canvas: Control, rail: Rect2, filled_end: float) -> void:
 		var tick_col: Color = TICK_CONTRAST_COLOR if high_contrast else TICK_MINOR_COLOR
 		if is_major and not high_contrast:
 			tick_col = TICK_MAJOR_COLOR
-		canvas.draw_rect(_tick_rect(rail, tick_x, is_major), tick_col, true)
+		canvas.draw_rect(_tick_rect(rail, tick_x, is_major, snap), tick_col, true)
 
 
-func _tick_rect(rail: Rect2, tick_x: float, is_major: bool) -> Rect2:
+func _tick_rect(
+	rail: Rect2, tick_x: float, is_major: bool, snap: Transform2D = Transform2D.IDENTITY
+) -> Rect2:
 	var tick_w: float = TICK_MAJOR_WIDTH if is_major else TICK_MINOR_WIDTH
 	var tick_h: float = rail.size.y
 	if not is_major:
 		tick_h = roundf(rail.size.y * TICK_MINOR_HEIGHT)
-	var left: float = clampf(
-		roundf(rail.position.x + tick_x - tick_w * 0.5),
-		rail.position.x,
-		maxf(rail.position.x, rail.end.x - tick_w)
-	)
-	return Rect2(left, rail.position.y, tick_w, tick_h)
+	return _snap_span(rail, tick_x, tick_w, tick_h, snap)
 
 
 func _tick_positions(filled_end: float, rail_width: float) -> Array[Dictionary]:
