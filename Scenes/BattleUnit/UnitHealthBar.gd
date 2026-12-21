@@ -706,16 +706,19 @@ func _draw_shaded_fill(canvas: Control, rect: Rect2, body: Color) -> void:
 		return
 	var top: Color = body.lightened(TOP_LIT)
 	var bottom: Color = body.darkened(BOTTOM_ANCHOR)
-	var y_top: float = rect.position.y + rect.size.y * TOP_LIT_BAND
-	var y_bottom: float = rect.end.y - rect.size.y * BOTTOM_ANCHOR_BAND
+	var y_top: float = minf(rect.end.y, rect.position.y + rect.size.y * TOP_LIT_BAND)
+	var y_bottom: float = maxf(y_top, rect.end.y - rect.size.y * BOTTOM_ANCHOR_BAND)
+	# RENDER: one quad per stop; an 8-vertex draw_polygon ear-clips a diagonal across them.
 	canvas.draw_polygon(
-		PackedVector2Array([
-			Vector2(rect.position.x, rect.position.y), Vector2(rect.end.x, rect.position.y),
-			Vector2(rect.end.x, y_top), Vector2(rect.end.x, y_bottom),
-			Vector2(rect.end.x, rect.end.y), Vector2(rect.position.x, rect.end.y),
-			Vector2(rect.position.x, y_bottom), Vector2(rect.position.x, y_top),
-		]),
-		PackedColorArray([top, top, body, body, bottom, bottom, body, body])
+		PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y),
+			Vector2(rect.end.x, y_top), Vector2(rect.position.x, y_top)]),
+		PackedColorArray([top, top, body, body])
+	)
+	canvas.draw_rect(Rect2(rect.position.x, y_top, rect.size.x, y_bottom - y_top), body, true)
+	canvas.draw_polygon(
+		PackedVector2Array([Vector2(rect.position.x, y_bottom), Vector2(rect.end.x, y_bottom),
+			rect.end, Vector2(rect.position.x, rect.end.y)]),
+		PackedColorArray([body, body, bottom, bottom])
 	)
 	canvas.draw_rect(Rect2(rect.position, Vector2(rect.size.x, 1.0)), body.lightened(SPECULAR_LIFT), true)
 
@@ -791,7 +794,6 @@ func _screen_snap(canvas: Control) -> Transform2D:
 func _draw_bar_ticks(canvas: Control, rail: Rect2, filled_end: float) -> void:
 	var high_contrast: bool = AccessibilityProfile.high_contrast_text
 	var snap: Transform2D = _screen_snap(canvas)
-	# TICKS: hanging minors and full-height majors, running on across the shield cap.
 	for tick: Dictionary in _tick_positions(filled_end, rail.size.x):
 		var is_major: bool = tick["major"]
 		var tick_x: float = tick["x"]

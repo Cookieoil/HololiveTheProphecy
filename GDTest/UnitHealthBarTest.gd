@@ -517,13 +517,13 @@ func test_a_tick_lands_on_whole_pixels_inside_the_rail() -> void:
 
 ## A camera pose hands the unit overlay a fractional zoom, so a tick counted in local pixels
 ## covers two device columns beside a one-column neighbour - the blurred rails a 1080p capture
-## shows. Every tick must land on a whole device pixel at one device width, a major must stay
-## twice a minor, and a minor must stop on a whole device row.
+## shows. A tick must land on a whole device pixel at one hairline width (two from 2x), a major
+## must stay twice a minor, and a minor must stop on a whole device row.
 func test_a_tick_keeps_one_device_width_under_a_fractional_zoom() -> void:
 	var bar := UnitHealthBar.new()
 	assert_bool(bar._screen_snap(null) == Transform2D.IDENTITY).is_true()
 	var rail := Rect2(Vector2(3.0, 3.0), Vector2(116.0, 8.0))
-	for zoom: float in [1.0, 1.06, 1.25, 1.5, 1.75]:
+	for zoom: float in [1.0, 1.06, 1.25, 1.5, 1.75, 2.0, 3.0]:
 		var snap := Transform2D(Vector2(zoom, 0.0), Vector2(0.0, zoom), Vector2(100.37, 0.0))
 		var rail_hi: float = roundf(snap.origin.x + rail.end.x * zoom)
 		var minor_w: float = -1.0
@@ -546,8 +546,9 @@ func test_a_tick_keeps_one_device_width_under_a_fractional_zoom() -> void:
 				assert_float(phys_w).is_equal_approx(minor_w, 0.001)
 				var phys_bottom: float = snap.origin.y + (rect.position.y + rect.size.y) * zoom
 				assert_float(phys_bottom).is_equal_approx(roundf(phys_bottom), 0.001)
-		assert_float(minor_w).is_equal_approx(1.0, 0.001)
-		assert_float(major_w).is_equal_approx(2.0, 0.001)
+		var hairline: float = 2.0 if zoom >= 2.0 else 1.0
+		assert_float(minor_w).is_equal_approx(hairline, 0.001)
+		assert_float(major_w).is_equal_approx(hairline * 2.0, 0.001)
 
 		var seam: Rect2 = bar._seam_rect(rail, 62.37, snap)
 		var seam_left: float = snap.origin.x + seam.position.x * zoom
