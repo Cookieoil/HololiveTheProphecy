@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/EndTurnButtonTest.gd` — `class_name EndTurnButtonTest` extends `GdUnitTestSuite`
 
-`371` lines · [back to the map](../../CODEBASE_MAP.md)
+`373` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the End Turn plate (`Scenes/HUD/EndTurnButton.gd`): the square HUD chrome it wears, the warning ink of its hover, the glow it lights when the turn has no…
 
@@ -42,9 +42,9 @@ Public API:
 - L257-261 `test_the_plate_takes_its_word_from_the_locale_catalog() -> void` — The plate is the source of its own text, so a language change has to reach it in place.
 - L269-307 `test_the_plate_sits_at_the_bottom_right_of_the_hand() -> void` — The relocation itself: the bar no longer carries the button, and the plate in the hand's free corner is the one the scene drives. It hugs the right edge, stands…
 - L312-317 `test_the_plate_reads_the_turns_action_count() -> void` — The action count the plate reads is the top bar's own, pushed through the scene's refresh rather than the plate polling the run.
-- L322-334 `test_hovering_the_plate_opens_its_tooltip_on_the_board() -> void` — A real pointer on the plate opens the slab the board draws, with the two lines the plate promised - the hover text a player reads before spending the turn.
-- L339-351 `test_pressing_the_plate_hands_the_turn_over_and_takes_it_off_screen() -> void` — The press still ends the turn from where the plate now stands: it leaves the screen while the enemy acts and fades back in with the player's next turn.
-- L357-369 `test_the_chrome_is_opaque_and_reachable_when_the_turn_is_handed_over() -> void` — The opening fade is over before the turn is handed over, so the bar and the hand stand opaque and a real pointer on the Settings icon still reaches it - a half-…
+- L322-336 `test_hovering_the_plate_opens_its_tooltip_on_the_board() -> void` — A real pointer on the plate opens the slab the board draws, with the two lines the plate promised - the hover text a player reads before spending the turn.
+- L341-353 `test_pressing_the_plate_hands_the_turn_over_and_takes_it_off_screen() -> void` — The press still ends the turn from where the plate now stands: it leaves the screen while the enemy acts and fades back in with the player's next turn.
+- L359-371 `test_the_chrome_is_opaque_and_reachable_when_the_turn_is_handed_over() -> void` — The opening fade is over before the turn is handed over, so the bar and the hand stand opaque and a real pointer on the Settings icon still reaches it - a half-…
 
 Private:
 - L60-70 `_remove_tree`

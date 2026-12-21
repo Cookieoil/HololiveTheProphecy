@@ -27,13 +27,13 @@ const TAB_TITLE: String = "Controller"
 const ENABLE_TEXT: String = "Enable Controller"
 const STEAM_TITLE: String = "Steam Input"
 const STEAM_BUTTON_TEXT: String = "Configure in Steam"
-const STEAM_OVERLAY_HINT: String = "Open the Steam overlay (Shift+Tab) and use Controller Configuration."
+const STEAM_OVERLAY_HINT: String = "Open the Steam overlay (Shift+Tab) to remap."
 const BATTLE_GROUP_TITLE: String = "Battle Actions"
 const CURSOR_GROUP_TITLE: String = "Cursor"
 const CAPTURE_GLYPH: String = "…"
 const CAPTURE_PROMPT: String = "Press a controller button for %s  —  Esc cancels, Backspace unbinds"
 const RESERVED_PROMPT: String = "That button belongs to Steam's overlay  —  press another"
-const LOCKED_PROMPT: String = "Steam Input owns these buttons  —  remap them in Steam"
+const LOCKED_PROMPT: String = "Owned by Steam Input  —  remap in Steam"
 const DISABLED_PROMPT: String = "Turn the controller on to change its buttons"
 
 ## Chrome, borrowed from the Hotkeys page so the two pages are provably one surface.
@@ -261,7 +261,7 @@ func _make_check(text: String) -> CheckBox:
 	var box := CheckBox.new()
 	box.name = "EnableController"
 	box.text = text
-	box.tooltip_text = "%s\nOff ignores the pad entirely, so a mouse-only run is never disturbed." % text
+	box.tooltip_text = "%s\nOff ignores the pad entirely." % text
 	HotkeysTabView.attach_focus_ring(box)
 	return box
 

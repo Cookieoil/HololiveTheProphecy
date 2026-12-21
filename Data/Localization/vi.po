@@ -398,13 +398,13 @@ msgstr ""
 #. Interface label. Keep these tokens unchanged: %s
 #: Data/Localization/ui_strings.json
 msgctxt "ui.inventory.button.tooltip"
-msgid "Inventory - %s\nThe squad's shared inventory. Placed items buff every ally."
+msgid "Inventory - %s\nShared bag. Placed items buff all allies."
 msgstr ""
 
 #. Interface label.
 #: Data/Localization/ui_strings.json
 msgctxt "ui.inventory.button.tooltip.unbound"
-msgid "Inventory\nThe squad's shared inventory. Placed items buff every ally."
+msgid "Inventory\nShared bag. Placed items buff all allies."
 msgstr ""
 
 #. Interface label. Keep these tokens unchanged: %d
@@ -552,7 +552,7 @@ msgstr ""
 #. Interface label.
 #: Data/Localization/ui_strings.json
 msgctxt "ui.inventory.rotate.hint"
-msgid "Turn the item in hand a quarter clockwise (R, or a right click on a cell)."
+msgid "Rotate 90 degrees clockwise (R or right-click)."
 msgstr ""
 
 #. Interface label. Keep these tokens unchanged: %s

@@ -2,6 +2,7 @@
 paths:
   - "Scenes/**"
   - "Shaders/**"
+  - "Core/Input/**"
 ---
 
 # UI and shaders
@@ -21,3 +22,13 @@ paths:
 - **Pixel-crisp rails**: a 1px divider or tick (`UnitHealthBar._seam_rect` / `_tick_rect`) is a
   filled `draw_rect` on a `roundf()`-ed x with a whole-pixel width. An antialiased `draw_line`
   at a fractional x bleeds a grey column either side and reads as a thick blurred tick.
+- **Hover tooltips are microcopy, not a manual.** `tooltip_text` is `Title\nBody` or
+  `Title - Hotkey\nBody`: the title never repeats in the body, and the body says what the control
+  does in the player's words instead of touring what it opens. English copy may run no line past
+  48 characters and no body past 120 - `GDTest/HudTooltipTest.gd` holds the mounted top bar,
+  options window and display dialog to it. The slab wraps a line past `HudTooltip.MAX_LINE_WIDTH`
+  by the **measured** width of the interface font, never by a character count: a short CJK line is
+  already wide, and a long line of narrow glyphs is not. A sentence that needs more room belongs in
+  a page label or an inspection card (`SkillTooltipPopup`, `KeywordTooltipStack`), which wrap by
+  design. Shipped shape: `"End Turn\nPass the turn to the enemy."` - not
+  `"Menu\nPause the battle to open settings, give up or save and quit."`, which the gate refuses.

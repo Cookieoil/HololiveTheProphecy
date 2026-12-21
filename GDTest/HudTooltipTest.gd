@@ -26,6 +26,27 @@ const TOOLTIP_DELAY_SETTING: String = "gui/timers/tooltip_delay_sec"
 ## Theme type and item the engine's tooltip popup asks for its background.
 const THEME_TYPE: String = "TooltipPanel"
 const THEME_ITEM: String = "panel"
+## Most characters one line of a hover tooltip may hold: a 48-char line is about as wide as the
+## slab draws at the body font size before `HudTooltip` wraps it.
+const TOOLTIP_LINE_MAX_CHARS: int = 48
+## Most characters a whole tooltip body may hold, so a hover cannot become a paragraph.
+const TOOLTIP_BODY_MAX_CHARS: int = 120
+## One body the interface font draws past `HudTooltip.MAX_LINE_WIDTH`, and one it draws well under
+## it while running past the 48-character budget. A character count wraps the second and leaves the
+## first as a banner, which is why the renderer measures the rendered width instead.
+const WIDE_LINE: String = "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"
+const NARROW_LINE: String = "iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii"
+## The slab's own chrome - a 10 px content margin and a 2 px border on each side - so a wrapped
+## slab is checked against the width it wraps at.
+const SLAB_CHROME_LIMIT: float = 24.0
+## The microcopy surfaces the budget governs. A definition card (a status badge, the skill
+## callout, the glossary stack) and the F1 tester palette are prose surfaces with their own
+## width cap, so the sweep does not reach them.
+const BUDGET_ROOTS: Array[String] = [
+	"HUD/TopBar",
+	"HUD/EndTurnAnchor/EndTurnButton",
+	"DebugLayer/DebugButton",
+]
 ## Top-bar widgets that must show a hover tooltip, in bar order. The End Turn plate moves out of
 ## the bar (`Scenes/HUD/EndTurnButton.gd`); `GDTest/EndTurnButtonTest.gd` holds its tooltip.
 const TOOLTIP_WIDGETS: Array[String] = [
@@ -313,6 +334,195 @@ func test_top_bar_widgets_carry_the_hover_tooltip() -> void:
 			continue
 		add_child(content)
 		assert_bool(_labels(content).size() >= 2).is_true()
+
+
+func _collect_payloads(root: Node, into: Array[Dictionary]) -> void:
+	var pending: Array[Node] = []
+	pending.append(root)
+	while not pending.is_empty():
+		var node: Node = pending.pop_back()
+		var control: Control = node as Control
+		if control != null and not control.tooltip_text.strip_edges().is_empty():
+			into.append({"where": str(control.get_path()), "payload": control.tooltip_text})
+		for child: Node in node.get_children():
+			pending.append(child)
+
+
+func _budget_violations(where: String, payload: String) -> PackedStringArray:
+	var problems: PackedStringArray = PackedStringArray()
+	var lines: PackedStringArray = payload.strip_edges().split("\n")
+	for index: int in range(lines.size()):
+		var line: String = lines[index].strip_edges()
+		if line.length() > TOOLTIP_LINE_MAX_CHARS:
+			problems.append("%s: line %d is %d chars (%s)" % [where, index + 1, line.length(), line])
+	var body: int = 0
+	for index: int in range(1, lines.size()):
+		body += lines[index].strip_edges().length()
+	if body > TOOLTIP_BODY_MAX_CHARS:
+		problems.append("%s: body is %d chars" % [where, body])
+	return problems
+
+
+## A short description hugs its text; a wide one - a translation, or a definition the copy
+## cannot shorten - wraps inside the slab instead of stretching it into a banner. The rendered
+## width decides, so a line of narrow glyphs stays on one line and a line of wide ones does not.
+func test_a_wide_line_wraps_instead_of_widening_the_slab() -> void:
+	var short_labels: Array[Label] = _labels(_make_content("End Turn\nPass the turn to the enemy."))
+	assert_int(short_labels.size()).is_equal(2)
+	assert_int(short_labels[1].autowrap_mode).is_equal(TextServer.AUTOWRAP_OFF)
+	assert_float(short_labels[1].custom_minimum_size.x).is_equal(0.0)
+
+	var wide_labels: Array[Label] = _labels(_make_content("Wide\n" + WIDE_LINE))
+	assert_int(wide_labels.size()).is_equal(2)
+	assert_int(wide_labels[1].autowrap_mode).is_equal(TextServer.AUTOWRAP_WORD_SMART)
+	assert_float(wide_labels[1].custom_minimum_size.x).is_equal(HudTooltip.MAX_LINE_WIDTH)
+	var one_line: float = HudTooltip.interface_font().get_multiline_string_size(
+		"word", HORIZONTAL_ALIGNMENT_LEFT, -1, HudTooltip.BODY_FONT_SIZE
+	).y
+	assert_float(wide_labels[1].custom_minimum_size.y).is_greater(one_line * 1.5)
+
+	var narrow_labels: Array[Label] = _labels(_make_content("Narrow\n" + NARROW_LINE))
+	assert_int(narrow_labels.size()).is_equal(2)
+	assert_int(narrow_labels[1].autowrap_mode).is_equal(TextServer.AUTOWRAP_OFF)
+	assert_float(narrow_labels[1].custom_minimum_size.x).is_equal(0.0)
+
+
+## A wrapped body has to make the slab *taller*, not just narrower: an autowrapping Label reports a
+## one-line minimum height, so a slab sized from it would draw the second line past its own border.
+## A real pointer on a widget by the bottom edge also has to leave the clamped slab inside the
+## window it was fitted to.
+func test_a_wrapped_body_fits_the_slab_and_stays_on_screen() -> void:
+	var overlay: HudTooltipOverlay = HudTooltipOverlay.new()
+	add_child(overlay)
+	auto_free(overlay)
+	var anchor: Control = Control.new()
+	anchor.tooltip_text = "Aspect Ratio\n" + WIDE_LINE
+	add_child(anchor)
+	auto_free(anchor)
+	var screen := Rect2(Vector2.ZERO, overlay.get_viewport_rect().size)
+	anchor.position = Vector2(screen.size.x - 80.0, screen.size.y - 40.0)
+	anchor.size = Vector2(40.0, 20.0)
+	await get_tree().process_frame
+
+	var driver: UiInteractionDriver = UiInteractionDriver.for_scene(self)
+	driver.hover_control(anchor)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_bool(overlay.is_open()).is_true()
+	var slab: PanelContainer = overlay.slab()
+	assert_bool(screen.encloses(slab.get_global_rect())).override_failure_message(
+		"slab %s is not inside %s" % [slab.get_global_rect(), screen]
+	).is_true()
+	assert_float(slab.size.x).is_less_equal(HudTooltip.MAX_LINE_WIDTH + SLAB_CHROME_LIMIT)
+	var labels: Array[Label] = _labels(slab)
+	assert_int(labels.size()).is_equal(2)
+	var body: Label = labels[1]
+	assert_int(body.autowrap_mode).is_equal(TextServer.AUTOWRAP_WORD_SMART)
+	assert_int(body.get_line_count()).is_greater(1)
+	var needed: float = HudTooltip.interface_font().get_multiline_string_size(
+		body.text,
+		HORIZONTAL_ALIGNMENT_LEFT,
+		HudTooltip.MAX_LINE_WIDTH,
+		HudTooltip.BODY_FONT_SIZE,
+		-1,
+		HudTooltip.WRAP_BREAK_FLAGS
+	).y
+	assert_float(body.size.y).is_greater_equal(needed - 1.0)
+	driver.move_to(Vector2(8.0, 8.0))
+
+
+func _sweep_controller_states(popup: SettingsPopup, into: Array[Dictionary]) -> void:
+	var path: String = GENERAL_DIR.path_join("controller.json")
+	var enabled: Array[bool] = [true, false, true]
+	var steam: Array[Dictionary] = [
+		{},
+		{},
+		{
+			SteamInputDetector.KEY_ACTIVE: true,
+			SteamInputDetector.KEY_CAN_OPEN: true,
+		},
+	]
+	for index: int in range(enabled.size()):
+		var settings: ControllerSettings = ControllerSettings.new(path)
+		settings.controller_enabled = enabled[index]
+		popup.refresh_controller(settings, steam[index])
+		_collect_payloads(popup, into)
+
+
+# SCOPE: mounting the inventory popup here is heavy, so its tooltip is read at the declaration.
+func _inventory_payloads() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	out.append({
+		"where": "InventoryBinding.SOURCE_BUTTON_TOOLTIP",
+		"payload": InventoryBinding.SOURCE_BUTTON_TOOLTIP % "I",
+	})
+	out.append({
+		"where": "InventoryBinding.SOURCE_BUTTON_TOOLTIP_UNBOUND",
+		"payload": InventoryBinding.SOURCE_BUTTON_TOOLTIP_UNBOUND,
+	})
+	out.append({
+		"where": "InventoryBodyView.SOURCE_ROTATE_HINT",
+		"payload": InventoryItemVisuals.copy(
+			InventoryBodyView.KEY_ROTATE_HINT, InventoryBodyView.SOURCE_ROTATE_HINT
+		),
+	})
+	return out
+
+
+func _payload_text(payloads: Array[Dictionary]) -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	for entry: Dictionary in payloads:
+		parts.append(str(entry.get("payload", "")))
+	return "\n".join(parts)
+
+
+## Every tooltip the player meets on the top bar, the options window and the display dialog has
+## to fit the written budget: a scannable line, and a body short enough to read between two
+## moves. A wall of prose there is the failure this locks (`.cline/rules/ui.md`).
+##
+## The Controller page draws a different second line per state - the action hint, the
+## controller-off reason and Steam Input's lock - so all three are mounted and each one is named
+## below: a sweep that silently reached only one of them would pass while the other two rotted.
+func test_every_microcopy_tooltip_fits_the_written_budget() -> void:
+	var payloads: Array[Dictionary] = []
+	var scene: Node = _instantiate_battle_scene()
+	if scene != null:
+		for path: String in BUDGET_ROOTS:
+			var root: Control = scene.get_node_or_null(path) as Control
+			assert_object(root).is_not_null()
+			if root != null:
+				_collect_payloads(root, payloads)
+
+	var popup: SettingsPopup = SettingsPopup.new()
+	add_child(popup)
+	auto_free(popup)
+	popup.refresh_hotkeys(HotkeySettings.new(GENERAL_DIR.path_join("hotkeys.json")))
+	popup.refresh_graphics(GraphicsSettings.new(), [])
+	popup.refresh_accessibility(AccessibilitySettings.new())
+	_sweep_controller_states(popup, payloads)
+	popup.open_with(AudioSettings.new(GENERAL_DIR.path_join("audio.json")).to_dict())
+	_collect_payloads(popup, payloads)
+
+	var dialog: DisplayRevertDialog = DisplayRevertDialog.new()
+	add_child(dialog)
+	auto_free(dialog)
+	_collect_payloads(dialog, payloads)
+	payloads.append_array(_inventory_payloads())
+
+	var text: String = _payload_text(payloads)
+	assert_bool(
+		text.contains(ControllerSettings.action_hint(ControllerSettings.ACTION_CONFIRM))
+	).is_true()
+	assert_bool(text.contains(ControllerTabView.DISABLED_PROMPT)).is_true()
+	assert_bool(text.contains(ControllerTabView.LOCKED_PROMPT)).is_true()
+	assert_int(payloads.size()).is_greater_equal(20)
+
+	var problems: PackedStringArray = PackedStringArray()
+	for entry: Dictionary in payloads:
+		problems.append_array(
+			_budget_violations(str(entry.get("where", "")), str(entry.get("payload", "")))
+		)
+	assert_str("\n".join(problems)).is_empty()
 
 
 ## The word moved out of the buttons: they are icon-only squares now that the tooltip

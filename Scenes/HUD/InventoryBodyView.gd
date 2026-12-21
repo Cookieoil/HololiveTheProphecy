@@ -10,7 +10,7 @@ const SOURCE_BAG: String = "ACTIVE INVENTORY"
 const KEY_ROTATE: String = "ui.inventory.rotate"
 const SOURCE_ROTATE: String = "Rotate"
 const KEY_ROTATE_HINT: String = "ui.inventory.rotate.hint"
-const SOURCE_ROTATE_HINT: String = "Turn the item in hand a quarter clockwise (R, or a right click on a cell)."
+const SOURCE_ROTATE_HINT: String = "Rotate 90 degrees clockwise (R or right-click)."
 const KEY_INSPECT: String = "ui.inventory.section.inspect"
 const SOURCE_INSPECT: String = "ITEM"
 #endregion

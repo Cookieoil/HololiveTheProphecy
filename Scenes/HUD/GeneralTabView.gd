@@ -147,13 +147,7 @@ func _build_gameplay_group() -> void:
 
 
 func _build_speed_row() -> void:
-	var shipped: String = GameplaySettings.label_for(GameplaySettings.DEFAULT_SPEED)
-	var tip: String = (
-		SPEED_CAPTION
-		+ "\nHow fast the battle's own animations and the waits between them play. "
-		+ shipped + " is the pace the battle shipped at; nothing about the turn, the rolls "
-		+ "or the rules changes."
-	)
+	var tip: String = SPEED_CAPTION + "\nAnimation speed only. Rules stay unchanged."
 	var row: HBoxContainer = SettingsRowChrome.add_row(_gameplay_group, SPEED_CAPTION, tip)
 	var labels: Array[String] = []
 	for speed: float in GameplaySettings.SPEEDS:
@@ -166,10 +160,7 @@ func _refresh_group_gap() -> void:
 
 
 func _build_language_row() -> void:
-	var tip: String = (
-		"Language\nWhich language the interface would read in. The sample words below "
-		+ "redraw in the chosen script."
-	)
+	var tip: String = "Language\nInterface language. The preview below updates."
 	var row: HBoxContainer = SettingsRowChrome.add_row(_language_group, "Language", tip)
 	language_dropdown = SettingsRowChrome.make_dropdown(tip)
 	for locale: String in LanguageSettings.ALL_LOCALES:
