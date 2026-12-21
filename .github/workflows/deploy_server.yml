@@ -204,6 +204,13 @@ jobs:
       # the key was refused, and a client carrying that same key would be refused too. A 5xx is
       # either way the deploy not taking (an import that throws at boot), and it fails the run.
       #
+      # The key goes in *both* headers, exactly as `Managers/TelemetryUploader.gd` sends it, so the
+      # probe exercises the request the shipped client actually makes: `apikey` is what Supabase's
+      # gateway reads, and `Authorization: Bearer` is what a legacy JWT key needs on top of it. The
+      # two must carry the *same* value - a publishable key in one and anything else in the other
+      # answers `401 UNAUTHORIZED_API_KEY_CONFLICTS`. A publishable key is not a JWT, so
+      # `verify_jwt` passes it through unverified (Server/supabase/config.toml).
+      #
       # The key is read out of `project.godot` rather than a secret, because it is already public
       # there; if it is ever removed the probe falls back to the unkeyed pass rule and says so in
       # a warning, so the deploy cannot go red over a key it has no way to obtain.
@@ -236,7 +243,7 @@ jobs:
           for attempt in 1 2 3 4; do
             if [ -n "${key:-}" ]; then
               if ! code=$(curl -sS -o probe.json -w '%{http_code}' --max-time 20 \
-                -H "apikey: ${key}" "$url"); then
+                -H "apikey: ${key}" -H "Authorization: Bearer ${key}" "$url"); then
                 code=000
               fi
             else

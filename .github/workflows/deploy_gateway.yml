@@ -340,3 +340,68 @@ jobs:
             exit 1
           fi
           echo "::notice::the gateway answered 200 to an empty batch - the route, the gateway secret, the function boot and the ingest path are all live."
+
+      # The `200` above proves the Worker forwards; it cannot prove the *function* still refuses
+      # traffic that skips the Worker. `gatewaySecretOk` answers true for an empty expected
+      # secret, so a secret blank on both sides reads as healthy from the gateway and leaves the
+      # *.supabase.co URL an open bypass. This posts one empty batch straight at the function,
+      # with the key and without the gateway header: `403 gateway required` is the function's own
+      # secret check refusing, and a `200` fails the run - it is the only witness to that half of
+      # the pair. The body is read as well as the status: a bare `403` from a WAF or another
+      # middlebox would otherwise count as proof the function enforced the secret.
+      - name: Assert a direct hit is refused
+        if: steps.config.outputs.configured == 'true'
+        env:
+          SUPABASE_INGEST_URL: ${{ vars.SUPABASE_INGEST_URL || secrets.SUPABASE_INGEST_URL }}
+          GATEWAY_PROBE_KEY: ${{ vars.GATEWAY_PROBE_KEY || secrets.GATEWAY_PROBE_KEY }}
+          TARGET_ENVIRONMENT: ${{ inputs.target_environment || 'production' }}
+        run: |
+          set -euo pipefail
+          trim() { printf '%s' "$1" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'; }
+          endpoint="$(trim "${SUPABASE_INGEST_URL:-}")"
+          if [ -z "${endpoint}" ]; then
+            endpoint="https://$(trim "${SUPABASE_PROJECT_REF:-}").supabase.co/functions/v1/telemetry-ingest"
+          fi
+          key="$(trim "${GATEWAY_PROBE_KEY:-}")"
+          if [ -z "${key}" ] && [ "${TARGET_ENVIRONMENT}" = "production" ]; then
+            key=$(awk -F'"' '/^\[telemetry\]/{s=1;next} /^\[/{s=0} s && /^anon_key=/{print $2; exit}' project.godot)
+          fi
+          if [ -z "${key}" ]; then
+            echo "::warning::no probe key for the ${TARGET_ENVIRONMENT} deployment: set GATEWAY_PROBE_KEY on that GitHub Environment. The gateway secret is unproven until one is set."
+            exit 0
+          fi
+          code=000
+          for attempt in 1 2 3; do
+            rm -f direct.json
+            if ! code=$(curl -sS -o direct.json -w '%{http_code}' --max-time 20 \
+              -X POST -H 'content-type: application/json' \
+              -H "apikey: ${key}" -H "Authorization: Bearer ${key}" \
+              --data '{}' "${endpoint}"); then
+              code=000
+            fi
+            if [ "${code}" = "403" ] || [ "${code}" = "200" ]; then break; fi
+            echo "attempt ${attempt}: HTTP ${code} from ${endpoint}"
+            [ "${attempt}" = "3" ] || sleep 5
+          done
+          if [ -s direct.json ]; then echo "direct hit answered:"; head -c 400 direct.json; echo; fi
+          case "${code}" in
+            403)
+              if ! grep -q 'gateway required' direct.json; then
+                echo "::error::a direct POST to ${endpoint} answered 403, but not the function's own 'gateway required' refusal - something else in front of or beside the function answered, so nothing proves INGEST_GATEWAY_SECRET is enforced there. Check the function logs and Server/OPS_RUNBOOK.md section 1."
+                exit 1
+              fi
+              echo "::notice::a direct hit on ${endpoint} answers 403 gateway required - INGEST_GATEWAY_SECRET is enforced on the function."
+              ;;
+            200)
+              echo "::error::a direct POST to ${endpoint} with the publishable key was accepted, so the gateway is bypassable: INGEST_GATEWAY_SECRET is unset on the function, or blank on both sides. Set it on the function (supabase secrets set), redeploy it, then set the same value on the Worker - Server/OPS_RUNBOOK.md section 3c."
+              exit 1
+              ;;
+            000 | 429 | 5??)
+              echo "::warning::the direct-hit assertion could not run (HTTP ${code}), so the gateway secret is unproven. Check the endpoint, the key and the function logs - Server/OPS_RUNBOOK.md section 1."
+              ;;
+            *)
+              echo "::error::a direct POST to ${endpoint} answered HTTP ${code}, expected 403. A 401 is the key being refused, a 404 the URL; the gateway probe above (when it ran) got 200 from the same function, so this is a configuration mismatch, not a blip - Server/OPS_RUNBOOK.md section 1."
+              exit 1
+              ;;
+          esac
+

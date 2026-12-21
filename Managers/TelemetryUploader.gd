@@ -8,7 +8,8 @@ extends Node
 ## A failure is retried only when retrying could help. Connection drops, timeouts, 408/429,
 ## 401/403 and 5xx stay in the outbox with exponential backoff (401/403 is a key problem,
 ## not a bad batch). 400/413/422 means the batch itself is wrong, so that file is
-## quarantined in user://telemetry/rejected/ instead of starving later runs.
+## quarantined in user://telemetry/rejected/ instead of starving later runs. A run of
+## credential refusals ends this launch: a revoked key never heals within one session.
 ##
 ## The backoff is jittered by this node's own clock-seeded generator, never the global RNG
 ## the determinism audit protects. Settings are `telemetry/endpoint` and
@@ -73,6 +74,9 @@ const RETRY_MAX_DELAY: float = 600.0
 ## re-create the spike it is backing off from; spreading each client's wait by up to this
 ## much breaks that. It never applies to a server's own `Retry-After`, which is a directive.
 const RETRY_JITTER: float = 0.25
+## Consecutive credential refusals after which this launch stops retrying: a revoked key never
+## heals within a session, and the queued files survive for a build that carries a valid one.
+const MAX_AUTH_FAILURES: int = 3
 ## How many delivered runs the local archive keeps. The archive is a diagnostic
 ## trail, not the record (the server holds that), so it is capped rather than left
 ## to grow until it fills the player's disk.
@@ -110,6 +114,8 @@ var max_batch_bytes: int = MAX_BATCH_BYTES
 ## Fraction of the exponential backoff that is randomised (see RETRY_JITTER). A suite sets it
 ## to 0 so the deterministic backoff assertions stay exact.
 var retry_jitter: float = RETRY_JITTER
+## Consecutive credential refusals before this launch stops retrying (see MAX_AUTH_FAILURES).
+var max_auth_failures: int = MAX_AUTH_FAILURES
 ## Test seam: when set, replaces the HTTPRequest so a suite can drive response codes
 ## without a socket. `Callable(url: String, anon_key: String, body: String) -> Array`
 ## returning `[HTTPRequest.Result, int]` (transport result, HTTP status).
@@ -150,6 +156,9 @@ var _sent: int = 0
 var _failed: int = 0
 var _rejected: int = 0
 var _retry_delay: float = RETRY_DELAY
+# LIFECYCLE: BattleScene rebuilds this node on Play Again, so the breaker is static.
+static var _auth_failures: int = 0
+static var _auth_abandoned: bool = false
 #endregion
 
 #region Lifecycle Methods
@@ -250,11 +259,19 @@ func spool_path() -> String:
 	return telemetry_root + "/" + JsonlFileSink.DEFAULT_DIR.get_file()
 
 
+## Test seam: forgets that this launch abandoned its credential, so one suite cannot disarm the
+## next. Game code never calls it - a player's dead key stays dead until the process exits.
+static func reset_launch_auth_state() -> void:
+	_auth_failures = 0
+	_auth_abandoned = false
+
+
 ## Starts one drain pass. Safe to call often: a second call while a pass is in
-## flight is ignored, and a disabled uploader does nothing. The first pass of a
-## launch also recovers crash orphans from the spool (see `_promote_orphans`).
+## flight is ignored, a disabled uploader does nothing, and a launch abandoned over a
+## refused credential stays quiet until the next one. The first pass of a launch also
+## recovers crash orphans from the spool (see `_promote_orphans`).
 func drain() -> void:
-	if _busy or not is_enabled():
+	if _busy or _auth_abandoned or not is_enabled():
 		return
 	_promote_orphans()
 	_sent = 0
@@ -531,11 +548,20 @@ func _coerce_int(values: Array, index: int, fallback: int) -> int:
 
 func _apply_response(result: int, code: int, headers: PackedStringArray) -> void:
 	if _is_success(result, code):
+		_auth_failures = 0
 		_advance_batch()
 		return
 	if _is_transient(result, code):
+		if _is_auth_refusal(result, code):
+			if _note_auth_failure():
+				return
+		elif result == HTTPRequest.RESULT_SUCCESS:
+			# AUTH: the cap counts consecutive refusals, so an answered 5xx/408/429 ends the streak.
+			_auth_failures = 0
 		_fail_current(retry_after_from(headers))
 		return
+	# AUTH: the cap counts consecutive refusals, so any other answer ends the streak.
+	_auth_failures = 0
 	_reject_current()
 
 
@@ -551,6 +577,27 @@ func _is_transient(result: int, code: int) -> bool:
 	if code == HTTPClient.RESPONSE_REQUEST_TIMEOUT or code == HTTPClient.RESPONSE_TOO_MANY_REQUESTS:
 		return true
 	return code >= 500
+
+
+func _is_auth_refusal(result: int, code: int) -> bool:
+	if result != HTTPRequest.RESULT_SUCCESS:
+		return false
+	return code == HTTPClient.RESPONSE_UNAUTHORIZED or code == HTTPClient.RESPONSE_FORBIDDEN
+
+
+# AUTH: a rotated key heals, a revoked one never does; this launch stops instead of polling it.
+func _note_auth_failure() -> bool:
+	_auth_failures += 1
+	if max_auth_failures <= 0 or _auth_failures < max_auth_failures:
+		return false
+	_auth_abandoned = true
+	push_warning("TelemetryUploader: %d credential refusals; uploads paused." % _auth_failures)
+	_failed += 1
+	_pending_files = PackedStringArray()
+	if _retry_timer != null:
+		_retry_timer.stop()
+	_finish()
+	return true
 
 
 func _advance_batch() -> void:

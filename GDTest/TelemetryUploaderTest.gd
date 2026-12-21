@@ -37,7 +37,12 @@ const WIDE_PAD_CHARS: int = 12
 
 
 #region Helpers
+func before_test() -> void:
+	TelemetryUploader.reset_launch_auth_state()
+
+
 func after() -> void:
+	TelemetryUploader.reset_launch_auth_state()
 	_remove_tree(TEMP_ROOT)
 
 
