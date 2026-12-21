@@ -70,16 +70,16 @@ const SHIELD_GROWTH_COLOR: Color = Color(0.88, 0.96, 1.0, 0.85)
 ## The HP it lost: a slight red, brighter than ENEMY_FILL so it separates on an enemy rail too.
 const CHIP_FILL: Color = Color(0.94, 0.33, 0.27, 1.0)
 const CHIP_FLASH_COLOR: Color = Color(1.0, 0.87, 0.85, 1.0)
-const TOP_LIT: float = 0.28
+const TOP_LIT: float = 0.20
 const BOTTOM_ANCHOR: float = 0.30
-const TOP_LIT_BAND: float = 0.30
+const TOP_LIT_BAND: float = 0.24
 const BOTTOM_ANCHOR_BAND: float = 0.30
-const SPECULAR_LIFT: float = 0.40
+const SPECULAR_LIFT: float = 0.26
 const TICK_MINOR_HEIGHT: float = 0.58
-const TICK_MINOR_WIDTH: float = 1.0
-## A major tick marks every fifth step, the 10 HP landmark of a League rail, so it has to read
-## as a divider and never as a marginally thicker minor: a full ink stroke twice its width.
-const TICK_MAJOR_WIDTH: float = 3.0
+## Tick widths in device pixels, never logical: a hairline minor and a major exactly twice it,
+## re-derived from the viewport scale so a 1.5x stretch cannot inflate a divider into a chasm.
+const TICK_MINOR_DEVICE_PX: float = 0.75
+const TICK_MAJOR_DEVICE_RATIO: int = 2
 const TICK_MINOR_COLOR: Color = Color(0.02, 0.03, 0.04, 0.92)
 const TICK_MAJOR_COLOR: Color = FRAME_INK
 const TICK_CONTRAST_COLOR: Color = Color(0.0, 0.0, 0.0, 1.0)
@@ -90,10 +90,10 @@ const EXECUTE_NOTCH_CONTRAST: Color = Color(1.0, 1.0, 1.0, 1.0)
 ## high-contrast text each palette is lightened, never replaced, so a state stays legible and apart.
 const FRAME_STYLES: Dictionary = {
 	FrameState.NORMAL: {
-		"base": Color(0.34, 0.38, 0.45, 1.0),
-		"light": Color(0.54, 0.59, 0.67, 1.0),
-		"shade": Color(0.17, 0.20, 0.25, 1.0),
-		"accent": Color(0.72, 0.77, 0.86, 1.0),
+		"base": Color(0.29, 0.32, 0.37, 1.0),
+		"light": Color(0.46, 0.50, 0.57, 1.0),
+		"shade": Color(0.14, 0.16, 0.20, 1.0),
+		"accent": Color(0.62, 0.67, 0.76, 1.0),
 	},
 	FrameState.BOSS: {
 		"base": Color(0.62, 0.48, 0.20, 1.0),
@@ -606,9 +606,7 @@ func _draw_shatter_split(
 		canvas.draw_rect(l_rect, Color(0.06, 0.05, 0.07, 0.95), true)
 		canvas.draw_rect(l_rect, Color(0.45, 0.35, 0.38, 0.9), false, 1.0)
 		if bright:
-			canvas.draw_rect(
-				Rect2(left_w - 3.0, -1.0, 3.5, sz.y + 2.0), Color(1.0, 0.85, 0.85, 0.9), true
-			)
+			canvas.draw_rect(Rect2(left_w - 3.0, -1.0, 3.5, sz.y + 2.0), Color(1.0, 0.85, 0.85, 0.9), true)
 
 	var right_x: float = center.x + gap_half_w
 	var right_w: float = sz.x - right_x
@@ -617,9 +615,7 @@ func _draw_shatter_split(
 		canvas.draw_rect(r_rect, Color(0.06, 0.05, 0.07, 0.95), true)
 		canvas.draw_rect(r_rect, Color(0.45, 0.35, 0.38, 0.9), false, 1.0)
 		if bright:
-			canvas.draw_rect(
-				Rect2(right_x - 0.5, -1.0, 3.5, sz.y + 2.0), Color(1.0, 0.85, 0.85, 0.9), true
-			)
+			canvas.draw_rect(Rect2(right_x - 0.5, -1.0, 3.5, sz.y + 2.0), Color(1.0, 0.85, 0.85, 0.9), true)
 
 
 func _draw_shatter_shards(canvas: Control, elapsed: float, accent: Color) -> void:
@@ -708,29 +704,26 @@ func _draw_bar_segments(canvas: Control, unit: Unit, rail: Rect2) -> void:
 func _draw_shaded_fill(canvas: Control, rect: Rect2, body: Color) -> void:
 	if rect.size.x <= 0.0 or rect.size.y <= 0.0:
 		return
-	canvas.draw_rect(rect, body, true)
-	var top_h: float = minf(rect.size.y, maxf(1.0, rect.size.y * TOP_LIT_BAND))
-	canvas.draw_rect(Rect2(rect.position, Vector2(rect.size.x, top_h)), body.lightened(TOP_LIT), true)
-	canvas.draw_rect(
-		Rect2(rect.position, Vector2(rect.size.x, 1.0)), body.lightened(SPECULAR_LIFT), true
+	var top: Color = body.lightened(TOP_LIT)
+	var bottom: Color = body.darkened(BOTTOM_ANCHOR)
+	var y_top: float = rect.position.y + rect.size.y * TOP_LIT_BAND
+	var y_bottom: float = rect.end.y - rect.size.y * BOTTOM_ANCHOR_BAND
+	canvas.draw_polygon(
+		PackedVector2Array([
+			Vector2(rect.position.x, rect.position.y), Vector2(rect.end.x, rect.position.y),
+			Vector2(rect.end.x, y_top), Vector2(rect.end.x, y_bottom),
+			Vector2(rect.end.x, rect.end.y), Vector2(rect.position.x, rect.end.y),
+			Vector2(rect.position.x, y_bottom), Vector2(rect.position.x, y_top),
+		]),
+		PackedColorArray([top, top, body, body, bottom, bottom, body, body])
 	)
-	var bottom_h: float = minf(rect.size.y - top_h, maxf(1.0, rect.size.y * BOTTOM_ANCHOR_BAND))
-	if bottom_h <= 0.0:
-		return
-	canvas.draw_rect(
-		Rect2(rect.position.x, rect.end.y - bottom_h, rect.size.x, bottom_h),
-		body.darkened(BOTTOM_ANCHOR), true
-	)
+	canvas.draw_rect(Rect2(rect.position, Vector2(rect.size.x, 1.0)), body.lightened(SPECULAR_LIFT), true)
 
 
 func _shield_body() -> Color:
-	match _shield_type:
-		ShieldType.PHYSICAL:
-			return SHIELD_PHYSICAL_FILL
-		ShieldType.MAGIC:
-			return SHIELD_MAGIC_FILL
-		_:
-			return SHIELD_FILL
+	if _shield_type == ShieldType.PHYSICAL:
+		return SHIELD_PHYSICAL_FILL
+	return SHIELD_MAGIC_FILL if _shield_type == ShieldType.MAGIC else SHIELD_FILL
 
 
 func _draw_damage_chip(canvas: Control, chip: Rect2) -> void:
@@ -811,11 +804,18 @@ func _draw_bar_ticks(canvas: Control, rail: Rect2, filled_end: float) -> void:
 func _tick_rect(
 	rail: Rect2, tick_x: float, is_major: bool, snap: Transform2D = Transform2D.IDENTITY
 ) -> Rect2:
-	var tick_w: float = TICK_MAJOR_WIDTH if is_major else TICK_MINOR_WIDTH
+	var tick_w: float = _tick_width(is_major, snap.get_scale().x)
 	var tick_h: float = rail.size.y
 	if not is_major:
 		tick_h = _snap_height(rail, roundf(rail.size.y * TICK_MINOR_HEIGHT), snap)
 	return _snap_span(rail, tick_x, tick_w, tick_h, snap)
+
+
+func _tick_width(is_major: bool, scale_x: float) -> float:
+	var safe_scale: float = maxf(scale_x, 0.001)
+	var minor_px: int = maxi(1, roundi(safe_scale * TICK_MINOR_DEVICE_PX))
+	var px: int = minor_px * TICK_MAJOR_DEVICE_RATIO if is_major else minor_px
+	return float(px) / safe_scale
 
 
 func _tick_positions(filled_end: float, rail_width: float) -> Array[Dictionary]:
@@ -846,9 +846,7 @@ func _draw_execute_notch(canvas: Control, rail: Rect2) -> void:
 	if AccessibilityProfile.high_contrast_text:
 		color = EXECUTE_NOTCH_CONTRAST
 	canvas.draw_rect(Rect2(x - 1.0, rail.position.y, 2.0, rail.size.y), color, true)
-	canvas.draw_rect(
-		Rect2(x - 0.5, rail.position.y, 1.0, rail.size.y), Color(1.0, 1.0, 1.0, 0.9), true
-	)
+	canvas.draw_rect(Rect2(x - 0.5, rail.position.y, 1.0, rail.size.y), Color(1.0, 1.0, 1.0, 0.9), true)
 
 
 func _draw_frame_accents(canvas: Control, rail: Rect2, state: FrameState) -> void:

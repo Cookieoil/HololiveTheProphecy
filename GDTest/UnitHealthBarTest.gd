@@ -502,9 +502,8 @@ func test_a_tick_lands_on_whole_pixels_inside_the_rail() -> void:
 		assert_float(rect.position.y).is_equal(rail.position.y)
 		assert_float(rect.position.x).is_greater_equal(rail.position.x)
 		assert_float(rect.end.x).is_less_equal(rail.end.x)
-		assert_float(rect.size.x).is_equal(
-			UnitHealthBar.TICK_MAJOR_WIDTH if is_major else UnitHealthBar.TICK_MINOR_WIDTH
-		)
+		assert_float(rect.size.x).is_equal(bar._tick_width(is_major, 1.0))
+		assert_float(rect.size.x).is_equal(2.0 if is_major else 1.0)
 	assert_int(majors).is_greater(0)
 
 	var seam: Rect2 = bar._seam_rect(rail, 62.37)
@@ -547,8 +546,8 @@ func test_a_tick_keeps_one_device_width_under_a_fractional_zoom() -> void:
 				assert_float(phys_w).is_equal_approx(minor_w, 0.001)
 				var phys_bottom: float = snap.origin.y + (rect.position.y + rect.size.y) * zoom
 				assert_float(phys_bottom).is_equal_approx(roundf(phys_bottom), 0.001)
-		assert_float(minor_w).is_greater_equal(1.0)
-		assert_float(major_w).is_greater_equal(minor_w * 2.0)
+		assert_float(minor_w).is_equal_approx(1.0, 0.001)
+		assert_float(major_w).is_equal_approx(2.0, 0.001)
 
 		var seam: Rect2 = bar._seam_rect(rail, 62.37, snap)
 		var seam_left: float = snap.origin.x + seam.position.x * zoom

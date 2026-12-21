@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleUnit/UnitHealthBar.gd` — `class_name UnitHealthBar` extends `RefCounted`
 
-`898` lines · [back to the map](../../../CODEBASE_MAP.md)
+`896` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Owns the HP / shield bar of one `UnitUI`: the display lag behind the model, the damage chip, the shield flash, the dynamic bar scale, the death shatter and ever…
 
@@ -37,14 +37,14 @@ Constants:
 - L69 `SHIELD_GROWTH_COLOR: Color = Color(0.88, 0.96, 1.0, 0.85)`
 - L71 `CHIP_FILL: Color = Color(0.94, 0.33, 0.27, 1.0)` — The HP it lost: a slight red, brighter than ENEMY_FILL so it separates on an enemy rail too.
 - L72 `CHIP_FLASH_COLOR: Color = Color(1.0, 0.87, 0.85, 1.0)`
-- L73 `TOP_LIT: float = 0.28`
+- L73 `TOP_LIT: float = 0.20`
 - L74 `BOTTOM_ANCHOR: float = 0.30`
-- L75 `TOP_LIT_BAND: float = 0.30`
+- L75 `TOP_LIT_BAND: float = 0.24`
 - L76 `BOTTOM_ANCHOR_BAND: float = 0.30`
-- L77 `SPECULAR_LIFT: float = 0.40`
+- L77 `SPECULAR_LIFT: float = 0.26`
 - L78 `TICK_MINOR_HEIGHT: float = 0.58`
-- L79 `TICK_MINOR_WIDTH: float = 1.0`
-- L82 `TICK_MAJOR_WIDTH: float = 3.0` — A major tick marks every fifth step, the 10 HP landmark of a League rail, so it has to read as a divider and never as a marginally thicker minor: a full ink str…
+- L81 `TICK_MINOR_DEVICE_PX: float = 0.75` — Tick widths in device pixels, never logical: a hairline minor and a major exactly twice it, re-derived from the viewport scale so a 1.5x stretch cannot inflate…
+- L82 `TICK_MAJOR_DEVICE_RATIO: int = 2`
 - L83 `TICK_MINOR_COLOR: Color = Color(0.02, 0.03, 0.04, 0.92)`
 - L84 `TICK_MAJOR_COLOR: Color = FRAME_INK`
 - L85 `TICK_CONTRAST_COLOR: Color = Color(0.0, 0.0, 0.0, 1.0)`
@@ -116,25 +116,26 @@ Private:
 - L530-564 `_make_shard`
 - L567-580 `_draw_death_shatter`
 - L583-597 `_draw_shatter_beam`
-- L600-622 `_draw_shatter_split`
-- L625-650 `_draw_shatter_shards`
-- L653-673 `_draw_frame`
-- L676-705 `_draw_bar_segments`
-- L708-723 `_draw_shaded_fill`
-- L726-733 `_shield_body`
-- L736-738 `_draw_damage_chip`
-- L741-755 `_draw_shield_segment`
-- L758-759 `_seam_rect`
-- L762-775 `_snap_span`
-- L778-783 `_snap_height`
-- L786-795 `_screen_snap`
-- L798-808 `_draw_bar_ticks`
-- L811-818 `_tick_rect`
+- L600-618 `_draw_shatter_split`
+- L621-646 `_draw_shatter_shards`
+- L649-669 `_draw_frame`
+- L672-701 `_draw_bar_segments`
+- L704-720 `_draw_shaded_fill`
+- L723-726 `_shield_body`
+- L729-731 `_draw_damage_chip`
+- L734-748 `_draw_shield_segment`
+- L751-752 `_seam_rect`
+- L755-768 `_snap_span`
+- L771-776 `_snap_height`
+- L779-788 `_screen_snap`
+- L791-801 `_draw_bar_ticks`
+- L804-811 `_tick_rect`
+- L814-818 `_tick_width`
 - L821-832 `_tick_positions`
-- L835-851 `_draw_execute_notch`
-- L854-877 `_draw_frame_accents`
-- L880-883 `_bar_rect`
-- L886-896 `_get_tick_step`
+- L835-849 `_draw_execute_notch`
+- L852-875 `_draw_frame_accents`
+- L878-881 `_bar_rect`
+- L884-894 `_get_tick_step`
 
 Uses: AccessibilityProfile, Unit
 Used by: GDTest/UnitHealthBarTest.gd, Scenes/BattleUnit/UnitUI.gd

@@ -165,7 +165,7 @@ func test_three_digit_readings_stay_inside_the_widget_without_touching() -> void
 	assert_float(ui.hp_readout.size.y).is_greater_equal(ink_height)
 
 
-## The rail is 15px tall so both ink keylines, the bezel band and the fill each keep their pixel,
+## The rail is 16px tall so both ink keylines, the bezel band and the fill each keep their pixel,
 ## and the reading still sits entirely above it.
 func test_the_rail_has_room_for_the_bezelled_frame() -> void:
 	var unit: Unit = _unit(60)
@@ -175,7 +175,7 @@ func test_the_rail_has_room_for_the_bezelled_frame() -> void:
 		return
 	await _frames(2)
 	var rail: Rect2 = ui.health_bar_canvas.get_global_rect()
-	assert_float(rail.size.y).is_equal_approx(15.0, 0.1)
+	assert_float(rail.size.y).is_equal_approx(16.0, 0.1)
 	assert_float(ui.hp_readout.get_global_rect().end.y).is_less_equal(rail.position.y + 0.5)
 
 
