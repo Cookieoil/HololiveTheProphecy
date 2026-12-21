@@ -206,8 +206,8 @@ func _make_popup(kind: String, amount: int, heavy: bool) -> Control:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 2)
-	row.add_child(_make_glyph(font_size, ink))
 	row.add_child(label)
+	row.add_child(_make_glyph(font_size, ink))
 	return row
 
 

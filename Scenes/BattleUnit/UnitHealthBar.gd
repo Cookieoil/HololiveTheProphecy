@@ -77,7 +77,7 @@ const BOTTOM_ANCHOR_BAND: float = 0.30
 const SPECULAR_LIFT: float = 0.40
 const TICK_MINOR_HEIGHT: float = 0.58
 const TICK_MINOR_WIDTH: float = 1.0
-const TICK_MAJOR_WIDTH: float = 1.8
+const TICK_MAJOR_WIDTH: float = 2.0
 const TICK_MINOR_COLOR: Color = Color(0.02, 0.03, 0.04, 0.80)
 const TICK_MAJOR_COLOR: Color = Color(0.01, 0.02, 0.03, 0.92)
 const TICK_CONTRAST_COLOR: Color = Color(0.0, 0.0, 0.0, 1.0)
@@ -736,13 +736,16 @@ func _draw_shield_segment(
 	_draw_shaded_fill(canvas, sh_rect, _shield_body())
 	if sh_flash > 0.01:
 		canvas.draw_rect(sh_rect, Color(1.0, 1.0, 1.0, sh_flash * 0.35), true)
-	canvas.draw_line(
-		Vector2(sh_rect.position.x, sh_rect.position.y),
-		Vector2(sh_rect.position.x, sh_rect.end.y),
-		FRAME_INK, 1.0, true
-	)
+	canvas.draw_rect(_seam_rect(rail, sh_rect.position.x), FRAME_INK, true)
 	if sh_flash > 0.01:
 		canvas.draw_rect(sh_rect.grow(1.0), Color(1.0, 1.0, 1.0, sh_flash * 0.75), false, 1.2)
+
+
+func _seam_rect(rail: Rect2, at_x: float) -> Rect2:
+	var left: float = clampf(
+		roundf(at_x - 0.5), rail.position.x, maxf(rail.position.x, rail.end.x - 1.0)
+	)
+	return Rect2(left, rail.position.y, 1.0, rail.size.y)
 
 
 func _draw_bar_ticks(canvas: Control, rail: Rect2, filled_end: float) -> void:
@@ -751,15 +754,23 @@ func _draw_bar_ticks(canvas: Control, rail: Rect2, filled_end: float) -> void:
 	for tick: Dictionary in _tick_positions(filled_end, rail.size.x):
 		var is_major: bool = tick["major"]
 		var tick_x: float = tick["x"]
-		var x: float = rail.position.x + tick_x
-		var tick_h: float = rail.size.y if is_major else rail.size.y * TICK_MINOR_HEIGHT
-		var tick_w: float = TICK_MAJOR_WIDTH if is_major else TICK_MINOR_WIDTH
 		var tick_col: Color = TICK_CONTRAST_COLOR if high_contrast else TICK_MINOR_COLOR
 		if is_major and not high_contrast:
 			tick_col = TICK_MAJOR_COLOR
-		canvas.draw_line(
-			Vector2(x, rail.position.y), Vector2(x, rail.position.y + tick_h), tick_col, tick_w, true
-		)
+		canvas.draw_rect(_tick_rect(rail, tick_x, is_major), tick_col, true)
+
+
+func _tick_rect(rail: Rect2, tick_x: float, is_major: bool) -> Rect2:
+	var tick_w: float = TICK_MAJOR_WIDTH if is_major else TICK_MINOR_WIDTH
+	var tick_h: float = rail.size.y
+	if not is_major:
+		tick_h = roundf(rail.size.y * TICK_MINOR_HEIGHT)
+	var left: float = clampf(
+		roundf(rail.position.x + tick_x - tick_w * 0.5),
+		rail.position.x,
+		maxf(rail.position.x, rail.end.x - tick_w)
+	)
+	return Rect2(left, rail.position.y, tick_w, tick_h)
 
 
 func _tick_positions(filled_end: float, rail_width: float) -> Array[Dictionary]:

@@ -204,6 +204,40 @@ func test_the_shield_popup_carries_an_authored_icon() -> void:
 	assert_bool(glyph.texture.resource_path.begins_with("res://")).is_true()
 
 
+## The reading leads and the glyph trails it - `+6[shield]`, never `[shield]+6`. The row is a
+## plain HBoxContainer, so the child order is the only thing that decides which side it lands on.
+func test_a_shield_popup_prints_the_number_before_its_glyph() -> void:
+	var unit: Unit = _unit(40)
+	var ui: UnitUI = _mount(unit)
+	assert_object(ui).is_not_null()
+	if ui == null:
+		return
+	unit.gain_shield(6)
+	await _frames(2)
+	var gain: Control = _last_popup(ui)
+	assert_object(gain).is_not_null()
+	if gain == null:
+		return
+	assert_str(gain.get_child(0).name).is_equal("Number")
+	assert_str(gain.get_child(1).name).is_equal("ShieldGlyph")
+	var number: Label = gain.get_child(0) as Label
+	var glyph: TextureRect = gain.get_child(1) as TextureRect
+	assert_object(number).is_not_null()
+	assert_object(glyph).is_not_null()
+	if number == null or glyph == null:
+		return
+	assert_float(number.get_global_rect().end.x).is_less_equal(glyph.get_global_rect().position.x)
+
+	unit.reduce_shield(6)
+	await _frames(2)
+	var loss: Control = _last_popup(ui)
+	assert_object(loss).is_not_null()
+	if loss == null:
+		return
+	assert_str(loss.get_child(0).name).is_equal("Number")
+	assert_str(loss.get_child(1).name).is_equal("ShieldGlyph")
+
+
 ## A bound unit starts silent - no popup for the numbers it spawned with - and then every
 ## change pops one signed number, shield readings carrying the shield glyph beside the value.
 func test_a_hp_or_shield_change_pops_a_signed_number() -> void:

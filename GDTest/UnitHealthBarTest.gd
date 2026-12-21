@@ -426,6 +426,48 @@ func test_ticks_span_the_shield_and_stop_at_the_filled_edge() -> void:
 	assert_int(hp_only.size()).is_equal(9)
 
 
+## A tick is a whole-pixel rect on a whole-pixel edge, never an antialiased stroke straddling two
+## columns: a fractional x under a fractional width read as a blurred divider at every fifth step.
+func test_a_tick_lands_on_whole_pixels_inside_the_rail() -> void:
+	var bar := UnitHealthBar.new()
+	var unit := _unit(100)
+	bar.reset(unit)
+	unit.gain_shield(37)
+	_run(bar, unit, 300)
+	assert_float(bar._display_max_cap).is_greater(130.0)
+
+	var rail := Rect2(Vector2(3.0, 3.0), Vector2(116.0, 8.0))
+	var ticks: Array[Dictionary] = bar._tick_positions(
+		bar._display_hp + bar._display_shield, rail.size.x
+	)
+	assert_int(ticks.size()).is_greater(2)
+	var majors: int = 0
+	for tick: Dictionary in ticks:
+		var is_major: bool = tick["major"]
+		if is_major:
+			majors += 1
+		var tick_x: float = tick["x"]
+		var rect: Rect2 = bar._tick_rect(rail, tick_x, is_major)
+		assert_float(rect.position.x).is_equal(roundf(rect.position.x))
+		assert_float(rect.size.x).is_equal(roundf(rect.size.x))
+		assert_float(rect.size.y).is_equal(roundf(rect.size.y))
+		assert_float(rect.position.y).is_equal(rail.position.y)
+		assert_float(rect.position.x).is_greater_equal(rail.position.x)
+		assert_float(rect.end.x).is_less_equal(rail.end.x)
+		assert_float(rect.size.x).is_equal(
+			UnitHealthBar.TICK_MAJOR_WIDTH if is_major else UnitHealthBar.TICK_MINOR_WIDTH
+		)
+	assert_int(majors).is_greater(0)
+
+	var seam: Rect2 = bar._seam_rect(rail, 62.37)
+	assert_float(seam.position.x).is_equal(roundf(seam.position.x))
+	assert_float(seam.size.x).is_equal(1.0)
+	assert_float(seam.position.y).is_equal(rail.position.y)
+	assert_float(seam.size.y).is_equal(rail.size.y)
+	assert_float(seam.position.x).is_greater_equal(rail.position.x)
+	assert_float(seam.end.x).is_less_equal(rail.end.x)
+
+
 ## A hit the shield ate is shield loss, never health loss: no chunk may appear behind a shield
 ## that still stands, which is what drew a red trail over an untouched HP bar.
 func test_a_shield_absorbed_hit_arms_no_hp_chip() -> void:

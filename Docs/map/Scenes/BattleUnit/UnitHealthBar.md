@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleUnit/UnitHealthBar.gd` — `class_name UnitHealthBar` extends `RefCounted`
 
-`840` lines · [back to the map](../../../CODEBASE_MAP.md)
+`851` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Owns the HP / shield bar of one `UnitUI`: the display lag behind the model, the damage chip, the shield flash, the dynamic bar scale, the death shatter and ever…
 
@@ -44,7 +44,7 @@ Constants:
 - L77 `SPECULAR_LIFT: float = 0.40`
 - L78 `TICK_MINOR_HEIGHT: float = 0.58`
 - L79 `TICK_MINOR_WIDTH: float = 1.0`
-- L80 `TICK_MAJOR_WIDTH: float = 1.8`
+- L80 `TICK_MAJOR_WIDTH: float = 2.0`
 - L81 `TICK_MINOR_COLOR: Color = Color(0.02, 0.03, 0.04, 0.80)`
 - L82 `TICK_MAJOR_COLOR: Color = Color(0.01, 0.02, 0.03, 0.92)`
 - L83 `TICK_CONTRAST_COLOR: Color = Color(0.0, 0.0, 0.0, 1.0)`
@@ -121,13 +121,15 @@ Private:
 - L694-709 `_draw_shaded_fill`
 - L712-719 `_shield_body`
 - L722-724 `_draw_damage_chip`
-- L727-745 `_draw_shield_segment`
-- L748-762 `_draw_bar_ticks`
-- L765-776 `_tick_positions`
-- L779-795 `_draw_execute_notch`
-- L798-821 `_draw_frame_accents`
-- L824-827 `_bar_rect`
-- L830-838 `_get_tick_step`
+- L727-741 `_draw_shield_segment`
+- L744-748 `_seam_rect`
+- L751-760 `_draw_bar_ticks`
+- L763-773 `_tick_rect`
+- L776-787 `_tick_positions`
+- L790-806 `_draw_execute_notch`
+- L809-832 `_draw_frame_accents`
+- L835-838 `_bar_rect`
+- L841-849 `_get_tick_step`
 
 Uses: AccessibilityProfile, Unit
 Used by: GDTest/UnitHealthBarTest.gd, Scenes/BattleUnit/UnitUI.gd
