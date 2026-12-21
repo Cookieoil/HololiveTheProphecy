@@ -713,8 +713,10 @@ func _refresh_display(delta: float) -> void:
 	else:
 		sprite.modulate = Color.WHITE
 
-	if needs_redraw and health_bar_canvas != null:
-		health_bar_canvas.queue_redraw()
+	if health_bar_canvas != null:
+		var resnap: bool = health_bar.snap_changed(health_bar_canvas)
+		if needs_redraw or resnap:
+			health_bar_canvas.queue_redraw()
 	_hp_readout.refresh(visual_hp, unit.max_hp, visual_shield, not is_dead_visual)
 	if landed_hp > 0 or landed_shield > 0:
 		_combat_text.on_hit_landed(landed_hp, landed_shield, unit.max_hp)

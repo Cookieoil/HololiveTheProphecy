@@ -77,9 +77,11 @@ const BOTTOM_ANCHOR_BAND: float = 0.30
 const SPECULAR_LIFT: float = 0.40
 const TICK_MINOR_HEIGHT: float = 0.58
 const TICK_MINOR_WIDTH: float = 1.0
-const TICK_MAJOR_WIDTH: float = 2.0
-const TICK_MINOR_COLOR: Color = Color(0.02, 0.03, 0.04, 0.80)
-const TICK_MAJOR_COLOR: Color = Color(0.01, 0.02, 0.03, 0.92)
+## A major tick marks every fifth step, the 10 HP landmark of a League rail, so it has to read
+## as a divider and never as a marginally thicker minor: a full ink stroke twice its width.
+const TICK_MAJOR_WIDTH: float = 3.0
+const TICK_MINOR_COLOR: Color = Color(0.02, 0.03, 0.04, 0.92)
+const TICK_MAJOR_COLOR: Color = FRAME_INK
 const TICK_CONTRAST_COLOR: Color = Color(0.0, 0.0, 0.0, 1.0)
 const EXECUTE_NOTCH_COLOR: Color = Color(1.0, 0.28, 0.24, 1.0)
 const EXECUTE_NOTCH_CONTRAST: Color = Color(1.0, 1.0, 1.0, 1.0)
@@ -154,6 +156,7 @@ var _pending_death_timer: float = -1.0
 var _shatter_timer: float = 0.0
 var _shatter_shards: Array[Dictionary] = []
 var _dirty: bool = true
+var _last_snap: Transform2D = Transform2D.IDENTITY
 
 var _frame_state_pinned: bool = false
 var _pinned_frame_state: FrameState = FrameState.NORMAL
@@ -233,6 +236,16 @@ func draw(canvas: Control, unit: Unit) -> void:
 	_draw_bar_ticks(canvas, rail, filled_end)
 	_draw_execute_notch(canvas, rail)
 	_draw_frame_accents(canvas, rail, state)
+
+
+## True the first frame a resize or a camera zoom moves the device transform under this bar, so
+## an idle bar repaints: Godot keeps the draw commands it queued at the old scale until asked.
+func snap_changed(canvas: Control) -> bool:
+	var snap: Transform2D = _screen_snap(canvas)
+	if snap.is_equal_approx(_last_snap):
+		return false
+	_last_snap = snap
+	return true
 
 
 ## Starts a fresh binding for `unit`: the bar is filled from the model, and nothing of a
@@ -742,14 +755,14 @@ func _draw_shield_segment(
 		canvas.draw_rect(sh_rect.grow(1.0), Color(1.0, 1.0, 1.0, sh_flash * 0.75), false, 1.2)
 
 
-func _seam_rect(rail: Rect2, at_x: float, snap: Transform2D = Transform2D.IDENTITY) -> Rect2:
-	return _snap_span(rail, at_x, 1.0, rail.size.y, snap)
+func _seam_rect(rail: Rect2, edge_x: float, snap: Transform2D = Transform2D.IDENTITY) -> Rect2:
+	return _snap_span(rail, edge_x - rail.position.x, 1.0, rail.size.y, snap)
 
 
 func _snap_span(
 	rail: Rect2, at_x: float, width: float, height: float, snap: Transform2D
 ) -> Rect2:
-	var scale_x: float = snap.x.x
+	var scale_x: float = snap.get_scale().x
 	var origin_x: float = snap.origin.x
 	var phys_w: float = maxf(1.0, roundf(width * scale_x))
 	var phys_lo: float = roundf(origin_x + rail.position.x * scale_x)
@@ -762,6 +775,14 @@ func _snap_span(
 	return Rect2((phys_left - origin_x) / scale_x, rail.position.y, phys_w / scale_x, height)
 
 
+func _snap_height(rail: Rect2, height: float, snap: Transform2D) -> float:
+	var scale_y: float = snap.get_scale().y
+	if scale_y <= 0.0:
+		return height
+	var bottom: float = roundf(snap.origin.y + (rail.position.y + height) * scale_y)
+	return clampf((bottom - snap.origin.y) / scale_y - rail.position.y, 1.0 / scale_y, rail.size.y)
+
+
 func _screen_snap(canvas: Control) -> Transform2D:
 	if canvas == null or not canvas.is_inside_tree():
 		return Transform2D.IDENTITY
@@ -769,7 +790,7 @@ func _screen_snap(canvas: Control) -> Transform2D:
 	var window: Window = canvas.get_window()
 	if window != null:
 		xform = window.get_final_transform() * xform
-	if xform.x.x <= 0.0:
+	if xform.get_scale().x <= 0.0:
 		return Transform2D.IDENTITY
 	return xform
 
@@ -793,7 +814,7 @@ func _tick_rect(
 	var tick_w: float = TICK_MAJOR_WIDTH if is_major else TICK_MINOR_WIDTH
 	var tick_h: float = rail.size.y
 	if not is_major:
-		tick_h = roundf(rail.size.y * TICK_MINOR_HEIGHT)
+		tick_h = _snap_height(rail, roundf(rail.size.y * TICK_MINOR_HEIGHT), snap)
 	return _snap_span(rail, tick_x, tick_w, tick_h, snap)
 
 
@@ -864,6 +885,8 @@ func _bar_rect(inner: Rect2, px: float, from_hp: float, to_hp: float, grow_y: fl
 
 func _get_tick_step(effective_max: float) -> float:
 	if effective_max <= 30.0:
+		return 2.0
+	elif effective_max <= 75.0:
 		return 5.0
 	elif effective_max <= 150.0:
 		return 10.0

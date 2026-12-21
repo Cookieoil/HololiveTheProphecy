@@ -6,6 +6,7 @@ extends GdUnitTestSuite
 ##   - a shield gain flashes, and a shield expiry shrinks smoothly without arming a chip
 ##   - the bar rescales to max HP / HP + shield / the lingering chip, and back again
 ##   - the tick spacing steps with the bar's width, and a segment rect stays inside it
+##   - every tick lands on a whole device pixel under a fractional zoom, seam on its fill edge
 ##   - the death shatter is deterministic (same seed, same shards) and a revival clears it
 ##   - a unit name normalises to the same key as its folder and file names
 ##
@@ -144,12 +145,59 @@ func test_the_bar_rescales_for_shield_and_chip_and_back() -> void:
 
 func test_tick_spacing_steps_with_the_bar_width() -> void:
 	var bar := UnitHealthBar.new()
-	assert_float(bar._get_tick_step(30.0)).is_equal(5.0)
-	assert_float(bar._get_tick_step(31.0)).is_equal(10.0)
+	assert_float(bar._get_tick_step(30.0)).is_equal(2.0)
+	assert_float(bar._get_tick_step(31.0)).is_equal(5.0)
+	assert_float(bar._get_tick_step(75.0)).is_equal(5.0)
+	assert_float(bar._get_tick_step(76.0)).is_equal(10.0)
 	assert_float(bar._get_tick_step(150.0)).is_equal(10.0)
 	assert_float(bar._get_tick_step(151.0)).is_equal(25.0)
 	assert_float(bar._get_tick_step(400.0)).is_equal(25.0)
 	assert_float(bar._get_tick_step(401.0)).is_equal(100.0)
+
+
+## The shipped roster runs 10-18 HP and a 30 HP boss, so a 5 HP step drew 2-4 lonely ticks over
+## a lopsided tail. Every roster cap must hang an even ladder whose fifth step is the 10 HP mark.
+func test_a_roster_cap_hangs_even_ticks_and_a_major_landmark() -> void:
+	var bar := UnitHealthBar.new()
+	for cap: float in [10.0, 14.0, 18.0, 20.0, 22.0, 30.0]:
+		var unit := _unit(int(cap))
+		bar.reset(unit)
+		_run(bar, unit, 240)
+		var ticks: Array[Dictionary] = bar._tick_positions(cap, 116.0)
+		var step: float = bar._get_tick_step(cap)
+		assert_int(ticks.size()).is_greater_equal(4)
+		for i: int in ticks.size():
+			assert_float(ticks[i]["hp"]).is_equal_approx(step * float(i + 1), 0.05)
+		if cap >= 14.0:
+			assert_bool(ticks[4]["major"]).is_true()
+			assert_float(ticks[4]["hp"]).is_equal_approx(10.0, 0.05)
+
+
+## The seam divides the HP fill from the shield stacked on it, so it lands on the edge
+## `_bar_rect` reports: a seam fed a canvas-space edge that the rail offset is added to twice
+## sat three pixels inside the shield, leaving a white sliver left of the line.
+func test_the_shield_seam_sits_on_the_fill_edge_it_divides() -> void:
+	var bar := UnitHealthBar.new()
+	var unit := _unit(100)
+	bar.reset(unit)
+	unit.gain_shield(50)
+	_run(bar, unit, 240)
+	var rail := Rect2(Vector2(3.0, 3.0), Vector2(116.0, 8.0))
+	var px: float = rail.size.x / maxf(1.0, bar._display_max_cap)
+	var hp_rect: Rect2 = bar._bar_rect(rail, px, 0.0, bar._display_hp)
+	var seam: Rect2 = bar._seam_rect(rail, hp_rect.end.x)
+	assert_float(absf(seam.get_center().x - hp_rect.end.x)).is_less_equal(0.75)
+	assert_float(seam.size.x).is_equal(1.0)
+
+
+## An idle bar holds the draw commands it queued at the old device scale, so a resize or a
+## camera zoom reaches the owner as one redraw request and then reports settled.
+func test_a_device_transform_change_asks_for_one_more_redraw() -> void:
+	var bar := UnitHealthBar.new()
+	assert_bool(bar.snap_changed(null)).is_false()
+	bar._last_snap = Transform2D(Vector2(1.5, 0.0), Vector2(0.0, 1.5), Vector2.ZERO)
+	assert_bool(bar.snap_changed(null)).is_true()
+	assert_bool(bar.snap_changed(null)).is_false()
 
 
 ## A segment rect is clamped to the bar, so a shield or a chip wider than the frame can
@@ -470,12 +518,13 @@ func test_a_tick_lands_on_whole_pixels_inside_the_rail() -> void:
 
 ## A camera pose hands the unit overlay a fractional zoom, so a tick counted in local pixels
 ## covers two device columns beside a one-column neighbour - the blurred rails a 1080p capture
-## shows. Every tick of a class must land on a whole device pixel at one device width.
+## shows. Every tick must land on a whole device pixel at one device width, a major must stay
+## twice a minor, and a minor must stop on a whole device row.
 func test_a_tick_keeps_one_device_width_under_a_fractional_zoom() -> void:
 	var bar := UnitHealthBar.new()
 	assert_bool(bar._screen_snap(null) == Transform2D.IDENTITY).is_true()
 	var rail := Rect2(Vector2(3.0, 3.0), Vector2(116.0, 8.0))
-	for zoom: float in [1.06, 1.25, 1.5, 1.75]:
+	for zoom: float in [1.0, 1.06, 1.25, 1.5, 1.75]:
 		var snap := Transform2D(Vector2(zoom, 0.0), Vector2(0.0, zoom), Vector2(100.37, 0.0))
 		var rail_hi: float = roundf(snap.origin.x + rail.end.x * zoom)
 		var minor_w: float = -1.0
@@ -496,8 +545,10 @@ func test_a_tick_keeps_one_device_width_under_a_fractional_zoom() -> void:
 				if minor_w < 0.0:
 					minor_w = phys_w
 				assert_float(phys_w).is_equal_approx(minor_w, 0.001)
+				var phys_bottom: float = snap.origin.y + (rect.position.y + rect.size.y) * zoom
+				assert_float(phys_bottom).is_equal_approx(roundf(phys_bottom), 0.001)
 		assert_float(minor_w).is_greater_equal(1.0)
-		assert_float(major_w).is_greater(minor_w)
+		assert_float(major_w).is_greater_equal(minor_w * 2.0)
 
 		var seam: Rect2 = bar._seam_rect(rail, 62.37, snap)
 		var seam_left: float = snap.origin.x + seam.position.x * zoom

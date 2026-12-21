@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleUnit/UnitUI.gd` — `class_name UnitUI` extends `PanelContainer`
 
-`894` lines · [back to the map](../../../CODEBASE_MAP.md)
+`896` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > extends PanelContainer, 6 signal(s), 13 export(s), 59 function(s)
 
@@ -131,23 +131,23 @@ Private:
 - L656-659 `_kill_intro_tween`
 - L662-666 `_get_intro_duration`
 - L683-684 `_on_unit_statuses_changed`
-- L690-720 `_refresh_display`
-- L723-724 `_draw_health_bar`
-- L727-733 `_build_combat_text_layer`
-- L736-740 `_bar_delays`
-- L743-744 `_bar_canvas_size`
-- L747-752 `_on_death_visual_started`
-- L755-761 `_on_unit_damaged`
-- L762-773 `_get_effective_hit_flash_delay`
-- L776-779 `_get_effective_status_delay`
-- L782-791 `_get_effective_death_delay`
-- L798-815 `_render_skill_preview_icons`
-- L818-821 `_normalize_unit_key`
-- L824-834 `_load_unit_texture`
-- L837-843 `_apply_spine_portrait`
-- L846-862 `_find_first_tres`
-- L865-884 `_apply_sample_texture`
-- L887-891 `_ignore_mouse_recursively`
+- L690-722 `_refresh_display`
+- L725-726 `_draw_health_bar`
+- L729-735 `_build_combat_text_layer`
+- L738-742 `_bar_delays`
+- L745-746 `_bar_canvas_size`
+- L749-754 `_on_death_visual_started`
+- L757-763 `_on_unit_damaged`
+- L764-775 `_get_effective_hit_flash_delay`
+- L778-781 `_get_effective_status_delay`
+- L784-793 `_get_effective_death_delay`
+- L800-817 `_render_skill_preview_icons`
+- L820-823 `_normalize_unit_key`
+- L826-836 `_load_unit_texture`
+- L839-845 `_apply_spine_portrait`
+- L848-864 `_find_first_tres`
+- L867-886 `_apply_sample_texture`
+- L889-893 `_ignore_mouse_recursively`
 
 Uses: AccessibilityProfile, Card, CardDrag, CardIconCatalog, FloatingCombatText, OutlineGlow, SkillData, SpinePortrait, StatusIconCatalog, Unit, UnitHealthBar, UnitHpReadout, UnitStatusStrip
 Used by: GDTest/AccessibilityPlaytestTest.gd, GDTest/AccessibilityProfileCoverageTest.gd, GDTest/AllyKitHitTestTest.gd, GDTest/BattleStagePlaytestTest.gd, GDTest/EnemyUltAuraTest.gd, GDTest/TooltipInspectionPlaytestTest.gd, GDTest/UnitHealthBarTest.gd, GDTest/UnitHudPlaytestTest.gd, GDTest/UnitHudReadabilityTest.gd, Scenes/BattleScene/BattleControllerInput.gd, Scenes/BattleScene/BattleHotkeyController.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/BattleStage.gd, Scenes/BattleScene/StageBinding.gd, Scenes/HUD/AllyKitHitTest.gd, Scenes/HUD/BattleOverlayController.gd, Tools/SnapshotRunner.gd, Tools/UiInteractionDriver.gd
