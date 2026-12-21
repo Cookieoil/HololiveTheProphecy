@@ -22,7 +22,8 @@
 				"ebba78a7-806b-432c-bbac-ccd618c780cd",
 				"8a66d4e0-9bfa-4b5b-8d76-9298796f8698",
 				"2f4f80cd-f9b5-4e3d-a5a7-d42aa1c0b295",
-				"06d90bad-3846-44aa-ab45-c197ed8c44c4"
+				"06d90bad-3846-44aa-ab45-c197ed8c44c4",
+				"17d8ed8b-fea3-4823-9d9b-953cd68e891d"
 			],
 			"is_done": false
 		},
@@ -458,6 +459,7 @@
 			]
 		},
 		{
+			"uuid": "06d90bad-3846-44aa-ab45-c197ed8c44c4",
 			"title": "battle audio leaks two streams on exit",
 			"description": "Headless boot of main (Tools/run_godot.ps1 --headless --path . --quit-after 3) logs 8 ObjectDB instances leaked and 4 resources still in use: Data/Audio/Debug/whistle.ogg and negative_beeps.ogg keep an AudioStreamPlaybackOggVorbis alive at engine exit. Both are ext_resources of Data/Audio/SoundBank.tres, and Data/Audio/ is untouched by the #212 stack (empty diff 791c9b4b^1..8a7d2e6c), so the leak predates it and needs a bisect rather than a guess. Suspect the debug SFX player starting playback without a stop when its node is freed. Exit code stays 0, so nothing fails today - it is a warning-plus-ERROR on every clean quit.",
 			"category": "96b4fba8-5ece-4e96-82bf-274f2389d3d6",
@@ -467,8 +469,191 @@
 			"appetite_hours": 0.0,
 			"created_at": "2026-12-18T12:46:12+00:00",
 			"scopes": [],
-			"attachments": [],
-			"uuid": "06d90bad-3846-44aa-ab45-c197ed8c44c4"
+			"attachments": []
+		},
+		{
+			"uuid": "17d8ed8b-fea3-4823-9d9b-953cd68e891d",
+			"title": "Health Bar UI overhault",
+			"description": "We will follow the UI health bar design principal from League of Legends, though you may make some adjustment suitable for this game as a professional UI game designer (or look up online if needed). I couldn't paste all the images because our sprint task didn't take account for so many images that its length would exceed the window.\n\n\nHealth bar\nFor the champion statistic, see health.\n\nA guide to what can be indicated on a champion's health bar.\nThe health bar is a visual indicator that shows how much life a unit has. Other visual effects may also be present on the bar. For champion health bars, the display name may also be changed while the unit is under certain states.\n\n\nContents\nState visual effects\nNeutral state\nDefensive state\nVulnerable state\nOther states\nStatus display\nChanneling state\nDefensive state\nDisabled state\nZombie state\nHealth bar elements\nShields\nHealth types\nChampion ability indicators\nOther elements\nTrivia\nMedia\nState visual effects\nNeutral state\nState\tImage\nSelf (Default)\t\nSelf (Colorblind)\t\nAllied champion\t\nEnemy champion\t\nAllied minion\t\nEnemy minion\t\nAllied turret\t\nEnemy turret\t\nMonsters (Small, Medium, Large/Epic)\t\nDefensive state\nState\tImage\nSpell shield\t\nInvulnerability\t\nUnkillable\t\nExtra life\t\nUnkillable and extra life\t\nArmor up\t\nMagic resistance up\t\nResistances up\t\nVulnerable state\nState\tImage\nArmor shred\t\nArmor and magic resist shred\t\nOther states\nState\tImage\nYuumi attached\t\nExecution threshold\t\nUntargetable\t\nStatus display\nChanneling state\nState\tImage\nChannel\t\nDefensive state\nState\tImage\nResurrecting\t\nCC-Immune\t\nUnstoppable\t\nDisabled state\nState\tImage\nAirborne\t\nBlind\t\nDisarm\t\nDrowsy\t\nForced action (Berserk, Charm, Flee, Taunt)\t\nGround\t\nNearsight\t\nPolymorph\t\nRoot\t\nSilence\t\nSleep\t\nStun\t\nSuppression\t\nZombie state\nState\tImage\nZombie\t\nHealth bar elements\nShields\nElement\tImage\nNormal shield\t\nPhysical shield\t\nMagic shield\t\nHealth types\nElement\tImage\nGrey health\t\nKled's and Skaarl's health bars\t\nAn icon for K'Sante's ability All Out All Out's health threshold\t\nAn icon for Renata Glasc's ability Bailout Bailout's health\t\nChampion ability indicators\nElement\tImage\nAn icon representing Ahri Ahri's An icon for Ahri's ability Spirit Rush Spirit Rush recasts\t\nAn icon representing Annie Annie's An icon for Annie's ability Pyromania Pyromania stacks\t\nAn icon representing Aphelios Aphelios' An icon for Aphelios's ability The Hitman and the Seer The Hitman and the Seer current weapons\t\nAn icon representing Bel'Veth Bel'Veth's An icon for Bel'Veth's ability Death in Lavender Death in Lavender stacks and An icon for Bel'Veth's ability Void Surge Void Surge direction indicator\t\nAn icon representing Corki Corki's An icon for Corki's ability Missile Barrage Missile Barrage ammo\t\nAn icon representing Graves Graves' An icon for Graves's ability New Destiny New Destiny bullets\t\nAn icon representing Gwen Gwen's An icon for Gwen's ability Snip Snip! Snippy stacks\t\nAn icon representing Irelia Irelia's An icon for Irelia's ability Ionian Fervor Ionian Fervor stacks\t\nAn icon representing Jhin Jhin's An icon for Jhin's ability Whisper Whisper bullets\t\nAn icon representing Mordekaiser Mordekaiser's An icon for Mordekaiser's ability Darkness Rise Darkness Rise stacks and An icon for Mordekaiser's ability Realm of Death Realm of Death bonus stats\t\nAn icon representing Pantheon Pantheon's An icon for Pantheon's ability Mortal Will Mortal Will stacks\t\nAn icon representing Rengar Rengar's An icon for Rengar's ability Unseen Predator Ferocity stacks\t\nAn icon representing Ryze Ryze's An icon for Ryze's ability Overload 4 Overload rune charges\t\nAn icon representing Samira Samira's An icon for Samira's ability Daredevil Impulse Style stacks\t\nAn icon representing Seraphine Seraphine's An icon for Seraphine's ability Stage Presence Echo stacks\t\nAn icon representing Sona Sona's An icon for Sona's ability Power Chord Power Chord stacks (based on current Melody)\t\nAn icon representing Syndra Syndra's An icon for Syndra's ability Dark Sphere Dark Sphere charges\t\nAn icon representing Sylas Sylas' An icon for Sylas's ability Hijack Hijack stolen ultimate\t\nAn icon representing Tahm Kench Tahm Kench's An icon for Tahm Kench's ability Devour Devour availability and current target\t\nAn icon representing Xayah Xayah's An icon for Xayah's ability Clean Cuts Clean Cuts stacks\t\nOther elements\nElement\tImage\nBurst damage\t\nHealing\t\nStructure destroyed\t\nTrivia\nThe Armor up, Magic Resistance up, and Resistances up only indicate a temporary increase in Armor, Magic Resistance, or both, respectively.\nThe Armor up, Magic Resistance up, and Resistances up will only have a visible icon if, after the champion gains the temporary bonuses, the following equation is true:\nV\ni\ns\ni\nb\nl\ne\n \nI\nc\no\nn\n \nI\nf\n \nS\nt\na\nt\n \nA\nf\nt\ne\nr\n \nB\nu\nf\nf\n≤\n7.125\n*\nB\nu\nf\nf\n \nA\nm\no\nu\nn\nt\n \n−\n100\n\nSources that provide temporary resistances, and can display The Armor up, Magic Resistance up, or Resistances up icons, will be added together for the purposes of determining if the icon will be visible.\nMedia\nSpell immune border\nSpell immune border\n \nInvulnerable border\nInvulnerable border\n \nUntargetability\nUntargetability\n \nExecution border\nExecution border\n \nYuumi attached border\nYuumi attached border\n \nObjective border\nObjective border",
+			"category": "96b4fba8-5ece-4e96-82bf-274f2389d3d6",
+			"steps": [],
+			"code": 26,
+			"in_sprint": false,
+			"appetite_hours": 0.0,
+			"created_at": "2026-12-21T11:07:44+00:00",
+			"scopes": [],
+			"attachments": [
+				{
+					"path": "kanban_media/T26_1797851420_253516.png",
+					"kind": "image",
+					"caption": "A guide to what can be indicated on a champion's health bar."
+				},
+				{
+					"path": "kanban_media/T26_1797851430_264150.png",
+					"kind": "image",
+					"caption": "Self (Default)"
+				},
+				{
+					"path": "kanban_media/T26_1797851442_275971.png",
+					"kind": "image",
+					"caption": "Self (Colorblind)"
+				},
+				{
+					"path": "kanban_media/T26_1797851450_283718.png",
+					"kind": "image",
+					"caption": "Allied champion"
+				},
+				{
+					"path": "kanban_media/T26_1797851460_293442.png",
+					"kind": "image",
+					"caption": "Enemy champion"
+				},
+				{
+					"path": "kanban_media/T26_1797851468_301794.png",
+					"kind": "image",
+					"caption": "Allied minion"
+				},
+				{
+					"path": "kanban_media/T26_1797851475_308258.png",
+					"kind": "image",
+					"caption": "Enemy minion"
+				},
+				{
+					"path": "kanban_media/T26_1797851486_319835.png",
+					"kind": "image",
+					"caption": "Allied turret"
+				},
+				{
+					"path": "kanban_media/T26_1797851499_332528.png",
+					"kind": "image",
+					"caption": "Enemy turret"
+				},
+				{
+					"path": "kanban_media/T26_1797851511_345062.png",
+					"kind": "image",
+					"caption": "Monsters (Small"
+				},
+				{
+					"path": "kanban_media/T26_1797851524_358231.png",
+					"kind": "image",
+					"caption": "Monsters (, Medium,"
+				},
+				{
+					"path": "kanban_media/T26_1797851537_370421.png",
+					"kind": "image",
+					"caption": "Monsters (Large/Epic)"
+				},
+				{
+					"path": "kanban_media/T26_1797851552_386006.png",
+					"kind": "image",
+					"caption": "Spell shield"
+				},
+				{
+					"path": "kanban_media/T26_1797851563_396660.png",
+					"kind": "image",
+					"caption": "Invulnerability"
+				},
+				{
+					"path": "kanban_media/T26_1797851569_402696.png",
+					"kind": "image",
+					"caption": "Unkillable"
+				},
+				{
+					"path": "kanban_media/T26_1797851576_409915.png",
+					"kind": "image",
+					"caption": "Extra life"
+				},
+				{
+					"path": "kanban_media/T26_1797851587_420429.png",
+					"kind": "image",
+					"caption": "Unkillable and extra life"
+				},
+				{
+					"path": "kanban_media/T26_1797851594_427717.png",
+					"kind": "image",
+					"caption": "Armor up"
+				},
+				{
+					"path": "kanban_media/T26_1797851600_433792.png",
+					"kind": "image",
+					"caption": "Magic resistance up"
+				},
+				{
+					"path": "kanban_media/T26_1797851606_440067.png",
+					"kind": "image",
+					"caption": "Resistances up"
+				},
+				{
+					"path": "kanban_media/T26_1797851626_459933.png",
+					"kind": "image",
+					"caption": "Armor shred"
+				},
+				{
+					"path": "kanban_media/T26_1797851633_466598.png",
+					"kind": "image",
+					"caption": "Armor and magic resist shred"
+				},
+				{
+					"path": "kanban_media/T26_1797851640_473771.png",
+					"kind": "image",
+					"caption": "Yuumi attached"
+				},
+				{
+					"path": "kanban_media/T26_1797851664_497859.png",
+					"kind": "image",
+					"caption": "Execution threshold"
+				},
+				{
+					"path": "kanban_media/T26_1797851675_508871.png",
+					"kind": "image",
+					"caption": "Untargetable"
+				},
+				{
+					"path": "kanban_media/T26_1797851692_525512.png",
+					"kind": "image",
+					"caption": "Resurrecting"
+				},
+				{
+					"path": "kanban_media/T26_1797851701_534469.png",
+					"kind": "image",
+					"caption": "CC-Immune"
+				},
+				{
+					"path": "kanban_media/T26_1797851771_604297.png",
+					"kind": "image",
+					"caption": "Normal shield"
+				},
+				{
+					"path": "kanban_media/T26_1797851780_613533.png",
+					"kind": "image",
+					"caption": "Physical shield"
+				},
+				{
+					"path": "kanban_media/T26_1797851786_619962.png",
+					"kind": "image",
+					"caption": "Magic shield"
+				},
+				{
+					"path": "kanban_media/T26_1797851882_715497.png",
+					"kind": "image",
+					"caption": ""
+				},
+				{
+					"path": "kanban_media/T26_1797851915_749191.png",
+					"kind": "image",
+					"caption": ""
+				},
+				{
+					"path": "kanban_media/T26_1797851923_757203.png",
+					"kind": "image",
+					"caption": ""
+				},
+				{
+					"path": "kanban_media/T26_1797851927_760816.png",
+					"kind": "image",
+					"caption": ""
+				}
+			]
 		}
 	],
 	"layout": {
@@ -487,5 +672,5 @@
 			]
 		]
 	},
-	"next_code": 26
+	"next_code": 27
 }

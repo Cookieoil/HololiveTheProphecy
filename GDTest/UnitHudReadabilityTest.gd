@@ -165,6 +165,20 @@ func test_three_digit_readings_stay_inside_the_widget_without_touching() -> void
 	assert_float(ui.hp_readout.size.y).is_greater_equal(ink_height)
 
 
+## The rail is 15px tall so the ink keyline, the bezel band and the fill each keep their pixel,
+## and the reading still sits entirely above it.
+func test_the_rail_has_room_for_the_bezelled_frame() -> void:
+	var unit: Unit = _unit(60)
+	var ui: UnitUI = _mount(unit)
+	assert_object(ui).is_not_null()
+	if ui == null:
+		return
+	await _frames(2)
+	var rail: Rect2 = ui.health_bar_canvas.get_global_rect()
+	assert_float(rail.size.y).is_equal_approx(15.0, 0.1)
+	assert_float(ui.hp_readout.get_global_rect().end.y).is_less_equal(rail.position.y + 0.5)
+
+
 ## The shield popup's glyph is an authored texture the Inspector can swap, never a pixel mask
 ## drawn in code: the hand-drawn set (#5) replaces it by pointing this export at the new asset.
 func test_the_shield_popup_carries_an_authored_icon() -> void:

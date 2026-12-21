@@ -10,6 +10,25 @@ extends RefCounted
 ## `step()` returns what the owner has to apply, so the bar cannot reach back into the
 ## widget that owns it.
 
+#region Enums
+## What the frame around the rail says about a unit, in the League grammar: the bezel hue
+## carries the state, so a boss or a guarded unit is legible without a hover. `DEFENSIVE` and
+## `EXECUTE` are wired for the skills that will set them, and the bar already draws both.
+enum FrameState {
+	NORMAL,
+	BOSS,
+	DEFENSIVE,
+	EXECUTE,
+}
+## The shield family a segment wears, so a physical and a magic shield never read as one.
+enum ShieldType {
+	NORMAL,
+	PHYSICAL,
+	MAGIC,
+}
+#endregion
+
+
 #region Constants
 const HIT_FLASH_TIME: float = 0.4
 ## How long the lost chunk lingers before it starts draining.
@@ -23,26 +42,74 @@ const SHIELD_FLASH_TIME: float = 0.28
 const CAP_EXPAND_SPEED: float = 18.0
 const CAP_SHRINK_SPEED: float = 6.0
 
-## Flat graphic grammar: one ink keyline, a light frame line and a matte slate trough - the card
-## face and status tile treatment - so the rail reads as drawn UI over the pixel art instead of a
-## glossy 3D tube pasted onto it. No gradient and no fake lighting: the hue, the silhouette and
-## the ticks carry the read. The numeric reading lives above the rail (UnitHpReadout), so nothing
-## is printed over a fill or its ticks.
+## League rail grammar: an ink keyline under a metallic bezel around a near-black trough, with
+## top-lit fills and a hanging-tick scale that runs over the HP *and* the shield stacked on it.
+## The numeric reading lives above the rail (UnitHpReadout), so nothing is printed over a fill
+## or its ticks. The bezel carries the frame state; the hue, the ticks and the shade carry depth.
 ## SYNC: UnitHpReadout.SHIELD_COLOR and FloatingCombatText.SHIELD_GAIN_COLOR carry this ink.
 const SHIELD_INK: Color = Color(0.96, 0.98, 1.0, 1.0)
-const SHIELD_FILL: Color = Color(0.87, 0.92, 0.98, 1.0)
-const FRAME_INK: Color = Color(0.04, 0.05, 0.08, 1.0)
-const FRAME_LIGHT: Color = Color(0.62, 0.67, 0.77, 1.0)
+const FRAME_INK: Color = Color(0.03, 0.04, 0.06, 1.0)
 const FRAME_CONTRAST: Color = Color(1.0, 1.0, 1.0, 1.0)
-const TROUGH_COLOR: Color = Color(0.13, 0.15, 0.20, 1.0)
-const TROUGH_CONTRAST: Color = Color(0.0, 0.0, 0.0, 1.0)
+## One ink keyline plus one bezel band on every side: what the fills are inset by.
 const FRAME_WIDTH: float = 2.0
-const ALLY_FILL: Color = Color(0.25, 0.78, 0.36, 1.0)
-const ENEMY_FILL: Color = Color(0.85, 0.26, 0.27, 1.0)
-const CHIP_FILL: Color = Color(0.42, 0.13, 0.15, 1.0)
-const GROWTH_COLOR: Color = Color(0.55, 1.0, 0.62, 0.92)
+const BEZEL_INSET: float = 1.0
+const TROUGH_COLOR: Color = Color(0.06, 0.07, 0.10, 1.0)
+const TROUGH_CONTRAST: Color = Color(0.0, 0.0, 0.0, 1.0)
+const RAIL_KEYLINE_COLOR: Color = Color(0.01, 0.02, 0.03, 0.85)
+const ALLY_FILL: Color = Color(0.26, 0.78, 0.22, 1.0)
+## The self bar a colour-blind player reads: League's own gold-yellow, never a second green.
+const ALLY_COLORBLIND_FILL: Color = Color(0.92, 0.72, 0.12, 1.0)
+const ENEMY_FILL: Color = Color(0.82, 0.18, 0.16, 1.0)
+const SHIELD_FILL: Color = Color(0.84, 0.89, 0.95, 1.0)
+const SHIELD_PHYSICAL_FILL: Color = Color(0.94, 0.62, 0.18, 1.0)
+const SHIELD_MAGIC_FILL: Color = Color(0.64, 0.44, 0.94, 1.0)
+const GROWTH_COLOR: Color = Color(0.46, 1.0, 0.52, 0.92)
 const SHIELD_GROWTH_COLOR: Color = Color(0.88, 0.96, 1.0, 0.85)
-const CHIP_FLASH_COLOR: Color = Color(1.0, 0.93, 0.85, 1.0)
+const CHIP_FILL: Color = Color(0.97, 0.47, 0.15, 1.0)
+const CHIP_WALL_COLOR: Color = Color(1.0, 0.90, 0.70, 0.95)
+const CHIP_FLASH_COLOR: Color = Color(1.0, 0.97, 0.88, 1.0)
+const TOP_LIT: float = 0.28
+const BOTTOM_ANCHOR: float = 0.30
+const TOP_LIT_BAND: float = 0.30
+const BOTTOM_ANCHOR_BAND: float = 0.30
+const SPECULAR_LIFT: float = 0.62
+const TICK_MINOR_HEIGHT: float = 0.58
+const TICK_MINOR_WIDTH: float = 1.0
+const TICK_MAJOR_WIDTH: float = 1.8
+const TICK_MINOR_COLOR: Color = Color(0.02, 0.03, 0.04, 0.80)
+const TICK_MAJOR_COLOR: Color = Color(0.01, 0.02, 0.03, 0.92)
+const TICK_CONTRAST_COLOR: Color = Color(0.0, 0.0, 0.0, 1.0)
+const EXECUTE_NOTCH_COLOR: Color = Color(1.0, 0.28, 0.24, 1.0)
+const EXECUTE_NOTCH_CONTRAST: Color = Color(1.0, 1.0, 1.0, 1.0)
+const BOSS_UNIT_ID: String = "boss_enemy"
+## The bezel each frame state wears: `base` body, `light` top line, `shade` bottom line and the
+## `accent` the fins take. The state comes from the unit unless one is pinned on the bar.
+const FRAME_STYLES: Dictionary = {
+	FrameState.NORMAL: {
+		"base": Color(0.34, 0.38, 0.45, 1.0),
+		"light": Color(0.54, 0.59, 0.67, 1.0),
+		"shade": Color(0.17, 0.20, 0.25, 1.0),
+		"accent": Color(0.72, 0.77, 0.86, 1.0),
+	},
+	FrameState.BOSS: {
+		"base": Color(0.62, 0.48, 0.20, 1.0),
+		"light": Color(0.92, 0.78, 0.38, 1.0),
+		"shade": Color(0.34, 0.25, 0.09, 1.0),
+		"accent": Color(1.0, 0.90, 0.55, 1.0),
+	},
+	FrameState.DEFENSIVE: {
+		"base": Color(0.72, 0.70, 0.52, 1.0),
+		"light": Color(1.0, 0.95, 0.66, 1.0),
+		"shade": Color(0.42, 0.40, 0.24, 1.0),
+		"accent": Color(1.0, 0.98, 0.80, 1.0),
+	},
+	FrameState.EXECUTE: {
+		"base": Color(0.64, 0.16, 0.16, 1.0),
+		"light": Color(1.0, 0.40, 0.36, 1.0),
+		"shade": Color(0.36, 0.06, 0.08, 1.0),
+		"accent": Color(1.0, 0.60, 0.55, 1.0),
+	},
+}
 
 const SHATTER_DURATION: float = 0.28
 const SHATTER_WAVE_TIME: float = 0.14
@@ -83,6 +150,11 @@ var _pending_death_timer: float = -1.0
 var _shatter_timer: float = 0.0
 var _shatter_shards: Array[Dictionary] = []
 var _dirty: bool = true
+
+var _frame_state_pinned: bool = false
+var _pinned_frame_state: FrameState = FrameState.NORMAL
+var _shield_type: ShieldType = ShieldType.NORMAL
+var _execute_threshold: float = 0.0
 #endregion
 
 #region Public Methods
@@ -148,10 +220,15 @@ func draw(canvas: Control, unit: Unit) -> void:
 		_draw_death_shatter(canvas, unit)
 		return
 	var outer: Rect2 = Rect2(Vector2.ZERO, canvas.size)
-	_draw_frame(canvas, outer)
+	var state: FrameState = resolve_frame_state(unit)
+	_draw_frame(canvas, outer, state)
 	var rail: Rect2 = outer.grow(-FRAME_WIDTH)
 	_draw_bar_segments(canvas, unit, rail)
-	_draw_bar_ticks(canvas, rail, _display_hp)
+	var filled_end: float = maxf(_display_hp, _target_hp) + maxf(_display_shield, _target_shield)
+	_draw_bar_ticks(canvas, rail, filled_end)
+	_draw_rail_keyline(canvas, rail)
+	_draw_execute_notch(canvas, rail)
+	_draw_frame_accents(canvas, rail, state)
 
 
 ## Starts a fresh binding for `unit`: the bar is filled from the model, and nothing of a
@@ -177,6 +254,52 @@ func reset(unit: Unit) -> void:
 ## Forces the next `step()` to ask for a redraw, for a change the bar cannot see on its own
 ## (the accessibility profile repainting the bezel, a theme swap).
 func mark_dirty() -> void:
+	_dirty = true
+
+
+## Pins the frame the bar wears, whatever the unit looks like (a warded boss, an executing
+## debuff). `clear_frame_state_pin()` hands the bar back to `resolve_frame_state()`.
+func set_frame_state(state: FrameState) -> void:
+	if _frame_state_pinned and _pinned_frame_state == state:
+		return
+	_frame_state_pinned = true
+	_pinned_frame_state = state
+	_dirty = true
+
+
+## Releases the pin, so the frame follows the unit again.
+func clear_frame_state_pin() -> void:
+	if not _frame_state_pinned:
+		return
+	_frame_state_pinned = false
+	_dirty = true
+
+
+## The frame this bar wears for `unit`: the pinned state when one was set, else the boss bezel
+## for a boss template, else the neutral steel rail.
+func resolve_frame_state(unit: Unit) -> FrameState:
+	if _frame_state_pinned:
+		return _pinned_frame_state
+	if unit != null and unit.data != null and unit.data.unit_id == BOSS_UNIT_ID:
+		return FrameState.BOSS
+	return FrameState.NORMAL
+
+
+## The shield family the segment wears; a family change repaints on the next step.
+func set_shield_type(kind: ShieldType) -> void:
+	if _shield_type == kind:
+		return
+	_shield_type = kind
+	_dirty = true
+
+
+## The HP a skill would execute below, marked on the rail with a notch; 0 draws none. The
+## threshold is in the unit's own HP, so a rescale moves the notch with the fill.
+func set_execute_threshold(hp: float) -> void:
+	var next: float = maxf(0.0, hp)
+	if is_equal_approx(_execute_threshold, next):
+		return
+	_execute_threshold = next
 	_dirty = true
 
 
@@ -495,17 +618,28 @@ func _draw_shatter_shards(canvas: Control, elapsed: float, accent: Color) -> voi
 	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-# FRAME: an ink keyline under a light line, uniform on all four sides - the card face grammar.
-func _draw_frame(canvas: Control, outer: Rect2) -> void:
+# FRAME: an ink keyline under a metallic bezel, one palette per state - the League rail grammar.
+func _draw_frame(canvas: Control, outer: Rect2, state: FrameState) -> void:
 	var high_contrast: bool = AccessibilityProfile.high_contrast_text
-	canvas.draw_rect(outer, FRAME_CONTRAST if high_contrast else FRAME_INK, true)
-	var light: Color = FRAME_CONTRAST if high_contrast else FRAME_LIGHT
-	canvas.draw_rect(outer.grow(-1.0), light, false, 1.0)
+	var style: Dictionary = FRAME_STYLES.get(state, {})
+	var ink: Color = FRAME_CONTRAST if high_contrast else FRAME_INK
+	var base: Color = TROUGH_CONTRAST if high_contrast else style.get("base", FRAME_INK)
+	var light: Color = FRAME_CONTRAST if high_contrast else style.get("light", FRAME_INK)
+	var shade: Color = TROUGH_CONTRAST if high_contrast else style.get("shade", FRAME_INK)
+	canvas.draw_rect(outer, ink, true)
+	var bezel: Rect2 = outer.grow(-BEZEL_INSET)
+	if bezel.size.x <= 1.0 or bezel.size.y <= 1.0:
+		return
+	canvas.draw_rect(bezel, base, true)
+	canvas.draw_rect(Rect2(bezel.position, Vector2(bezel.size.x, 1.0)), light, true)
+	canvas.draw_rect(
+		Rect2(bezel.position.x, bezel.end.y - 1.0, bezel.size.x, 1.0), shade, true
+	)
 
 
 func _draw_bar_segments(canvas: Control, unit: Unit, rail: Rect2) -> void:
-	var trough: Color = TROUGH_CONTRAST if AccessibilityProfile.high_contrast_text else TROUGH_COLOR
-	canvas.draw_rect(rail, trough, true)
+	var high_contrast: bool = AccessibilityProfile.high_contrast_text
+	canvas.draw_rect(rail, TROUGH_CONTRAST if high_contrast else TROUGH_COLOR, true)
 	var px: float = rail.size.x / maxf(1.0, _display_max_cap)
 
 	var hp_end: float = maxf(_display_hp, _target_hp)
@@ -514,30 +648,66 @@ func _draw_bar_segments(canvas: Control, unit: Unit, rail: Rect2) -> void:
 
 	var hp_rect := _bar_rect(rail, px, 0.0, _display_hp)
 	if hp_rect.size.x > 0.0:
-		canvas.draw_rect(hp_rect, ALLY_FILL if unit.is_ally else ENEMY_FILL, true)
+		var hp_fill: Color = ENEMY_FILL
+		if unit.is_ally:
+			hp_fill = ALLY_COLORBLIND_FILL if high_contrast else ALLY_FILL
+		_draw_shaded_fill(canvas, hp_rect, hp_fill)
 
 	if _target_hp > _display_hp + 0.01:
-		canvas.draw_rect(_bar_rect(rail, px, _display_hp, _target_hp), GROWTH_COLOR, true)
+		_draw_shaded_fill(canvas, _bar_rect(rail, px, _display_hp, _target_hp), GROWTH_COLOR)
 
 	if _display_shield > 0.001:
 		_draw_shield_segment(canvas, rail, px, hp_end, sh_disp_end)
 
 	if _target_shield > _display_shield + 0.01:
-		canvas.draw_rect(_bar_rect(rail, px, sh_disp_end, sh_end), SHIELD_GROWTH_COLOR, true)
+		_draw_shaded_fill(
+			canvas, _bar_rect(rail, px, sh_disp_end, sh_end), SHIELD_GROWTH_COLOR
+		)
 
 	if _chip_total > sh_end + 0.01:
 		_draw_damage_chip(canvas, _bar_rect(rail, px, sh_end, _chip_total))
 
 
-# CHIP: one flat maroon body with a bright wall where the health used to end.
+func _draw_shaded_fill(canvas: Control, rect: Rect2, body: Color) -> void:
+	if rect.size.x <= 0.0 or rect.size.y <= 0.0:
+		return
+	canvas.draw_rect(rect, body, true)
+	var top_h: float = minf(rect.size.y, maxf(1.0, rect.size.y * TOP_LIT_BAND))
+	canvas.draw_rect(Rect2(rect.position, Vector2(rect.size.x, top_h)), body.lightened(TOP_LIT), true)
+	canvas.draw_rect(
+		Rect2(rect.position, Vector2(rect.size.x, 1.0)), body.lightened(SPECULAR_LIFT), true
+	)
+	var bottom_h: float = minf(rect.size.y - top_h, maxf(1.0, rect.size.y * BOTTOM_ANCHOR_BAND))
+	if bottom_h <= 0.0:
+		return
+	canvas.draw_rect(
+		Rect2(rect.position.x, rect.end.y - bottom_h, rect.size.x, bottom_h),
+		body.darkened(BOTTOM_ANCHOR), true
+	)
+
+
+func _shield_body() -> Color:
+	match _shield_type:
+		ShieldType.PHYSICAL:
+			return SHIELD_PHYSICAL_FILL
+		ShieldType.MAGIC:
+			return SHIELD_MAGIC_FILL
+		_:
+			return SHIELD_FILL
+
+
+# CHIP: the League damage trail - a warm drain body under a pale wall at the lost edge.
 func _draw_damage_chip(canvas: Control, chip: Rect2) -> void:
-	canvas.draw_rect(chip, CHIP_FILL, true)
 	var flash_t := clampf(_hit_flash_timer / HIT_FLASH_TIME, 0.0, 1.0)
+	_draw_shaded_fill(canvas, chip, CHIP_FILL.lerp(CHIP_FLASH_COLOR, flash_t * 0.75))
+	canvas.draw_rect(
+		Rect2(chip.position.x, chip.position.y, 2.0, chip.size.y), CHIP_WALL_COLOR, true
+	)
 	if flash_t <= 0.01:
 		return
 	canvas.draw_rect(
-		Rect2(chip.position.x, chip.position.y, 2.0, chip.size.y),
-		Color(CHIP_FLASH_COLOR.r, CHIP_FLASH_COLOR.g, CHIP_FLASH_COLOR.b, flash_t), true
+		Rect2(chip.position.x - 1.0, chip.position.y, 3.0, chip.size.y),
+		Color(CHIP_FLASH_COLOR.r, CHIP_FLASH_COLOR.g, CHIP_FLASH_COLOR.b, flash_t * 0.85), true
 	)
 
 
@@ -550,9 +720,9 @@ func _draw_shield_segment(
 ) -> void:
 	var sh_flash := clampf(_shield_flash_timer / SHIELD_FLASH_TIME, 0.0, 1.0)
 	var sh_rect := _bar_rect(rail, px, from_hp, to_hp, sin(sh_flash * PI) * 1.2)
-	canvas.draw_rect(sh_rect, SHIELD_FILL, true)
+	_draw_shaded_fill(canvas, sh_rect, _shield_body())
 	if sh_flash > 0.01:
-		canvas.draw_rect(sh_rect, Color(1.0, 1.0, 1.0, sh_flash * 0.45), true)
+		canvas.draw_rect(sh_rect, Color(1.0, 1.0, 1.0, sh_flash * 0.35), true)
 	canvas.draw_line(
 		Vector2(sh_rect.position.x, sh_rect.position.y),
 		Vector2(sh_rect.position.x, sh_rect.end.y),
@@ -562,23 +732,85 @@ func _draw_shield_segment(
 		canvas.draw_rect(sh_rect.grow(1.0), Color(1.0, 1.0, 1.0, sh_flash * 0.75), false, 1.2)
 
 
-func _draw_bar_ticks(canvas: Control, rail: Rect2, hp_end: float) -> void:
+func _draw_bar_ticks(canvas: Control, rail: Rect2, filled_end: float) -> void:
+	var high_contrast: bool = AccessibilityProfile.high_contrast_text
+	# TICKS: hanging minors and full-height majors, running on across the shield cap.
+	for tick: Dictionary in _tick_positions(filled_end, rail.size.x):
+		var is_major: bool = tick["major"]
+		var tick_x: float = tick["x"]
+		var x: float = rail.position.x + tick_x
+		var tick_h: float = rail.size.y if is_major else rail.size.y * TICK_MINOR_HEIGHT
+		var tick_w: float = TICK_MAJOR_WIDTH if is_major else TICK_MINOR_WIDTH
+		var tick_col: Color = TICK_CONTRAST_COLOR if high_contrast else TICK_MINOR_COLOR
+		if is_major and not high_contrast:
+			tick_col = TICK_MAJOR_COLOR
+		canvas.draw_line(
+			Vector2(x, rail.position.y), Vector2(x, rail.position.y + tick_h), tick_col, tick_w, true
+		)
+
+
+func _tick_positions(filled_end: float, rail_width: float) -> Array[Dictionary]:
+	var positions: Array[Dictionary] = []
 	var cap: float = maxf(1.0, _display_max_cap)
 	var minor_step: float = _get_tick_step(cap)
-	var px: float = rail.size.x / cap
-	# TICKS: full height, stopping at the filled edge so none crosses the silver shield cap.
+	var px: float = rail_width / cap
 	var tick_index: int = 1
 	var tick_hp: float = minor_step
-	while tick_hp < cap - 0.05 and tick_hp < hp_end - 0.05:
-		var x: float = rail.position.x + tick_hp * px
-		var is_major: bool = tick_index % 5 == 0
-		canvas.draw_line(
-			Vector2(x, rail.position.y), Vector2(x, rail.end.y),
-			Color(0.01, 0.02, 0.03, 0.72) if is_major else Color(0.02, 0.03, 0.04, 0.42),
-			1.5 if is_major else 1.0, true
-		)
+	while tick_hp < cap - 0.05 and tick_hp < filled_end - 0.05:
+		positions.append({"hp": tick_hp, "x": tick_hp * px, "major": tick_index % 5 == 0})
 		tick_index += 1
 		tick_hp += minor_step
+	return positions
+
+
+func _draw_rail_keyline(canvas: Control, rail: Rect2) -> void:
+	var keyline: Color = FRAME_CONTRAST if AccessibilityProfile.high_contrast_text else RAIL_KEYLINE_COLOR
+	canvas.draw_rect(rail, keyline, false, 1.0)
+
+
+func _draw_execute_notch(canvas: Control, rail: Rect2) -> void:
+	if _execute_threshold <= 0.0:
+		return
+	var cap: float = maxf(1.0, _display_max_cap)
+	if _execute_threshold >= cap:
+		return
+	var px: float = rail.size.x / cap
+	var x: float = rail.position.x + _execute_threshold * px
+	if x > rail.end.x - 1.0:
+		return
+	var color: Color = EXECUTE_NOTCH_COLOR
+	if AccessibilityProfile.high_contrast_text:
+		color = EXECUTE_NOTCH_CONTRAST
+	canvas.draw_rect(Rect2(x - 1.0, rail.position.y, 2.0, rail.size.y), color, true)
+	canvas.draw_rect(
+		Rect2(x - 0.5, rail.position.y, 1.0, rail.size.y), Color(1.0, 1.0, 1.0, 0.9), true
+	)
+
+
+func _draw_frame_accents(canvas: Control, rail: Rect2, state: FrameState) -> void:
+	if state == FrameState.NORMAL:
+		return
+	var accent: Color
+	if AccessibilityProfile.high_contrast_text:
+		accent = FRAME_CONTRAST
+	else:
+		var style: Dictionary = FRAME_STYLES.get(state, {})
+		accent = style.get("accent", FRAME_INK)
+	if state == FrameState.DEFENSIVE:
+		canvas.draw_rect(Rect2(rail.position, Vector2(rail.size.x, 1.0)), accent, true)
+		return
+	var mid_y: float = rail.get_center().y
+	var fin_h: float = maxf(1.5, rail.size.y * 0.40)
+	canvas.draw_colored_polygon(PackedVector2Array([
+		Vector2(rail.position.x, mid_y - fin_h),
+		Vector2(rail.position.x + 3.0, mid_y),
+		Vector2(rail.position.x, mid_y + fin_h),
+	]), accent)
+	canvas.draw_colored_polygon(PackedVector2Array([
+		Vector2(rail.end.x, mid_y - fin_h),
+		Vector2(rail.end.x - 3.0, mid_y),
+		Vector2(rail.end.x, mid_y + fin_h),
+	]), accent)
 
 
 func _bar_rect(inner: Rect2, px: float, from_hp: float, to_hp: float, grow_y: float = 0.0) -> Rect2:

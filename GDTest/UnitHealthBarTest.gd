@@ -331,6 +331,108 @@ func test_a_zero_delay_hit_lands_on_the_first_frame() -> void:
 #endregion
 
 
+#region Frame states
+## The bezel answers the unit: a boss template wears the gold rail and every other unit the
+## neutral steel one, unless a skill pins a state on the bar.
+func test_a_boss_template_wears_the_boss_frame() -> void:
+	var bar := UnitHealthBar.new()
+	var boss := _unit(30)
+	boss.data.unit_id = "boss_enemy"
+	assert_int(bar.resolve_frame_state(boss)).is_equal(UnitHealthBar.FrameState.BOSS)
+	assert_int(bar.resolve_frame_state(_unit(10))).is_equal(UnitHealthBar.FrameState.NORMAL)
+	assert_int(bar.resolve_frame_state(null)).is_equal(UnitHealthBar.FrameState.NORMAL)
+
+
+## A pinned state is what a future ward or execute skill sets: it outlives the unit's own
+## look, repaints the bar it was pinned on, and releases back to the unit's frame.
+func test_a_pinned_frame_state_repaints_and_releases() -> void:
+	var bar := UnitHealthBar.new()
+	var unit := _unit()
+	bar.reset(unit)
+	_run(bar, unit, 10)
+	var idle: Dictionary = bar.step(FRAME, unit, _delays(), CANVAS)
+	assert_bool(idle["needs_redraw"]).is_false()
+
+	bar.set_frame_state(UnitHealthBar.FrameState.DEFENSIVE)
+	assert_int(bar.resolve_frame_state(unit)).is_equal(UnitHealthBar.FrameState.DEFENSIVE)
+	var pinned: Dictionary = bar.step(FRAME, unit, _delays(), CANVAS)
+	assert_bool(pinned["needs_redraw"]).is_true()
+
+	bar.clear_frame_state_pin()
+	assert_int(bar.resolve_frame_state(unit)).is_equal(UnitHealthBar.FrameState.NORMAL)
+	var released: Dictionary = bar.step(FRAME, unit, _delays(), CANVAS)
+	assert_bool(released["needs_redraw"]).is_true()
+
+
+## The execute notch and the shield family are bar state too: both repaint on the change and
+## hold what they were given.
+func test_the_execute_notch_and_shield_family_repaint_on_change() -> void:
+	var bar := UnitHealthBar.new()
+	var unit := _unit()
+	bar.reset(unit)
+	_run(bar, unit, 10)
+
+	bar.set_execute_threshold(35.0)
+	assert_float(bar._execute_threshold).is_equal_approx(35.0, 0.001)
+	var notch: Dictionary = bar.step(FRAME, unit, _delays(), CANVAS)
+	assert_bool(notch["needs_redraw"]).is_true()
+
+	bar.set_shield_type(UnitHealthBar.ShieldType.MAGIC)
+	assert_int(bar._shield_type).is_equal(UnitHealthBar.ShieldType.MAGIC)
+	var family: Dictionary = bar.step(FRAME, unit, _delays(), CANVAS)
+	assert_bool(family["needs_redraw"]).is_true()
+
+	bar.set_execute_threshold(-4.0)
+	assert_float(bar._execute_threshold).is_equal_approx(0.0, 0.001)
+
+
+## The three shield families stay apart at a glance: silver for a normal shield, warm amber
+## for a physical one and violet for a magic one - the League shield family.
+func test_the_shield_families_stay_apart() -> void:
+	var bar := UnitHealthBar.new()
+	var normal: Color = bar._shield_body()
+	assert_float(normal.b).is_greater(normal.r)
+
+	bar.set_shield_type(UnitHealthBar.ShieldType.PHYSICAL)
+	var physical: Color = bar._shield_body()
+	bar.set_shield_type(UnitHealthBar.ShieldType.MAGIC)
+	var magic: Color = bar._shield_body()
+	assert_float(physical.r).is_greater(magic.r)
+	assert_float(physical.g).is_greater(magic.g)
+	assert_float(magic.b).is_greater(physical.b)
+
+
+## Ticks measure the whole filled rail - HP and the shield stacked over it - so a shield is
+## countable in HP units, and none is drawn over the empty trough past the fill.
+func test_ticks_span_the_shield_and_stop_at_the_filled_edge() -> void:
+	var bar := UnitHealthBar.new()
+	var unit := _unit(100)
+	bar.reset(unit)
+	unit.gain_shield(50)
+	_run(bar, unit, 240)
+	assert_float(bar._display_max_cap).is_equal_approx(150.0, 0.05)
+
+	var with_shield: Array[Dictionary] = bar._tick_positions(
+		bar._display_hp + bar._display_shield, 120.0
+	)
+	assert_int(with_shield.size()).is_equal(14)
+	assert_float(with_shield[0]["x"]).is_equal_approx(8.0, 0.05)
+	assert_float(with_shield[9]["hp"]).is_equal_approx(100.0, 0.05)
+	assert_bool(with_shield[9]["major"]).is_true()
+
+	var hp_only: Array[Dictionary] = bar._tick_positions(bar._display_hp, 120.0)
+	assert_int(hp_only.size()).is_equal(9)
+
+
+## The damage trail is the warm League drain, never a maroon that sinks into the trough: it
+## has to read as a loss against a near-black rail at a glance.
+func test_the_damage_chip_reads_warm_against_the_trough() -> void:
+	assert_float(UnitHealthBar.CHIP_FILL.r).is_greater(UnitHealthBar.TROUGH_COLOR.r + 0.5)
+	assert_float(UnitHealthBar.CHIP_FILL.g).is_greater(UnitHealthBar.TROUGH_COLOR.g + 0.2)
+	assert_float(UnitHealthBar.CHIP_WALL_COLOR.r).is_greater(UnitHealthBar.CHIP_FILL.r)
+#endregion
+
+
 #region Redraw budget
 ## The bar repaints only when a pixel of it moved: an idle board must not queue a redraw for
 ## every unit on every frame, which is what a hardcoded `needs_redraw = true` used to cost.
