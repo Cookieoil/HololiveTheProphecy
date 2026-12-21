@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleUnit/UnitHealthBar.gd` — `class_name UnitHealthBar` extends `RefCounted`
 
-`847` lines · [back to the map](../../../CODEBASE_MAP.md)
+`840` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Owns the HP / shield bar of one `UnitUI`: the display lag behind the model, the damage chip, the shield flash, the dynamic bar scale, the death shatter and ever…
 
@@ -120,14 +120,14 @@ Private:
 - L662-691 `_draw_bar_segments`
 - L694-709 `_draw_shaded_fill`
 - L712-719 `_shield_body`
-- L722-731 `_draw_damage_chip`
-- L734-752 `_draw_shield_segment`
-- L755-769 `_draw_bar_ticks`
-- L772-783 `_tick_positions`
-- L786-802 `_draw_execute_notch`
-- L805-828 `_draw_frame_accents`
-- L831-834 `_bar_rect`
-- L837-845 `_get_tick_step`
+- L722-724 `_draw_damage_chip`
+- L727-745 `_draw_shield_segment`
+- L748-762 `_draw_bar_ticks`
+- L765-776 `_tick_positions`
+- L779-795 `_draw_execute_notch`
+- L798-821 `_draw_frame_accents`
+- L824-827 `_bar_rect`
+- L830-838 `_get_tick_step`
 
 Uses: AccessibilityProfile, Unit
 Used by: GDTest/UnitHealthBarTest.gd, Scenes/BattleUnit/UnitUI.gd

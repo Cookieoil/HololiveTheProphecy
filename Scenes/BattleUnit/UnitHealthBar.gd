@@ -722,13 +722,6 @@ func _shield_body() -> Color:
 func _draw_damage_chip(canvas: Control, chip: Rect2) -> void:
 	var flash_t := clampf(_hit_flash_timer / HIT_FLASH_TIME, 0.0, 1.0)
 	_draw_shaded_fill(canvas, chip, CHIP_FILL.lerp(CHIP_FLASH_COLOR, flash_t * 0.55))
-	if flash_t <= 0.01:
-		return
-	canvas.draw_rect(
-		Rect2(chip.position.x, chip.position.y, minf(chip.size.x, 2.0), chip.size.y),
-		Color(CHIP_FLASH_COLOR.r, CHIP_FLASH_COLOR.g, CHIP_FLASH_COLOR.b, flash_t * 0.7),
-		true
-	)
 
 
 func _draw_shield_segment(
