@@ -649,6 +649,8 @@ func _validate_unit_entry(context: String, entry: Dictionary, label: String, is_
 	var max_moxie: int = _int_field(entry, "max_moxie", context, 20, false)
 	if max_moxie < 1:
 		fail("%s: 'max_moxie' must be >= 1 (found %d)" % [context, max_moxie])
+	if _bool_field(entry, "is_boss", context, false) and not is_enemy_file:
+		fail("%s: 'is_boss' on an ally (the boss frame is an enemy rail)" % context)
 	if not entry.has("is_enemy"):
 		warn("%s: missing 'is_enemy' (DataLoader infers %s from the file)" % [context, str(is_enemy_file)])
 		return

@@ -10,7 +10,7 @@ extends RefCounted
 
 #region Constants
 const FONT_SIZE: int = 12
-## SYNC: the bar's silver-white shield cap (UnitHealthBar.SHIELD_INK), so the reading and the
+## SYNC: the bar's silver-white shield cap (UnitHealthBar.SHIELD_FILL), so the reading and the
 ## segment it reports read as one substance.
 const SHIELD_COLOR: Color = Color(0.90, 0.96, 1.0, 1.0)
 const HP_COLOR: Color = Color(0.98, 0.99, 1.0, 1.0)

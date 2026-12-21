@@ -284,7 +284,7 @@ func test_reduced_flashes_skips_the_hit_and_shield_flashes() -> void:
 	bar.step(0.25, unit, _delays(), CANVAS)
 	assert_float(bar._target_hp).is_equal_approx(70.0, 0.001)
 	assert_float(bar._hit_flash_timer).is_equal_approx(0.0, 0.0001)
-	assert_float(bar._chip_hold_timer).is_greater(0.0)
+	assert_float(bar._chip_hp).is_greater(bar._display_hp)
 
 	unit.gain_shield(30)
 	bar.step(FRAME, unit, _delays(), CANVAS)
@@ -332,12 +332,14 @@ func test_a_zero_delay_hit_lands_on_the_first_frame() -> void:
 
 
 #region Frame states
-## The bezel answers the unit: a boss template wears the gold rail and every other unit the
-## neutral steel one, unless a skill pins a state on the bar.
+## The boss bezel follows the template's own flag, not the unit id: `boss_enemy` in a wave is an
+## hp/name override, so the frame has to be told apart from the id by data.
 func test_a_boss_template_wears_the_boss_frame() -> void:
 	var bar := UnitHealthBar.new()
 	var boss := _unit(30)
 	boss.data.unit_id = "boss_enemy"
+	assert_int(bar.resolve_frame_state(boss)).is_equal(UnitHealthBar.FrameState.NORMAL)
+	boss.data.is_boss = true
 	assert_int(bar.resolve_frame_state(boss)).is_equal(UnitHealthBar.FrameState.BOSS)
 	assert_int(bar.resolve_frame_state(_unit(10))).is_equal(UnitHealthBar.FrameState.NORMAL)
 	assert_int(bar.resolve_frame_state(null)).is_equal(UnitHealthBar.FrameState.NORMAL)
@@ -424,12 +426,151 @@ func test_ticks_span_the_shield_and_stop_at_the_filled_edge() -> void:
 	assert_int(hp_only.size()).is_equal(9)
 
 
-## The damage trail is the warm League drain, never a maroon that sinks into the trough: it
-## has to read as a loss against a near-black rail at a glance.
-func test_the_damage_chip_reads_warm_against_the_trough() -> void:
+## A hit the shield ate is shield loss, never health loss: no chunk may appear behind a shield
+## that still stands, which is what drew a red trail over an untouched HP bar.
+func test_a_shield_absorbed_hit_arms_no_hp_chip() -> void:
+	var bar := UnitHealthBar.new()
+	var unit := _unit(100)
+	bar.reset(unit)
+	unit.gain_shield(30)
+	_run(bar, unit, 180)
+	assert_float(bar._display_shield).is_equal_approx(30.0, 0.05)
+
+	unit.take_damage(20)
+	assert_bool(bar.record_damage(0, 20, 0.0)).is_true()
+	bar.step(FRAME, unit, _delays(), CANVAS)
+	assert_float(bar._chip_hp).is_equal_approx(100.0, 0.001)
+	assert_float(bar._display_hp).is_equal_approx(100.0, 0.001)
+	assert_float(bar._hit_flash_timer).is_equal_approx(0.0, 0.0001)
+	assert_float(bar._display_shield).is_greater(10.0)
+	assert_float(bar._display_shield).is_less(30.0)
+
+	_run(bar, unit, 180)
+	assert_float(bar._display_shield).is_equal_approx(10.0, 0.05)
+	assert_float(bar._chip_hp).is_equal_approx(100.0, 0.001)
+
+
+## A hit that breaks the shield and eats HP chips only the HP it took: the shield the hit
+## absorbed is not drawn as health, so the trail is as wide as the damage that reached HP.
+func test_a_shield_break_hit_chips_only_the_hp_lost() -> void:
+	var bar := UnitHealthBar.new()
+	var unit := _unit(100)
+	bar.reset(unit)
+	unit.gain_shield(20)
+	_run(bar, unit, 180)
+
+	unit.take_damage(40)
+	assert_bool(bar.record_damage(20, 20, 0.0)).is_true()
+	bar.step(FRAME, unit, _delays(), CANVAS)
+	assert_float(bar._chip_hp).is_equal_approx(100.0, 0.001)
+	assert_float(bar._display_hp).is_equal_approx(80.0, 0.001)
+
+	var rail := Rect2(Vector2(UnitHealthBar.FRAME_WIDTH, 3.0), Vector2(116.0, 10.0))
+	var chip: Rect2 = bar._bar_rect(rail, 1.0, bar._display_hp, bar._chip_hp)
+	assert_float(chip.size.x).is_equal_approx(20.0, 0.001)
+
+
+## A hit that ignores the shield takes health while the shield stands, so the trail starts at
+## the HP edge and the shield is drawn over it - never past the shield the player still owns.
+func test_a_shield_ignoring_hit_chips_from_the_hp_edge() -> void:
+	var bar := UnitHealthBar.new()
+	var unit := _unit(100)
+	bar.reset(unit)
+	unit.gain_shield(30)
+	_run(bar, unit, 180)
+
+	unit.take_damage(25, true)
+	assert_bool(bar.record_damage(25, 0, 0.0)).is_true()
+	bar.step(FRAME, unit, _delays(), CANVAS)
+	assert_float(bar._chip_hp).is_equal_approx(100.0, 0.001)
+	assert_float(bar._display_hp).is_equal_approx(75.0, 0.001)
+	assert_float(bar._display_shield).is_equal_approx(30.0, 0.05)
+
+	var rail := Rect2(Vector2(UnitHealthBar.FRAME_WIDTH, 3.0), Vector2(116.0, 10.0))
+	var chip: Rect2 = bar._bar_rect(rail, 1.0, bar._display_hp, bar._chip_hp)
+	assert_float(chip.position.x).is_equal_approx(UnitHealthBar.FRAME_WIDTH + 75.0, 0.001)
+	assert_float(chip.size.x).is_equal_approx(25.0, 0.001)
+## The trail drains on a fixed eased clock, so it leaves and arrives at rest: an exponential
+## chase jumped the whole lag into the first frame, which is what read as a snap on a small bar.
+func test_the_damage_trail_drains_without_a_snap() -> void:
+	var bar := UnitHealthBar.new()
+	var unit := _unit(100)
+	bar.reset(unit)
+	_run(bar, unit, 10)
+
+	unit.take_damage(50)
+	bar.record_damage(50, 0, 0.0)
+	bar.step(FRAME, unit, _delays(), CANVAS)
+	assert_float(bar._chip_hp).is_equal_approx(100.0, 0.001)
+
+	var largest: float = 0.0
+	var previous: float = bar._chip_hp
+	for _i: int in range(60):
+		bar.step(FRAME, unit, _delays(), CANVAS)
+		largest = maxf(largest, previous - bar._chip_hp)
+		previous = bar._chip_hp
+	assert_float(bar._chip_hp).is_equal_approx(bar._display_hp, 0.001)
+	assert_float(largest).is_less(50.0 * FRAME / UnitHealthBar.CHIP_DRAIN_TIME * 2.0)
+
+
+## A rebind hands the widget a fresh life: a frame, a shield family or an execute notch pinned
+## by the previous unit cannot leak onto the next one.
+func test_reset_clears_the_pinned_frame_shield_family_and_notch() -> void:
+	var bar := UnitHealthBar.new()
+	bar.set_frame_state(UnitHealthBar.FrameState.EXECUTE)
+	bar.set_shield_type(UnitHealthBar.ShieldType.MAGIC)
+	bar.set_execute_threshold(40.0)
+
+	var unit := _unit()
+	bar.reset(unit)
+	assert_bool(bar._frame_state_pinned).is_false()
+	assert_int(bar.resolve_frame_state(unit)).is_equal(UnitHealthBar.FrameState.NORMAL)
+	assert_int(bar._shield_type).is_equal(UnitHealthBar.ShieldType.NORMAL)
+	assert_float(bar._execute_threshold).is_equal_approx(0.0, 0.001)
+
+
+## The trail is a slight red that still separates from the near-black trough and from the enemy
+## fill it is drawn against once the health behind it is gone.
+func test_the_damage_trail_separates_from_the_trough_and_the_enemy_fill() -> void:
 	assert_float(UnitHealthBar.CHIP_FILL.r).is_greater(UnitHealthBar.TROUGH_COLOR.r + 0.5)
-	assert_float(UnitHealthBar.CHIP_FILL.g).is_greater(UnitHealthBar.TROUGH_COLOR.g + 0.2)
-	assert_float(UnitHealthBar.CHIP_WALL_COLOR.r).is_greater(UnitHealthBar.CHIP_FILL.r)
+	assert_float(UnitHealthBar.CHIP_FILL.r).is_greater(UnitHealthBar.ENEMY_FILL.r)
+	assert_float(UnitHealthBar.CHIP_FILL.g).is_less(UnitHealthBar.CHIP_FILL.r)
+
+
+## The shipped boss carries the flag and the wave that overrides its hp and name keeps it, so
+## the gold rail is a data fact a new boss copies rather than a string the UI hardcodes.
+func test_the_shipped_boss_template_and_its_wave_variant_carry_the_boss_flag() -> void:
+	var db: GameDatabase = DataLoader.load_database()
+	var boss_raw: Variant = db.units.get("boss_enemy", null)
+	assert_bool(boss_raw is UnitData).is_true()
+	if not (boss_raw is UnitData):
+		return
+	var boss: UnitData = boss_raw
+	assert_bool(boss.is_boss).is_true()
+
+	var normal_raw: Variant = db.units.get("normal_enemy", null)
+	assert_bool(normal_raw is UnitData).is_true()
+	if normal_raw is UnitData:
+		var normal: UnitData = normal_raw
+		assert_bool(normal.is_boss).is_false()
+
+	var variant: UnitData = null
+	for wave_entry: Variant in db.waves:
+		if not (wave_entry is Array):
+			continue
+		var wave_units: Array = wave_entry
+		for unit_entry: Variant in wave_units:
+			if not (unit_entry is UnitData):
+				continue
+			var wave_unit: UnitData = unit_entry
+			if wave_unit.unit_id == "boss_enemy" and wave_unit.display_name != boss.display_name:
+				variant = wave_unit
+	assert_object(variant).is_not_null()
+	if variant == null:
+		return
+	assert_bool(variant.is_boss).is_true()
+	var bar := UnitHealthBar.new()
+	assert_int(bar.resolve_frame_state(Unit.new(variant, 0))).is_equal(UnitHealthBar.FrameState.BOSS)
 #endregion
 
 

@@ -32,8 +32,9 @@ enum ShieldType {
 #region Constants
 const HIT_FLASH_TIME: float = 0.4
 ## How long the lost chunk lingers before it starts draining.
-const CHIP_HOLD_TIME: float = 0.35
-const CHIP_DRAIN_SPEED: float = 9.0
+const CHIP_HOLD_TIME: float = 0.2
+## A fixed drain clock rather than an exponential chase, so the trail eases from rest to rest.
+const CHIP_DRAIN_TIME: float = 0.35
 const HEAL_FILL_SPEED: float = 10.0
 const SHIELD_GAIN_SPEED: float = 14.0
 ## Expiry shrink, not a hit: a round-end decay must never flash the shield red.
@@ -46,16 +47,17 @@ const CAP_SHRINK_SPEED: float = 6.0
 ## top-lit fills and a hanging-tick scale that runs over the HP *and* the shield stacked on it.
 ## The numeric reading lives above the rail (UnitHpReadout), so nothing is printed over a fill
 ## or its ticks. The bezel carries the frame state; the hue, the ticks and the shade carry depth.
-## SYNC: UnitHpReadout.SHIELD_COLOR and FloatingCombatText.SHIELD_GAIN_COLOR carry this ink.
-const SHIELD_INK: Color = Color(0.96, 0.98, 1.0, 1.0)
+## SYNC: UnitHpReadout.SHIELD_COLOR and FloatingCombatText.SHIELD_GAIN_COLOR carry SHIELD_FILL.
 const FRAME_INK: Color = Color(0.03, 0.04, 0.06, 1.0)
 const FRAME_CONTRAST: Color = Color(1.0, 1.0, 1.0, 1.0)
-## One ink keyline plus one bezel band on every side: what the fills are inset by.
-const FRAME_WIDTH: float = 2.0
-const BEZEL_INSET: float = 1.0
+## Two 1px ink rings around a 1px bezel: what the fills are inset by. Filled rings, never a
+## stroked rect - a 1px stroke lands a half pixel over the bezel and reads as one thick side.
+const FRAME_WIDTH: float = 3.0
+const FRAME_KEYLINE_WIDTH: float = 1.0
+const BEZEL_WIDTH: float = 1.0
+const INNER_KEYLINE_WIDTH: float = 1.0
 const TROUGH_COLOR: Color = Color(0.06, 0.07, 0.10, 1.0)
 const TROUGH_CONTRAST: Color = Color(0.0, 0.0, 0.0, 1.0)
-const RAIL_KEYLINE_COLOR: Color = Color(0.01, 0.02, 0.03, 0.85)
 const ALLY_FILL: Color = Color(0.26, 0.78, 0.22, 1.0)
 ## The self bar a colour-blind player reads: League's own gold-yellow, never a second green.
 const ALLY_COLORBLIND_FILL: Color = Color(0.92, 0.72, 0.12, 1.0)
@@ -65,14 +67,14 @@ const SHIELD_PHYSICAL_FILL: Color = Color(0.94, 0.62, 0.18, 1.0)
 const SHIELD_MAGIC_FILL: Color = Color(0.64, 0.44, 0.94, 1.0)
 const GROWTH_COLOR: Color = Color(0.46, 1.0, 0.52, 0.92)
 const SHIELD_GROWTH_COLOR: Color = Color(0.88, 0.96, 1.0, 0.85)
-const CHIP_FILL: Color = Color(0.97, 0.47, 0.15, 1.0)
-const CHIP_WALL_COLOR: Color = Color(1.0, 0.90, 0.70, 0.95)
-const CHIP_FLASH_COLOR: Color = Color(1.0, 0.97, 0.88, 1.0)
+## The HP it lost: a slight red, brighter than ENEMY_FILL so it separates on an enemy rail too.
+const CHIP_FILL: Color = Color(0.94, 0.33, 0.27, 1.0)
+const CHIP_FLASH_COLOR: Color = Color(1.0, 0.87, 0.85, 1.0)
 const TOP_LIT: float = 0.28
 const BOTTOM_ANCHOR: float = 0.30
 const TOP_LIT_BAND: float = 0.30
 const BOTTOM_ANCHOR_BAND: float = 0.30
-const SPECULAR_LIFT: float = 0.62
+const SPECULAR_LIFT: float = 0.40
 const TICK_MINOR_HEIGHT: float = 0.58
 const TICK_MINOR_WIDTH: float = 1.0
 const TICK_MAJOR_WIDTH: float = 1.8
@@ -81,9 +83,9 @@ const TICK_MAJOR_COLOR: Color = Color(0.01, 0.02, 0.03, 0.92)
 const TICK_CONTRAST_COLOR: Color = Color(0.0, 0.0, 0.0, 1.0)
 const EXECUTE_NOTCH_COLOR: Color = Color(1.0, 0.28, 0.24, 1.0)
 const EXECUTE_NOTCH_CONTRAST: Color = Color(1.0, 1.0, 1.0, 1.0)
-const BOSS_UNIT_ID: String = "boss_enemy"
 ## The bezel each frame state wears: `base` body, `light` top line, `shade` bottom line and the
-## `accent` the fins take. The state comes from the unit unless one is pinned on the bar.
+## `accent` the fins take. The state comes from the unit unless one is pinned on the bar. Under
+## high-contrast text each palette is lightened, never replaced, so a state stays legible and apart.
 const FRAME_STYLES: Dictionary = {
 	FrameState.NORMAL: {
 		"base": Color(0.34, 0.38, 0.45, 1.0),
@@ -132,7 +134,9 @@ var _target_hp: float = 0.0
 var _target_shield: float = 0.0
 var _prev_target_shield: float = 0.0
 
-var _chip_total: float = 0.0
+var _chip_hp: float = 0.0
+var _chip_drain_from: float = 0.0
+var _chip_drain_progress: float = 1.0
 var _chip_hold_timer: float = 0.0
 var _display_max_cap: float = 1.0
 
@@ -226,7 +230,6 @@ func draw(canvas: Control, unit: Unit) -> void:
 	_draw_bar_segments(canvas, unit, rail)
 	var filled_end: float = maxf(_display_hp, _target_hp) + maxf(_display_shield, _target_shield)
 	_draw_bar_ticks(canvas, rail, filled_end)
-	_draw_rail_keyline(canvas, rail)
 	_draw_execute_notch(canvas, rail)
 	_draw_frame_accents(canvas, rail, state)
 
@@ -242,12 +245,18 @@ func reset(unit: Unit) -> void:
 	_target_hp = _display_hp
 	_target_shield = _display_shield
 	_prev_target_shield = _display_shield
-	_chip_total = _display_hp + _display_shield
+	_chip_hp = _display_hp
+	_chip_drain_from = _display_hp
+	_chip_drain_progress = 1.0
 	_chip_hold_timer = 0.0
-	_display_max_cap = maxf(float(unit.max_hp), _chip_total)
+	_display_max_cap = maxf(float(unit.max_hp), _chip_hp)
 	_hit_flash_timer = 0.0
 	_shield_flash_timer = 0.0
 	clear_pending_hits()
+	_frame_state_pinned = false
+	_pinned_frame_state = FrameState.NORMAL
+	_shield_type = ShieldType.NORMAL
+	_execute_threshold = 0.0
 	_dirty = true
 
 
@@ -280,7 +289,7 @@ func clear_frame_state_pin() -> void:
 func resolve_frame_state(unit: Unit) -> FrameState:
 	if _frame_state_pinned:
 		return _pinned_frame_state
-	if unit != null and unit.data != null and unit.data.unit_id == BOSS_UNIT_ID:
+	if unit != null and unit.data != null and unit.data.is_boss:
 		return FrameState.BOSS
 	return FrameState.NORMAL
 
@@ -381,7 +390,9 @@ func _step_revival(unit: Unit) -> void:
 	_display_hp = 0.0
 	_display_shield = 0.0
 	_prev_target_shield = 0.0
-	_chip_total = 0.0
+	_chip_hp = 0.0
+	_chip_drain_from = 0.0
+	_chip_drain_progress = 1.0
 	_chip_hold_timer = 0.0
 	_dirty = true
 
@@ -413,13 +424,18 @@ func _land_matured_hits(delta: float) -> bool:
 	return landed
 
 
+# CHIP: only HP the unit actually lost arms a trail; a shield that ate the hit drains instead.
 func _arm_damage_chip() -> void:
-	_chip_total = maxf(_chip_total, _display_hp + _display_shield)
+	var shown_hp: float = _display_hp
+	_display_hp = minf(_display_hp, _target_hp)
+	if _last_landed_hp <= 0:
+		return
+	_chip_drain_from = maxf(_chip_hp, shown_hp)
+	_chip_hp = _chip_drain_from
+	_chip_drain_progress = 0.0
 	_chip_hold_timer = CHIP_HOLD_TIME
 	if not AccessibilityProfile.reduce_flashes:
 		_hit_flash_timer = HIT_FLASH_TIME
-	_display_hp = minf(_display_hp, _target_hp)
-	_display_shield = minf(_display_shield, _target_shield)
 
 
 func _step_shatter(delta: float) -> bool:
@@ -449,8 +465,6 @@ func _step_hp_and_shield(delta: float) -> void:
 	if _display_hp < _target_hp:
 		_display_hp = _approach(_display_hp, _target_hp, HEAL_FILL_SPEED, delta)
 	elif _display_hp > _target_hp:
-		_chip_total = maxf(_chip_total, _display_hp + _display_shield)
-		_chip_hold_timer = maxf(_chip_hold_timer, CHIP_HOLD_TIME * 0.5)
 		_display_hp = _target_hp
 
 	if _target_shield > _prev_target_shield + 0.01 and not AccessibilityProfile.reduce_flashes:
@@ -474,23 +488,27 @@ func _approach(display: float, target: float, speed: float, delta: float) -> flo
 
 
 func _step_chip_and_cap(delta: float, max_hp: float) -> void:
-	var total_now: float = _display_hp + _display_shield
-	var was_chip: float = _chip_total
-	if _chip_hold_timer > 0.0:
-		_chip_hold_timer = maxf(0.0, _chip_hold_timer - delta)
-	elif _chip_total > total_now:
-		_chip_total = lerpf(total_now, _chip_total, exp(-CHIP_DRAIN_SPEED * delta))
-		if _chip_total - total_now < 0.05:
-			_chip_total = total_now
-	_chip_total = maxf(_chip_total, total_now)
+	var was_chip: float = _chip_hp
+	if _chip_hp > _display_hp + 0.01:
+		if _chip_hold_timer > 0.0:
+			_chip_hold_timer = maxf(0.0, _chip_hold_timer - delta)
+		else:
+			_chip_drain_progress = minf(1.0, _chip_drain_progress + delta / CHIP_DRAIN_TIME)
+			var eased: float = smoothstep(0.0, 1.0, _chip_drain_progress)
+			_chip_hp = lerpf(_chip_drain_from, _display_hp, eased)
+	else:
+		_chip_hp = _display_hp
+		_chip_drain_progress = 1.0
+	# FLOOR: a heal lifts the trail's start, so a chip that drained never runs back up.
+	_chip_drain_from = maxf(_chip_drain_from, _chip_hp)
 
 	var was_cap: float = _display_max_cap
 	var hp_edge: float = maxf(_display_hp, _target_hp)
-	var target_cap: float = maxf(max_hp, maxf(hp_edge + maxf(_display_shield, _target_shield), _chip_total))
+	var target_cap: float = maxf(max_hp, maxf(hp_edge + maxf(_display_shield, _target_shield), _chip_hp))
 	var cap_speed: float = CAP_EXPAND_SPEED if target_cap > _display_max_cap else CAP_SHRINK_SPEED
 	_display_max_cap = _approach(_display_max_cap, target_cap, cap_speed, delta)
 	# SCOPE: the scale settles slower than the shield drains, so it owes the frames it still moves.
-	if _chip_total != was_chip or _display_max_cap != was_cap:
+	if _chip_hp != was_chip or _display_max_cap != was_cap:
 		_dirty = true
 
 
@@ -618,23 +636,27 @@ func _draw_shatter_shards(canvas: Control, elapsed: float, accent: Color) -> voi
 	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-# FRAME: an ink keyline under a metallic bezel, one palette per state - the League rail grammar.
 func _draw_frame(canvas: Control, outer: Rect2, state: FrameState) -> void:
 	var high_contrast: bool = AccessibilityProfile.high_contrast_text
 	var style: Dictionary = FRAME_STYLES.get(state, {})
 	var ink: Color = FRAME_CONTRAST if high_contrast else FRAME_INK
-	var base: Color = TROUGH_CONTRAST if high_contrast else style.get("base", FRAME_INK)
-	var light: Color = FRAME_CONTRAST if high_contrast else style.get("light", FRAME_INK)
-	var shade: Color = TROUGH_CONTRAST if high_contrast else style.get("shade", FRAME_INK)
+	var base: Color = style.get("base", FRAME_INK)
+	var light: Color = style.get("light", FRAME_INK)
+	var shade: Color = style.get("shade", FRAME_INK)
+	if high_contrast:
+		base = base.lightened(0.45)
+		light = light.lightened(0.3)
+		shade = shade.lightened(0.3)
 	canvas.draw_rect(outer, ink, true)
-	var bezel: Rect2 = outer.grow(-BEZEL_INSET)
-	if bezel.size.x <= 1.0 or bezel.size.y <= 1.0:
+	var bezel: Rect2 = outer.grow(-FRAME_KEYLINE_WIDTH)
+	if bezel.size.x <= BEZEL_WIDTH * 2.0 or bezel.size.y <= BEZEL_WIDTH * 2.0:
 		return
 	canvas.draw_rect(bezel, base, true)
 	canvas.draw_rect(Rect2(bezel.position, Vector2(bezel.size.x, 1.0)), light, true)
-	canvas.draw_rect(
-		Rect2(bezel.position.x, bezel.end.y - 1.0, bezel.size.x, 1.0), shade, true
-	)
+	canvas.draw_rect(Rect2(bezel.position.x, bezel.end.y - 1.0, bezel.size.x, 1.0), shade, true)
+	var inner: Rect2 = bezel.grow(-BEZEL_WIDTH)
+	if inner.size.x > INNER_KEYLINE_WIDTH * 2.0 and inner.size.y > INNER_KEYLINE_WIDTH * 2.0:
+		canvas.draw_rect(inner, ink, true)
 
 
 func _draw_bar_segments(canvas: Control, unit: Unit, rail: Rect2) -> void:
@@ -656,6 +678,10 @@ func _draw_bar_segments(canvas: Control, unit: Unit, rail: Rect2) -> void:
 	if _target_hp > _display_hp + 0.01:
 		_draw_shaded_fill(canvas, _bar_rect(rail, px, _display_hp, _target_hp), GROWTH_COLOR)
 
+	# ZORDER: the trail sits under the shield, so an absorbed hit never reads as lost health.
+	if _chip_hp > hp_end + 0.01:
+		_draw_damage_chip(canvas, _bar_rect(rail, px, hp_end, _chip_hp))
+
 	if _display_shield > 0.001:
 		_draw_shield_segment(canvas, rail, px, hp_end, sh_disp_end)
 
@@ -663,9 +689,6 @@ func _draw_bar_segments(canvas: Control, unit: Unit, rail: Rect2) -> void:
 		_draw_shaded_fill(
 			canvas, _bar_rect(rail, px, sh_disp_end, sh_end), SHIELD_GROWTH_COLOR
 		)
-
-	if _chip_total > sh_end + 0.01:
-		_draw_damage_chip(canvas, _bar_rect(rail, px, sh_end, _chip_total))
 
 
 func _draw_shaded_fill(canvas: Control, rect: Rect2, body: Color) -> void:
@@ -696,18 +719,15 @@ func _shield_body() -> Color:
 			return SHIELD_FILL
 
 
-# CHIP: the League damage trail - a warm drain body under a pale wall at the lost edge.
 func _draw_damage_chip(canvas: Control, chip: Rect2) -> void:
 	var flash_t := clampf(_hit_flash_timer / HIT_FLASH_TIME, 0.0, 1.0)
-	_draw_shaded_fill(canvas, chip, CHIP_FILL.lerp(CHIP_FLASH_COLOR, flash_t * 0.75))
-	canvas.draw_rect(
-		Rect2(chip.position.x, chip.position.y, 2.0, chip.size.y), CHIP_WALL_COLOR, true
-	)
+	_draw_shaded_fill(canvas, chip, CHIP_FILL.lerp(CHIP_FLASH_COLOR, flash_t * 0.55))
 	if flash_t <= 0.01:
 		return
 	canvas.draw_rect(
-		Rect2(chip.position.x - 1.0, chip.position.y, 3.0, chip.size.y),
-		Color(CHIP_FLASH_COLOR.r, CHIP_FLASH_COLOR.g, CHIP_FLASH_COLOR.b, flash_t * 0.85), true
+		Rect2(chip.position.x, chip.position.y, minf(chip.size.x, 2.0), chip.size.y),
+		Color(CHIP_FLASH_COLOR.r, CHIP_FLASH_COLOR.g, CHIP_FLASH_COLOR.b, flash_t * 0.7),
+		true
 	)
 
 
@@ -761,11 +781,6 @@ func _tick_positions(filled_end: float, rail_width: float) -> Array[Dictionary]:
 		tick_index += 1
 		tick_hp += minor_step
 	return positions
-
-
-func _draw_rail_keyline(canvas: Control, rail: Rect2) -> void:
-	var keyline: Color = FRAME_CONTRAST if AccessibilityProfile.high_contrast_text else RAIL_KEYLINE_COLOR
-	canvas.draw_rect(rail, keyline, false, 1.0)
 
 
 func _draw_execute_notch(canvas: Control, rail: Rect2) -> void:

@@ -86,6 +86,7 @@ const UNIT_DEFAULTS: Dictionary = {
 	"max_hp": 10,
 	"max_moxie": DEFAULT_MAX_MOXIE,
 	"is_enemy": false,
+	"is_boss": false,
 	"skill_1": "",
 	"skill_2": "",
 	"ultimate": "",

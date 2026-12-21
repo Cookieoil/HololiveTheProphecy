@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/GameDataValidatorTest.gd` — `class_name GameDataValidatorTest` extends `GdUnitTestSuite`
 
-`765` lines · [back to the map](../../CODEBASE_MAP.md)
+`773` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks every rule the game-data gate enforces (Tools/validate_gameData.gd). The validator had no test of its own, so the only thing standing behind it was the ha…
 
@@ -51,36 +51,37 @@ Public API:
 - L465-468 `test_max_hp_below_one_is_an_error() -> void`
 - L471-474 `test_max_moxie_below_one_is_an_error() -> void`
 - L478-481 `test_an_is_enemy_mismatch_is_an_error() -> void` — The file the unit lives in decides `is_enemy`, so a contradicting field is a bug.
-- L484-490 `test_a_missing_is_enemy_is_a_warning() -> void`
-- L493-496 `test_a_unit_referencing_an_unknown_skill_is_an_error() -> void`
-- L499-502 `test_a_unit_with_no_usable_skill_is_an_error() -> void`
-- L507-512 `test_a_unit_id_in_both_files_is_an_error() -> void` — The two files share one `units` registry in GameDatabase, so the same id in both silently drops one of them.
-- L515-520 `test_a_non_snake_case_unit_id_is_a_warning() -> void`
-- L525-528 `test_an_empty_wave_is_an_error() -> void`
-- L531-538 `test_a_wave_without_an_enemies_key_is_an_error() -> void`
-- L541-544 `test_a_wave_spawning_an_ally_is_an_error() -> void`
-- L547-550 `test_a_wave_spawning_an_unknown_unit_is_an_error() -> void`
-- L553-562 `test_a_wave_hp_override_below_one_is_an_error() -> void`
-- L567-570 `test_a_wave_index_mismatch_is_a_warning() -> void` — DataLoader uses array order, so a mismatched index means the author's intent and the game's behaviour disagree.
-- L575-578 `test_hand_size_below_one_is_an_error() -> void`
-- L581-584 `test_an_empty_decklist_is_an_error() -> void`
-- L587-590 `test_a_decklist_pair_with_the_wrong_arity_is_an_error() -> void`
-- L593-596 `test_a_decklist_value_below_one_is_an_error() -> void`
-- L599-602 `test_a_decklist_count_below_one_is_an_error() -> void`
-- L605-608 `test_a_deck_smaller_than_a_starting_hand_is_a_warning() -> void`
-- L611-614 `test_an_empty_dice_progression_is_an_error() -> void`
-- L617-620 `test_a_dice_size_below_one_is_an_error() -> void`
-- L623-626 `test_a_dice_progression_that_shrinks_is_a_warning() -> void`
-- L629-632 `test_a_duplicate_starting_ally_is_an_error() -> void`
-- L635-638 `test_an_enemy_as_a_starting_ally_is_an_error() -> void`
-- L641-644 `test_an_unknown_starting_ally_is_an_error() -> void`
-- L647-650 `test_an_unknown_wave_transition_mode_is_an_error() -> void`
-- L706-711 `test_the_diagnostic_file_maps_a_message_to_its_repo_path() -> void`
-- L715-719 `test_a_diagnostic_that_names_no_file_has_no_path() -> void` — A loader failure names no file, so it must not be attributed to one.
-- L722-728 `test_the_diagnostic_line_locates_a_skill_and_its_effect() -> void`
-- L731-740 `test_the_diagnostic_line_locates_a_unit_and_a_wave() -> void`
-- L743-748 `test_the_diagnostic_line_locates_a_config_key() -> void`
-- L751-763 `test_the_step_summary_reports_the_result_and_the_counts() -> void`
+- L486-489 `test_is_boss_on_an_ally_is_an_error() -> void` — `is_boss` publishes the gold rail, and an ally wearing it would read as an enemy forever, so the validator refuses it in allies.json instead of letting the bar…
+- L492-498 `test_a_missing_is_enemy_is_a_warning() -> void`
+- L501-504 `test_a_unit_referencing_an_unknown_skill_is_an_error() -> void`
+- L507-510 `test_a_unit_with_no_usable_skill_is_an_error() -> void`
+- L515-520 `test_a_unit_id_in_both_files_is_an_error() -> void` — The two files share one `units` registry in GameDatabase, so the same id in both silently drops one of them.
+- L523-528 `test_a_non_snake_case_unit_id_is_a_warning() -> void`
+- L533-536 `test_an_empty_wave_is_an_error() -> void`
+- L539-546 `test_a_wave_without_an_enemies_key_is_an_error() -> void`
+- L549-552 `test_a_wave_spawning_an_ally_is_an_error() -> void`
+- L555-558 `test_a_wave_spawning_an_unknown_unit_is_an_error() -> void`
+- L561-570 `test_a_wave_hp_override_below_one_is_an_error() -> void`
+- L575-578 `test_a_wave_index_mismatch_is_a_warning() -> void` — DataLoader uses array order, so a mismatched index means the author's intent and the game's behaviour disagree.
+- L583-586 `test_hand_size_below_one_is_an_error() -> void`
+- L589-592 `test_an_empty_decklist_is_an_error() -> void`
+- L595-598 `test_a_decklist_pair_with_the_wrong_arity_is_an_error() -> void`
+- L601-604 `test_a_decklist_value_below_one_is_an_error() -> void`
+- L607-610 `test_a_decklist_count_below_one_is_an_error() -> void`
+- L613-616 `test_a_deck_smaller_than_a_starting_hand_is_a_warning() -> void`
+- L619-622 `test_an_empty_dice_progression_is_an_error() -> void`
+- L625-628 `test_a_dice_size_below_one_is_an_error() -> void`
+- L631-634 `test_a_dice_progression_that_shrinks_is_a_warning() -> void`
+- L637-640 `test_a_duplicate_starting_ally_is_an_error() -> void`
+- L643-646 `test_an_enemy_as_a_starting_ally_is_an_error() -> void`
+- L649-652 `test_an_unknown_starting_ally_is_an_error() -> void`
+- L655-658 `test_an_unknown_wave_transition_mode_is_an_error() -> void`
+- L714-719 `test_the_diagnostic_file_maps_a_message_to_its_repo_path() -> void`
+- L723-727 `test_a_diagnostic_that_names_no_file_has_no_path() -> void` — A loader failure names no file, so it must not be attributed to one.
+- L730-736 `test_the_diagnostic_line_locates_a_skill_and_its_effect() -> void`
+- L739-748 `test_the_diagnostic_line_locates_a_unit_and_a_wave() -> void`
+- L751-756 `test_the_diagnostic_line_locates_a_config_key() -> void`
+- L759-771 `test_the_step_summary_reports_the_result_and_the_counts() -> void`
 
 Private:
 - L16-39 `_effect`
@@ -98,10 +99,10 @@ Private:
 - L147-153 `_with_wave`
 - L156-163 `_with_effect`
 - L166-172 `_with_extra_effect`
-- L655-670 `_skills_text`
-- L674-681 `_units_text`
-- L685-694 `_waves_text`
-- L698-702 `_config_text`
+- L663-678 `_skills_text`
+- L682-689 `_units_text`
+- L693-702 `_waves_text`
+- L706-710 `_config_text`
 
 Uses: GameDataValidator, GameDataValidatorRunner, ValidationReporter
 Used by: —

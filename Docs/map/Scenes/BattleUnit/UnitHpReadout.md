@@ -9,7 +9,7 @@ Sections: Constants · Private Variables · Public Methods · Private Methods
 
 Constants:
 - L12 `FONT_SIZE: int = 12`
-- L15 `SHIELD_COLOR: Color = Color(0.90, 0.96, 1.0, 1.0)` — SYNC: the bar's silver-white shield cap (UnitHealthBar.SHIELD_INK), so the reading and the segment it reports read as one substance.
+- L15 `SHIELD_COLOR: Color = Color(0.90, 0.96, 1.0, 1.0)` — SYNC: the bar's silver-white shield cap (UnitHealthBar.SHIELD_FILL), so the reading and the segment it reports read as one substance.
 - L16 `HP_COLOR: Color = Color(0.98, 0.99, 1.0, 1.0)`
 - L18 `HP_CONTRAST: Color = Color(1.0, 1.0, 1.0, 1.0)` — The same two for a low-vision player: pure ink and a thicker dark outline.
 - L19 `SHIELD_CONTRAST: Color = Color(1.0, 1.0, 1.0, 1.0)`

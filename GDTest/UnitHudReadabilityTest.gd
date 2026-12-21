@@ -165,7 +165,7 @@ func test_three_digit_readings_stay_inside_the_widget_without_touching() -> void
 	assert_float(ui.hp_readout.size.y).is_greater_equal(ink_height)
 
 
-## The rail is 15px tall so the ink keyline, the bezel band and the fill each keep their pixel,
+## The rail is 15px tall so both ink keylines, the bezel band and the fill each keep their pixel,
 ## and the reading still sits entirely above it.
 func test_the_rail_has_room_for_the_bezelled_frame() -> void:
 	var unit: Unit = _unit(60)

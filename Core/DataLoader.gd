@@ -392,6 +392,7 @@ static func _build_units(units_json: Dictionary, default_is_enemy: bool, skills:
 		unit.max_hp = maxi(1, _get_int(entry, "max_hp", DEFAULT_MAX_HP))
 		unit.max_moxie = maxi(1, _get_int(entry, "max_moxie", DEFAULT_MAX_MOXIE))
 		unit.is_enemy = _get_bool(entry, "is_enemy", default_is_enemy)
+		unit.is_boss = _get_bool(entry, "is_boss", false)
 		unit.skill_1 = _resolve_skill(entry, "skill_1", skills, unit_id)
 		unit.skill_2 = _resolve_skill(entry, "skill_2", skills, unit_id)
 		unit.ultimate = _resolve_skill(entry, "ultimate", skills, unit_id)
@@ -457,6 +458,7 @@ static func _clone_unit(original: UnitData) -> UnitData:
 	clone.ultimate = original.ultimate
 	clone.max_moxie = original.max_moxie
 	clone.is_enemy = original.is_enemy
+	clone.is_boss = original.is_boss
 	return clone
 static func _build_items(items_json: Dictionary) -> Dictionary:
 	var items: Dictionary = {}

@@ -26,7 +26,7 @@ const OUTLINE_SIZE_SMALL: int = 3
 const OUTLINE_COLOR: Color = Color(0.0, 0.0, 0.0, 0.92)
 const DAMAGE_COLOR: Color = Color(1.0, 0.44, 0.38, 1.0)
 const HEAL_COLOR: Color = Color(0.52, 0.96, 0.56, 1.0)
-## SYNC: the same silver shield ink the bar cap and the reading use (UnitHealthBar.SHIELD_INK).
+## SYNC: the same silver shield ink the bar cap and the reading use (UnitHealthBar.SHIELD_FILL).
 const SHIELD_GAIN_COLOR: Color = Color(0.88, 0.95, 1.0, 1.0)
 const SHIELD_LOSS_COLOR: Color = Color(0.66, 0.80, 0.92, 1.0)
 const HIGH_CONTRAST_COLOR: Color = Color(1.0, 1.0, 1.0, 1.0)

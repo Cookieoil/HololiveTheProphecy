@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/SnapshotRunner.gd` extends `Node`
 
-`597` lines · [back to the map](../../CODEBASE_MAP.md)
+`606` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Renders the canonical battle screens to PNGs for the "align visually" loop. Every normal gate is headless, and Godot's headless display driver is the dummy rend…
 
@@ -56,31 +56,32 @@ Private:
 - L281-294 `_capture_card_flight`
 - L297-312 `_capture_card_merge`
 - L315-322 `_mergeable_pair`
-- L325-343 `_capture_unit_bars`
-- L346-364 `_capture_pile_viewer`
-- L367-370 `_drive_shield_gain`
-- L373-380 `_drive_heal_and_badges`
-- L383-387 `_drive_damage_chip`
-- L390-395 `_drive_death_shatter`
-- L398-420 `_open_scene`
-- L423-427 `_fresh_scratch_path`
-- L430-432 `_wait_frames`
-- L435-436 `_settle`
-- L439-444 `_wait_for_consent`
-- L447-452 `_wait_for_board`
-- L455-458 `_board_is_ready`
-- L461-466 `_show_ultimate_callout`
-- L469-478 `_unit_uis`
-- L481-487 `_orbs`
-- L490-494 `_orb_for`
-- L497-500 `_fill_moxie`
-- L503-510 `_callout_data`
-- L514-544 `_shot`
-- L547-556 `_distinct_colors`
-- L559-565 `_file_size`
-- L568-580 `_write_manifest`
-- L583-585 `_fail`
-- L588-595 `_finish`
+- L325-345 `_capture_unit_bars`
+- L348-366 `_capture_pile_viewer`
+- L369-372 `_drive_shield_gain`
+- L375-382 `_drive_heal_and_badges`
+- L385-389 `_drive_damage_chip`
+- L392-396 `_drive_shield_absorbed_hit`
+- L399-404 `_drive_death_shatter`
+- L407-429 `_open_scene`
+- L432-436 `_fresh_scratch_path`
+- L439-441 `_wait_frames`
+- L444-445 `_settle`
+- L448-453 `_wait_for_consent`
+- L456-461 `_wait_for_board`
+- L464-467 `_board_is_ready`
+- L470-475 `_show_ultimate_callout`
+- L478-487 `_unit_uis`
+- L490-496 `_orbs`
+- L499-503 `_orb_for`
+- L506-509 `_fill_moxie`
+- L512-519 `_callout_data`
+- L523-553 `_shot`
+- L556-565 `_distinct_colors`
+- L568-574 `_file_size`
+- L577-589 `_write_manifest`
+- L592-594 `_fail`
+- L597-604 `_finish`
 
 Uses: AccessibilityTabView, AudioSettings, BattleScene, Card, CardUI, ControllerTabView, DataLoader, GameState, GameplaySettings, GeneralTabView, GraphicsTabView, HotkeySettings, HotkeysTabView, LanguageSettings, MoxieOrbUI, PileViewerBinding, PileViewerPopup, PlaytestFlags, ReportsDir, RunSaveStore, SoundTabView, UiInteractionDriver, Unit, UnitUI
 Used by: —

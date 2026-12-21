@@ -14,3 +14,6 @@ extends Resource
 @export var ultimate: SkillData = null
 @export var max_moxie: int = 20
 @export var is_enemy: bool = false
+## A boss wears the gold rail and the elite bevel in `UnitHealthBar`. A wave can override its hp
+## or name and keep the flag, which is why the frame reads this instead of a unit id.
+@export var is_boss: bool = false

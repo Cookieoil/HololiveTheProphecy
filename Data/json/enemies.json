@@ -13,6 +13,7 @@
 		"max_hp": 30,
 		"max_moxie": 20,
 		"is_enemy": true,
+		"is_boss": true,
 		"skill_1": "boss_enemy_1",
 		"skill_2": "boss_enemy_2",
 		"ultimate": "boss_enemy_ult"

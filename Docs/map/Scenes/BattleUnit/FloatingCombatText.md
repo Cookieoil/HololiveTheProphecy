@@ -20,7 +20,7 @@ Constants:
 - L26 `OUTLINE_COLOR: Color = Color(0.0, 0.0, 0.0, 0.92)`
 - L27 `DAMAGE_COLOR: Color = Color(1.0, 0.44, 0.38, 1.0)`
 - L28 `HEAL_COLOR: Color = Color(0.52, 0.96, 0.56, 1.0)`
-- L30 `SHIELD_GAIN_COLOR: Color = Color(0.88, 0.95, 1.0, 1.0)` — SYNC: the same silver shield ink the bar cap and the reading use (UnitHealthBar.SHIELD_INK).
+- L30 `SHIELD_GAIN_COLOR: Color = Color(0.88, 0.95, 1.0, 1.0)` — SYNC: the same silver shield ink the bar cap and the reading use (UnitHealthBar.SHIELD_FILL).
 - L31 `SHIELD_LOSS_COLOR: Color = Color(0.66, 0.80, 0.92, 1.0)`
 - L32 `HIGH_CONTRAST_COLOR: Color = Color(1.0, 1.0, 1.0, 1.0)`
 - L34 `HEAVY_SHARE: float = 0.25` — A hit worth this share of the target's max HP reads heavier than a chip.
