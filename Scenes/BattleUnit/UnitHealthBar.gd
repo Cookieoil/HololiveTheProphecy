@@ -12,14 +12,37 @@ extends RefCounted
 
 #region Constants
 const HIT_FLASH_TIME: float = 0.4
-const CHIP_HOLD_TIME: float = 0.35     ## How long the lost chunk lingers before draining
+## How long the lost chunk lingers before it starts draining.
+const CHIP_HOLD_TIME: float = 0.35
 const CHIP_DRAIN_SPEED: float = 9.0
 const HEAL_FILL_SPEED: float = 10.0
 const SHIELD_GAIN_SPEED: float = 14.0
-const SHIELD_DECAY_SPEED: float = 9.0  ## Expiry shrink (not a hit)
+## Expiry shrink, not a hit: a round-end decay must never flash the shield red.
+const SHIELD_DECAY_SPEED: float = 9.0
 const SHIELD_FLASH_TIME: float = 0.28
 const CAP_EXPAND_SPEED: float = 18.0
 const CAP_SHRINK_SPEED: float = 6.0
+
+## Flat graphic grammar: one ink keyline, a light frame line and a matte slate trough - the card
+## face and status tile treatment - so the rail reads as drawn UI over the pixel art instead of a
+## glossy 3D tube pasted onto it. No gradient and no fake lighting: the hue, the silhouette and
+## the ticks carry the read. The numeric reading lives above the rail (UnitHpReadout), so nothing
+## is printed over a fill or its ticks.
+## SYNC: UnitHpReadout.SHIELD_COLOR and FloatingCombatText.SHIELD_GAIN_COLOR carry this ink.
+const SHIELD_INK: Color = Color(0.96, 0.98, 1.0, 1.0)
+const SHIELD_FILL: Color = Color(0.87, 0.92, 0.98, 1.0)
+const FRAME_INK: Color = Color(0.04, 0.05, 0.08, 1.0)
+const FRAME_LIGHT: Color = Color(0.62, 0.67, 0.77, 1.0)
+const FRAME_CONTRAST: Color = Color(1.0, 1.0, 1.0, 1.0)
+const TROUGH_COLOR: Color = Color(0.13, 0.15, 0.20, 1.0)
+const TROUGH_CONTRAST: Color = Color(0.0, 0.0, 0.0, 1.0)
+const FRAME_WIDTH: float = 2.0
+const ALLY_FILL: Color = Color(0.25, 0.78, 0.36, 1.0)
+const ENEMY_FILL: Color = Color(0.85, 0.26, 0.27, 1.0)
+const CHIP_FILL: Color = Color(0.42, 0.13, 0.15, 1.0)
+const GROWTH_COLOR: Color = Color(0.55, 1.0, 0.62, 0.92)
+const SHIELD_GROWTH_COLOR: Color = Color(0.88, 0.96, 1.0, 0.85)
+const CHIP_FLASH_COLOR: Color = Color(1.0, 0.93, 0.85, 1.0)
 
 const SHATTER_DURATION: float = 0.28
 const SHATTER_WAVE_TIME: float = 0.14
@@ -52,11 +75,14 @@ var _shield_flash_timer: float = 0.0
 var _pending_hits: Array[Dictionary] = []
 var _withheld_hp: float = 0.0
 var _withheld_shield: float = 0.0
+var _last_landed_hp: int = 0
+var _last_landed_shield: int = 0
 
 var _was_dead: bool = false
 var _pending_death_timer: float = -1.0
 var _shatter_timer: float = 0.0
 var _shatter_shards: Array[Dictionary] = []
+var _dirty: bool = true
 #endregion
 
 #region Public Methods
@@ -64,16 +90,18 @@ var _shatter_shards: Array[Dictionary] = []
 ## `death`); `canvas_size` is the canvas it draws on. Returns the side effects the owner must
 ## apply, so the bar never reaches into the unit widget: `died_now` (death visual started this
 ## frame - drop intro/skill HUD/intent, refresh glow), `hit_flash` (0..1 sprite flash),
-## `is_dead_visual` (tint the sprite), `needs_redraw` (pixels changed this frame).
+## `is_dead_visual` (tint the sprite), `needs_redraw` (pixels changed this frame), and the
+## impact values `visual_hp` / `visual_shield` plus `landed_hp_loss` / `landed_shield_loss`
+## (the hits that matured this frame), so readout, popup and bar all move on one beat.
 func step(delta: float, unit: Unit, delays: Dictionary, canvas_size: Vector2) -> Dictionary:
 	var max_hp: float = maxf(1.0, float(unit.max_hp))
 	var real_hp: float = clampf(float(unit.current_hp), 0.0, max_hp)
 	var real_shield: float = maxf(0.0, float(unit.shield))
 
+	var landed: bool = _land_matured_hits(delta)
 	var died_now: bool = _step_death_timer(delta, unit, delays, canvas_size)
 	_step_revival(unit)
 
-	var landed: bool = _land_matured_hits(delta)
 	_target_hp = clampf(real_hp + _withheld_hp, 0.0, max_hp)
 	_target_shield = maxf(0.0, real_shield + _withheld_shield)
 	if landed and not _was_dead:
@@ -82,22 +110,32 @@ func step(delta: float, unit: Unit, delays: Dictionary, canvas_size: Vector2) ->
 	var hit_flash: float = clampf(_hit_flash_timer / HIT_FLASH_TIME, 0.0, 1.0)
 	if _was_dead:
 		var shattering: bool = _step_shatter(delta)
-		return {
-			"died_now": died_now,
-			"hit_flash": hit_flash,
-			"is_dead_visual": true,
-			"needs_redraw": shattering,
-		}
+		return _step_result(died_now, hit_flash, true, shattering)
 
 	_step_hp_and_shield(delta)
+	var was_flashing: bool = _hit_flash_timer > 0.0 or _shield_flash_timer > 0.0
 	_hit_flash_timer = maxf(0.0, _hit_flash_timer - delta)
 	_shield_flash_timer = maxf(0.0, _shield_flash_timer - delta)
 	_step_chip_and_cap(delta, max_hp)
+	if was_flashing or _hit_flash_timer > 0.0 or _shield_flash_timer > 0.0:
+		_dirty = true
+	var redraw: bool = _dirty
+	_dirty = false
+	return _step_result(died_now, hit_flash, false, redraw)
+
+
+func _step_result(
+	died_now: bool, hit_flash: float, is_dead_visual: bool, needs_redraw: bool
+) -> Dictionary:
 	return {
 		"died_now": died_now,
 		"hit_flash": hit_flash,
-		"is_dead_visual": false,
-		"needs_redraw": true,
+		"is_dead_visual": is_dead_visual,
+		"needs_redraw": needs_redraw,
+		"visual_hp": roundi(_target_hp),
+		"visual_shield": roundi(_target_shield),
+		"landed_hp_loss": _last_landed_hp,
+		"landed_shield_loss": _last_landed_shield,
 	}
 
 
@@ -109,10 +147,11 @@ func draw(canvas: Control, unit: Unit) -> void:
 	if _was_dead:
 		_draw_death_shatter(canvas, unit)
 		return
-	var inner: Rect2 = Rect2(Vector2.ZERO, canvas.size).grow(-2.0)
-	var px: float = inner.size.x / maxf(1.0, _display_max_cap)
-	_draw_bar_segments(canvas, unit, inner, px)
-	_draw_bar_ticks(canvas, inner, px)
+	var outer: Rect2 = Rect2(Vector2.ZERO, canvas.size)
+	_draw_frame(canvas, outer)
+	var rail: Rect2 = outer.grow(-FRAME_WIDTH)
+	_draw_bar_segments(canvas, unit, rail)
+	_draw_bar_ticks(canvas, rail, _display_hp)
 
 
 ## Starts a fresh binding for `unit`: the bar is filled from the model, and nothing of a
@@ -132,6 +171,13 @@ func reset(unit: Unit) -> void:
 	_hit_flash_timer = 0.0
 	_shield_flash_timer = 0.0
 	clear_pending_hits()
+	_dirty = true
+
+
+## Forces the next `step()` to ask for a redraw, for a change the bar cannot see on its own
+## (the accessibility profile repainting the bezel, a theme swap).
+func mark_dirty() -> void:
+	_dirty = true
 
 
 ## The model already changed: hold the bar at its pre-hit values until the hit animation
@@ -147,6 +193,7 @@ func record_damage(hp_lost: int, shield_lost: int, delay: float) -> bool:
 	})
 	_withheld_hp += float(hp_lost)
 	_withheld_shield += float(shield_lost)
+	_dirty = true
 	return true
 
 
@@ -213,10 +260,13 @@ func _step_revival(unit: Unit) -> void:
 	_prev_target_shield = 0.0
 	_chip_total = 0.0
 	_chip_hold_timer = 0.0
+	_dirty = true
 
 
 func _land_matured_hits(delta: float) -> bool:
 	var landed: bool = false
+	_last_landed_hp = 0
+	_last_landed_shield = 0
 	for hit: Dictionary in _pending_hits:
 		var hit_delay: float = hit["delay"]
 		hit["delay"] = hit_delay - delta
@@ -230,7 +280,10 @@ func _land_matured_hits(delta: float) -> bool:
 		var hit_shield: float = landed_hit["shield"]
 		_withheld_hp -= hit_hp
 		_withheld_shield -= hit_shield
+		_last_landed_hp += roundi(hit_hp)
+		_last_landed_shield += roundi(hit_shield)
 		landed = true
+		_dirty = true
 	if _pending_hits.is_empty():
 		_withheld_hp = 0.0
 		_withheld_shield = 0.0
@@ -269,6 +322,7 @@ func _step_shatter(delta: float) -> bool:
 
 
 func _step_hp_and_shield(delta: float) -> void:
+	var was_hp: float = _display_hp
 	if _display_hp < _target_hp:
 		_display_hp = _approach(_display_hp, _target_hp, HEAL_FILL_SPEED, delta)
 	elif _display_hp > _target_hp:
@@ -280,10 +334,13 @@ func _step_hp_and_shield(delta: float) -> void:
 		_shield_flash_timer = SHIELD_FLASH_TIME
 	_prev_target_shield = _target_shield
 
+	var was_shield: float = _display_shield
 	if _display_shield < _target_shield:
 		_display_shield = _approach(_display_shield, _target_shield, SHIELD_GAIN_SPEED, delta)
 	elif _display_shield > _target_shield:
 		_display_shield = _approach(_display_shield, _target_shield, SHIELD_DECAY_SPEED, delta)
+	if _display_hp != was_hp or _display_shield != was_shield:
+		_dirty = true
 
 
 func _approach(display: float, target: float, speed: float, delta: float) -> float:
@@ -295,6 +352,7 @@ func _approach(display: float, target: float, speed: float, delta: float) -> flo
 
 func _step_chip_and_cap(delta: float, max_hp: float) -> void:
 	var total_now: float = _display_hp + _display_shield
+	var was_chip: float = _chip_total
 	if _chip_hold_timer > 0.0:
 		_chip_hold_timer = maxf(0.0, _chip_hold_timer - delta)
 	elif _chip_total > total_now:
@@ -303,10 +361,14 @@ func _step_chip_and_cap(delta: float, max_hp: float) -> void:
 			_chip_total = total_now
 	_chip_total = maxf(_chip_total, total_now)
 
+	var was_cap: float = _display_max_cap
 	var hp_edge: float = maxf(_display_hp, _target_hp)
 	var target_cap: float = maxf(max_hp, maxf(hp_edge + maxf(_display_shield, _target_shield), _chip_total))
 	var cap_speed: float = CAP_EXPAND_SPEED if target_cap > _display_max_cap else CAP_SHRINK_SPEED
-	_display_max_cap = lerpf(target_cap, _display_max_cap, exp(-cap_speed * delta))
+	_display_max_cap = _approach(_display_max_cap, target_cap, cap_speed, delta)
+	# SCOPE: the scale settles slower than the shield drains, so it owes the frames it still moves.
+	if _chip_total != was_chip or _display_max_cap != was_cap:
+		_dirty = true
 
 
 # SHARD: jittered polygon, thrown outward, falls+fades; rng makes it reproducible.
@@ -433,84 +495,87 @@ func _draw_shatter_shards(canvas: Control, elapsed: float, accent: Color) -> voi
 	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-func _draw_bar_segments(canvas: Control, unit: Unit, inner: Rect2, px: float) -> void:
-	var rect := Rect2(Vector2.ZERO, canvas.size)
-	canvas.draw_rect(rect, Color(0.05, 0.06, 0.08, 0.98), true)
-	canvas.draw_rect(rect, Color(0.28, 0.31, 0.36, 1.0), false, 1.0)
-	canvas.draw_rect(inner, Color(0.11, 0.13, 0.16, 0.95), true)
+# FRAME: an ink keyline under a light line, uniform on all four sides - the card face grammar.
+func _draw_frame(canvas: Control, outer: Rect2) -> void:
+	var high_contrast: bool = AccessibilityProfile.high_contrast_text
+	canvas.draw_rect(outer, FRAME_CONTRAST if high_contrast else FRAME_INK, true)
+	var light: Color = FRAME_CONTRAST if high_contrast else FRAME_LIGHT
+	canvas.draw_rect(outer.grow(-1.0), light, false, 1.0)
+
+
+func _draw_bar_segments(canvas: Control, unit: Unit, rail: Rect2) -> void:
+	var trough: Color = TROUGH_CONTRAST if AccessibilityProfile.high_contrast_text else TROUGH_COLOR
+	canvas.draw_rect(rail, trough, true)
+	var px: float = rail.size.x / maxf(1.0, _display_max_cap)
 
 	var hp_end: float = maxf(_display_hp, _target_hp)
 	var sh_disp_end: float = hp_end + _display_shield
 	var sh_end: float = hp_end + maxf(_display_shield, _target_shield)
 
-	var hp_rect := _bar_rect(inner, px, 0.0, _display_hp)
+	var hp_rect := _bar_rect(rail, px, 0.0, _display_hp)
 	if hp_rect.size.x > 0.0:
-		var base_col := Color(0.20, 0.80, 0.26, 1.0) if unit.is_ally else Color(0.86, 0.21, 0.21, 1.0)
-		var top_bevel := Color(0.50, 0.96, 0.52, 0.45) if unit.is_ally else Color(1.0, 0.52, 0.50, 0.40)
-		canvas.draw_rect(hp_rect, base_col, true)
-		canvas.draw_rect(
-			Rect2(hp_rect.position, Vector2(hp_rect.size.x, hp_rect.size.y * 0.38)),
-			top_bevel, true
-		)
+		canvas.draw_rect(hp_rect, ALLY_FILL if unit.is_ally else ENEMY_FILL, true)
 
 	if _target_hp > _display_hp + 0.01:
-		canvas.draw_rect(
-			_bar_rect(inner, px, _display_hp, _target_hp), Color(0.55, 1.0, 0.48, 0.92), true
-		)
+		canvas.draw_rect(_bar_rect(rail, px, _display_hp, _target_hp), GROWTH_COLOR, true)
 
 	if _display_shield > 0.001:
-		_draw_shield_segment(canvas, inner, px, hp_end, sh_disp_end)
+		_draw_shield_segment(canvas, rail, px, hp_end, sh_disp_end)
 
 	if _target_shield > _display_shield + 0.01:
-		canvas.draw_rect(
-			_bar_rect(inner, px, sh_disp_end, sh_end), Color(0.65, 0.95, 1.0, 0.85), true
-		)
+		canvas.draw_rect(_bar_rect(rail, px, sh_disp_end, sh_end), SHIELD_GROWTH_COLOR, true)
 
 	if _chip_total > sh_end + 0.01:
-		var flash_t := clampf(_hit_flash_timer / HIT_FLASH_TIME, 0.0, 1.0)
-		var chip_col := Color(0.92, 0.25, 0.18, 0.95).lerp(Color(1.0, 0.92, 0.75, 1.0), flash_t)
-		canvas.draw_rect(_bar_rect(inner, px, sh_end, _chip_total), chip_col, true)
+		_draw_damage_chip(canvas, _bar_rect(rail, px, sh_end, _chip_total))
 
-	if _display_shield > 0.001 and hp_end > 0.0:
-		var dx: float = inner.position.x + hp_end * px
-		canvas.draw_line(
-			Vector2(dx, inner.position.y), Vector2(dx, inner.end.y),
-			Color(0.05, 0.06, 0.08, 0.9), 1.0, true
-		)
+
+# CHIP: one flat maroon body with a bright wall where the health used to end.
+func _draw_damage_chip(canvas: Control, chip: Rect2) -> void:
+	canvas.draw_rect(chip, CHIP_FILL, true)
+	var flash_t := clampf(_hit_flash_timer / HIT_FLASH_TIME, 0.0, 1.0)
+	if flash_t <= 0.01:
+		return
+	canvas.draw_rect(
+		Rect2(chip.position.x, chip.position.y, 2.0, chip.size.y),
+		Color(CHIP_FLASH_COLOR.r, CHIP_FLASH_COLOR.g, CHIP_FLASH_COLOR.b, flash_t), true
+	)
 
 
 func _draw_shield_segment(
 	canvas: Control,
-	inner: Rect2,
+	rail: Rect2,
 	px: float,
 	from_hp: float,
 	to_hp: float
 ) -> void:
 	var sh_flash := clampf(_shield_flash_timer / SHIELD_FLASH_TIME, 0.0, 1.0)
-	var sh_rect := _bar_rect(inner, px, from_hp, to_hp, sin(sh_flash * PI) * 1.4)
-	var sh_col := Color(0.88, 0.91, 0.96, 1.0).lerp(Color(0.78, 0.98, 1.0, 1.0), sh_flash)
-	canvas.draw_rect(sh_rect, sh_col, true)
-	canvas.draw_rect(
-		Rect2(sh_rect.position, Vector2(sh_rect.size.x, sh_rect.size.y * 0.4)),
-		Color(1, 1, 1, 0.75), true
+	var sh_rect := _bar_rect(rail, px, from_hp, to_hp, sin(sh_flash * PI) * 1.2)
+	canvas.draw_rect(sh_rect, SHIELD_FILL, true)
+	if sh_flash > 0.01:
+		canvas.draw_rect(sh_rect, Color(1.0, 1.0, 1.0, sh_flash * 0.45), true)
+	canvas.draw_line(
+		Vector2(sh_rect.position.x, sh_rect.position.y),
+		Vector2(sh_rect.position.x, sh_rect.end.y),
+		FRAME_INK, 1.0, true
 	)
 	if sh_flash > 0.01:
-		canvas.draw_rect(sh_rect.grow(1.0), Color(0.65, 0.95, 1.0, sh_flash * 0.85), false, 1.2)
+		canvas.draw_rect(sh_rect.grow(1.0), Color(1.0, 1.0, 1.0, sh_flash * 0.75), false, 1.2)
 
 
-func _draw_bar_ticks(canvas: Control, inner: Rect2, px: float) -> void:
+func _draw_bar_ticks(canvas: Control, rail: Rect2, hp_end: float) -> void:
 	var cap: float = maxf(1.0, _display_max_cap)
 	var minor_step: float = _get_tick_step(cap)
+	var px: float = rail.size.x / cap
+	# TICKS: full height, stopping at the filled edge so none crosses the silver shield cap.
 	var tick_index: int = 1
 	var tick_hp: float = minor_step
-	while tick_hp < cap - 0.05:
-		var x: float = inner.position.x + tick_hp * px
+	while tick_hp < cap - 0.05 and tick_hp < hp_end - 0.05:
+		var x: float = rail.position.x + tick_hp * px
 		var is_major: bool = tick_index % 5 == 0
-		var tick_h: float = inner.size.y if is_major else inner.size.y * 0.58
-		var tick_w: float = 1.6 if is_major else 1.0
-		var tick_col := Color(0.03, 0.04, 0.05, 0.92) if is_major else Color(0.04, 0.05, 0.07, 0.75)
 		canvas.draw_line(
-			Vector2(x, inner.position.y), Vector2(x, inner.position.y + tick_h), tick_col, tick_w, true
+			Vector2(x, rail.position.y), Vector2(x, rail.end.y),
+			Color(0.01, 0.02, 0.03, 0.72) if is_major else Color(0.02, 0.03, 0.04, 0.42),
+			1.5 if is_major else 1.0, true
 		)
 		tick_index += 1
 		tick_hp += minor_step

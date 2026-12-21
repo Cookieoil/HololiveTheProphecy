@@ -1,11 +1,11 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/UnitHealthBarTest.gd` — `class_name UnitHealthBarTest` extends `GdUnitTestSuite`
 
-`348` lines · [back to the map](../../CODEBASE_MAP.md)
+`383` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the HP / shield bar down before and after it moved out of `UnitUI`: - a hit is withheld until its reaction delay elapses, and lands oldest-first - a heal…
 
-Sections: Reaction timing · Helpers
+Sections: Reaction timing · Redraw budget · Helpers
 
 Constants:
 - L16 `FRAME: float = 1.0 / 60.0` — One frame at 60 a second: the delta the bar is stepped with in these checks.
@@ -31,12 +31,14 @@ Public API:
 - L274-291 `test_reduced_flashes_skips_the_hit_and_shield_flashes() -> void` — A photosensitive player who asked for fewer flashes still sees the damage land; only the bright hit and shield flashes are skipped.
 - L298-316 `test_the_shipped_unit_scene_reacts_immediately() -> void` — A unit's reaction animation delays are reset to zero in the shipped scene: the bar has to drop on the frame the hit lands, not after a stand-in delay. Reading t…
 - L321-330 `test_a_zero_delay_hit_lands_on_the_first_frame() -> void` — With the delays at zero the bar drops its display on the very first frame it is stepped, so a hit is never held behind a delay the scene no longer authors.
+- L337-345 `test_an_idle_bar_asks_for_no_redraw() -> void` — The bar repaints only when a pixel of it moved: an idle board must not queue a redraw for every unit on every frame, which is what a hardcoded `needs_redraw = t…
+- L351-365 `test_a_max_hp_change_redraws_until_the_scale_settles() -> void` — A max-HP change moves the rail's scale and nothing else, so the scale is the only value that can keep the bar repainting: left out of the dirty set it grew on s…
 
 Private:
 - L25-31 `_unit`
 - L34-35 `_delays`
 - L38-41 `_run`
-- L335-345 `_float_field`
+- L370-380 `_float_field`
 
 Uses: AccessibilityProfile, BattleSpeedProfile, Unit, UnitData, UnitHealthBar, UnitStatusStrip, UnitUI
 Used by: —

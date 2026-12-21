@@ -9,7 +9,7 @@ Node trees live on each scene's page.
 | scene | root | nodes | script |
 | --- | --- | --- | --- |
 | [`Scenes/BattleScene/BattleScene.tscn`](map/Scenes/BattleScene/BattleScene.scene.md) | Main `Node` | 50 | `Scenes/BattleScene/BattleScene.gd` |
-| [`Scenes/BattleUnit/UnitUI.tscn`](map/Scenes/BattleUnit/UnitUI.scene.md) | UnitUI `PanelContainer` | 19 | `Scenes/BattleUnit/UnitUI.gd` |
+| [`Scenes/BattleUnit/UnitUI.tscn`](map/Scenes/BattleUnit/UnitUI.scene.md) | UnitUI `PanelContainer` | 20 | `Scenes/BattleUnit/UnitUI.gd` |
 | [`Scenes/Cards/CardUI.tscn`](map/Scenes/Cards/CardUI.scene.md) | CardUI `PanelContainer` | 9 | `Scenes/Cards/CardUI.gd` |
 | [`Tools/font_probe.tscn`](map/Tools/font_probe.scene.md) | FontProbe `Node` | 1 | `Tools/FontProbe.gd` |
 | [`Tools/playtest_runner.tscn`](map/Tools/playtest_runner.scene.md) | PlaytestRunner `Node` | 1 | `Tools/PlaytestRunner.gd` |

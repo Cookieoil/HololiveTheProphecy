@@ -5,6 +5,12 @@ extends RefCounted
 
 #region Signals
 signal damaged(hp_lost: int, shield_lost: int)
+## Fired when `heal()` actually restores HP, after the max-HP cap.
+signal hp_restored(amount: int)
+## Fired when `gain_shield()` actually grants shield.
+signal shield_added(amount: int)
+## Fired when `reduce_shield()` removes shield; a round-end `reset_shield()` stays silent.
+signal shield_removed(amount: int)
 signal moxie_changed(current: int, maximum: int)
 ## Fired whenever the status dictionary changes (applied / stacked / ticked / cleared).
 signal statuses_changed()
@@ -169,6 +175,8 @@ func take_damage(amount: int, ignore_shield: bool = false) -> int:
 func heal(amount: int) -> int:
 	var restored := mini(max_hp - current_hp, maxi(0, amount))
 	current_hp += restored
+	if restored > 0:
+		hp_restored.emit(restored)
 	return restored
 	
 func gain_shield(amount: int) -> int:
@@ -178,6 +186,8 @@ func gain_shield(amount: int) -> int:
 	var old_shield := shield
 	shield += amount
 	var actual_gained := shield - old_shield
+	if actual_gained > 0:
+		shield_added.emit(actual_gained)
 	return actual_gained
 	
 func reset_shield() -> void:
@@ -189,6 +199,8 @@ func reset_shield() -> void:
 func reduce_shield(amount: int) -> int:
 	var removed := mini(shield, maxi(0, amount))
 	shield -= removed
+	if removed > 0:
+		shield_removed.emit(removed)
 	return removed
 
 ## Deal damage to HP directly, bypassing shields. Can't go below 0.

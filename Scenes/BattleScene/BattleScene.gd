@@ -119,6 +119,7 @@ var target_candidates: Array[Unit] = []
 var _awaiting_player_action: bool = false
 var _give_up_pending: bool = false
 var _intent_cache: Dictionary[Unit, Dictionary] = {}
+var _message_tween: Tween
 
 signal action_decided(action_dict: Dictionary)
 signal unit_selected_for_target(unit: Unit)
@@ -244,10 +245,12 @@ func play_unit_ultimate(unit: Unit, targets: Array[Unit] = [], skill: SkillData 
 
 func show_message(msg: String) -> void:
 	log_label.text = "[center]%s[/center]" % msg
-	var t := create_tween()
-	t.tween_property(log_label, "modulate:a", 1.0, 0.1)
-	t.tween_interval(1.8)
-	t.tween_property(log_label, "modulate:a", 0.0, 0.4)
+	if _message_tween != null and _message_tween.is_valid():
+		_message_tween.kill()
+	_message_tween = create_tween()
+	_message_tween.tween_property(log_label, "modulate:a", 1.0, 0.1)
+	_message_tween.tween_interval(1.8)
+	_message_tween.tween_property(log_label, "modulate:a", 0.0, 0.4)
 
 
 func show_game_state(state: GameState) -> void:

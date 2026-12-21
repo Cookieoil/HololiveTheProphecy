@@ -331,6 +331,41 @@ func test_a_zero_delay_hit_lands_on_the_first_frame() -> void:
 #endregion
 
 
+#region Redraw budget
+## The bar repaints only when a pixel of it moved: an idle board must not queue a redraw for
+## every unit on every frame, which is what a hardcoded `needs_redraw = true` used to cost.
+func test_an_idle_bar_asks_for_no_redraw() -> void:
+	var bar := UnitHealthBar.new()
+	var unit := _unit()
+	bar.reset(unit)
+	_run(bar, unit, 60)
+	assert_float(bar._display_max_cap).is_equal_approx(100.0, 0.001)
+	var idle: Dictionary = bar.step(FRAME, unit, _delays(), CANVAS)
+	var redrawn: bool = idle["needs_redraw"]
+	assert_bool(redrawn).is_false()
+
+
+## A max-HP change moves the rail's scale and nothing else, so the scale is the only value that
+## can keep the bar repainting: left out of the dirty set it grew on screen without a redraw and
+## the rail kept its old width until the next hit.
+func test_a_max_hp_change_redraws_until_the_scale_settles() -> void:
+	var bar := UnitHealthBar.new()
+	var unit := _unit(100)
+	bar.reset(unit)
+	_run(bar, unit, 10)
+
+	unit.raise_max_hp(160)
+	var redraws: int = 0
+	for _i: int in range(120):
+		var scale_step: Dictionary = bar.step(FRAME, unit, _delays(), CANVAS)
+		var moved: bool = scale_step["needs_redraw"]
+		if moved:
+			redraws += 1
+	assert_int(redraws).is_greater(10)
+	assert_float(bar._display_max_cap).is_equal_approx(160.0, 0.05)
+#endregion
+
+
 #region Helpers
 func _float_field(source: Object, key: String) -> float:
 	if source == null:

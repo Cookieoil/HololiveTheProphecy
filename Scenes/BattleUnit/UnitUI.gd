@@ -25,6 +25,9 @@ const INTENT_OUTLINE_COLOR: Color = Color(0.0, 0.0, 0.0, 0.92)
 
 @export var icon_catalog: CardIconCatalog
 @export var status_icon_catalog: StatusIconCatalog
+## The authored glyph a shield popup carries until a hand-drawn one lands: swapping this one
+## resource in the Inspector is the whole icon change. The bar and its reading are text-only.
+@export var shield_icon: Texture2D = PLACEHOLDER_ICON
 
 @export_group("Spine Override")
 ## Toggle this on to manually assign a .tres file below.
@@ -78,8 +81,9 @@ var unit: Unit
 
 @onready var health_bar_canvas: Control = $VBox/HealthShieldContainer/BarCanvas
 @onready var health_shield_container: Control = $VBox/HealthShieldContainer
-@onready var hp_bar: ProgressBar = $VBox/HealthShieldContainer/HpBar
-@onready var shield_bar: ProgressBar = $VBox/HealthShieldContainer/ShieldBar
+@onready var hp_readout: Control = $VBox/HealthShieldContainer/HpReadout
+@onready var hp_label: Label = $VBox/HealthShieldContainer/HpReadout/HpLabel
+@onready var shield_label: Label = $VBox/HealthShieldContainer/HpReadout/ShieldLabel
 
 @onready var oval_body: PanelContainer = $VBox/OvalBody
 @onready var sprite: Control = $VBox/OvalBody/BodyVBox/CharacterSprite
@@ -98,6 +102,8 @@ var _ult_warning_active: bool = false
 #region Health bar
 # SPLIT: HealthBar owns HP/shield visuals; UnitUI keeps sprite, HUD, glow, intent.
 var health_bar: UnitHealthBar = UnitHealthBar.new()
+var _hp_readout: UnitHpReadout = UnitHpReadout.new()
+var _combat_text: FloatingCombatText = FloatingCombatText.new()
 
 var _status_strip: UnitStatusStrip = UnitStatusStrip.new()
 #endregion
@@ -135,6 +141,9 @@ func _ready() -> void:
 	_setup_glow_style()
 	if health_bar_canvas:
 		health_bar_canvas.draw.connect(_draw_health_bar)
+	_build_combat_text_layer()
+	_hp_readout.bind(hp_readout, hp_label, shield_label)
+	_combat_text.set_icon(shield_icon)
 		
 	clear_intent()
 	
@@ -198,6 +207,7 @@ func _bind_unit(p_unit: Unit) -> void:
 	if unit != null and unit.moxie_changed.is_connected(_on_unit_moxie_changed):
 		unit.moxie_changed.disconnect(_on_unit_moxie_changed)
 	unit = p_unit
+	_combat_text.bind_unit(unit)
 	if unit != null and not unit.damaged.is_connected(_on_unit_damaged):
 		unit.damaged.connect(_on_unit_damaged)
 	if unit != null and not unit.statuses_changed.is_connected(_on_unit_statuses_changed):
@@ -248,6 +258,8 @@ func refresh_accessibility() -> void:
 	if intent_label == null:
 		return
 	_setup_intent_badge_style(_ult_warning_active)
+	_hp_readout.refresh_accessibility()
+	health_bar.mark_dirty()
 	if _glow != null:
 		_glow.refresh_motion()
 
@@ -686,6 +698,10 @@ func _refresh_display(delta: float) -> void:
 	var hit_flash: float = result["hit_flash"]
 	var is_dead_visual: bool = result["is_dead_visual"]
 	var needs_redraw: bool = result["needs_redraw"]
+	var visual_hp: int = result["visual_hp"]
+	var visual_shield: int = result["visual_shield"]
+	var landed_hp: int = result["landed_hp_loss"]
+	var landed_shield: int = result["landed_shield_loss"]
 
 	if died_now:
 		_on_death_visual_started()
@@ -699,10 +715,22 @@ func _refresh_display(delta: float) -> void:
 
 	if needs_redraw and health_bar_canvas != null:
 		health_bar_canvas.queue_redraw()
+	_hp_readout.refresh(visual_hp, unit.max_hp, visual_shield, not is_dead_visual)
+	if landed_hp > 0 or landed_shield > 0:
+		_combat_text.on_hit_landed(landed_hp, landed_shield, unit.max_hp)
 
 
 func _draw_health_bar() -> void:
 	health_bar.draw(health_bar_canvas, unit)
+
+
+func _build_combat_text_layer() -> void:
+	var layer := Control.new()
+	layer.name = "CombatTextLayer"
+	layer.z_index = 50
+	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(layer)
+	_combat_text.bind(layer, oval_body)
 
 
 func _bar_delays() -> Dictionary:

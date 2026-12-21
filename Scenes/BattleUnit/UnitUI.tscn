@@ -5,9 +5,9 @@
 [ext_resource type="Script" uid="uid://cr21464l32xdu" path="res://Scenes/BattleUnit/SpinePortrait.gd" id="4_spine"]
 
 [node name="UnitUI" type="PanelContainer" unique_id=2063243115]
-custom_minimum_size = Vector2(136, 240)
+custom_minimum_size = Vector2(136, 248)
 offset_right = 136.0
-offset_bottom = 240.0
+offset_bottom = 248.0
 size_flags_vertical = 4
 script = ExtResource("1_puusj")
 icon_catalog = ExtResource("2_xphb7")
@@ -35,12 +35,12 @@ text = "Roll 6: Attack"
 horizontal_alignment = 1
 
 [node name="StatusSection" type="VBoxContainer" parent="VBox" unique_id=26678976]
-custom_minimum_size = Vector2(114, 26)
+custom_minimum_size = Vector2(114, 30)
 layout_mode = 2
 size_flags_horizontal = 4
 mouse_filter = 2
 theme_override_constants/separation = 2
-alignment = 2
+alignment = 0
 
 [node name="StatusIconsGrid" type="GridContainer" parent="VBox/StatusSection" unique_id=26678977]
 layout_mode = 2
@@ -79,42 +79,54 @@ theme_override_constants/separation = 4
 alignment = 1
 
 [node name="HealthShieldContainer" type="Control" parent="VBox" unique_id=1034319930]
-custom_minimum_size = Vector2(114, 13)
+custom_minimum_size = Vector2(122, 34)
 layout_mode = 2
 size_flags_horizontal = 4
 mouse_filter = 2
 
+[node name="HpReadout" type="HBoxContainer" parent="VBox/HealthShieldContainer"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 18.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_constants/separation = 5
+alignment = 1
+
+[node name="HpLabel" type="Label" parent="VBox/HealthShieldContainer/HpReadout"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.98, 0.99, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.92)
+theme_override_constants/outline_size = 2
+theme_override_font_sizes/font_size = 12
+text = "0/0"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ShieldLabel" type="Label" parent="VBox/HealthShieldContainer/HpReadout"]
+visible = false
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.9, 0.96, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.92)
+theme_override_constants/outline_size = 2
+theme_override_font_sizes/font_size = 12
+text = "+0"
+horizontal_alignment = 1
+vertical_alignment = 1
+
 [node name="BarCanvas" type="Control" parent="VBox/HealthShieldContainer" unique_id=1034319933]
 layout_mode = 1
-anchors_preset = 15
+anchors_preset = 12
+anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
+offset_top = -14.0
 grow_horizontal = 2
-grow_vertical = 2
+grow_vertical = 0
 mouse_filter = 2
-
-[node name="HpBar" type="ProgressBar" parent="VBox/HealthShieldContainer" unique_id=1034319931]
-visible = false
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-value = 100.0
-show_percentage = false
-
-[node name="ShieldBar" type="ProgressBar" parent="VBox/HealthShieldContainer" unique_id=1034319932]
-visible = false
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-show_percentage = false
 
 [node name="OvalBody" type="PanelContainer" parent="VBox" unique_id=2068840906]
 custom_minimum_size = Vector2(120, 145)

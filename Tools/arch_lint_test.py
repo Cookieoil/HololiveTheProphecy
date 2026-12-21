@@ -156,6 +156,48 @@ code, output = run()
 check("a comment quoting the old path is not a use", code == 0, output)
 
 
+# The art rule: a view may not synthesize a glyph an artist cannot swap.
+DRAWN_ICON = "func glyph() -> void:\n\timage.set_pixel(1, 1, Color.WHITE)\n"
+
+scene({"Scenes/BattleUnit/Bar.gd": DRAWN_ICON})
+code, output = run()
+check(
+    "a view drawing its own glyph fails with the authored-texture fix",
+    code == 1 and "draws a glyph in code" in output and "icon.svg" in output,
+    output,
+)
+
+scene({"Scenes/HUD/HudOptionsChrome.gd": DRAWN_ICON})
+code, output = run()
+check("the allowlisted slider thumb may still draw its disc", code == 0, output)
+
+scene({"Scenes/BattleUnit/HudOptionsChrome.gd": DRAWN_ICON})
+code, output = run()
+check(
+    "the allowlist lands on the path, not on the file name",
+    code == 1 and "draws a glyph in code" in output,
+    output,
+)
+
+DRAWN_ICON_VEC = "func glyph() -> void:\n\timage.set_pixelv(Vector2i(1, 1), Color.WHITE)\n"
+
+scene({"Scenes/BattleUnit/Bar.gd": DRAWN_ICON_VEC})
+code, output = run()
+check(
+    "a view writing a pixel through the vector overload fails too",
+    code == 1 and "draws a glyph in code" in output,
+    output,
+)
+
+scene({"Scenes/BattleUnit/Bar.gd": "# A hand-rolled mask used set_pixel() once; icon.svg replaced it.\n" + CLEAN_SCRIPT})
+code, output = run()
+check("a comment naming set_pixel is not a call", code == 0, output)
+
+scene({"Tools/PixelTool.gd": DRAWN_ICON})
+code, output = run()
+check("tooling may draw pixels for a capture or a fixture", code == 0, output)
+
+
 # ------------------------------------------------------------- end to end, empty
 clear()
 code, output = run()

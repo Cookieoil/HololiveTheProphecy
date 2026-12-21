@@ -1,5 +1,5 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
-# `Scenes/BattleUnit/UnitUI.tscn` — root `UnitUI` (`PanelContainer`), 19 nodes
+# `Scenes/BattleUnit/UnitUI.tscn` — root `UnitUI` (`PanelContainer`), 20 nodes
 
 [back to the map](../../../CODEBASE_MAP.md)
 
@@ -18,9 +18,10 @@ Root script: `Scenes/BattleUnit/UnitUI.gd`
         - Skill2Row `HBoxContainer`
           - Icons `HBoxContainer`
     - HealthShieldContainer `Control`
+      - HpReadout `HBoxContainer`
+        - HpLabel `Label`
+        - ShieldLabel `Label`
       - BarCanvas `Control`
-      - HpBar `ProgressBar`
-      - ShieldBar `ProgressBar`
     - OvalBody `PanelContainer`
       - BodyVBox `VBoxContainer`
         - CharacterSprite `Control` — script `Scenes/BattleUnit/SpinePortrait.gd`

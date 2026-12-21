@@ -1255,6 +1255,18 @@ msgctxt "ui.skill.subtitle_bonus"
 msgid "%s  •  %d (%d%+d) Value"
 msgstr ""
 
+#. Interface label. Keep these tokens unchanged: %d
+#: Data/Localization/ui_strings.json
+msgctxt "ui.status.count_rounds"
+msgid "(%d round(s))"
+msgstr ""
+
+#. Interface label. Keep these tokens unchanged: %d
+#: Data/Localization/ui_strings.json
+msgctxt "ui.status.count_stacks"
+msgid "×%d"
+msgstr ""
+
 #. Unit 'boss_enemy' display name.
 #: Data/json/enemies.json
 msgctxt "unit.boss_enemy.name"
