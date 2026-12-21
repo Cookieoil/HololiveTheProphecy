@@ -70,6 +70,7 @@ var _skill_hud_active: bool = false
 
 var unit: Unit
 
+@onready var v_box: VBoxContainer = $VBox
 @onready var intent_label: Label = $VBox/IntentLabel
 @onready var status_section: VBoxContainer = $VBox/StatusSection
 @onready var status_icons_grid: GridContainer = $VBox/StatusSection/StatusIconsGrid
@@ -215,6 +216,8 @@ func _bind_unit(p_unit: Unit) -> void:
 	if unit != null and not unit.moxie_changed.is_connected(_on_unit_moxie_changed):
 		unit.moxie_changed.connect(_on_unit_moxie_changed)
 	_ult_warning_active = false
+	var gap: float = float(v_box.get_theme_constant("separation"))
+	UnitStatusStrip.apply_slot(intent_label, status_section, p_unit != null and p_unit.is_ally, gap)
 	_status_strip.reset()
 
 

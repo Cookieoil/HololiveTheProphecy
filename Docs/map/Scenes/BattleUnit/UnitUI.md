@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleUnit/UnitUI.gd` — `class_name UnitUI` extends `PanelContainer`
 
-`896` lines · [back to the map](../../../CODEBASE_MAP.md)
+`899` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > extends PanelContainer, 6 signal(s), 13 export(s), 59 function(s)
 
@@ -26,8 +26,8 @@ Constants:
 - L22 `INTENT_OUTLINE_SIZE: int = 3`
 - L23 `INTENT_OUTLINE_SIZE_CONTRAST: int = 4`
 - L24 `INTENT_OUTLINE_COLOR: Color = Color(0.0, 0.0, 0.0, 0.92)`
-- L673 `SHOW_SKILL_PREVIEW_STRIP: bool = false` — Legacy skill-category preview rows in the same section (kept off).
-- L675 `SHOW_STATUS_ICONS: bool = UnitStatusStrip.SHOW_STATUS_ICONS` — The badge strip's own switch, mirrored so the layout can ask without reaching into it.
+- L676 `SHOW_SKILL_PREVIEW_STRIP: bool = false` — Legacy skill-category preview rows in the same section (kept off).
+- L678 `SHOW_STATUS_ICONS: bool = UnitStatusStrip.SHOW_STATUS_ICONS` — The badge strip's own switch, mirrored so the layout can ask without reaching into it.
 
 Exports:
 - L26 `icon_catalog: CardIconCatalog`
@@ -45,23 +45,24 @@ Exports:
 - L64 `intro_fade_in_time: float = 0.35`
 
 Onready:
-- L73 `intent_label: Label`
-- L74 `status_section: VBoxContainer`
-- L75 `status_icons_grid: GridContainer`
-- L76 `skill_preview_box: VBoxContainer`
-- L77 `skill_1_row: HBoxContainer`
-- L78 `skill_1_icons: HBoxContainer`
-- L79 `skill_2_row: HBoxContainer`
-- L80 `skill_2_icons: HBoxContainer`
-- L82 `health_bar_canvas: Control`
-- L83 `health_shield_container: Control`
-- L84 `hp_readout: Control`
-- L85 `hp_label: Label`
-- L86 `shield_label: Label`
-- L88 `oval_body: PanelContainer`
-- L89 `sprite: Control`
-- L90 `name_label: Label`
-- L91 `hover_glow: Panel`
+- L73 `v_box: VBoxContainer`
+- L74 `intent_label: Label`
+- L75 `status_section: VBoxContainer`
+- L76 `status_icons_grid: GridContainer`
+- L77 `skill_preview_box: VBoxContainer`
+- L78 `skill_1_row: HBoxContainer`
+- L79 `skill_1_icons: HBoxContainer`
+- L80 `skill_2_row: HBoxContainer`
+- L81 `skill_2_icons: HBoxContainer`
+- L83 `health_bar_canvas: Control`
+- L84 `health_shield_container: Control`
+- L85 `hp_readout: Control`
+- L86 `hp_label: Label`
+- L87 `shield_label: Label`
+- L89 `oval_body: PanelContainer`
+- L90 `sprite: Control`
+- L91 `name_label: Label`
+- L92 `hover_glow: Panel`
 
 State:
 - L51 `_hud_tween: Tween`
@@ -73,81 +74,81 @@ State:
 - L68 `_pending_intent: Dictionary = {}`
 - L69 `_skill_hud_active: bool = false`
 - L71 `unit: Unit`
-- L93 `_stagger_style: StyleBoxEmpty`
-- L94 `_is_target_highlighted: bool = false`
-- L95 `_is_drag_hovering: bool = false`
-- L96 `_is_orb_linked_highlighted: bool = false`
-- L97 `_hovered_drag_card: Card = null`
-- L98 `_intent_style: StyleBoxEmpty`
-- L99 `_glow: OutlineGlow`
-- L100 `_ult_warning_active: bool = false`
-- L104 `health_bar: UnitHealthBar = UnitHealthBar.new()`
-- L105 `_hp_readout: UnitHpReadout = UnitHpReadout.new()`
-- L106 `_combat_text: FloatingCombatText = FloatingCombatText.new()`
-- L108 `_status_strip: UnitStatusStrip = UnitStatusStrip.new()`
+- L94 `_stagger_style: StyleBoxEmpty`
+- L95 `_is_target_highlighted: bool = false`
+- L96 `_is_drag_hovering: bool = false`
+- L97 `_is_orb_linked_highlighted: bool = false`
+- L98 `_hovered_drag_card: Card = null`
+- L99 `_intent_style: StyleBoxEmpty`
+- L100 `_glow: OutlineGlow`
+- L101 `_ult_warning_active: bool = false`
+- L105 `health_bar: UnitHealthBar = UnitHealthBar.new()`
+- L106 `_hp_readout: UnitHpReadout = UnitHpReadout.new()`
+- L107 `_combat_text: FloatingCombatText = FloatingCombatText.new()`
+- L109 `_status_strip: UnitStatusStrip = UnitStatusStrip.new()`
 
 Public API:
-- L173-199 `setup(p_unit: Unit, p_card_catalog: CardIconCatalog, p_status_catalog: StatusIconCatalog = null) -> void`
-- L221-230 `set_staggered(is_lower: bool) -> void`
-- L257-264 `refresh_accessibility() -> void` — Repaints the parts of this widget that read the accessibility profile. The options window calls it after an apply, so switching High-Contrast Text repaints an i…
-- L267-270 `set_intent_ult_warning(warn: bool) -> void`
-- L284-312 `show_intent(text: String, _categories: PackedStringArray, delay: float = 0.0) -> void` — delay: seconds to wait before fading in (used to stagger enemies).
-- L316-333 `clear_intent(animated: bool = false) -> void` — animated = true fades out; false hides instantly.
-- L361-363 `set_target_highlight(highlight: bool) -> void`
-- L366-368 `set_orb_linked_highlight(highlight: bool) -> void`
-- L498-508 `play_skill_animation(skill_index: int, rank: int = 0, lead: float = 1.0) -> void` — skill_index: 1 for odd, 2 for even. rank: 0 normal, 1 merged/condition met, 2 double merged. lead: fraction of the skill animation to wait for before returning.…
-- L510-519 `play_ultimate_animation() -> void`
-- L536-538 `play_character_animation(anim_name: StringName) -> void`
-- L612-631 `play_intro(extra_delay: float = 0.0) -> void` — Hides HUD + intent, then fades them in once the born animation ends. Called automatically by setup(). Call again with extra_delay to stagger units.
-- L679-680 `set_manual_statuses(statuses: Array[Dictionary]) -> void` — Overrides the unit's own statuses, for tests and tooling. An empty array hands the strip back to the unit.
+- L174-200 `setup(p_unit: Unit, p_card_catalog: CardIconCatalog, p_status_catalog: StatusIconCatalog = null) -> void`
+- L224-233 `set_staggered(is_lower: bool) -> void`
+- L260-267 `refresh_accessibility() -> void` — Repaints the parts of this widget that read the accessibility profile. The options window calls it after an apply, so switching High-Contrast Text repaints an i…
+- L270-273 `set_intent_ult_warning(warn: bool) -> void`
+- L287-315 `show_intent(text: String, _categories: PackedStringArray, delay: float = 0.0) -> void` — delay: seconds to wait before fading in (used to stagger enemies).
+- L319-336 `clear_intent(animated: bool = false) -> void` — animated = true fades out; false hides instantly.
+- L364-366 `set_target_highlight(highlight: bool) -> void`
+- L369-371 `set_orb_linked_highlight(highlight: bool) -> void`
+- L501-511 `play_skill_animation(skill_index: int, rank: int = 0, lead: float = 1.0) -> void` — skill_index: 1 for odd, 2 for even. rank: 0 normal, 1 merged/condition met, 2 double merged. lead: fraction of the skill animation to wait for before returning.…
+- L513-522 `play_ultimate_animation() -> void`
+- L539-541 `play_character_animation(anim_name: StringName) -> void`
+- L615-634 `play_intro(extra_delay: float = 0.0) -> void` — Hides HUD + intent, then fades them in once the born animation ends. Called automatically by setup(). Call again with extra_delay to stagger units.
+- L682-683 `set_manual_statuses(statuses: Array[Dictionary]) -> void` — Overrides the unit's own statuses, for tests and tooling. An empty array hands the strip back to the unit.
 
 Private:
-- L114-155 `_ready`
-- L158-166 `_process`
-- L202-218 `_bind_unit`
-- L237-251 `_setup_intent_badge_style`
-- L273-275 `_on_intent_mouse_entered`
-- L278-280 `_on_intent_mouse_exited`
-- L336-339 `_kill_intent_tween`
-- L346-358 `_setup_glow_style`
-- L371-382 `_refresh_outline_glow`
-- L385-386 `_enemy_holds_full_gauge`
-- L389-394 `_on_unit_moxie_changed`
-- L396-414 `_update_glow_visibility`
-- L421-424 `_gui_input`
-- L427-456 `_can_drop_data`
-- L459-465 `_drop_data`
-- L468-470 `_notification`
-- L473-485 `_reset_preview`
-- L522-533 `_play_skill_animation_for_card`
-- L545-549 `_is_skill_anim`
-- L552-555 `_on_sprite_action_started`
-- L558-561 `_on_sprite_action_finished`
-- L564-570 `_get_hud_nodes`
-- L573-574 `_update_hud_visibility`
-- L577-603 `_set_hud_hidden`
-- L634-647 `_finish_intro`
-- L650-653 `_cancel_intro`
-- L656-659 `_kill_intro_tween`
-- L662-666 `_get_intro_duration`
-- L683-684 `_on_unit_statuses_changed`
-- L690-722 `_refresh_display`
-- L725-726 `_draw_health_bar`
-- L729-735 `_build_combat_text_layer`
-- L738-742 `_bar_delays`
-- L745-746 `_bar_canvas_size`
-- L749-754 `_on_death_visual_started`
-- L757-763 `_on_unit_damaged`
-- L764-775 `_get_effective_hit_flash_delay`
-- L778-781 `_get_effective_status_delay`
-- L784-793 `_get_effective_death_delay`
-- L800-817 `_render_skill_preview_icons`
-- L820-823 `_normalize_unit_key`
-- L826-836 `_load_unit_texture`
-- L839-845 `_apply_spine_portrait`
-- L848-864 `_find_first_tres`
-- L867-886 `_apply_sample_texture`
-- L889-893 `_ignore_mouse_recursively`
+- L115-156 `_ready`
+- L159-167 `_process`
+- L203-221 `_bind_unit`
+- L240-254 `_setup_intent_badge_style`
+- L276-278 `_on_intent_mouse_entered`
+- L281-283 `_on_intent_mouse_exited`
+- L339-342 `_kill_intent_tween`
+- L349-361 `_setup_glow_style`
+- L374-385 `_refresh_outline_glow`
+- L388-389 `_enemy_holds_full_gauge`
+- L392-397 `_on_unit_moxie_changed`
+- L399-417 `_update_glow_visibility`
+- L424-427 `_gui_input`
+- L430-459 `_can_drop_data`
+- L462-468 `_drop_data`
+- L471-473 `_notification`
+- L476-488 `_reset_preview`
+- L525-536 `_play_skill_animation_for_card`
+- L548-552 `_is_skill_anim`
+- L555-558 `_on_sprite_action_started`
+- L561-564 `_on_sprite_action_finished`
+- L567-573 `_get_hud_nodes`
+- L576-577 `_update_hud_visibility`
+- L580-606 `_set_hud_hidden`
+- L637-650 `_finish_intro`
+- L653-656 `_cancel_intro`
+- L659-662 `_kill_intro_tween`
+- L665-669 `_get_intro_duration`
+- L686-687 `_on_unit_statuses_changed`
+- L693-725 `_refresh_display`
+- L728-729 `_draw_health_bar`
+- L732-738 `_build_combat_text_layer`
+- L741-745 `_bar_delays`
+- L748-749 `_bar_canvas_size`
+- L752-757 `_on_death_visual_started`
+- L760-766 `_on_unit_damaged`
+- L767-778 `_get_effective_hit_flash_delay`
+- L781-784 `_get_effective_status_delay`
+- L787-796 `_get_effective_death_delay`
+- L803-820 `_render_skill_preview_icons`
+- L823-826 `_normalize_unit_key`
+- L829-839 `_load_unit_texture`
+- L842-848 `_apply_spine_portrait`
+- L851-867 `_find_first_tres`
+- L870-889 `_apply_sample_texture`
+- L892-896 `_ignore_mouse_recursively`
 
 Uses: AccessibilityProfile, Card, CardDrag, CardIconCatalog, FloatingCombatText, OutlineGlow, SkillData, SpinePortrait, StatusIconCatalog, Unit, UnitHealthBar, UnitHpReadout, UnitStatusStrip
 Used by: GDTest/AccessibilityPlaytestTest.gd, GDTest/AccessibilityProfileCoverageTest.gd, GDTest/AllyKitHitTestTest.gd, GDTest/BattleStagePlaytestTest.gd, GDTest/EnemyUltAuraTest.gd, GDTest/TooltipInspectionPlaytestTest.gd, GDTest/UnitHealthBarTest.gd, GDTest/UnitHudPlaytestTest.gd, GDTest/UnitHudReadabilityTest.gd, Scenes/BattleScene/BattleControllerInput.gd, Scenes/BattleScene/BattleHotkeyController.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/BattleStage.gd, Scenes/BattleScene/StageBinding.gd, Scenes/HUD/AllyKitHitTest.gd, Scenes/HUD/BattleOverlayController.gd, Tools/SnapshotRunner.gd, Tools/UiInteractionDriver.gd

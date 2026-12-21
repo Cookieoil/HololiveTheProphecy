@@ -9,7 +9,6 @@ Root script: `Scenes/BattleUnit/UnitUI.gd`
 
 - UnitUI `PanelContainer` — script `Scenes/BattleUnit/UnitUI.gd`
   - VBox `VBoxContainer`
-    - IntentLabel `Label`
     - StatusSection `VBoxContainer`
       - StatusIconsGrid `GridContainer`
       - SkillPreview `VBoxContainer`
@@ -17,6 +16,7 @@ Root script: `Scenes/BattleUnit/UnitUI.gd`
           - Icons `HBoxContainer`
         - Skill2Row `HBoxContainer`
           - Icons `HBoxContainer`
+    - IntentLabel `Label`
     - HealthShieldContainer `Control`
       - HpReadout `HBoxContainer`
         - HpLabel `Label`

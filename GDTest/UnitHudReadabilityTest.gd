@@ -4,11 +4,12 @@ extends GdUnitTestSuite
 ## shield reading above the rail, the signed number a change pops off the portrait on the
 ## impact frame, and the tooltip payload - live count included - a status badge carries.
 ##
-## Headless: the shipped unit scene is mounted on its own, so no battle, no pointer and no
-## snapshot runner is involved.
+## Headless: the shipped unit scene is mounted on its own or in a fixed-height row, so no
+## battle, no pointer and no snapshot runner is involved.
 
 const UNIT_SCENE_PATH: String = "res://Scenes/BattleUnit/UnitUI.tscn"
 const COMBAT_TEXT_LAYER: String = "CombatTextLayer"
+const ROW_HEIGHT: float = 300.0
 
 
 func after_test() -> void:
@@ -17,12 +18,12 @@ func after_test() -> void:
 	BattleSpeedProfile.reset()
 
 
-func _unit(max_hp: int = 100) -> Unit:
+func _unit(max_hp: int = 100, is_ally: bool = false) -> Unit:
 	var data: UnitData = UnitData.new()
 	data.unit_id = "fixture"
 	data.display_name = "Normal Enemy!"
 	data.max_hp = max_hp
-	data.is_enemy = true
+	data.is_enemy = not is_ally
 	return Unit.new(data, 0)
 
 
@@ -38,6 +39,27 @@ func _mount(unit: Unit) -> UnitUI:
 	add_child(ui)
 	auto_free(ui)
 	ui.setup(unit, null)
+	return ui
+
+
+func _mount_in_row(unit: Unit, row_height: float) -> UnitUI:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.custom_minimum_size = Vector2(300.0, row_height)
+	row.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	add_child(row)
+	row.size = Vector2(300.0, row_height)
+	auto_free(row)
+	var packed: PackedScene = load(UNIT_SCENE_PATH) as PackedScene
+	assert_object(packed).is_not_null()
+	if packed == null:
+		return null
+	var ui: UnitUI = packed.instantiate() as UnitUI
+	assert_object(ui).is_not_null()
+	if ui == null:
+		return null
+	row.add_child(ui)
+	ui.setup(unit, null)
+	ui.set_staggered(false)
 	return ui
 
 
@@ -102,6 +124,24 @@ func _readings_overlap(ui: UnitUI) -> bool:
 func _sits_inside(outer: Rect2, inner: Rect2) -> bool:
 	# EDGE: Rect2.encloses is strict, so a reading that fills the bar's height needs the grow.
 	return outer.grow(0.5).encloses(inner)
+
+
+func _badge_rects(ui: UnitUI) -> Array[Rect2]:
+	var rects: Array[Rect2] = []
+	for child: Node in ui.status_icons_grid.get_children():
+		var badge: Control = child as Control
+		if badge != null and not badge.is_queued_for_deletion():
+			rects.append(badge.get_global_rect())
+	return rects
+
+
+func _badge_row_count(rects: Array[Rect2]) -> int:
+	var ys: Array[float] = []
+	for rect: Rect2 in rects:
+		var y: float = roundf(rect.position.y)
+		if not ys.has(y):
+			ys.append(y)
+	return ys.size()
 
 
 ## The rail is a strip of pixels with no numbers on it, so the widget has to print the exact
@@ -177,6 +217,126 @@ func test_the_rail_has_room_for_the_bezelled_frame() -> void:
 	var rail: Rect2 = ui.health_bar_canvas.get_global_rect()
 	assert_float(rail.size.y).is_equal_approx(16.0, 0.1)
 	assert_float(ui.hp_readout.get_global_rect().end.y).is_less_equal(rail.position.y + 0.5)
+
+
+## The roll description sits directly over the health bar with no empty status slot between
+## them, and the status badges stack above the roll description instead.
+func test_the_intent_sits_directly_above_the_health_bar_below_the_status_strip() -> void:
+	var unit: Unit = _unit(60)
+	var ui: UnitUI = _mount(unit)
+	assert_object(ui).is_not_null()
+	if ui == null:
+		return
+	await _frames(2)
+	ui.show_intent("Roll 6: Skill 2 (even)", PackedStringArray())
+	await _frames(2)
+	var intent: Rect2 = ui.intent_label.get_global_rect()
+	var health: Rect2 = ui.health_shield_container.get_global_rect()
+	var oval: Rect2 = ui.oval_body.get_global_rect()
+	assert_float(intent.end.y).is_less_equal(health.position.y + 0.5)
+	assert_float(health.position.y - intent.end.y).is_less_equal(8.0)
+	assert_float(health.end.y).is_less_equal(oval.position.y + 0.5)
+
+	ui.set_manual_statuses([
+		{"id": "gloom", "count": 3, "is_debuff": true},
+		{"id": "regeneration", "count": 2, "is_debuff": false},
+	])
+	await _frames(2)
+	var badges: Array[Rect2] = _badge_rects(ui)
+	assert_int(badges.size()).is_equal(2)
+	intent = ui.intent_label.get_global_rect()
+	for badge: Rect2 in badges:
+		assert_float(badge.end.y).is_less_equal(intent.position.y + 0.5)
+		assert_float(intent.position.y - badge.end.y).is_less_equal(8.0)
+
+
+## One badge row fills the slot reserved above the roll description, so a status appearing
+## never nudges the health bar or portrait the player is aiming at.
+func test_a_status_badge_row_does_not_shift_the_health_bar_or_portrait() -> void:
+	var unit: Unit = _unit(60)
+	var ui: UnitUI = _mount_in_row(unit, ROW_HEIGHT)
+	assert_object(ui).is_not_null()
+	if ui == null:
+		return
+	await _frames(2)
+	var health_before: Rect2 = ui.health_shield_container.get_global_rect()
+	var oval_before: Rect2 = ui.oval_body.get_global_rect()
+	ui.set_manual_statuses([{"id": "gloom", "count": 3, "is_debuff": true}])
+	await _frames(2)
+	assert_vector(ui.health_shield_container.get_global_rect().position).is_equal_approx(
+		health_before.position, Vector2(0.5, 0.5)
+	)
+	assert_vector(ui.oval_body.get_global_rect().position).is_equal_approx(
+		oval_before.position, Vector2(0.5, 0.5)
+	)
+
+
+## Allies have no roll description, so their badge row sits directly over the health bar
+## and their health bar and portrait share the enemy row's baseline.
+func test_ally_badges_sit_directly_above_the_health_bar_at_the_enemy_baseline() -> void:
+	var enemy_ui: UnitUI = _mount_in_row(_unit(60), ROW_HEIGHT)
+	var ally_ui: UnitUI = _mount_in_row(_unit(60, true), ROW_HEIGHT)
+	assert_object(enemy_ui).is_not_null()
+	assert_object(ally_ui).is_not_null()
+	if enemy_ui == null or ally_ui == null:
+		return
+	await _frames(2)
+	assert_bool(ally_ui.intent_label.visible).is_false()
+	assert_vector(ally_ui.health_shield_container.get_global_rect().position).is_equal_approx(
+		enemy_ui.health_shield_container.get_global_rect().position, Vector2(0.5, 0.5)
+	)
+	assert_vector(ally_ui.oval_body.get_global_rect().position).is_equal_approx(
+		enemy_ui.oval_body.get_global_rect().position, Vector2(0.5, 0.5)
+	)
+	ally_ui.set_manual_statuses([{"id": "regeneration", "count": 2, "is_debuff": false}])
+	await _frames(2)
+	var badges: Array[Rect2] = _badge_rects(ally_ui)
+	assert_int(badges.size()).is_equal(1)
+	if badges.size() != 1:
+		return
+	var health_top: float = ally_ui.health_shield_container.get_global_rect().position.y
+	assert_float(badges[0].end.y).is_less_equal(health_top + 0.5)
+	assert_float(health_top - badges[0].end.y).is_less_equal(8.0)
+
+
+## Overhead content past the reserved slot (a second badge row or a wrapped roll description)
+## grows upward so the health bar and portrait stay pinned inside the row.
+func test_overflowing_overhead_content_grows_upward_above_a_pinned_health_bar() -> void:
+	var ui: UnitUI = _mount_in_row(_unit(60), ROW_HEIGHT)
+	assert_object(ui).is_not_null()
+	if ui == null:
+		return
+	await _frames(2)
+	ui.show_intent("Roll 6: Skill 2 (even)", PackedStringArray())
+	await _frames(2)
+	var health_before: Vector2 = ui.health_shield_container.get_global_rect().position
+	var oval_before: Vector2 = ui.oval_body.get_global_rect().position
+	ui.set_manual_statuses([
+		{"id": "gloom", "count": 3, "is_debuff": true},
+		{"id": "regeneration", "count": 2, "is_debuff": false},
+		{"id": "burn", "count": 1, "is_debuff": true},
+		{"id": "slow", "count": 1, "is_debuff": true},
+		{"id": "ward", "count": 2, "is_debuff": false},
+	])
+	await _frames(2)
+	var badges: Array[Rect2] = _badge_rects(ui)
+	assert_int(badges.size()).is_equal(5)
+	assert_int(_badge_row_count(badges)).is_equal(2)
+	assert_vector(ui.health_shield_container.get_global_rect().position).is_equal_approx(
+		health_before, Vector2(0.5, 0.5)
+	)
+	assert_vector(ui.oval_body.get_global_rect().position).is_equal_approx(
+		oval_before, Vector2(0.5, 0.5)
+	)
+	ui.intent_label.text = "Roll 6: a longer localized enemy intent line that wraps"
+	await _frames(2)
+	assert_int(ui.intent_label.get_line_count()).is_greater_equal(2)
+	assert_vector(ui.health_shield_container.get_global_rect().position).is_equal_approx(
+		health_before, Vector2(0.5, 0.5)
+	)
+	assert_vector(ui.oval_body.get_global_rect().position).is_equal_approx(
+		oval_before, Vector2(0.5, 0.5)
+	)
 
 
 ## The shield popup's glyph is an authored texture the Inspector can swap, never a pixel mask

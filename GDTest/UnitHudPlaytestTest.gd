@@ -98,6 +98,48 @@ func test_clicking_a_badge_still_picks_its_unit() -> void:
 		assert_object(picked[0]).is_equal(ui.unit)
 
 
+## Overhead content past the reserved slot (a second badge row or a two-line wrapped intent)
+## must grow upward in the shipped battle scene, leaving the health bar and portrait where
+## the player aims on both sides.
+func test_overflowing_overhead_content_leaves_both_rows_pinned() -> void:
+	var scene: BattleScene = await _open()
+	var enemy: UnitUI = _first_enemy(scene)
+	var ally: UnitUI = _first_ally(scene)
+	assert_object(enemy).is_not_null()
+	assert_object(ally).is_not_null()
+	if enemy == null or ally == null:
+		return
+	var enemy_health: Vector2 = enemy.health_shield_container.get_global_rect().position
+	var enemy_oval: Vector2 = enemy.oval_body.get_global_rect().position
+	var ally_health: Vector2 = ally.health_shield_container.get_global_rect().position
+	var ally_oval: Vector2 = ally.oval_body.get_global_rect().position
+	var statuses: Array[Dictionary] = [
+		{"id": "gloom", "count": 3, "is_debuff": true},
+		{"id": "regeneration", "count": 2, "is_debuff": false},
+		{"id": "burn", "count": 1, "is_debuff": true},
+		{"id": "slow", "count": 1, "is_debuff": true},
+		{"id": "ward", "count": 2, "is_debuff": false},
+	]
+	enemy.set_manual_statuses(statuses)
+	ally.set_manual_statuses(statuses)
+	enemy.intent_label.text = "Roll 6: a longer localized enemy intent line that wraps"
+	await _frames(SETTLE_FRAMES)
+	assert_int(_badges(enemy).size()).is_equal(5)
+	assert_int(enemy.intent_label.get_line_count()).is_greater_equal(2)
+	assert_vector(enemy.health_shield_container.get_global_rect().position).is_equal_approx(
+		enemy_health, Vector2(0.5, 0.5)
+	)
+	assert_vector(enemy.oval_body.get_global_rect().position).is_equal_approx(
+		enemy_oval, Vector2(0.5, 0.5)
+	)
+	assert_vector(ally.health_shield_container.get_global_rect().position).is_equal_approx(
+		ally_health, Vector2(0.5, 0.5)
+	)
+	assert_vector(ally.oval_body.get_global_rect().position).is_equal_approx(
+		ally_oval, Vector2(0.5, 0.5)
+	)
+
+
 func _show_manual_statuses(ui: UnitUI) -> void:
 	ui.set_manual_statuses([
 		{"id": "gloom", "count": 120, "is_debuff": true},
@@ -116,6 +158,14 @@ func _badges(ui: UnitUI) -> Array[Control]:
 
 func _first_ally(scene: BattleScene) -> UnitUI:
 	for child: Node in scene.allies_container.get_children():
+		var ui: UnitUI = child as UnitUI
+		if ui != null and not ui.is_queued_for_deletion():
+			return ui
+	return null
+
+
+func _first_enemy(scene: BattleScene) -> UnitUI:
+	for child: Node in scene.enemies_container.get_children():
 		var ui: UnitUI = child as UnitUI
 		if ui != null and not ui.is_queued_for_deletion():
 			return ui

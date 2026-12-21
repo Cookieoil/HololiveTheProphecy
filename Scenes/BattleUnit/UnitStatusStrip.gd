@@ -12,6 +12,8 @@ extends RefCounted
 #region Constants
 ## Status badge strip above the portrait (buff/debuff icons + counter).
 const SHOW_STATUS_ICONS: bool = true
+## Reserved height above the roll description for one 24px badge row.
+const ZONE_ENEMY_HEIGHT: float = 30.0
 ## Square size of one status badge. The grid has 4 columns, so four badges fit inside the
 ## 114px strip without resizing the UnitUI.
 const BADGE_SIZE: float = 24.0
@@ -48,6 +50,22 @@ func bind(grid: GridContainer, placeholder: Texture2D, catalog: StatusIconCatalo
 	_grid = grid
 	_placeholder = placeholder
 	_catalog = catalog
+
+
+## Places the status slot above the roll description: enemies keep the intent slot visible
+## between the badges and the health bar, allies hide it and grow the badge slot by the
+## intent height plus `gap` so ally and enemy rows share one baseline.
+static func apply_slot(intent: Label, section: Control, is_ally: bool, gap: float) -> void:
+	if intent != null:
+		intent.visible = not is_ally
+	if section == null:
+		return
+	var slot_height: float = ZONE_ENEMY_HEIGHT
+	if is_ally:
+		slot_height += gap
+		if intent != null:
+			slot_height += intent.custom_minimum_size.y
+	section.custom_minimum_size.y = slot_height
 
 
 ## Forgets the previous unit's statuses, so the strip rebuilds from the newly bound one

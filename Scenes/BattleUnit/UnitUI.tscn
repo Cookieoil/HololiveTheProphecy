@@ -8,7 +8,7 @@
 custom_minimum_size = Vector2(136, 248)
 offset_right = 136.0
 offset_bottom = 248.0
-size_flags_vertical = 4
+size_flags_vertical = 8
 script = ExtResource("1_puusj")
 icon_catalog = ExtResource("2_xphb7")
 hit_flash_delay = 0.0
@@ -18,21 +18,7 @@ intro_extra_delay = -0.75
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 3
-alignment = 1
-
-[node name="IntentLabel" type="Label" parent="VBox" unique_id=2062040852]
-modulate = Color(1, 1, 1, 0)
-custom_minimum_size = Vector2(0, 16)
-layout_mode = 2
-autowrap_mode = 3
-text_overrun_behavior = 3
-max_lines_visible = 2
-theme_override_colors/font_color = Color(1, 0.45, 0.45, 1)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_constants/outline_size = 3
-theme_override_font_sizes/font_size = 11
-text = "Roll 6: Attack"
-horizontal_alignment = 1
+alignment = 2
 
 [node name="StatusSection" type="VBoxContainer" parent="VBox" unique_id=26678976]
 custom_minimum_size = Vector2(114, 30)
@@ -40,11 +26,11 @@ layout_mode = 2
 size_flags_horizontal = 4
 mouse_filter = 2
 theme_override_constants/separation = 2
-alignment = 0
+alignment = 2
 
 [node name="StatusIconsGrid" type="GridContainer" parent="VBox/StatusSection" unique_id=26678977]
 layout_mode = 2
-size_flags_horizontal = 0
+size_flags_horizontal = 4
 mouse_filter = 2
 theme_override_constants/h_separation = 3
 theme_override_constants/v_separation = 3
@@ -77,6 +63,20 @@ layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 4
 alignment = 1
+
+[node name="IntentLabel" type="Label" parent="VBox" unique_id=2062040852]
+modulate = Color(1, 1, 1, 0)
+custom_minimum_size = Vector2(0, 16)
+layout_mode = 2
+autowrap_mode = 3
+text_overrun_behavior = 3
+max_lines_visible = 2
+theme_override_colors/font_color = Color(1, 0.45, 0.45, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+text = "Roll 6: Attack"
+horizontal_alignment = 1
 
 [node name="HealthShieldContainer" type="Control" parent="VBox" unique_id=1034319930]
 custom_minimum_size = Vector2(122, 35)

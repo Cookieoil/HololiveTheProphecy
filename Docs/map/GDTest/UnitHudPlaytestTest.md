@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/UnitHudPlaytestTest.gd` — `class_name UnitHudPlaytestTest` extends `GdUnitTestSuite`
 
-`173` lines · [back to the map](../../CODEBASE_MAP.md)
+`223` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the status badge through the route a player takes: a real pointer on the badge opens the `HudTooltip` slab with the status's name and definition, and the…
 
@@ -28,16 +28,18 @@ Public API:
 - L38-41 `after_test() -> void`
 - L44-75 `test_a_status_badge_explains_itself_on_hover() -> void`
 - L78-98 `test_clicking_a_badge_still_picks_its_unit() -> void`
+- L104-140 `test_overflowing_overhead_content_leaves_both_rows_pinned() -> void` — Overhead content past the reserved slot (a second badge row or a two-line wrapped intent) must grow upward in the shipped battle scene, leaving the health bar a…
 
 Private:
-- L101-105 `_show_manual_statuses`
-- L108-114 `_badges`
-- L117-122 `_first_ally`
-- L125-133 `_texts`
-- L136-152 `_open`
-- L155-159 `_dismiss_consent`
-- L162-167 `_wait_for_player_action`
-- L170-172 `_frames`
+- L143-147 `_show_manual_statuses`
+- L150-156 `_badges`
+- L159-164 `_first_ally`
+- L167-172 `_first_enemy`
+- L175-183 `_texts`
+- L186-202 `_open`
+- L205-209 `_dismiss_consent`
+- L212-217 `_wait_for_player_action`
+- L220-222 `_frames`
 
 Uses: AccessibilityProfile, BattleScene, BattleSpeedProfile, GameState, HudTooltipOverlay, LanguageSettings, TelemetryConsent, UiInteractionDriver, Unit, UnitUI
 Used by: —
