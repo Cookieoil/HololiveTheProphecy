@@ -145,12 +145,141 @@ check("an anchor link with no text is dropped instead of becoming `[]`",
 check("...while a textless link to a real page still says where it goes",
       "/x" in anchor_markdown, anchor_markdown)
 
+IMAGE_PAGE = (
+    "<html><body><h2>Bars</h2>"
+    '<img src="/en-us/images/thumb/Damage_taken.gif/200px-Damage_taken.gif" alt="damage taken">'
+    '<img src="data:image/png;base64,AAAA" alt="tracker">'
+    '<img alt="no source">'
+    "</body></html>"
+)
+_img_title, img_markdown = fetch_research.html_to_markdown(
+    IMAGE_PAGE, base_url="https://wiki.leagueoflegends.com/en-us/Health_bar"
+)
+_expected_image = (
+    "![damage taken](https://wiki.leagueoflegends.com/en-us/images/thumb/"
+    "Damage_taken.gif/200px-Damage_taken.gif)"
+)
+check("an <img> keeps a Markdown image whose source resolves against the page",
+      _expected_image in img_markdown, img_markdown)
+check("an inline data: image is dropped instead of bloating the capture",
+      "data:" not in img_markdown, img_markdown)
+check("an img with no source contributes nothing", img_markdown.count("![") == 1, img_markdown)
+check("count_images reports the images a capture kept",
+      fetch_research.count_images(img_markdown) == 1,
+      str(fetch_research.count_images(img_markdown)))
+check("the fixed User-Agent no longer claims to be a browser",
+      not fetch_research.USER_AGENT.startswith("Mozilla/"), fetch_research.USER_AGENT)
+
+linked_image = (
+    '<html><body><a href="/en-us/File:Foo.png"><img src="/thumb.png" alt="bar"></a>'
+    '<img src="/x.png" alt="[weird] (alt)"></body></html>'
+)
+_linked_title, linked_markdown = fetch_research.html_to_markdown(
+    linked_image, base_url="https://wiki.leagueoflegends.com/en-us/Health_bar"
+)
+check("a linked image does not leave its bare File: href as a stray line",
+      "/en-us/File:Foo.png" not in linked_markdown, linked_markdown)
+check("brackets in an alt are sanitized so the image still counts",
+      fetch_research.count_images(linked_markdown) == 2, linked_markdown)
+
 check("a slug folds punctuation and case", fetch_research.slugify("Hello, World!") == "hello-world",
       fetch_research.slugify("Hello, World!"))
 long_slug = fetch_research.slugify("word " * 40)
 check("a long title is capped at the slug budget", len(long_slug) <= fetch_research.SLUG_MAX, long_slug)
 check("an empty title falls back instead of returning nothing",
       fetch_research.slugify("!!!", fallback="capture") == "capture")
+
+check("a .gif URL keeps its suffix",
+      fetch_research.media_extension("https://x/y.gif", "image/png") == ".gif")
+check("a .jpeg URL stores as .jpg",
+      fetch_research.media_extension("https://x/y.jpeg", "") == ".jpg")
+check("a suffixless URL takes the content type",
+      fetch_research.media_extension("https://x/y", "image/webp") == ".webp")
+check("a non-image is refused instead of saved",
+      fetch_research.media_extension("https://x/y", "text/html") == "")
+check("an HTML answer under a .png URL is refused, not stored as a picture",
+      fetch_research.media_extension("https://x/blocked.png", "text/html") == "")
+check("a content-type parameter is stripped before the lookup",
+      fetch_research.media_extension("https://x/y", "image/webp; charset=binary") == ".webp")
+check("a PNG signature is sniffed as .png",
+      fetch_research.sniff_image(b"\x89PNG\r\n\x1a\n" + b"0" * 8) == ".png")
+check("a GIF89a signature is sniffed as .gif",
+      fetch_research.sniff_image(b"GIF89a" + b"0" * 8) == ".gif")
+check("a WebP RIFF container is sniffed as .webp",
+      fetch_research.sniff_image(b"RIFF\x00\x00\x00\x00WEBP" + b"0" * 8) == ".webp")
+check("HTML bytes are not an image", fetch_research.sniff_image(b"<!doctype html><html>") == "")
+
+for blocked in ("http://localhost/x", "http://127.0.0.1/x", "http://10.0.0.5/x",
+                "http://192.168.1.2/x", "ftp://example.com/x", "http://printer.local/x"):
+    check(f"the reader proxy refuses `{blocked}`", not fetch_research.is_public_http(blocked), blocked)
+check("a public wiki is a proxied target",
+      fetch_research.is_public_http("https://wiki.leagueoflegends.com/en-us/Health_bar"))
+for blocked in ("http://user:pass@example.com/x", "http://intranet/secret",
+                "http://127.1/x", "http://0x7f000001/x",
+                "https://r.jina.ai/https://example.com"):
+    check(f"the reader proxy refuses `{blocked}`", not fetch_research.is_public_http(blocked), blocked)
+check("a trailing-dot FQDN is still a public wiki",
+      fetch_research.is_public_http("https://wiki.leagueoflegends.com./en-us/Health_bar"))
+
+_saved_fetch = fetch_research.fetch_url
+_proxy_calls: list[str] = []
+
+
+def _blocked_then_proxy(url: str, timeout: int) -> str:
+    _proxy_calls.append(url)
+    if not url.startswith(fetch_research.JINA_READER):
+        raise fetch_research.FetchError(f"could not fetch `{url}`: 403", 403)
+    return "Title: Health bar\n\n# Bars\n\n![guide](https://x/guide.jpg)\n"
+
+
+fetch_research.fetch_url = _blocked_then_proxy
+try:
+    proxy_raw, proxy_via = fetch_research.fetch_page(
+        "https://wiki.leagueoflegends.com/en-us/Health_bar", 5
+    )
+finally:
+    fetch_research.fetch_url = _saved_fetch
+_expected_proxy_url = fetch_research.JINA_READER + "https://wiki.leagueoflegends.com/en-us/Health_bar"
+check("a 403 on a public page falls back to the reader proxy",
+      proxy_via == fetch_research.JINA_VIA, proxy_via)
+check("...asking the proxy once, with the original URL",
+      _proxy_calls == ["https://wiki.leagueoflegends.com/en-us/Health_bar", _expected_proxy_url],
+      str(_proxy_calls))
+check("the reader title is read out of the proxy capture",
+      fetch_research.reader_title(proxy_raw) == "Health bar", fetch_research.reader_title(proxy_raw))
+
+
+def _fake_status(status: int):
+    """A fetch that 403s/404s the page but answers the proxy, so a wrong fallback is not a pass."""
+
+    def fake(url: str, timeout: int) -> str:
+        if url.startswith(fetch_research.JINA_READER):
+            return "Title: Leaked\n\n# the proxy answered, which it must not\n"
+        raise fetch_research.FetchError(f"could not fetch `{url}`: {status}", status)
+
+    return fake
+
+
+def _raises_fetch(call) -> bool:
+    try:
+        call()
+    except fetch_research.FetchError:
+        return True
+    return False
+
+
+_saved_fetch = fetch_research.fetch_url
+fetch_research.fetch_url = _fake_status(404)
+check("a 404 is refused instead of sent to the proxy",
+      _raises_fetch(lambda: fetch_research.fetch_page("https://wiki.leagueoflegends.com/en-us/Ghost", 5)))
+fetch_research.fetch_url = _fake_status(403)
+check("a private host is never handed to the public proxy",
+      _raises_fetch(lambda: fetch_research.fetch_page("http://192.168.1.10/admin", 5)))
+check("--no-fallback keeps a blocked page refused",
+      _raises_fetch(
+          lambda: fetch_research.fetch_page("https://public.example.com/x", 5, allow_fallback=False)
+      ))
+fetch_research.fetch_url = _saved_fetch
 
 for url, expected in (
     ("https://www.youtube.com/watch?v=dQw4w9WgXcQ", "dQw4w9WgXcQ"),
@@ -237,10 +366,13 @@ check("...beside the .gdignore that keeps the engine from importing it",
       (root / "reports" / ".gdignore").is_file())
 check("...with the source cited in the header",
       "source: page.html" in capture.read_text(encoding="utf-8"), capture.read_text(encoding="utf-8")[:400])
+check("...labelled with how it arrived (via: local)",
+      "via: local" in capture.read_text(encoding="utf-8"), capture.read_text(encoding="utf-8")[:400])
 check("...and the digest quoting the capture path",
       "reports/research/godot-tween-notes.md" in out, out)
 check("...ending on the next step, as every tool here does", out.rstrip().splitlines()[-1].startswith("next:"), out)
 check("...and naming the heading so the reader can jump", "1. Easing curves" in out, out)
+check("...and counting the images a capture kept", "images     0" in out, out)
 music_root = workspace("unicode")
 (music_root / "song.vtt").write_text(
     "WEBVTT\n\n00:00:02.000 --> 00:00:04.000\n\u266a We are singing \u266a\n", encoding="utf-8")
@@ -304,6 +436,139 @@ check("a source that does not exist is a refused call, not an empty capture",
 code, out, err = run_cli(WORK / "not-a-directory", "page.html")
 check("a root that is not a directory is refused before anything is written",
       code == 2 and "not a directory" in err, err)
+
+media_root = workspace("media")
+(media_root / "bar.png").write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 32)
+(media_root / "notes.txt").write_text("not an image", encoding="utf-8")
+code, out, err = run_cli(media_root, "bar.png", "--fetch-media")
+saved_media = media_root / "reports" / "research" / "media" / "bar.png"
+check("--fetch-media copies a local image under reports/research/media",
+      code == 0 and saved_media.is_file(), err or out)
+check("...with the digest naming the saved path", "reports/research/media/bar.png" in out, out)
+check("...beside the .gdignore, so the engine never imports it",
+      (media_root / "reports" / ".gdignore").is_file())
+code, out, err = run_cli(media_root, "bar.png", "--fetch-media")
+check("a media target is not silently overwritten without --force",
+      code == 2 and "already exists" in err, err)
+code, out, err = run_cli(media_root, "notes.txt", "--fetch-media")
+check("a non-image local source is refused as media", code == 2 and "not a .png" in err, err)
+check("probe_gif on a missing file answers zeroes instead of raising",
+      fetch_research.probe_gif(media_root / "ghost.gif") == (0, 0.0),
+      str(fetch_research.probe_gif(media_root / "ghost.gif")))
+check("a contact sheet with no frames is skipped, not a crash",
+      fetch_research.render_contact_sheet(media_root / "ghost.gif", 0, media_root / "sheet.png") is None)
+
+for frames in (1, 5, 11, 12, 13, 25, 88, 120):
+    indices = fetch_research.contact_sheet_indices(frames, fetch_research.CONTACT_SHEET_SAMPLES)
+    check(f"a {frames}-frame gif samples its first and last frame",
+          indices[0] == 0 and indices[-1] == frames - 1, str(indices))
+    check(f"...with no duplicate tile and a full grid at {frames} frames",
+          len(indices) == len(set(indices))
+          and (len(indices) < fetch_research.CONTACT_SHEET_COLUMNS
+               or len(indices) % fetch_research.CONTACT_SHEET_COLUMNS == 0),
+          str(indices))
+check("an empty gif samples no frame", fetch_research.contact_sheet_indices(0, 12) == [])
+
+
+def _raises_research(call) -> bool:
+    try:
+        call()
+    except fetch_research.ResearchError:
+        return True
+    return False
+
+
+class _BigResponse:
+    class headers:
+        @staticmethod
+        def get_content_type() -> str:
+            return "image/png"
+
+    def read(self, _size: int) -> bytes:
+        return b"0" * (fetch_research.MAX_RAW_BYTES + 1)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_exc) -> bool:
+        return False
+
+
+def _big_urlopen(*_args, **_kwargs):
+    return _BigResponse()
+
+
+_saved_urlopen = fetch_research.urllib.request.urlopen
+fetch_research.urllib.request.urlopen = _big_urlopen
+try:
+    oversized = _raises_research(lambda: fetch_research.fetch_binary("https://x/huge.gif", 5))
+finally:
+    fetch_research.urllib.request.urlopen = _saved_urlopen
+check("an image over the media budget is refused instead of written truncated", oversized)
+
+
+def _html_binary(url: str, timeout: int) -> tuple[bytes, str]:
+    return b"<!doctype html><html>", "text/html"
+
+
+_saved_binary = fetch_research.fetch_binary
+fetch_research.fetch_binary = _html_binary
+try:
+    code, out, err = run_cli(media_root, "https://x/blocked.png", "--fetch-media")
+finally:
+    fetch_research.fetch_binary = _saved_binary
+check("an HTML answer under a .png URL is refused instead of saved",
+      code == 2 and "did not answer image bytes" in err, err)
+
+out_root = workspace("media-out")
+(out_root / "bar.png").write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 32)
+code, out, err = run_cli(out_root, "bar.png", "--fetch-media", "--out", "custom")
+check("--fetch-media honours --out instead of ignoring it",
+      code == 0 and (out_root / "custom" / "media" / "bar.png").is_file(), err or out)
+
+
+def _empty_then_proxy(url: str, timeout: int) -> str:
+    if url.startswith(fetch_research.JINA_READER):
+        return "Title: Proxy Page\n\n# Proxied\n\nbody\n"
+    return "<html><body><script>x</script></body></html>"
+
+
+_saved_fetch = fetch_research.fetch_url
+fetch_research.fetch_url = _empty_then_proxy
+try:
+    _title, proxy_body, _kind, proxy_via = fetch_research.collect(
+        "https://public.example.com/x",
+        fetch_research.build_parser().parse_args(["https://public.example.com/x"]),
+        WORK,
+    )
+finally:
+    fetch_research.fetch_url = _saved_fetch
+check("an empty HTML body falls back to the reader proxy inside collect",
+      proxy_via == fetch_research.JINA_VIA and "Proxied" in proxy_body,
+      f"{proxy_via} {proxy_body[:80]}")
+
+
+def _empty_then_fail(url: str, timeout: int) -> str:
+    if url.startswith(fetch_research.JINA_READER):
+        raise fetch_research.ResearchError("proxy 429")
+    return "<html><body></body></html>"
+
+
+fetch_research.fetch_url = _empty_then_fail
+try:
+    proxy_error = ""
+    try:
+        fetch_research.collect(
+            "https://public.example.com/x",
+            fetch_research.build_parser().parse_args(["https://public.example.com/x"]),
+            WORK,
+        )
+    except fetch_research.ResearchError as refusal:
+        proxy_error = str(refusal)
+finally:
+    fetch_research.fetch_url = _saved_fetch
+check("a failed proxy names the empty page as well as the proxy error",
+      "no readable HTML" in proxy_error and "proxy 429" in proxy_error, proxy_error)
 
 failures = [entry for entry in results if not entry[1]]
 for name, ok, detail in results:

@@ -21,7 +21,10 @@ the elbow: capture once, cite by line, keep the finding and not the page.
    name. The capture lands under `reports/research/` (gitignored) and the digest prints its path
    and `next:` line. A YouTube link is the same command: the tool tries the watch page's caption
    track, then `yt-dlp` if it is installed, and otherwise refuses with the two recoveries - ask the
-   user for the exported `.vtt`/`.srt`/`.json3` and pass it with `--transcript-file`.
+   user for the exported `.vtt`/`.srt`/`.json3` and pass it with `--transcript-file`. A page's images
+   stay in the capture as `![alt](url)`; when a picture or animation *is* the point,
+   `python Tools/fetch_research.py "<image-url>" --fetch-media` saves it under `reports/research/media`
+   and, for a gif, tiles the whole animation into a contact sheet - view either with `read_files`.
 3. **Read it by range.** `repo_log_tail` is for `reports/` logs; a capture is read with a line range
    over the digest's heading list, so a 40-minute talk costs the two sections that matter. A
    transcript line carries `[MM:SS]`, which is the citation the note below quotes.
@@ -50,3 +53,6 @@ the elbow: capture once, cite by line, keep the finding and not the page.
   Locked Values only with its source named, exactly as `/plan` requires.
 - **`yt-dlp` is optional, never required.** If it is missing, that is a one-line refusal and an
   exported transcript, not an install step a fresh clone cannot run.
+- **A bot wall is not a dead end.** A `403`/`429`/`503` on a public URL is retried once through the
+  reader proxy (recorded in the capture as `via: jina-reader`); `--no-fallback` refuses it, a private
+  host is never proxied, and a `404` is a wrong URL to fix rather than a wall to route around.
