@@ -1265,6 +1265,42 @@ msgctxt "ui.status.count_stacks"
 msgid "×%d"
 msgstr ""
 
+#. Interface label. Keep these tokens unchanged: %d
+#: Data/Localization/ui_strings.json
+msgctxt "ui.unit_inspector.bonus.threshold"
+msgid "Roll %d+"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.unit_inspector.slot.ultimate"
+msgid "Ultimate"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.unit_inspector.stat.hp"
+msgid "HP"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.unit_inspector.status.none"
+msgid "No statuses"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.unit_inspector.this_turn"
+msgid "This turn"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.unit_inspector.title"
+msgid "UNIT"
+msgstr ""
+
 #. Unit 'boss_enemy' display name.
 #: Data/json/enemies.json
 msgctxt "unit.boss_enemy.name"

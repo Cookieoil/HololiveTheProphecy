@@ -1,0 +1,277 @@
+class_name UnitInspectorBinding
+extends RefCounted
+## Owns the unit inspector: its layer, the panel, the sibling glue cards and the flag.
+##
+## Split out of `Scenes/HUD/BattleOverlayController.gd` for the reason the pile and inventory
+## bindings are: the controller routes a board click and keeps its own callout, while this half
+## owns one panel and the glossary cards docked beside it.
+##
+## The stack is a sibling of the panel on the same `CanvasLayer`, never its child, so the rect
+## the panel reports is already in the space `show_keywords()` positions in.
+##
+## Behind `unit_inspector` in `Data/json/features.json`. Off for a run means a click finds the
+## shipped ally-kit callout and an enemy click stays inert, so rollback is one JSON edit.
+
+#region Constants
+## Staged flag that bounds the panel (Data/json/features.json).
+const FLAG_NAME: String = "unit_inspector"
+## Above the HUD (2) and the tester palette (20), below the options window (25), the result
+## cutscene (30) and the consent gate (35): the inspector is combat chrome.
+const LAYER: int = 24
+const POPUP_NAME: String = "UnitInspectorPopup"
+const STACK_NAME: String = "UnitInspectorKeywordStack"
+#endregion
+
+#region Public Variables
+## The panel, exposed so tooling can click its real chips and read the open skill back.
+var popup: UnitInspectorPanel
+## Sibling of the panel on the same layer, so its rects need no coordinate conversion.
+var keyword_stack: KeywordTooltipStack
+var layer: CanvasLayer
+## The run whose board and intents the panel reads. Set by the controller's `setup()`.
+var game_manager: GameManager
+## Resolves a unit widget's portrait; the controller hands its own extractor down, so this
+## half never walks a scene tree it does not own.
+var portrait_source: Callable
+#endregion
+
+#region Private Variables
+var _root: Node
+var _tooltip_catalog: TooltipIconCatalog
+var _chain: Array[Dictionary] = []
+#endregion
+
+
+#region Public Methods
+## Builds the layer, the panel and the card stack once, under the scene root.
+func setup(
+	root: Node,
+	card_catalog: CardIconCatalog,
+	tooltip_catalog: TooltipIconCatalog,
+	status_catalog: StatusIconCatalog = null
+) -> void:
+	_tooltip_catalog = tooltip_catalog
+	if root == null or not is_instance_valid(root):
+		return
+	_root = root
+
+	layer = CanvasLayer.new()
+	layer.name = "UnitInspectorLayer"
+	layer.layer = LAYER
+	root.add_child(layer)
+
+	popup = UnitInspectorPanel.new()
+	popup.name = POPUP_NAME
+	layer.add_child(popup)
+	popup.set_catalogs(
+		card_catalog,
+		status_catalog if status_catalog != null else StatusIconCatalog.new(),
+		tooltip_catalog
+	)
+	popup.closed.connect(_on_popup_closed)
+	popup.keyword_clicked.connect(_on_keyword_clicked)
+
+	keyword_stack = KeywordTooltipStack.new()
+	keyword_stack.name = STACK_NAME
+	keyword_stack.icon_catalog = tooltip_catalog
+	layer.add_child(keyword_stack)
+	keyword_stack.keyword_clicked.connect(_on_stack_keyword_clicked)
+
+
+## True while the inspector is the surface a board click should reach.
+func is_active(state: GameState) -> bool:
+	return state != null and FeatureFlags.is_active(state.flags, FLAG_NAME)
+
+
+## Opens the panel on `unit`. False when the flag is off, there is no run, or no unit.
+func open_for(
+	unit: Unit,
+	allies: Array[Unit],
+	enemies: Array[Unit],
+	portraits: Dictionary[Unit, Texture2D]
+) -> bool:
+	var state: GameState = _state()
+	if unit == null or popup == null or not is_active(state):
+		return false
+	_clear_chain()
+	popup.open_for(unit, allies, enemies, portraits, state, _intents())
+	return true
+
+
+## Pushes the latest rows and readouts down, keeping the side and the open skill.
+func refresh(
+	allies: Array[Unit],
+	enemies: Array[Unit],
+	portraits: Dictionary[Unit, Texture2D]
+) -> void:
+	if popup == null or not popup.is_open():
+		return
+	var state: GameState = _state()
+	popup.refresh(allies, enemies, portraits, state, _intents())
+
+
+## Closes the panel and its cards. True when there was one to close, so the scene can spend
+## an Escape on it instead of passing it on to the board.
+func close_if_open() -> bool:
+	if popup == null or not popup.is_open():
+		return false
+	_clear_chain()
+	popup.close_panel()
+	return true
+
+
+## A board click at `point`: which live unit on either row it landed on, and only when the
+## engine's own hit test says that unit is what the pointer is on - the same evidence rule
+## the ally-kit callout uses. A drag, a target prompt or a click on a panel in front is not
+## a request to inspect anything.
+func open_at(point: Vector2, units: Dictionary[Unit, UnitUI]) -> bool:
+	if popup == null or not is_active(_state()) or _dragging() or _prompt_pending():
+		return false
+	var uui: UnitUI = AllyKitHitTest.unit_under(units, point)
+	if not AllyKitHitTest.is_aimed_at(uui, _hovered()):
+		return false
+	var allies: Array[Unit] = []
+	var enemies: Array[Unit] = []
+	for unit: Unit in units.keys():
+		if unit == null:
+			continue
+		if unit.is_ally:
+			allies.append(unit)
+		else:
+			enemies.append(unit)
+	call_deferred(
+		&"_open_deferred", uui.unit, allies, enemies, _portraits_of(units)
+	)
+	return true
+
+
+## Pushes the latest rows down while the panel is open, so its readouts follow a hit.
+func sync_rows(
+	allies: Array[Unit], enemies: Array[Unit], units: Dictionary[Unit, UnitUI]
+) -> void:
+	if popup == null or not popup.is_open():
+		return
+	refresh(allies, enemies, _portraits_of(units))
+
+
+## True while the panel is on screen.
+func is_open() -> bool:
+	return popup != null and popup.is_open()
+
+
+## Repaints the panel from the accessibility profile.
+func refresh_accessibility() -> void:
+	if popup != null:
+		popup.refresh_accessibility()
+
+
+## Test seam: read back what a real click on a linked term opened.
+func keyword_stack_for() -> KeywordTooltipStack:
+	return keyword_stack
+#endregion
+
+
+#region Private Methods
+func _state() -> GameState:
+	if game_manager == null or not is_instance_valid(game_manager):
+		return null
+	return game_manager.state
+
+
+func _open_deferred(
+	unit: Unit, allies: Array[Unit], enemies: Array[Unit], portraits: Dictionary[Unit, Texture2D]
+) -> void:
+	if unit == null or not open_for(unit, allies, enemies, portraits):
+		return
+
+
+func _portraits_of(units: Dictionary[Unit, UnitUI]) -> Dictionary[Unit, Texture2D]:
+	var out: Dictionary[Unit, Texture2D] = {}
+	if not portrait_source.is_valid():
+		return out
+	for unit: Unit in units.keys():
+		var uui: UnitUI = units[unit]
+		if uui == null or not is_instance_valid(uui):
+			continue
+		var raw: Variant = portrait_source.call(uui, unit)
+		if raw is Texture2D:
+			var texture: Texture2D = raw
+			out[unit] = texture
+	return out
+
+
+func _viewport() -> Viewport:
+	if _root == null or not is_instance_valid(_root):
+		return null
+	return _root.get_viewport()
+
+
+func _dragging() -> bool:
+	var viewport: Viewport = _viewport()
+	return viewport != null and viewport.gui_is_dragging()
+
+
+func _hovered() -> Control:
+	var viewport: Viewport = _viewport()
+	return null if viewport == null else viewport.gui_get_hovered_control()
+
+
+func _prompt_pending() -> bool:
+	if _root == null or not is_instance_valid(_root) or not ("target_candidates" in _root):
+		return false
+	var raw: Variant = _root.get("target_candidates")
+	if raw is Array:
+		var candidates: Array = raw
+		return not candidates.is_empty()
+	return false
+
+
+func _intents() -> Array[EnemyIntent]:
+	var out: Array[EnemyIntent] = []
+	if game_manager == null or not is_instance_valid(game_manager):
+		return out
+	var raw: Variant = game_manager.get("current_intents")
+	if raw is Array:
+		var list: Array = raw
+		for item: Variant in list:
+			if item is EnemyIntent:
+				var intent: EnemyIntent = item
+				out.append(intent)
+	return out
+
+
+func _open_keyword_card(id: String, depth: int, anchor: Rect2) -> void:
+	if keyword_stack == null or popup == null or not popup.is_open():
+		return
+	var card: Dictionary = KeywordGlossary.card_for(id, _tooltip_catalog, depth)
+	if card.is_empty():
+		return
+	if _chain.size() > depth:
+		_chain.resize(depth)
+	_chain.append(card)
+	keyword_stack.set_interactive(true)
+	keyword_stack.show_keywords(_chain, anchor, false)
+
+
+func _clear_chain() -> void:
+	_chain.clear()
+	if keyword_stack != null:
+		keyword_stack.set_interactive(false)
+		keyword_stack.hide_keywords()
+#endregion
+
+
+#region Signal Handlers
+func _on_popup_closed() -> void:
+	_clear_chain()
+
+
+func _on_keyword_clicked(keyword_id: String, detail_rect: Rect2) -> void:
+	_open_keyword_card(keyword_id, 0, detail_rect)
+
+
+func _on_stack_keyword_clicked(keyword_id: String, depth: int) -> void:
+	if popup == null:
+		return
+	_open_keyword_card(keyword_id, depth + 1, popup.detail_rect())
+#endregion

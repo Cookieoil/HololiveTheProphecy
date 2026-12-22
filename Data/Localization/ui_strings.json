@@ -150,6 +150,12 @@
 		"ui.pause.confirm.title": "Are you sure?",
 		"ui.pause.confirm.body": "Abandoning the game will result in a loss.",
 		"ui.pause.confirm.no": "No",
-		"ui.pause.confirm.yes": "Yes"
+		"ui.pause.confirm.yes": "Yes",
+		"ui.unit_inspector.title": "UNIT",
+		"ui.unit_inspector.slot.ultimate": "Ultimate",
+		"ui.unit_inspector.stat.hp": "HP",
+		"ui.unit_inspector.bonus.threshold": "Roll %d+",
+		"ui.unit_inspector.status.none": "No statuses",
+		"ui.unit_inspector.this_turn": "This turn"
 	}
 }

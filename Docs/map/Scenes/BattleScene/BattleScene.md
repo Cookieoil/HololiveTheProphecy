@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleScene/BattleScene.gd` — `class_name BattleScene` extends `GameUI`
 
-`887` lines · [back to the map](../../../CODEBASE_MAP.md)
+`889` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > extends GameUI, 2 signal(s), 18 export(s), 67 function(s)
 
@@ -100,9 +100,9 @@ Public API:
 - L519-526 `open_settings() -> void` — Opens the options window with the current mix, exactly as the top-bar icon does. Tooling seam: the UI snapshot runner captures it without synthesising a click.
 - L532-533 `toggle_settings() -> void` — Opens the pause menu when it is closed and closes it when it is open. The settings hotkey and the top-bar icon both land here, so the two routes can never disag…
 - L538-539 `is_awaiting_player_action() -> bool` — True only while GameManager is parked on the player-action queue: the one window in which the keyboard may submit an action.
-- L545-560 `has_blocking_modal_open() -> bool` — True while any window that owns the screen is up - the options window, the pause menu, the consent gate, the result cutscene, the run-save offer, the bag or the…
-- L568-572 `request_give_up() -> void` — Ends the run as a Defeat because the player asked to stop. A board parked on the player's action ends through the same queue a real decision uses, so the turn m…
-- L580-584 `save_and_quit() -> void` — Writes the run where it stands and closes the game. The checkpoint is only refreshed while the board is parked on the player's answer, so quitting during an ene…
+- L545-562 `has_blocking_modal_open() -> bool` — True while any window that owns the screen is up - the options window, the pause menu, the consent gate, the result cutscene, the run-save offer, the bag or the…
+- L570-574 `request_give_up() -> void` — Ends the run as a Defeat because the player asked to stop. A board parked on the player's action ends through the same queue a real decision uses, so the turn m…
+- L582-586 `save_and_quit() -> void` — Writes the run where it stands and closes the game. The checkpoint is only refreshed while the board is parked on the player's answer, so quitting during an ene…
 
 Private:
 - L140-188 `_ready`
@@ -118,42 +118,42 @@ Private:
 - L464-468 `_highlight_target_candidates`
 - L471-478 `_get_unit_ui`
 - L481-511 `_sync_unit_row`
-- L587-593 `_setup_hotkeys`
-- L596-597 `_setup_controller`
-- L600-604 `_combat_hotkeys_active`
-- L607-613 `_setup_audio`
-- L616-640 `_setup_settings_menu`
-- L643-652 `_on_settings_button_pressed`
-- L655-657 `_on_settings_volume_changed`
-- L660-662 `_on_settings_bus_mute_toggled`
-- L665-667 `_on_settings_mute_all_toggled`
-- L670-672 `_on_settings_mute_unfocused_toggled`
-- L675-681 `_on_settings_restore_defaults`
-- L684-689 `_on_settings_accepted`
-- L692-700 `_on_settings_cancelled`
-- L703-705 `_on_settings_hotkey_bound`
-- L708-710 `_on_settings_hotkey_quick_cast_toggled`
-- L713-715 `_on_settings_hotkey_quick_cast_all`
-- L718-719 `_on_settings_hotkey_indicator_toggled`
-- L722-723 `_on_settings_hotkey_switch_on_press_toggled`
-- L728-730 `_debug_tools_allowed`
-- L733-754 `_unhandled_key_input`
-- L757-760 `_unhandled_input`
-- L764-775 `_setup_debug_menu`
-- L778-783 `_on_debug_button_pressed`
-- L786-789 `_sync_debug_toggle`
-- L792-794 `_set_debug_interactive`
-- L797-800 `_on_debug_command_requested`
-- L803-809 `_refresh_debug_menu`
-- L812-815 `_debug_state`
-- L818-832 `_debug_snapshot`
-- L835-844 `_build_debug_targets`
-- L847-852 `_debug_target_entry`
-- L858-873 `_setup_result_overlay`
-- L876-878 `_on_restart_requested`
-- L883-885 `_setup_consent_gate`
+- L589-595 `_setup_hotkeys`
+- L598-599 `_setup_controller`
+- L602-606 `_combat_hotkeys_active`
+- L609-615 `_setup_audio`
+- L618-642 `_setup_settings_menu`
+- L645-654 `_on_settings_button_pressed`
+- L657-659 `_on_settings_volume_changed`
+- L662-664 `_on_settings_bus_mute_toggled`
+- L667-669 `_on_settings_mute_all_toggled`
+- L672-674 `_on_settings_mute_unfocused_toggled`
+- L677-683 `_on_settings_restore_defaults`
+- L686-691 `_on_settings_accepted`
+- L694-702 `_on_settings_cancelled`
+- L705-707 `_on_settings_hotkey_bound`
+- L710-712 `_on_settings_hotkey_quick_cast_toggled`
+- L715-717 `_on_settings_hotkey_quick_cast_all`
+- L720-721 `_on_settings_hotkey_indicator_toggled`
+- L724-725 `_on_settings_hotkey_switch_on_press_toggled`
+- L730-732 `_debug_tools_allowed`
+- L735-756 `_unhandled_key_input`
+- L759-762 `_unhandled_input`
+- L766-777 `_setup_debug_menu`
+- L780-785 `_on_debug_button_pressed`
+- L788-791 `_sync_debug_toggle`
+- L794-796 `_set_debug_interactive`
+- L799-802 `_on_debug_command_requested`
+- L805-811 `_refresh_debug_menu`
+- L814-817 `_debug_state`
+- L820-834 `_debug_snapshot`
+- L837-846 `_build_debug_targets`
+- L849-854 `_debug_target_entry`
+- L860-875 `_setup_result_overlay`
+- L878-880 `_on_restart_requested`
+- L885-887 `_setup_consent_gate`
 
 Uses: AudioManager, BattleHotkeyController, BattleOverlayController, BattleResultOverlay, Card, CardIconCatalog, ConsentGateBinding, ControllerOptionBinding, DataLoader, DebugMenuPopup, DisplayOptionBinding, EndTurnButton, EnemyIntent, FeatureFlags, GameDatabase, GameManager, GameState, GameUI, GeneralOptionBinding, HandBar, HotkeySettings, HudIntroFade, PauseMenuBinding, RunSaveBinding, SettingsPopup, SkillData, SoundBank, StageBinding, StatusIconCatalog, TelemetryConsentPopup, TooltipIconCatalog, Unit, UnitData, UnitUI
-Used by: GDTest/AccessibilityPlaytestTest.gd, GDTest/AudioSystemTest.gd, GDTest/BattleControllerPlaytestTest.gd, GDTest/BattleEndTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/BattleStagePlaytestTest.gd, GDTest/CanvasDropdownPlaytestTest.gd, GDTest/DebugMenuTest.gd, GDTest/DisplayDebugPlaytestTest.gd, GDTest/DisplayRevertPlaytestTest.gd, GDTest/EndTurnButtonTest.gd, GDTest/GeneralTabPlaytestTest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/HudTooltipTest.gd, GDTest/InventoryGuardPlaytestTest.gd, GDTest/InventoryModalPlaytestTest.gd, GDTest/InventoryPlaytestTest.gd, GDTest/InventoryViewportPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, GDTest/MessageLogTest.gd, GDTest/PauseMenuPlaytestTest.gd, GDTest/PileViewerPlaytestTest.gd, GDTest/RunSaveResumePlaytestTest.gd, GDTest/SettingsViewportPlaytestTest.gd, GDTest/TooltipInspectionPlaytestTest.gd, GDTest/UiSnapshotTest.gd, GDTest/UnitHudPlaytestTest.gd, Scenes/BattleScene/BattleControllerInput.gd, Scenes/BattleScene/BattleHotkeyController.gd, Scenes/BattleScene/ControllerOptionBinding.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/BattleScene/GeneralOptionBinding.gd, Scenes/BattleScene/PauseMenuBinding.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
+Used by: GDTest/AccessibilityPlaytestTest.gd, GDTest/AudioSystemTest.gd, GDTest/BattleControllerPlaytestTest.gd, GDTest/BattleEndTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/BattleStagePlaytestTest.gd, GDTest/CanvasDropdownPlaytestTest.gd, GDTest/DebugMenuTest.gd, GDTest/DisplayDebugPlaytestTest.gd, GDTest/DisplayRevertPlaytestTest.gd, GDTest/EndTurnButtonTest.gd, GDTest/GeneralTabPlaytestTest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/HudTooltipTest.gd, GDTest/InventoryGuardPlaytestTest.gd, GDTest/InventoryModalPlaytestTest.gd, GDTest/InventoryPlaytestTest.gd, GDTest/InventoryViewportPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, GDTest/MessageLogTest.gd, GDTest/PauseMenuPlaytestTest.gd, GDTest/PileViewerPlaytestTest.gd, GDTest/RunSaveResumePlaytestTest.gd, GDTest/SettingsViewportPlaytestTest.gd, GDTest/TooltipInspectionPlaytestTest.gd, GDTest/UiSnapshotTest.gd, GDTest/UnitHudPlaytestTest.gd, GDTest/UnitInspectorPlaytestTest.gd, Scenes/BattleScene/BattleControllerInput.gd, Scenes/BattleScene/BattleHotkeyController.gd, Scenes/BattleScene/ControllerOptionBinding.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/BattleScene/GeneralOptionBinding.gd, Scenes/BattleScene/PauseMenuBinding.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
 Loads: res://Scenes/BattleUnit/UnitUI.tscn, res://Scenes/BattleScene/Assets/icon2.png, res://Scenes/BattleScene/Assets/icon.svg
 

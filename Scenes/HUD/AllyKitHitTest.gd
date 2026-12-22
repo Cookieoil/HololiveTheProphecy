@@ -25,3 +25,16 @@ static func is_aimed_at(uui: UnitUI, hovered: Control) -> bool:
 	if uui == null or hovered == null:
 		return false
 	return hovered == uui or uui.is_ancestor_of(hovered)
+
+
+## The live unit on either row whose rect holds `point`, or null. The same evidence rule as
+## `ally_under`, widened to the enemy row so the inspector can open on either side. A dead unit
+## still owns its rect until the row is rebuilt, so it is not evidence of who is on the board.
+static func unit_under(units: Dictionary[Unit, UnitUI], point: Vector2) -> UnitUI:
+	for unit: Unit in units.keys():
+		var uui: UnitUI = units[unit]
+		if uui == null or not is_instance_valid(uui) or uui.unit == null or uui.unit.is_dead:
+			continue
+		if uui.get_global_rect().has_point(point):
+			return uui
+	return null

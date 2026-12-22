@@ -47,6 +47,6 @@ Private:
 - L195-247 `_create_badge`
 
 Uses: KeywordGlossary, StatusIconCatalog, TranslationLoader, Unit
-Used by: GDTest/UnitHealthBarTest.gd, GDTest/UnitHudReadabilityTest.gd, Scenes/BattleUnit/UnitUI.gd
+Used by: GDTest/UnitHealthBarTest.gd, GDTest/UnitHudReadabilityTest.gd, Scenes/BattleUnit/UnitUI.gd, Scenes/HUD/UnitInspectorPanel.gd
 Loads: —
 

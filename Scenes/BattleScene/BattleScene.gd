@@ -557,6 +557,8 @@ func has_blocking_modal_open() -> bool:
 		return false
 	if battle_overlay.inventory_panel != null and battle_overlay.inventory_panel.is_open():
 		return true
+	if battle_overlay.unit_inspector != null and battle_overlay.unit_inspector.is_open():
+		return true
 	return battle_overlay.pile_viewer != null and battle_overlay.pile_viewer.is_open()
 
 
