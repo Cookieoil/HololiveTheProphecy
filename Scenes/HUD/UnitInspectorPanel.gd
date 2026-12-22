@@ -1,23 +1,29 @@
 class_name UnitInspectorPanel
 extends Control
-## The docked unit inspector: one panel for either row, one skill at a time.
+## The docked unit frame: one panel for either row, one skill at a time.
 ##
-## A click on any live ally or enemy opens it on the half away from that unit's row, so the
-## board it describes is never covered: HP, Shield, Moxie and the status badges first, then
-## three skill chips - Odd, Even, Ultimate - with exactly one skill's prose on screen. The
-## merged or threshold rule sits under the base prose as its own muted block, so a beginner
-## never reads two skills as one paragraph.
+## A frame rather than a page. The portrait, the HP bar and the Moxie pips share one header
+## block, the rest of the row is a strip of portrait tiles, and the three skill chips are tabs
+## over a single block of prose - so the player reads a unit at a glance instead of working
+## through a document.
+##
+## The panel docks on the side of the row it describes - allies right, enemies left - and stays
+## put while the player moves inside that row, so the surface never jumps under the hand.
+## Crossing rows slides it to the other edge; it never teleports. It is seated between the top
+## bar and the hand strip, so neither is ever covered.
 ##
 ## Built in code like the pile viewer and the tester palette, so no `.tscn` is hand-edited.
 ## View-only: it reads the unit, the run and the rolled intents it is handed, and asks for
 ## nothing. The glossary cards belong to its owner, not to it: a click on a linked term is
-## emitted upward with the detail rect the card has to dock beside.
+## emitted upward with the rect the card has to dock beside.
 
 #region Signals
 ## The panel closed itself (its close button or a click on the scrim).
 signal closed()
 ## A linked term inside the open detail block was clicked; the rect is in canvas space.
 signal keyword_clicked(keyword_id: String, detail_rect: Rect2)
+## The inspected unit, its row or its open skill changed, so a docked card is stale.
+signal selection_changed()
 #endregion
 
 #region Constants
@@ -26,40 +32,34 @@ const SIDE_ENEMIES: String = "enemies"
 const SLOT_SKILL_1: String = "skill_1"
 const SLOT_SKILL_2: String = "skill_2"
 const SLOT_ULTIMATE: String = "ultimate"
-const SLOTS: PackedStringArray = [SLOT_SKILL_1, SLOT_SKILL_2, SLOT_ULTIMATE]
 
 const PANEL_WIDTH: float = 392.0
 const PANEL_MAX_HEIGHT: float = 480.0
-## Share of the screen height the panel may take at most, so the hand strip stays clear.
-const PANEL_HEIGHT_RATIO: float = 0.66
+const PANEL_MIN_HEIGHT: float = 300.0
+## The top bar is 64 px tall (BattleScene.tscn), plus the same 12 px the frame keeps off an edge.
+const TOP_BAR_CLEARANCE: float = 76.0
+## The hand strip is 195 px tall, plus the 12 px screen margin under it.
+const HAND_BAR_CLEARANCE: float = 207.0
 const SCREEN_MARGIN: float = 12.0
-const PADDING: int = 14
-const ROW_SEPARATION: int = 8
-const CORNER_RADIUS: int = 0
-const BORDER_WIDTH: int = 2
+const ROW_SEPARATION: int = 6
 ## A light scrim: the hand behind it has to stay readable while a unit is inspected.
 const SCRIM_COLOR: Color = Color(0.0, 0.0, 0.0, 0.18)
 const FADE_TIME: float = 0.12
+const SLIDE_TIME: float = 0.16
 const SLOT_CHIP_MIN_HEIGHT: float = 30.0
 const SLOT_CHIP_SEPARATION: int = 6
 const CLOSE_BUTTON_SIZE: Vector2 = Vector2(28.0, 24.0)
-const PILL_MIN_WIDTH: float = 34.0
-const PILL_HEIGHT: float = 26.0
+const PORTRAIT_SIZE: float = 44.0
 const STATUS_COLUMNS: int = 6
-const DETAIL_MIN_HEIGHT: float = 120.0
+const DETAIL_MIN_HEIGHT: float = 96.0
 
-## One flat chrome across the panels, lifted from the debug palette.
-const PANEL_BG: Color = DebugMenuPopup.PANEL_BG
-const PANEL_BORDER: Color = DebugMenuPopup.PANEL_BORDER
-const TITLE_COLOR: Color = DebugMenuPopup.TITLE_COLOR
-const SECTION_COLOR: Color = DebugMenuPopup.SECTION_COLOR
-const READOUT_COLOR: Color = DebugMenuPopup.READOUT_COLOR
-const ACCENT: Color = HudOptionsChrome.ACCENT
+const TITLE_COLOR: Color = UnitInspectorChrome.TITLE_COLOR
+const SECTION_COLOR: Color = UnitInspectorChrome.SECTION_COLOR
+const ALLY_INK: Color = UnitInspectorChrome.ALLY_INK
+const ENEMY_INK: Color = UnitInspectorChrome.ENEMY_INK
+const THIS_TURN_INK: Color = UnitInspectorChrome.THIS_TURN_INK
 const BODY_COLOR: Color = Color(0.80, 0.85, 0.93)
 const BODY_COLOR_CONTRAST: Color = Color(1.0, 1.0, 1.0)
-const CHIP_BG_ACTIVE: Color = HudOptionsChrome.SECTION_BG
-const CHIP_BG_HOVER: Color = Color(0.12, 0.16, 0.22, 1.0)
-const CHIP_BG_IDLE: Color = Color(0.0, 0.0, 0.0, 0.0)
 
 const TITLE_FONT_SIZE: int = 14
 const BODY_FONT_SIZE: int = 13
@@ -70,8 +70,6 @@ const KEY_TITLE: String = "ui.unit_inspector.title"
 const SOURCE_TITLE: String = "UNIT"
 const KEY_ULTIMATE: String = "ui.unit_inspector.slot.ultimate"
 const SOURCE_ULTIMATE: String = "Ultimate"
-const KEY_STAT_HP: String = "ui.unit_inspector.stat.hp"
-const SOURCE_STAT_HP: String = "HP"
 const KEY_BONUS_THRESHOLD: String = "ui.unit_inspector.bonus.threshold"
 const SOURCE_BONUS_THRESHOLD: String = "Roll %d+"
 const KEY_STATUS_NONE: String = "ui.unit_inspector.status.none"
@@ -92,13 +90,10 @@ const KEY_EVEN: String = "ui.skill.parity.even"
 const SOURCE_EVEN: String = "Even"
 const KEY_MERGED: String = "ui.skill.merge.merged"
 const SOURCE_MERGED: String = "Merged"
-const KEY_SHIELD: String = "ui.keyword.shield.title"
-const SOURCE_SHIELD: String = "Shield"
-const KEY_MOXIE: String = "ui.keyword.moxie.title"
-const SOURCE_MOXIE: String = "Moxie"
 const KEY_NO_SKILL: String = "ui.skill.no_description"
 const SOURCE_NO_SKILL: String = "No description."
 #endregion
+
 
 #region Public Variables
 ## The dimmed backdrop, exposed so a test can click the real thing to dismiss the panel.
@@ -107,22 +102,18 @@ var scrim: ColorRect
 
 #region Private Variables
 var _panel: PanelContainer
-var _title_label: Label
 var _portrait: TextureRect
+var _name_label: Label
+var _side_label: Label
 var _close_button: Button
-var _tab_row: HBoxContainer
-var _pill_row: HBoxContainer
-var _readout_row: HBoxContainer
-var _hp_label: Label
-var _shield_label: Label
-var _moxie_label: Label
+var _roster: UnitInspectorRoster
+var _vitals: UnitInspectorVitals
 var _status_grid: GridContainer
 var _status_empty: Label
 var _chip_row: HBoxContainer
+var _intent_label: Label
 var _detail_scroll: ScrollContainer
 var _detail_body: RichTextLabel
-var _unit_pills: Array[Button] = []
-var _side_tabs_list: Array[Button] = []
 var _slot_chips: Array[Button] = []
 
 var _card_catalog: CardIconCatalog
@@ -140,10 +131,11 @@ var _kit: Array[Dictionary] = []
 var _side: String = SIDE_ALLIES
 var _selected: Unit
 var _slot: String = SLOT_SKILL_1
-var _detail_open: bool = true
-var _docked_left: bool = true
+var _dock_right: bool = true
 var _fade_tween: Tween
+var _slide_tween: Tween
 #endregion
+
 
 #region Lifecycle Methods
 func _init() -> void:
@@ -162,6 +154,7 @@ func _ready() -> void:
 	_fit_to_viewport()
 #endregion
 
+
 #region Public Methods
 ## Hands the panel the three catalogs its badges and inline icons resolve through.
 func set_catalogs(
@@ -175,7 +168,7 @@ func set_catalogs(
 	_status_strip.bind(_status_grid, UnitUI.PLACEHOLDER_ICON, status_catalog)
 
 
-## Opens on `target`, with its side, the default skill slot and a docked half.
+## Opens on `target`, on the side of `target`'s own row and at its default skill.
 func open_for(
 	target: Unit,
 	allies: Array[Unit],
@@ -194,8 +187,7 @@ func open_for(
 	_side = SIDE_ALLIES if target.is_ally else SIDE_ENEMIES
 	_selected = target
 	_slot = _default_slot(target)
-	_detail_open = true
-	_docked_left = target.is_ally
+	_dock_right = target.is_ally
 	_render_all()
 	_fit_to_viewport()
 	visible = true
@@ -210,18 +202,14 @@ func refresh(
 	state: GameState,
 	intents: Array[EnemyIntent]
 ) -> void:
-	if not visible:
-		_allies = allies
-		_enemies = enemies
-		_portraits = portraits
-		_state = state
-		_intents = intents
-		return
 	_allies = allies
 	_enemies = enemies
 	_portraits = portraits
 	_state = state
 	_intents = intents
+	if not visible:
+		return
+	var before: Unit = _selected
 	var units: Array[Unit] = _units_on_side()
 	if units.is_empty():
 		units = _enemies if _side == SIDE_ALLIES else _allies
@@ -231,17 +219,19 @@ func refresh(
 		_side = SIDE_ENEMIES if _side == SIDE_ALLIES else SIDE_ALLIES
 	if not units.has(_selected):
 		_selected = units[0]
-		_docked_left = _selected.is_ally
 		_slot = _default_slot(_selected)
-		_detail_open = true
+		_dock_right = _selected.is_ally
 	_render_all()
+	_fit_to_viewport()
+	if before != _selected:
+		selection_changed.emit()
 
 
 ## Hides the panel and tells its owner, so whatever opened it can catch up.
 func close_panel() -> void:
 	if not visible:
 		return
-	_kill_tween()
+	_kill_tweens()
 	visible = false
 	_detail_body.text = ""
 	closed.emit()
@@ -269,7 +259,12 @@ func selected_slot() -> String:
 
 ## True while the detail block under the chips is showing a skill's prose.
 func detail_is_open() -> bool:
-	return _detail_open and _detail_scroll != null and _detail_scroll.visible
+	return visible and _detail_scroll != null and _detail_scroll.visible
+
+
+## True while the frame is docked against the right edge, which is the ally row's side.
+func docked_right() -> bool:
+	return _dock_right
 
 
 ## The open detail block in canvas space, so the owner can dock a card beside it.
@@ -281,34 +276,49 @@ func detail_rect() -> Rect2:
 	return Rect2()
 
 
+## The open detail block widened to the frame's own edge, so a docked card clears the border.
+func panel_edge_rect() -> Rect2:
+	if _panel == null:
+		return Rect2()
+	var frame: Rect2 = _panel.get_global_rect()
+	var detail: Rect2 = detail_rect()
+	return Rect2(frame.position.x, detail.position.y, frame.size.x, detail.size.y)
+
+
+## The slot the inspected enemy's rolled intent names this turn, or "" for an ally.
+func intent_slot() -> String:
+	return _intent_slot(_selected)
+
+
 ## The three skill chips, in draw order.
 func slot_chips() -> Array[Button]:
 	return _slot_chips
 
 
-## The unit pills of the row on screen, in draw order.
+## The portrait tiles of the row on screen, in draw order.
 func unit_pills() -> Array[Button]:
-	return _unit_pills
+	return _roster.unit_tiles()
 
 
 ## The two side tabs, Allies first.
 func side_tabs() -> Array[Button]:
-	return _side_tabs_list
+	return _roster.side_tabs()
 
 
 ## Repaints the chrome and the prose from the accessibility profile.
 func refresh_accessibility() -> void:
 	if _panel == null:
 		return
-	_panel.add_theme_stylebox_override("panel", _panel_box())
+	_panel.add_theme_stylebox_override("panel", UnitInspectorChrome.panel_box())
 	if _detail_body != null:
 		_detail_body.add_theme_color_override(
 			"default_color",
 			BODY_COLOR_CONTRAST if AccessibilityProfile.high_contrast_text else BODY_COLOR
 		)
-	_style_tabs()
-	_render_detail()
+	if visible:
+		_render_all()
 #endregion
+
 
 #region Private Methods
 func _build_layout() -> void:
@@ -323,7 +333,7 @@ func _build_layout() -> void:
 	_panel = PanelContainer.new()
 	_panel.name = "Panel"
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	_panel.add_theme_stylebox_override("panel", _panel_box())
+	_panel.add_theme_stylebox_override("panel", UnitInspectorChrome.panel_box())
 	add_child(_panel)
 
 	var column: VBoxContainer = VBoxContainer.new()
@@ -332,9 +342,9 @@ func _build_layout() -> void:
 	_panel.add_child(column)
 
 	_build_header(column)
-	_build_tabs(column)
-	_build_pills(column)
-	_build_readout(column)
+	column.add_child(UnitInspectorChrome.divider())
+	_build_roster(column)
+	_build_vitals(column)
 	_build_status(column)
 	_build_chips(column)
 	_build_detail(column)
@@ -343,22 +353,37 @@ func _build_layout() -> void:
 func _build_header(column: VBoxContainer) -> void:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.name = "Header"
-	row.add_theme_constant_override("separation", ROW_SEPARATION)
+	row.add_theme_constant_override("separation", ROW_SEPARATION + 2)
 	column.add_child(row)
+
+	var frame: PanelContainer = PanelContainer.new()
+	frame.name = "PortraitFrame"
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_theme_stylebox_override("panel", UnitInspectorChrome.portrait_box())
+	row.add_child(frame)
 
 	_portrait = TextureRect.new()
 	_portrait.name = "Portrait"
-	_portrait.custom_minimum_size = Vector2(32.0, 32.0)
+	_portrait.custom_minimum_size = Vector2(PORTRAIT_SIZE, PORTRAIT_SIZE)
 	_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_portrait.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(_portrait)
+	frame.add_child(_portrait)
 
-	_title_label = _make_label(TITLE_FONT_SIZE, TITLE_COLOR)
-	_title_label.name = "Title"
-	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(_title_label)
+	var titles: VBoxContainer = VBoxContainer.new()
+	titles.name = "Titles"
+	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	titles.add_theme_constant_override("separation", 0)
+	row.add_child(titles)
+
+	_name_label = UnitInspectorChrome.label(TITLE_FONT_SIZE, TITLE_COLOR)
+	_name_label.name = "UnitName"
+	titles.add_child(_name_label)
+
+	_side_label = UnitInspectorChrome.label(MUTED_FONT_SIZE, SECTION_COLOR)
+	_side_label.name = "UnitSide"
+	titles.add_child(_side_label)
 
 	_close_button = Button.new()
 	_close_button.name = "CloseButton"
@@ -370,45 +395,16 @@ func _build_header(column: VBoxContainer) -> void:
 	row.add_child(_close_button)
 
 
-func _build_tabs(column: VBoxContainer) -> void:
-	_tab_row = HBoxContainer.new()
-	_tab_row.name = "SideTabs"
-	_tab_row.add_theme_constant_override("separation", SLOT_CHIP_SEPARATION)
-	column.add_child(_tab_row)
-	_side_tabs_list = [_make_tab(SIDE_ALLIES, KEY_ALLIES, SOURCE_ALLIES), _make_tab(SIDE_ENEMIES, KEY_ENEMIES, SOURCE_ENEMIES)]
-	for tab: Button in _side_tabs_list:
-		_tab_row.add_child(tab)
+func _build_roster(column: VBoxContainer) -> void:
+	_roster = UnitInspectorRoster.new()
+	_roster.side_chosen.connect(_on_side_chosen)
+	_roster.unit_chosen.connect(_on_unit_chosen)
+	column.add_child(_roster)
 
 
-func _make_tab(side: String, key: String, source: String) -> Button:
-	var button: Button = Button.new()
-	button.name = "Tab" + side.capitalize()
-	button.text = _copy(key, source)
-	button.focus_mode = Control.FOCUS_ALL
-	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	button.custom_minimum_size = Vector2(0.0, SLOT_CHIP_MIN_HEIGHT)
-	button.add_theme_font_size_override("font_size", CHIP_FONT_SIZE)
-	button.pressed.connect(_on_tab_pressed.bind(side))
-	return button
-
-
-func _build_pills(column: VBoxContainer) -> void:
-	_pill_row = HBoxContainer.new()
-	_pill_row.name = "UnitPills"
-	_pill_row.add_theme_constant_override("separation", SLOT_CHIP_SEPARATION)
-	column.add_child(_pill_row)
-
-
-func _build_readout(column: VBoxContainer) -> void:
-	_readout_row = HBoxContainer.new()
-	_readout_row.name = "Readout"
-	_readout_row.add_theme_constant_override("separation", ROW_SEPARATION * 2)
-	column.add_child(_readout_row)
-	_hp_label = _make_label(BODY_FONT_SIZE, READOUT_COLOR)
-	_shield_label = _make_label(BODY_FONT_SIZE, READOUT_COLOR)
-	_moxie_label = _make_label(BODY_FONT_SIZE, READOUT_COLOR)
-	for label: Label in [_hp_label, _shield_label, _moxie_label]:
-		_readout_row.add_child(label)
+func _build_vitals(column: VBoxContainer) -> void:
+	_vitals = UnitInspectorVitals.new()
+	column.add_child(_vitals)
 
 
 func _build_status(column: VBoxContainer) -> void:
@@ -418,7 +414,7 @@ func _build_status(column: VBoxContainer) -> void:
 	_status_grid.mouse_filter = Control.MOUSE_FILTER_PASS
 	column.add_child(_status_grid)
 
-	_status_empty = _make_label(MUTED_FONT_SIZE, SECTION_COLOR)
+	_status_empty = UnitInspectorChrome.label(MUTED_FONT_SIZE, SECTION_COLOR)
 	_status_empty.name = "StatusEmpty"
 	_status_empty.text = _copy(KEY_STATUS_NONE, SOURCE_STATUS_NONE)
 	column.add_child(_status_empty)
@@ -429,6 +425,11 @@ func _build_chips(column: VBoxContainer) -> void:
 	_chip_row.name = "SkillChips"
 	_chip_row.add_theme_constant_override("separation", SLOT_CHIP_SEPARATION)
 	column.add_child(_chip_row)
+
+	_intent_label = UnitInspectorChrome.label(MUTED_FONT_SIZE, THIS_TURN_INK)
+	_intent_label.name = "IntentLabel"
+	_intent_label.visible = false
+	column.add_child(_intent_label)
 
 
 func _build_detail(column: VBoxContainer) -> void:
@@ -458,89 +459,28 @@ func _build_detail(column: VBoxContainer) -> void:
 
 func _render_all() -> void:
 	_kit = SkillPreviewFormatter.build_unit_kit(_selected, _state, _tooltip_catalog)
+	if _entry_for_slot(_slot).is_empty():
+		_slot = _default_slot(_selected)
 	_render_header()
-	_render_tabs()
-	_render_pills()
-	_render_readout()
+	_roster.show_roster(_side, _allies, _enemies, _selected, _portraits)
+	_vitals.show_unit(_selected)
 	_render_statuses()
 	_render_chips()
 	_render_detail()
 
 
 func _render_header() -> void:
-	if _title_label == null:
+	if _name_label == null:
 		return
 	var name_line: String = _name_of(_selected)
-	var title: String = _copy(KEY_TITLE, SOURCE_TITLE)
-	_title_label.text = title if name_line.is_empty() else "%s • %s" % [title, name_line]
+	_name_label.text = name_line if not name_line.is_empty() else _copy(KEY_TITLE, SOURCE_TITLE)
+	_side_label.text = _copy(KEY_ALLIES, SOURCE_ALLIES) if _side == SIDE_ALLIES \
+		else _copy(KEY_ENEMIES, SOURCE_ENEMIES)
+	_side_label.add_theme_color_override(
+		"font_color", ALLY_INK if _side == SIDE_ALLIES else ENEMY_INK
+	)
 	if _portrait != null:
-		_portrait.texture = _portrait_for(_selected)
-
-
-func _portrait_for(unit: Unit) -> Texture2D:
-	var raw: Variant = _portraits.get(unit)
-	if raw is Texture2D:
-		var texture: Texture2D = raw
-		return texture
-	if unit != null and unit.data != null and unit.data.portrait != null:
-		return unit.data.portrait
-	return UnitUI.PLACEHOLDER_ICON
-
-
-func _render_tabs() -> void:
-	for i: int in _side_tabs_list.size():
-		var tab: Button = _side_tabs_list[i]
-		if tab == null or not is_instance_valid(tab):
-			continue
-		var side: String = SIDE_ALLIES if i == 0 else SIDE_ENEMIES
-		tab.disabled = _living_units(side).is_empty()
-	_style_tabs()
-
-
-func _style_tabs() -> void:
-	for i: int in _side_tabs_list.size():
-		var tab: Button = _side_tabs_list[i]
-		if tab == null or not is_instance_valid(tab):
-			continue
-		var lit: bool = (i == 0) == (_side == SIDE_ALLIES)
-		_style_chip(tab, lit)
-
-
-func _render_pills() -> void:
-	if _pill_row == null:
-		return
-	for child: Node in _pill_row.get_children():
-		_pill_row.remove_child(child)
-		child.queue_free()
-	_unit_pills = []
-	var units: Array[Unit] = _units_on_side()
-	var prefix: String = "A" if _side == SIDE_ALLIES else "E"
-	for index: int in units.size():
-		var unit: Unit = units[index]
-		var pill: Button = Button.new()
-		pill.name = "Pill%d" % (index + 1)
-		pill.text = "%s%d" % [prefix, index + 1]
-		pill.tooltip_text = _name_of(unit)
-		pill.focus_mode = Control.FOCUS_ALL
-		pill.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		pill.custom_minimum_size = Vector2(PILL_MIN_WIDTH, PILL_HEIGHT)
-		pill.add_theme_font_size_override("font_size", CHIP_FONT_SIZE)
-		pill.pressed.connect(_on_pill_pressed.bind(unit))
-		_pill_row.add_child(pill)
-		_unit_pills.append(pill)
-		_style_chip(pill, unit == _selected)
-
-
-func _render_readout() -> void:
-	if _selected == null:
-		return
-	_hp_label.text = "%s %d/%d" % [
-		_copy(KEY_STAT_HP, SOURCE_STAT_HP), _selected.current_hp, _selected.max_hp
-	]
-	_shield_label.text = "%s %d" % [_copy(KEY_SHIELD, SOURCE_SHIELD), _selected.shield]
-	_moxie_label.text = "%s %d/%d" % [
-		_copy(KEY_MOXIE, SOURCE_MOXIE), _selected.moxie, _selected.max_moxie
-	]
+		_portrait.texture = UnitInspectorChrome.portrait_of(_selected, _portraits)
 
 
 func _render_statuses() -> void:
@@ -558,6 +498,7 @@ func _render_chips() -> void:
 		_chip_row.remove_child(child)
 		child.queue_free()
 	_slot_chips = []
+	var intended: String = _intent_slot(_selected)
 	for entry: Dictionary in _kit:
 		var slot: String = str(entry.get("slot", ""))
 		if slot.is_empty():
@@ -573,19 +514,38 @@ func _render_chips() -> void:
 		chip.pressed.connect(_on_chip_pressed.bind(slot))
 		_chip_row.add_child(chip)
 		_slot_chips.append(chip)
-		_style_chip(chip, _detail_open and slot == _slot)
+		UnitInspectorChrome.style_chip(chip, slot == _slot)
+		if slot == intended:
+			chip.add_theme_color_override("font_color", THIS_TURN_INK)
+			chip.add_theme_color_override("font_hover_color", THIS_TURN_INK)
+	_render_intent()
+
+
+func _render_intent() -> void:
+	if _intent_label == null:
+		return
+	var intended: String = _intent_slot(_selected)
+	_intent_label.visible = not intended.is_empty()
+	if intended.is_empty():
+		return
+	_intent_label.text = "%s: %s" % [_copy(KEY_THIS_TURN, SOURCE_THIS_TURN), _skill_header(intended)]
 
 
 func _render_detail() -> void:
 	if _detail_body == null:
 		return
-	_detail_scroll.visible = _detail_open and not _kit.is_empty()
-	if not _detail_open or _kit.is_empty():
+	var has_kit: bool = not _kit.is_empty()
+	_detail_scroll.visible = has_kit
+	if not has_kit:
 		_detail_body.text = ""
 		return
-	if _entry_for_slot(_slot).is_empty():
-		_slot = _default_slot(_selected)
 	var entry: Dictionary = _entry_for_slot(_slot)
+	if entry.is_empty():
+		_slot = _default_slot(_selected)
+		entry = _entry_for_slot(_slot)
+	if entry.is_empty():
+		_detail_body.text = ""
+		return
 	var lines: PackedStringArray = PackedStringArray()
 	lines.append("[b][color=%s]%s[/color][/b]" % [_ink(TITLE_COLOR), _skill_header(_slot)])
 	var base_body: String = str(entry.get("base_body", "")).strip_edges()
@@ -601,6 +561,8 @@ func _render_detail() -> void:
 			SkillPreviewFormatter.COL_MUTED, MUTED_FONT_SIZE, bonus_body
 		])
 	_detail_body.text = _linked("\n".join(lines))
+
+
 func _units_on_side() -> Array[Unit]:
 	return _living_units(_side)
 
@@ -617,13 +579,9 @@ func _living_units(side: String) -> Array[Unit]:
 func _default_slot(unit: Unit) -> String:
 	if unit == null or unit.data == null:
 		return SLOT_SKILL_1
-	if not unit.is_ally:
-		var intent: EnemyIntent = _intent_for(unit)
-		if intent != null:
-			if intent.will_trigger_ultimate() and unit.data.ultimate != null:
-				return SLOT_ULTIMATE
-			if intent.skill != null and intent.skill == unit.data.skill_2:
-				return SLOT_SKILL_2
+	var intended: String = _intent_slot(unit)
+	if not intended.is_empty():
+		return intended
 	if unit.data.skill_1 != null:
 		return SLOT_SKILL_1
 	if unit.data.skill_2 != null:
@@ -631,6 +589,23 @@ func _default_slot(unit: Unit) -> String:
 	if unit.data.ultimate != null:
 		return SLOT_ULTIMATE
 	return SLOT_SKILL_1
+
+
+func _intent_slot(unit: Unit) -> String:
+	if unit == null or unit.data == null or unit.is_ally:
+		return ""
+	var intent: EnemyIntent = _intent_for(unit)
+	if intent == null:
+		return ""
+	if intent.will_trigger_ultimate() and unit.data.ultimate != null:
+		return SLOT_ULTIMATE
+	if intent.skill == null:
+		return ""
+	if intent.skill == unit.data.skill_1 and unit.data.skill_1 != null:
+		return SLOT_SKILL_1
+	if intent.skill == unit.data.skill_2 and unit.data.skill_2 != null:
+		return SLOT_SKILL_2
+	return ""
 
 
 func _intent_for(unit: Unit) -> EnemyIntent:
@@ -692,51 +667,40 @@ func _ink(color: Color) -> String:
 	return color.to_html(false)
 
 
-func _chip_box(lit: bool, hovered: bool) -> StyleBoxFlat:
-	var box: StyleBoxFlat = StyleBoxFlat.new()
-	box.bg_color = CHIP_BG_IDLE
-	if lit:
-		box.bg_color = CHIP_BG_ACTIVE
-	elif hovered:
-		box.bg_color = CHIP_BG_HOVER
-	box.border_color = ACCENT if lit else CHIP_BG_IDLE
-	box.border_width_bottom = BORDER_WIDTH if lit else 0
-	box.set_corner_radius_all(CORNER_RADIUS)
-	box.content_margin_left = 8.0
-	box.content_margin_right = 8.0
-	return box
-
-
-func _style_chip(button: Button, lit: bool) -> void:
-	if button == null or not is_instance_valid(button):
-		return
-	button.add_theme_color_override("font_color", TITLE_COLOR if lit else SECTION_COLOR)
-	button.add_theme_color_override("font_hover_color", Color.WHITE if lit else TITLE_COLOR)
-	button.add_theme_color_override("font_pressed_color", Color.WHITE)
-	button.add_theme_color_override("font_focus_color", Color.WHITE)
-	button.add_theme_color_override("font_disabled_color", SECTION_COLOR)
-	button.add_theme_stylebox_override("normal", _chip_box(lit, false))
-	button.add_theme_stylebox_override("hover", _chip_box(lit, true))
-	button.add_theme_stylebox_override("pressed", _chip_box(lit, true))
-	button.add_theme_stylebox_override("focus", _chip_box(lit, true))
-
-
-func _fit_to_viewport() -> void:
+func _fit_to_viewport(animate: bool = false) -> void:
 	if _panel == null:
 		return
 	var area: Vector2 = get_viewport_rect().size
 	if area.x <= 0.0 or area.y <= 0.0:
 		return
 	var width: float = minf(PANEL_WIDTH, maxf(0.0, area.x - SCREEN_MARGIN * 2.0))
-	var height: float = minf(PANEL_MAX_HEIGHT, maxf(0.0, area.y * PANEL_HEIGHT_RATIO))
+	var available: float = maxf(0.0, area.y - TOP_BAR_CLEARANCE - HAND_BAR_CLEARANCE)
+	var height: float = minf(PANEL_MAX_HEIGHT, available)
+	if height < PANEL_MIN_HEIGHT:
+		height = maxf(120.0, minf(PANEL_MIN_HEIGHT, area.y - TOP_BAR_CLEARANCE - SCREEN_MARGIN))
 	_panel.custom_minimum_size = Vector2(width, height)
 	_panel.size = Vector2(width, height)
-	var x: float = SCREEN_MARGIN if _docked_left else area.x - width - SCREEN_MARGIN
-	_panel.position = Vector2(x, SCREEN_MARGIN)
+	_seat_x(area.x - width - SCREEN_MARGIN if _dock_right else SCREEN_MARGIN, animate)
+
+
+func _seat_x(x: float, animate: bool) -> void:
+	_panel.position.y = TOP_BAR_CLEARANCE
+	var target: float = roundf(x)
+	if not animate or AccessibilityProfile.reduced_motion:
+		_kill_slide_tween()
+		_panel.position.x = target
+		return
+	if is_equal_approx(_panel.position.x, target):
+		return
+	_kill_slide_tween()
+	_slide_tween = create_tween()
+	_slide_tween.tween_property(
+		_panel, "position:x", target, AccessibilityProfile.motion_duration(SLIDE_TIME)
+	).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
 func _animate_in() -> void:
-	_kill_tween()
+	_kill_fade_tween()
 	modulate.a = 1.0
 	if AccessibilityProfile.reduced_motion:
 		return
@@ -747,10 +711,21 @@ func _animate_in() -> void:
 	).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
-func _kill_tween() -> void:
+func _kill_fade_tween() -> void:
 	if _fade_tween != null and _fade_tween.is_valid():
 		_fade_tween.kill()
 	_fade_tween = null
+
+
+func _kill_slide_tween() -> void:
+	if _slide_tween != null and _slide_tween.is_valid():
+		_slide_tween.kill()
+	_slide_tween = null
+
+
+func _kill_tweens() -> void:
+	_kill_fade_tween()
+	_kill_slide_tween()
 
 
 static func _copy(key: String, source: String) -> String:
@@ -765,27 +740,6 @@ static func _to_int(raw: Variant) -> int:
 		var float_value: float = raw
 		return int(float_value)
 	return 0
-
-
-static func _make_label(font_size: int, color: Color) -> Label:
-	var label: Label = Label.new()
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return label
-
-
-static func _panel_box() -> StyleBoxFlat:
-	var box: StyleBoxFlat = StyleBoxFlat.new()
-	box.bg_color = PANEL_BG
-	box.border_color = PANEL_BORDER
-	box.set_border_width_all(BORDER_WIDTH)
-	box.set_corner_radius_all(CORNER_RADIUS)
-	box.content_margin_left = float(PADDING)
-	box.content_margin_right = float(PADDING)
-	box.content_margin_top = float(PADDING)
-	box.content_margin_bottom = float(PADDING)
-	return box
 #endregion
 
 
@@ -796,7 +750,7 @@ func _on_scrim_gui_input(event: InputEvent) -> void:
 		close_panel()
 
 
-func _on_tab_pressed(side: String) -> void:
+func _on_side_chosen(side: String) -> void:
 	if side == _side:
 		return
 	var previous: String = _side
@@ -806,37 +760,36 @@ func _on_tab_pressed(side: String) -> void:
 		_side = previous
 		return
 	_selected = units[0]
-	_docked_left = _selected.is_ally
 	_slot = _default_slot(_selected)
-	_detail_open = true
+	_dock_right = _selected.is_ally
 	_render_all()
-	_fit_to_viewport()
+	_fit_to_viewport(true)
+	selection_changed.emit()
 
 
-func _on_pill_pressed(unit: Unit) -> void:
+func _on_unit_chosen(unit: Unit) -> void:
 	if unit == null or unit == _selected:
 		return
 	_selected = unit
 	_slot = _default_slot(unit)
-	_detail_open = true
+	_dock_right = unit.is_ally
 	_render_all()
+	_fit_to_viewport(true)
+	selection_changed.emit()
 
 
 func _on_chip_pressed(slot: String) -> void:
-	if slot == _slot and _detail_open:
-		_detail_open = false
-	else:
-		_slot = slot
-		_detail_open = true
+	if slot == _slot:
+		return
+	_slot = slot
 	_render_chips()
 	_render_detail()
-	_fit_to_viewport()
+	selection_changed.emit()
 
 
 func _on_detail_meta_clicked(meta: Variant) -> void:
 	var id: String = KeywordGlossary.id_of_meta(meta)
 	if id.is_empty():
 		return
-	keyword_clicked.emit(id, detail_rect())
+	keyword_clicked.emit(id, panel_edge_rect())
 #endregion
-

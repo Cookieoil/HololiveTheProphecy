@@ -159,7 +159,7 @@ func _ready() -> void:
 	game_manager = GameManager.new()
 	add_child(game_manager)
 
-	battle_overlay.setup(game_manager, icon_catalog, tooltip_icon_catalog)
+	battle_overlay.setup(game_manager, icon_catalog, tooltip_icon_catalog, status_icon_catalog)
 	battle_overlay.ally_ultimate_requested.connect(_on_ally_ultimate_requested)
 	pause_menu.setup(self)
 	stage_binding.setup(self)

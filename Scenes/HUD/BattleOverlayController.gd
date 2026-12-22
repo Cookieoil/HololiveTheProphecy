@@ -114,10 +114,10 @@ func _input(event: InputEvent) -> void:
 func _handle_click(click: InputEventMouseButton) -> void:
 	if not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
 		return
-	if _top_bar_panel_open():
-		return
-	if unit_inspector.open_at(click.position, _units_to_ui):
+	if unit_inspector.handle_click(click, _units_to_ui):
 		_dismiss_inspection()
+		return
+	if _top_bar_panel_open():
 		return
 	if not _inspection.is_open():
 		_open_ally_kit_at(click.position)
@@ -214,7 +214,8 @@ func _pin_inspection() -> void:
 func setup(
 	p_game_manager: Node,
 	p_icon_catalog: CardIconCatalog,
-	p_tooltip_icon_catalog: TooltipIconCatalog = null
+	p_tooltip_icon_catalog: TooltipIconCatalog = null,
+	p_status_icon_catalog: StatusIconCatalog = null
 ) -> void:
 	game_manager = p_game_manager
 	icon_catalog = p_icon_catalog
@@ -231,7 +232,7 @@ func setup(
 	unit_inspector.game_manager = p_game_manager as GameManager
 	unit_inspector.portrait_source = _extract_unit_portrait
 	_auto_bind_scene_rows()
-	_setup_top_bar_panels()
+	_setup_top_bar_panels(p_status_icon_catalog)
 
 ## Call whenever allies or a new enemy wave spawns, passing active UnitUI nodes.
 func rebuild_for_units(ally_uis: Array[UnitUI], enemy_uis: Array[UnitUI]) -> void:
@@ -581,13 +582,13 @@ func _build_tooltip() -> void:
 	_keyword_stack.keyword_clicked.connect(_on_keyword_clicked)
 
 
-func _setup_top_bar_panels() -> void:
+func _setup_top_bar_panels(status_catalog: StatusIconCatalog = null) -> void:
 	var root: Node = scene_root if scene_root != null else owner
 	if root == null:
 		return
 	pile_viewer.setup(root)
 	inventory_panel.setup(root)
-	unit_inspector.setup(root, icon_catalog, tooltip_icon_catalog, null)
+	unit_inspector.setup(root, icon_catalog, tooltip_icon_catalog, status_catalog)
 
 
 func _spawn_orb(parent: BoxContainer, unit: Unit, code: String, uui: UnitUI = null) -> MoxieOrbUI:

@@ -221,18 +221,68 @@ func test_one_skill_is_read_at_a_time() -> void:
 	assert_str(body.text).not_contains(odd_header)
 
 
-## A second press on the open chip folds the prose away and leaves the chips as they were.
-func test_a_second_click_on_the_same_chip_collapses_the_detail() -> void:
+## A second press on the open chip leaves its prose up: an inspector that folds into empty
+## space reads as a broken panel, so the chip is a tab rather than a toggle.
+func test_a_second_click_on_the_open_chip_keeps_the_prose() -> void:
 	var scene: BattleScene = await _open(true)
 	await _click_unit(_living_ally())
 	var panel: UnitInspectorPanel = _panel()
 	var chips: Array[Button] = panel.slot_chips()
-	var chip_count: int = chips.size()
 	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(chips[0]))).is_true()
 	await _frames(SETTLE_FRAMES)
-	assert_bool(panel.detail_is_open()).is_false()
 	assert_bool(panel.is_open()).is_true()
-	assert_int(panel.slot_chips().size()).is_equal(chip_count)
+	assert_bool(panel.detail_is_open()).is_true()
+	assert_str(panel.selected_slot()).is_equal(UnitInspectorPanel.SLOT_SKILL_1)
+	var body: RichTextLabel = panel.find_child("DetailBody", true, false) as RichTextLabel
+	assert_object(body).is_not_null()
+	if body == null:
+		return
+	assert_bool(body.text.strip_edges().is_empty()).is_false()
+
+
+## The frame docks on the row's own side - allies right, enemies left - so a player never
+## reads their squad's numbers over the enemy row while the enemies' sit over the allies'.
+func test_the_frame_docks_on_the_side_of_the_row_it_describes() -> void:
+	var scene: BattleScene = await _open(true)
+	await _click_unit(_living_ally())
+	var panel: UnitInspectorPanel = _panel()
+	assert_bool(panel.docked_right()).is_true()
+
+	await _click_unit(_living_enemy())
+	assert_bool(_inspector().is_open()).is_true()
+	assert_str(panel.current_side()).is_equal(UnitInspectorPanel.SIDE_ENEMIES)
+	assert_bool(panel.docked_right()).is_false()
+
+
+## A click on another unit while the frame is open switches it in place: closing first and
+## reopening is the two-click hunt this surface exists to remove.
+func test_a_board_click_switches_the_unit_without_closing() -> void:
+	var scene: BattleScene = await _open(true)
+	await _click_unit(_living_ally())
+	var panel: UnitInspectorPanel = _panel()
+	assert_object(panel.selected_unit()).is_same(_living_ally())
+
+	var enemy: Unit = _living_enemy()
+	await _click_unit(enemy)
+	assert_bool(_inspector().is_open()).is_true()
+	assert_object(panel.selected_unit()).is_same(enemy)
+	assert_str(panel.current_side()).is_equal(UnitInspectorPanel.SIDE_ENEMIES)
+
+
+## An enemy's rolled intent is named on the frame, and it is the skill the chips open on.
+func test_the_intended_skill_is_tagged_this_turn() -> void:
+	var scene: BattleScene = await _open(true)
+	await _click_unit(_living_enemy())
+	var panel: UnitInspectorPanel = _panel()
+	var intended: String = panel.intent_slot()
+	assert_bool(intended.is_empty()).is_false()
+	assert_str(panel.selected_slot()).is_equal(intended)
+	var tag: Label = panel.find_child("IntentLabel", true, false) as Label
+	assert_object(tag).is_not_null()
+	if tag == null:
+		return
+	assert_bool(tag.visible).is_true()
+	assert_str(tag.text).contains(_copy("ui.unit_inspector.this_turn", "This turn"))
 
 
 ## A linked term inside the prose docks its card beside the panel, on the panel's own layer.

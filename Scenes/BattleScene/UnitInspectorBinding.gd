@@ -70,12 +70,26 @@ func setup(
 	)
 	popup.closed.connect(_on_popup_closed)
 	popup.keyword_clicked.connect(_on_keyword_clicked)
+	popup.selection_changed.connect(_on_popup_selection_changed)
 
 	keyword_stack = KeywordTooltipStack.new()
 	keyword_stack.name = STACK_NAME
 	keyword_stack.icon_catalog = tooltip_catalog
 	layer.add_child(keyword_stack)
 	keyword_stack.keyword_clicked.connect(_on_stack_keyword_clicked)
+
+
+## Routes one board click: true when the inspector took it. A click on another unit while the
+## frame is already open is swallowed, so the scrim over the board cannot close the frame that
+## the same click just switched.
+func handle_click(click: InputEventMouseButton, units: Dictionary[Unit, UnitUI]) -> bool:
+	if not open_at(click.position, units):
+		return false
+	if is_open():
+		var viewport: Viewport = _viewport()
+		if viewport != null:
+			viewport.set_input_as_handled()
+	return true
 
 
 ## True while the inspector is the surface a board click should reach.
@@ -128,7 +142,9 @@ func open_at(point: Vector2, units: Dictionary[Unit, UnitUI]) -> bool:
 	if popup == null or not is_active(_state()) or _dragging() or _prompt_pending():
 		return false
 	var uui: UnitUI = AllyKitHitTest.unit_under(units, point)
-	if not AllyKitHitTest.is_aimed_at(uui, _hovered()):
+	if uui == null:
+		return false
+	if not AllyKitHitTest.is_aimed_at(uui, _hovered()) and not _pointer_on_scrim():
 		return false
 	var allies: Array[Unit] = []
 	var enemies: Array[Unit] = []
@@ -216,6 +232,10 @@ func _hovered() -> Control:
 	return null if viewport == null else viewport.gui_get_hovered_control()
 
 
+func _pointer_on_scrim() -> bool:
+	return popup != null and popup.is_open() and _hovered() == popup.scrim
+
+
 func _prompt_pending() -> bool:
 	if _root == null or not is_instance_valid(_root) or not ("target_candidates" in _root):
 		return false
@@ -250,7 +270,7 @@ func _open_keyword_card(id: String, depth: int, anchor: Rect2) -> void:
 		_chain.resize(depth)
 	_chain.append(card)
 	keyword_stack.set_interactive(true)
-	keyword_stack.show_keywords(_chain, anchor, false)
+	keyword_stack.show_keywords(_chain, anchor, not popup.docked_right())
 
 
 func _clear_chain() -> void:
@@ -266,12 +286,16 @@ func _on_popup_closed() -> void:
 	_clear_chain()
 
 
-func _on_keyword_clicked(keyword_id: String, detail_rect: Rect2) -> void:
-	_open_keyword_card(keyword_id, 0, detail_rect)
+func _on_popup_selection_changed() -> void:
+	_clear_chain()
+
+
+func _on_keyword_clicked(keyword_id: String, anchor: Rect2) -> void:
+	_open_keyword_card(keyword_id, 0, anchor)
 
 
 func _on_stack_keyword_clicked(keyword_id: String, depth: int) -> void:
 	if popup == null:
 		return
-	_open_keyword_card(keyword_id, depth + 1, popup.detail_rect())
+	_open_keyword_card(keyword_id, depth + 1, popup.panel_edge_rect())
 #endregion
