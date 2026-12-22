@@ -96,7 +96,7 @@ const SOURCE_NO_SKILL: String = "No description."
 
 
 #region Public Variables
-## The dimmed backdrop, exposed so a test can click the real thing to dismiss the panel.
+## The dimmed backdrop the frame draws over the board: paint only, it takes no pointer.
 var scrim: ColorRect
 #endregion
 
@@ -141,7 +141,7 @@ var _slide_tween: Tween
 func _init() -> void:
 	name = "UnitInspectorPanel"
 	visible = false
-	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build_layout()
 
@@ -285,6 +285,11 @@ func panel_edge_rect() -> Rect2:
 	return Rect2(frame.position.x, detail.position.y, frame.size.x, detail.size.y)
 
 
+## The frame's own rect in canvas space: the one region a click belongs to the frame.
+func frame_rect() -> Rect2:
+	return Rect2() if _panel == null else _panel.get_global_rect()
+
+
 ## The slot the inspected enemy's rolled intent names this turn, or "" for an ally.
 func intent_slot() -> String:
 	return _intent_slot(_selected)
@@ -325,10 +330,9 @@ func _build_layout() -> void:
 	scrim = ColorRect.new()
 	scrim.name = "Scrim"
 	scrim.color = SCRIM_COLOR
-	scrim.mouse_filter = Control.MOUSE_FILTER_STOP
+	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(scrim)
 	scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	scrim.gui_input.connect(_on_scrim_gui_input)
 
 	_panel = PanelContainer.new()
 	_panel.name = "Panel"
@@ -744,12 +748,6 @@ static func _to_int(raw: Variant) -> int:
 
 
 #region Signal Handlers
-func _on_scrim_gui_input(event: InputEvent) -> void:
-	var click: InputEventMouseButton = event as InputEventMouseButton
-	if click != null and click.button_index == MOUSE_BUTTON_LEFT and click.pressed:
-		close_panel()
-
-
 func _on_side_chosen(side: String) -> void:
 	if side == _side:
 		return

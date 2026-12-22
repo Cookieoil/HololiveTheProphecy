@@ -79,16 +79,20 @@ func setup(
 	keyword_stack.keyword_clicked.connect(_on_stack_keyword_clicked)
 
 
-## Routes one board click: true when the inspector took it. A click on another unit while the
-## frame is already open is swallowed, so the scrim over the board cannot close the frame that
-## the same click just switched.
+## Routes one board click: true when the frame took it, either by switching to the unit under
+## the pointer or by closing on a click that landed outside it. A click on the frame's own
+## widgets is left to them, and the board behind the scrim stays live, so a badge or a unit
+## still answers the player while the frame is open.
 func handle_click(click: InputEventMouseButton, units: Dictionary[Unit, UnitUI]) -> bool:
-	if not open_at(click.position, units):
+	if popup == null or not is_active(_state()) or _dragging() or _prompt_pending():
 		return false
-	if is_open():
-		var viewport: Viewport = _viewport()
-		if viewport != null:
-			viewport.set_input_as_handled()
+	if not popup.is_open():
+		return open_at(click.position, units)
+	if _on_frame(click.position):
+		return false
+	if open_at(click.position, units):
+		return true
+	popup.close_panel()
 	return true
 
 
@@ -144,8 +148,9 @@ func open_at(point: Vector2, units: Dictionary[Unit, UnitUI]) -> bool:
 	var uui: UnitUI = AllyKitHitTest.unit_under(units, point)
 	if uui == null:
 		return false
-	if not AllyKitHitTest.is_aimed_at(uui, _hovered()) and not _pointer_on_scrim():
-		return false
+	if popup == null or not popup.is_open():
+		if not AllyKitHitTest.is_aimed_at(uui, _hovered()):
+			return false
 	var allies: Array[Unit] = []
 	var enemies: Array[Unit] = []
 	for unit: Unit in units.keys():
@@ -232,8 +237,13 @@ func _hovered() -> Control:
 	return null if viewport == null else viewport.gui_get_hovered_control()
 
 
-func _pointer_on_scrim() -> bool:
-	return popup != null and popup.is_open() and _hovered() == popup.scrim
+func _on_frame(point: Vector2) -> bool:
+	if popup == null:
+		return false
+	if popup.frame_rect().has_point(point):
+		return true
+	return keyword_stack != null and keyword_stack.is_open() \
+		and keyword_stack.get_stack_rect().has_point(point)
 
 
 func _prompt_pending() -> bool:

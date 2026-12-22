@@ -114,10 +114,10 @@ func _input(event: InputEvent) -> void:
 func _handle_click(click: InputEventMouseButton) -> void:
 	if not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
 		return
+	if _top_bar_panel_open():
+		return
 	if unit_inspector.handle_click(click, _units_to_ui):
 		_dismiss_inspection()
-		return
-	if _top_bar_panel_open():
 		return
 	if not _inspection.is_open():
 		_open_ally_kit_at(click.position)
@@ -140,8 +140,6 @@ func _click_with_panel_open(click: InputEventMouseButton) -> void:
 
 func _top_bar_panel_open() -> bool:
 	if inventory_panel != null and inventory_panel.is_open():
-		return true
-	if unit_inspector != null and unit_inspector.is_open():
 		return true
 	return pile_viewer != null and pile_viewer.is_open()
 

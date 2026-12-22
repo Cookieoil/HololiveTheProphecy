@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/UnitInspectorPanel.gd` — `class_name UnitInspectorPanel` extends `Control`
 
-`796` lines · [back to the map](../../../CODEBASE_MAP.md)
+`794` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The docked unit frame: one panel for either row, one skill at a time. A frame rather than a page. The portrait, the HP bar and the Moxie pips share one header b…
 
@@ -73,7 +73,7 @@ Constants:
 - L94 `SOURCE_NO_SKILL: String = "No description."`
 
 State:
-- L100 `scrim: ColorRect` — The dimmed backdrop, exposed so a test can click the real thing to dismiss the panel.
+- L100 `scrim: ColorRect` — The dimmed backdrop the frame draws over the board: paint only, it takes no pointer.
 - L104 `_panel: PanelContainer`
 - L105 `_portrait: TextureRect`
 - L106 `_name_label: Label`
@@ -118,54 +118,54 @@ Public API:
 - L266-267 `docked_right() -> bool` — True while the frame is docked against the right edge, which is the ally row's side.
 - L271-276 `detail_rect() -> Rect2` — The open detail block in canvas space, so the owner can dock a card beside it.
 - L280-285 `panel_edge_rect() -> Rect2` — The open detail block widened to the frame's own edge, so a docked card clears the border.
-- L289-290 `intent_slot() -> String` — The slot the inspected enemy's rolled intent names this turn, or "" for an ally.
-- L294-295 `slot_chips() -> Array[Button]` — The three skill chips, in draw order.
-- L299-300 `unit_pills() -> Array[Button]` — The portrait tiles of the row on screen, in draw order.
-- L304-305 `side_tabs() -> Array[Button]` — The two side tabs, Allies first.
-- L309-319 `refresh_accessibility() -> void` — Repaints the chrome and the prose from the accessibility profile.
+- L289-290 `frame_rect() -> Rect2` — The frame's own rect in canvas space: the one region a click belongs to the frame.
+- L294-295 `intent_slot() -> String` — The slot the inspected enemy's rolled intent names this turn, or "" for an ally.
+- L299-300 `slot_chips() -> Array[Button]` — The three skill chips, in draw order.
+- L304-305 `unit_pills() -> Array[Button]` — The portrait tiles of the row on screen, in draw order.
+- L309-310 `side_tabs() -> Array[Button]` — The two side tabs, Allies first.
+- L314-324 `refresh_accessibility() -> void` — Repaints the chrome and the prose from the accessibility profile.
 
 Private:
 - L141-146 `_init`
 - L149-154 `_ready`
-- L324-350 `_build_layout`
-- L353-395 `_build_header`
-- L398-402 `_build_roster`
-- L405-407 `_build_vitals`
-- L410-420 `_build_status`
-- L423-432 `_build_chips`
-- L435-457 `_build_detail`
-- L460-469 `_render_all`
-- L472-483 `_render_header`
-- L486-491 `_render_statuses`
-- L494-521 `_render_chips`
-- L524-531 `_render_intent`
-- L534-563 `_render_detail`
-- L566-567 `_units_on_side`
-- L570-576 `_living_units`
-- L579-591 `_default_slot`
-- L594-608 `_intent_slot`
-- L611-615 `_intent_for`
-- L618-622 `_entry_for_slot`
-- L625-630 `_skill_header`
-- L633-636 `_chip_label`
-- L639-646 `_bonus_label`
-- L649-652 `_name_of`
-- L655-658 `_linked`
-- L661-663 `_keywords_active`
-- L666-667 `_ink`
-- L670-683 `_fit_to_viewport`
-- L686-699 `_seat_x`
-- L702-711 `_animate_in`
-- L714-717 `_kill_fade_tween`
-- L720-723 `_kill_slide_tween`
-- L726-728 `_kill_tweens`
-- L731-732 `_copy`
-- L735-742 `_to_int`
-- L747-750 `_on_scrim_gui_input`
-- L753-767 `_on_side_chosen`
-- L770-778 `_on_unit_chosen`
-- L781-787 `_on_chip_pressed`
-- L790-794 `_on_detail_meta_clicked`
+- L329-354 `_build_layout`
+- L357-399 `_build_header`
+- L402-406 `_build_roster`
+- L409-411 `_build_vitals`
+- L414-424 `_build_status`
+- L427-436 `_build_chips`
+- L439-461 `_build_detail`
+- L464-473 `_render_all`
+- L476-487 `_render_header`
+- L490-495 `_render_statuses`
+- L498-525 `_render_chips`
+- L528-535 `_render_intent`
+- L538-567 `_render_detail`
+- L570-571 `_units_on_side`
+- L574-580 `_living_units`
+- L583-595 `_default_slot`
+- L598-612 `_intent_slot`
+- L615-619 `_intent_for`
+- L622-626 `_entry_for_slot`
+- L629-634 `_skill_header`
+- L637-640 `_chip_label`
+- L643-650 `_bonus_label`
+- L653-656 `_name_of`
+- L659-662 `_linked`
+- L665-667 `_keywords_active`
+- L670-671 `_ink`
+- L674-687 `_fit_to_viewport`
+- L690-703 `_seat_x`
+- L706-715 `_animate_in`
+- L718-721 `_kill_fade_tween`
+- L724-727 `_kill_slide_tween`
+- L730-732 `_kill_tweens`
+- L735-736 `_copy`
+- L739-746 `_to_int`
+- L751-765 `_on_side_chosen`
+- L768-776 `_on_unit_chosen`
+- L779-785 `_on_chip_pressed`
+- L788-792 `_on_detail_meta_clicked`
 
 Uses: AccessibilityProfile, CardIconCatalog, EnemyIntent, FeatureFlags, GameState, KeywordGlossary, SkillPreviewFormatter, StatusIconCatalog, TooltipIconCatalog, TranslationLoader, Unit, UnitInspectorChrome, UnitInspectorRoster, UnitInspectorVitals, UnitStatusStrip, UnitUI
 Used by: GDTest/UnitInspectorPlaytestTest.gd, Scenes/BattleScene/UnitInspectorBinding.gd

@@ -320,7 +320,9 @@ func test_escape_and_a_blank_click_close_it_without_playing_a_card() -> void:
 
 	await _click_unit(_living_ally())
 	assert_bool(_inspector().is_open()).is_true()
-	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(_panel().scrim))).is_true()
+	var blank: Vector2 = _panel().frame_rect().position + Vector2(-10.0, 24.0)
+	_driver.move_to(blank)
+	_driver.click_at(blank)
 	await _frames(SETTLE_FRAMES)
 	assert_bool(_inspector().is_open()).is_false()
 	assert_int(scene.game_manager.state.actions_left).is_equal(actions_before)
