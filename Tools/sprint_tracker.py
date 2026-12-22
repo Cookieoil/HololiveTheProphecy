@@ -1694,6 +1694,8 @@ def main(argv: list[str]) -> int:
         if not save_state(root, state):
             print(f"sprint_tracker.py: cannot write {state_path(root)}.", file=sys.stderr)
             return 1
+        # SYNC: the board re-reads the card, so tuned ceilings must republish it like --set-day does.
+        write_sprint_summary(root, snapshot_of(root, state, now))
         quiet_start, quiet_end = quiet_bounds(state)
         print(f"wrote {state_path(root)}")
         print(
@@ -1731,6 +1733,8 @@ def main(argv: list[str]) -> int:
         if not saved:
             print(f"sprint_tracker.py: cannot write {state_path(root)}.", file=sys.stderr)
             return 1
+        # SYNC: the board only re-reads the summary file, so a goal write must republish it.
+        write_sprint_summary(root, snapshot_of(root, state, now))
         print(f"goal for {date.isoformat()}: {goal}")
         return 0
 
@@ -1748,6 +1752,7 @@ def main(argv: list[str]) -> int:
         if not set_goal(root, state, dataclasses.replace(goal, done=True), workday):
             print(f"sprint_tracker.py: cannot write {state_path(root)}.", file=sys.stderr)
             return 1
+        write_sprint_summary(root, snapshot_of(root, state, now))
         print(f"goal won for {workday.isoformat()}: {goal.goal}")
         return 0
 

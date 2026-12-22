@@ -8887,6 +8887,7 @@ test_a_log_line_is_indented_under_the_action_line	func	GDTest/SkillContextFactor
 test_a_lone_reading_after_a_burst_lands_centred	func	GDTest/UnitHudReadabilityTest.gd:510-531	() -> void
 test_a_long_hold_keeps_drifting_instead_of_freezing	func	GDTest/StageCameraRigTest.gd:459-471	() -> void
 test_a_long_holding_hint_keeps_the_window_on_screen_at_the_largest_scale	func	GDTest/InventoryViewportPlaytestTest.gd:142-176	() -> void
+test_a_long_media_list_scrolls_instead_of_growing_the_dialog	func	GDTest/KanbanPluginTest.gd:156-192	() -> void
 test_a_long_translation_keeps_the_window_and_lock_button_on_screen	func	GDTest/InventoryViewportPlaytestTest.gd:107-137	() -> void
 test_a_long_translation_widens_the_window_and_keeps_its_buttons_reachable	func	GDTest/SettingsViewportPlaytestTest.gd:93-119	() -> void
 test_a_long_unbroken_ascii_token_splits_at_the_column_edge	func	GDTest/InventoryTooltipWrapTest.gd:14-17	() -> void
@@ -8908,6 +8909,7 @@ test_a_mechanic_needs_the_line_that_describes_it	func	GDTest/ItemRulesTest.gd:21
 test_a_mechanic_that_grows_needs_its_step_and_its_ceiling	func	GDTest/ItemRulesTest.gd:151-157	() -> void
 test_a_mechanic_that_pays_out_needs_an_amount	func	GDTest/ItemRulesTest.gd:145-148	() -> void
 test_a_media_path_is_resolved_inside_the_media_folder_only	func	GDTest/KanbanPluginTest.gd:142-153	() -> void
+test_a_media_thumbnail_is_cached_and_downscaled	func	GDTest/KanbanPluginTest.gd:225-248	() -> void
 test_a_member_doc_block_belongs_to_the_declaration_below_it	func	GDTest/CodeIndexTest.gd:174-182	() -> void
 test_a_merge_decision_names_the_result_card	func	GDTest/TelemetryTest.gd:375-394	() -> void
 test_a_merge_plate_is_rendered_at_the_canvas_density	func	GDTest/CardDrawAnimationTest.gd:259-265	() -> void
@@ -10036,6 +10038,8 @@ test_the_socket_row_stays_reachable_at_the_largest_scale	func	GDTest/InventoryVi
 test_the_speed_gauge_is_a_row_of_stops_a_player_can_click	func	GDTest/GeneralTabPlaytestTest.gd:172-203	() -> void
 test_the_speed_round_trips_through_its_file	func	GDTest/GameplaySettingsTest.gd:92-119	() -> void
 test_the_spool_is_left_alone_without_a_server	func	GDTest/TelemetryUploaderTest.gd:787-797	() -> void
+test_the_sprint_bar_names_when_the_card_was_measured	func	GDTest/KanbanPluginTest.gd:195-209	() -> void
+test_the_sprint_refresh_never_spawns_outside_the_editor	func	GDTest/KanbanPluginTest.gd:212-222	() -> void
 test_the_squad_bonus_lists_each_number_behind_its_icon	func	GDTest/InventoryWindowPlaytestTest.gd:398-438	() -> void
 test_the_stack_docks_away_from_the_callout	func	GDTest/HudTooltipTest.gd:685-695	() -> void
 test_the_stack_flips_when_the_window_edge_is_closer_than_a_card	func	GDTest/HudTooltipTest.gd:740-745	() -> void

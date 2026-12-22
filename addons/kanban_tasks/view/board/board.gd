@@ -16,12 +16,26 @@ const __SettingsScript := preload("../settings/settings.gd")
 signal show_documentation()
 
 const SUMMARY_PATH: String = "res://reports/sprint_summary.json"
+const TRACKER_PATH: String = "res://Tools/sprint_tracker.py"
+const AUTO_REFRESH_COOLDOWN_MSEC: int = 30000
+const REFRESH_POLL_SECONDS: float = 0.25
+const REFRESH_TIMEOUT_MSEC: int = 15000
+const PYTHON_CANDIDATES: PackedStringArray = [
+	"res://.venv/Scripts/pythonw.exe",
+	"res://.venv/Scripts/python.exe",
+	"res://.venv/bin/python",
+]
 
 var board_data: __BoardData
 
 var __sprint_label: Label
 var __goal_label: Label
 var __sprint_filter: CheckButton
+var __refresh_timer: Timer
+var __refresh_pid: int = -1
+var __refresh_started_msec: int = 0
+var __auto_refresh_msec: int = 0
+var __summary_mtime: int = 0
 
 @onready var search_bar: LineEdit = %SearchBar
 @onready var button_advanced_search: Button = %AdvancedSearch
@@ -36,6 +50,11 @@ var __sprint_filter: CheckButton
 
 func _ready():
 	__build_sprint_bar()
+	__refresh_timer = Timer.new()
+	__refresh_timer.wait_time = REFRESH_POLL_SECONDS
+	__refresh_timer.timeout.connect(__poll_refresh)
+	add_child(__refresh_timer)
+	request_sprint_refresh()
 	update()
 	board_data.layout.changed.connect(update)
 
@@ -131,6 +150,33 @@ func update() -> void:
 		__refresh_sprint_summary()
 
 
+## Recomputes the sprint card off the editor thread: a subprocess writes reports/sprint_summary.json,
+## and a poll timer reloads it once the process exits. Non-blocking on purpose - `OS.execute` would
+## freeze the editor for the length of a Python start. `force` skips the 30s cooldown.
+func request_sprint_refresh(force: bool = false) -> void:
+	if not Engine.is_editor_hint():
+		__refresh_sprint_summary()
+		return
+	if __refresh_pid > 0 and OS.is_process_running(__refresh_pid):
+		return
+	var now := Time.get_ticks_msec()
+	if not force and __auto_refresh_msec > 0 and now - __auto_refresh_msec < AUTO_REFRESH_COOLDOWN_MSEC:
+		__reload_summary_if_changed()
+		return
+	__auto_refresh_msec = now
+	var arguments := PackedStringArray([
+		ProjectSettings.globalize_path(TRACKER_PATH), "--live", "--root", ProjectSettings.globalize_path("res://"),
+	])
+	__refresh_pid = OS.create_process(__resolve_python_executable(), arguments, false)
+	if __refresh_pid <= 0:
+		__refresh_pid = -1
+		__reload_summary_if_changed()
+		return
+	__refresh_started_msec = now
+	if is_instance_valid(__refresh_timer) and __refresh_timer.is_inside_tree():
+		__refresh_timer.start()
+
+
 # Do not use parameters the method is bound to diffrent signals.
 func __on_filter_changed(param1: Variant = null):
 	var ctx: __EditContext = __Singletons.instance_of(__EditContext, self)
@@ -194,8 +240,8 @@ func __build_sprint_bar() -> void:
 	row.add_child(__sprint_filter)
 	var refresh := Button.new()
 	refresh.text = "Refresh"
-	refresh.tooltip_text = "Re-read reports/sprint_summary.json."
-	refresh.pressed.connect(__refresh_sprint_summary)
+	refresh.tooltip_text = "Recompute today's hours and goal, then reload the card."
+	refresh.pressed.connect(__on_refresh_pressed)
 	row.add_child(refresh)
 	add_child(bar)
 	move_child(bar, 0)
@@ -213,10 +259,26 @@ func __load_summary() -> Dictionary:
 	return parsed if parsed is Dictionary else {}
 
 
+func __freshness_stamp(summary: Dictionary, today: String = "") -> String:
+	var generated := str(summary.get("generated", ""))
+	var at := generated.find("T")
+	if at < 0 or generated.length() < at + 6:
+		return ""
+	var clock := generated.substr(at + 1, 5)
+	var date := generated.substr(0, at)
+	if date.length() != 10:
+		return "  as of " + clock
+	var reference := today if not today.is_empty() else Time.get_date_string_from_system()
+	if date != reference:
+		return "  as of " + date.substr(5) + " " + clock
+	return "  as of " + clock
+
+
 func __refresh_sprint_summary() -> void:
 	if not is_instance_valid(__sprint_label):
 		return
 	var summary := __load_summary()
+	__summary_mtime = __current_summary_mtime()
 	if summary.is_empty():
 		__sprint_label.text = "Sprint  no summary yet - run: python Tools/sprint_tracker.py"
 		__goal_label.text = ""
@@ -234,11 +296,11 @@ func __refresh_sprint_summary() -> void:
 	if verdicts is Array:
 		verdict_count = verdicts.size()
 	var verdict := "OK" if verdict_count == 0 else "%d item(s)" % verdict_count
-	__sprint_label.text = "%s%s  |  tasks %d/%d  |  today %.1fh/%.1fh  |  sprint %.1fh/%.1fh  |  %s" % [
+	__sprint_label.text = "%s%s  |  tasks %d/%d  |  today %.1fh/%.1fh%s  |  sprint %.1fh/%.1fh  |  %s" % [
 		str(sprint.get("name", "sprint")), standing, int(tasks.get("done", 0)),
 		int(tasks.get("total", 0)), float(hours.get("today", 0.0)),
-		float(hours.get("daily_cap", 0.0)), float(hours.get("sprint", 0.0)),
-		float(hours.get("weekly_cap", 0.0)), verdict,
+		float(hours.get("daily_cap", 0.0)), __freshness_stamp(summary),
+		float(hours.get("sprint", 0.0)), float(hours.get("weekly_cap", 0.0)), verdict,
 	]
 	var goal_text := str(goal.get("text", "")).strip_edges()
 	var won: bool = goal.get("done", false) == true
@@ -246,3 +308,46 @@ func __refresh_sprint_summary() -> void:
 		__goal_label.text = "goal: not set - /sprint --set-day"
 	else:
 		__goal_label.text = "goal: " + goal_text + ("  [won]" if won else "")
+
+
+func __resolve_python_executable() -> String:
+	for relative in PYTHON_CANDIDATES:
+		var candidate := ProjectSettings.globalize_path(relative)
+		if FileAccess.file_exists(candidate):
+			return candidate
+	return "python"
+
+
+func __poll_refresh() -> void:
+	if __refresh_pid <= 0:
+		__finish_refresh()
+		return
+	if not OS.is_process_running(__refresh_pid):
+		__finish_refresh()
+		return
+	if Time.get_ticks_msec() - __refresh_started_msec > REFRESH_TIMEOUT_MSEC:
+		OS.kill(__refresh_pid)
+		__finish_refresh()
+
+
+func __finish_refresh() -> void:
+	__refresh_pid = -1
+	if is_instance_valid(__refresh_timer):
+		__refresh_timer.stop()
+	__refresh_sprint_summary()
+
+
+func __current_summary_mtime() -> int:
+	if not FileAccess.file_exists(SUMMARY_PATH):
+		return 0
+	return FileAccess.get_modified_time(SUMMARY_PATH)
+
+
+func __reload_summary_if_changed() -> void:
+	if __current_summary_mtime() == __summary_mtime:
+		return
+	__refresh_sprint_summary()
+
+
+func __on_refresh_pressed() -> void:
+	request_sprint_refresh(true)

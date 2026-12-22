@@ -151,3 +151,98 @@ func test_a_media_path_is_resolved_inside_the_media_folder_only() -> void:
 	assert_str(str(details.call("__safe_media_path", "kanban_media/"))).is_equal("")
 	assert_str(str(details.call("__safe_media_path", "kanban_media/sub\\a.png"))).is_equal("")
 	details.free()
+
+
+func test_a_long_media_list_scrolls_instead_of_growing_the_dialog() -> void:
+	var script: GDScript = load("res://addons/kanban_tasks/view/details/details.gd") as GDScript
+	assert_that(script).is_not_null()
+	if script == null:
+		return
+	var details: Node = script.new()
+	assert_that(details).is_not_null()
+	if details == null:
+		return
+	var content := VBoxContainer.new()
+	content.name = "VBoxContainer"
+	details.add_child(content)
+	details.call("__build_task_tools")
+	var scroll := details.find_child("MediaScroll", true, false) as ScrollContainer
+	var media := details.find_child("MediaList", true, false) as VBoxContainer
+	assert_that(scroll).override_failure_message(
+		"the media list has no ScrollContainer, so 34 images grow the dialog").is_not_null()
+	assert_that(media).is_not_null()
+	if scroll == null or media == null:
+		details.free()
+		return
+	assert_bool(scroll.get_child_count() > 0 and scroll.get_child(0) == media).is_true()
+	assert_int(scroll.horizontal_scroll_mode).is_equal(ScrollContainer.SCROLL_MODE_DISABLED)
+
+	var task: TASK = TASK.new()
+	details.call("__refresh_media", task)
+	assert_int(media.get_child_count()).is_equal(1)
+	assert_float(scroll.custom_minimum_size.y).is_less_equal(32.0)
+
+	var attachments: Array[Dictionary] = []
+	for index in 30:
+		attachments.append({"path": "kanban_media/missing_%d.png" % index, "kind": "image", "caption": ""})
+	task.attachments = attachments
+	details.call("__refresh_media", task)
+	assert_int(media.get_child_count()).is_equal(30)
+	assert_float(scroll.custom_minimum_size.y).is_less_equal(200.0)
+	details.free()
+
+
+func test_the_sprint_bar_names_when_the_card_was_measured() -> void:
+	var script: GDScript = load("res://addons/kanban_tasks/view/board/board.gd") as GDScript
+	assert_that(script).is_not_null()
+	if script == null:
+		return
+	var board: Node = script.new()
+	var same_day := str(board.call("__freshness_stamp", {"generated": "2026-12-21T17:56-07:00"}, "2026-12-21"))
+	assert_bool(same_day.ends_with("as of 17:56")).override_failure_message(
+		"a card measured today must say when, got '%s'" % same_day).is_true()
+	var older := str(board.call("__freshness_stamp", {"generated": "2026-12-20T17:56-07:00"}, "2026-12-21"))
+	assert_str(older).override_failure_message(
+		"a card measured yesterday must show its date, not just a clock").is_equal("  as of 12-20 17:56")
+	assert_str(str(board.call("__freshness_stamp", {}, "2026-12-21"))).is_equal("")
+	assert_str(str(board.call("__freshness_stamp", {"generated": "12-21"}, "2026-12-21"))).is_equal("")
+	board.free()
+
+
+func test_the_sprint_refresh_never_spawns_outside_the_editor() -> void:
+	var script: GDScript = load("res://addons/kanban_tasks/view/board/board.gd") as GDScript
+	assert_that(script).is_not_null()
+	if script == null:
+		return
+	var board: Node = script.new()
+	assert_that(board.get("__refresh_pid")).is_equal(-1)
+	if not Engine.is_editor_hint():
+		board.call("request_sprint_refresh", true)
+		assert_that(board.get("__refresh_pid")).is_equal(-1)
+	board.free()
+
+
+func test_a_media_thumbnail_is_cached_and_downscaled() -> void:
+	var script: GDScript = load("res://addons/kanban_tasks/view/details/details.gd") as GDScript
+	assert_that(script).is_not_null()
+	if script == null:
+		return
+	var details: Node = script.new()
+	var absolute := ProjectSettings.globalize_path("user://kanban_thumb_test.png")
+	var image := Image.create(320, 160, false, Image.FORMAT_RGBA8)
+	image.fill(Color(0.2, 0.4, 0.8, 1.0))
+	assert_int(image.save_png(absolute)).override_failure_message(
+		"cannot write the scratch PNG").is_equal(OK)
+	var first: Variant = details.call("__thumbnail", absolute)
+	assert_bool(first is Texture2D).override_failure_message(
+		"a real PNG must decode to a texture").is_true()
+	var again: Variant = details.call("__thumbnail", absolute)
+	assert_bool(again is Texture2D and again == first).override_failure_message(
+		"a second refresh must reuse the cached texture").is_true()
+	if first is Texture2D:
+		var texture: Texture2D = first
+		assert_int(texture.get_width()).is_equal(96)
+		assert_int(texture.get_height()).is_equal(48)
+	assert_bool(details.call("__thumbnail", absolute + ".missing") == null).is_true()
+	DirAccess.remove_absolute(absolute)
+	details.free()
