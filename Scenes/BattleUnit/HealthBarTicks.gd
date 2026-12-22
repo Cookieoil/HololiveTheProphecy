@@ -27,6 +27,8 @@ const MINOR_FADE_END: float = 30.0
 ## The HP one hairline stands for at this pool: `BASE_MINOR`, stepped 10x per decade so an
 ## endgame unit never draws more than ten majors' worth of ticks.
 static func step_for(effective_max: float) -> float:
+	if not is_finite(effective_max) or effective_max <= 0.0:
+		return BASE_MINOR
 	var minor_step: float = BASE_MINOR
 	var promotion: float = BASE_MINOR * float(MAJOR_INTERVAL * MAJOR_INTERVAL)
 	while effective_max > promotion:
@@ -38,6 +40,8 @@ static func step_for(effective_max: float) -> float:
 ## The opacity a hairline keeps at this pool: solid while the rail can still space them, then a
 ## linear fade to nothing, so a growing shield dissolves them instead of popping them off.
 static func minor_alpha(effective_max: float, minor_step: float) -> float:
+	if not is_finite(effective_max) or effective_max <= 0.0:
+		return 1.0
 	var segments: float = effective_max / maxf(minor_step, 0.001)
 	if segments <= MINOR_FADE_START:
 		return 1.0
@@ -54,6 +58,8 @@ static func positions(
 ) -> Array[Dictionary]:
 	var ticks: Array[Dictionary] = []
 	var cap: float = maxf(1.0, effective_max)
+	if not is_finite(cap):
+		return ticks
 	var minor_step: float = step_for(cap)
 	var alpha: float = minor_alpha(cap, minor_step)
 	var px: float = rail_width / cap
@@ -71,6 +77,6 @@ static func positions(
 				}
 			)
 		tick_index += 1
-		tick_hp += minor_step
+		tick_hp = float(tick_index) * minor_step
 	return ticks
 #endregion

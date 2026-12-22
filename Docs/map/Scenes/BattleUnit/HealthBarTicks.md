@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleUnit/HealthBarTicks.gd` — `class_name HealthBarTicks` extends `RefCounted`
 
-`77` lines · [back to the map](../../../CODEBASE_MAP.md)
+`83` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The hanging-tick ruler of a `UnitHealthBar`: League's decade grammar at this roster's scale. A 5 HP hairline with a thick major every tenth, so a 10-40 HP start…
 
@@ -14,11 +14,11 @@ Constants:
 - L22 `MINOR_FADE_END: float = 30.0`
 
 Public API:
-- L29-35 `static step_for(effective_max: float) -> float` — The HP one hairline stands for at this pool: `BASE_MINOR`, stepped 10x per decade so an endgame unit never draws more than ten majors' worth of ticks.
-- L40-46 `static minor_alpha(effective_max: float, minor_step: float) -> float` — The opacity a hairline keeps at this pool: solid while the rail can still space them, then a linear fade to nothing, so a growing shield dissolves them instead…
-- L52-75 `static positions(effective_max: float, filled_end: float, rail_width: float) -> Array[Dictionary]` — Every tick a rail of `rail_width` shows over `filled_end`, as `hp` / `x` / `major` / `alpha`. `effective_max` is what the rail is scaled to, so a shield widens…
+- L29-37 `static step_for(effective_max: float) -> float` — The HP one hairline stands for at this pool: `BASE_MINOR`, stepped 10x per decade so an endgame unit never draws more than ten majors' worth of ticks.
+- L42-50 `static minor_alpha(effective_max: float, minor_step: float) -> float` — The opacity a hairline keeps at this pool: solid while the rail can still space them, then a linear fade to nothing, so a growing shield dissolves them instead…
+- L56-81 `static positions(effective_max: float, filled_end: float, rail_width: float) -> Array[Dictionary]` — Every tick a rail of `rail_width` shows over `filled_end`, as `hp` / `x` / `major` / `alpha`. `effective_max` is what the rail is scaled to, so a shield widens…
 
 Uses: —
-Used by: GDTest/UnitHealthBarTest.gd, Scenes/BattleUnit/UnitHealthBar.gd
+Used by: GDTest/HealthBarTicksTest.gd, GDTest/UnitHealthBarTest.gd, Scenes/BattleUnit/UnitHealthBar.gd
 Loads: —
 

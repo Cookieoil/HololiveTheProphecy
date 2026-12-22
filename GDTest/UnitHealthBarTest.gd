@@ -5,7 +5,7 @@ extends GdUnitTestSuite
 ##   - a heal fills the bar upward while a delayed hit is still waiting
 ##   - a shield gain flashes, and a shield expiry shrinks smoothly without arming a chip
 ##   - the bar rescales to max HP / HP + shield / the lingering chip, and back again
-##   - the tick spacing steps with the bar's width, and a segment rect stays inside it
+##   - a tick spans the shield and stops at the filled edge, a segment rect stays inside it
 ##   - every tick lands on a whole device pixel under a fractional zoom, seam on its fill edge
 ##   - the death shatter is deterministic (same seed, same shards) and a revival clears it
 ##   - a unit name normalises to the same key as its folder and file names
@@ -143,41 +143,6 @@ func test_the_bar_rescales_for_shield_and_chip_and_back() -> void:
 	assert_float(bar._display_max_cap).is_less(110.0)
 
 
-## A League decade ruler, scaled to this roster: 5 HP a hairline with a thick major every tenth,
-## promoted 10x once a pool would cross ten majors so an endgame bar never becomes a barcode.
-func test_tick_spacing_steps_with_the_bar_width() -> void:
-	assert_float(HealthBarTicks.step_for(10.0)).is_equal(5.0)
-	assert_float(HealthBarTicks.step_for(30.0)).is_equal(5.0)
-	assert_float(HealthBarTicks.step_for(40.0)).is_equal(5.0)
-	assert_float(HealthBarTicks.step_for(150.0)).is_equal(5.0)
-	assert_float(HealthBarTicks.step_for(500.0)).is_equal(5.0)
-	assert_float(HealthBarTicks.step_for(501.0)).is_equal(50.0)
-	assert_float(HealthBarTicks.step_for(5000.0)).is_equal(50.0)
-	assert_float(HealthBarTicks.step_for(5001.0)).is_equal(500.0)
-	assert_float(HealthBarTicks.step_for(50000.0)).is_equal(500.0)
-	assert_float(HealthBarTicks.step_for(50001.0)).is_equal(5000.0)
-	assert_float(HealthBarTicks.step_for(500000.0)).is_equal(5000.0)
-	assert_float(HealthBarTicks.step_for(500001.0)).is_equal(50000.0)
-
-
-## The shipped roster runs 10-40 HP, so the ruler hangs 1-7 hairlines and no unit has earned a
-## major yet: a starter bar reads as fragile, exactly what a level-up then visibly breaks past.
-func test_a_roster_cap_hangs_hairlines_and_no_major_yet() -> void:
-	var bar := UnitHealthBar.new()
-	for cap: float in [10.0, 14.0, 16.0, 18.0, 30.0, 40.0]:
-		var unit := _unit(int(cap))
-		bar.reset(unit)
-		_run(bar, unit, 240)
-		var ticks: Array[Dictionary] = HealthBarTicks.positions(cap, cap, 116.0)
-		var step: float = HealthBarTicks.step_for(cap)
-		assert_int(ticks.size()).is_equal(int(floorf((cap - 0.05) / step)))
-		assert_int(ticks.size()).is_less_equal(7)
-		for i: int in ticks.size():
-			assert_float(ticks[i]["hp"]).is_equal_approx(step * float(i + 1), 0.05)
-			assert_bool(ticks[i]["major"]).is_false()
-			assert_float(ticks[i]["alpha"]).is_equal_approx(1.0, 0.001)
-
-
 ## A unit leveled past 50 HP earns the first thick landmark, the one a tank in League wears at
 ## 1000: the milestone is bought with HP, never handed to a 10 HP minion.
 func test_fifty_hp_earns_the_first_major_landmark() -> void:
@@ -197,14 +162,10 @@ func test_fifty_hp_earns_the_first_major_landmark() -> void:
 	assert_float(major_hp).is_equal_approx(50.0, 0.05)
 
 
-## Twenty hairlines already crowd this rail, so they fade out over the next ten segments and the
-## majors carry it: a shield growing the cap dissolves the minors instead of popping them off.
+## A shield growing the cap dissolves the hairlines on the rail itself: the majors carry the bar,
+## and no minor is popped off the scale as the fill widens.
 func test_dense_hairlines_fade_out_and_leave_the_majors() -> void:
 	var bar := UnitHealthBar.new()
-	assert_float(HealthBarTicks.minor_alpha(100.0, 5.0)).is_equal_approx(1.0, 0.001)
-	assert_float(HealthBarTicks.minor_alpha(125.0, 5.0)).is_equal_approx(0.5, 0.001)
-	assert_float(HealthBarTicks.minor_alpha(150.0, 5.0)).is_equal_approx(0.0, 0.001)
-
 	var unit := _unit(100)
 	bar.reset(unit)
 	unit.gain_shield(37)
@@ -233,25 +194,6 @@ func test_dense_hairlines_fade_out_and_leave_the_majors() -> void:
 	for tick: Dictionary in dense:
 		assert_bool(tick["major"]).is_true()
 		assert_float(tick["alpha"]).is_equal_approx(1.0, 0.001)
-
-
-## Level-ups, bonus stats and shields stack for a whole run, so the ruler has to stay bounded at
-## any endgame pool: a tick ceiling and a tappable gap between the ticks a dense bar still shows.
-func test_an_endgame_pool_keeps_a_bounded_ruler() -> void:
-	var bar := UnitHealthBar.new()
-	for cap: float in [500.0, 501.0, 5000.0, 5001.0, 50000.0, 500001.0, 1000000.0]:
-		var unit := _unit(int(cap))
-		bar.reset(unit)
-		_run(bar, unit, 4)
-		var ticks: Array[Dictionary] = HealthBarTicks.positions(cap, cap, 116.0)
-		var step: float = HealthBarTicks.step_for(cap)
-		assert_int(ticks.size()).is_greater(0)
-		assert_int(ticks.size()).is_less_equal(30)
-		for i: int in ticks.size():
-			var multiple: float = ticks[i]["hp"] / step
-			assert_float(multiple).is_equal_approx(roundf(multiple), 0.001)
-			if i > 0:
-				assert_float(ticks[i]["x"] - ticks[i - 1]["x"]).is_greater(4.0)
 
 
 ## The seam divides the HP fill from the shield stacked on it, so it lands on the edge
