@@ -127,6 +127,7 @@ func _drop_data(at_position: Vector2, data: Variant) -> void:
 
 		tasks = board_data.get_stage(data_uuid).tasks
 		tasks.insert(index, data["task"])
+		__stamp_completed(ctx, data["task"], data_uuid)
 
 	ctx.focus = data["task"]
 
@@ -138,6 +139,15 @@ func _drop_data(at_position: Vector2, data: Variant) -> void:
 func _drop_data_fw(at_position: Vector2, data: Variant, from: Control) -> void:
 	var local_pos = (at_position + from.get_global_rect().position) - get_global_rect().position
 	_drop_data(local_pos, data)
+
+
+func __stamp_completed(ctx: __EditContext, task_uuid: String, stage_uuid: String) -> void:
+	var task: __TaskData = board_data.get_task(task_uuid)
+	var previous: String = task.completed_at
+	board_data.stamp_completed_at(task_uuid, stage_uuid)
+	if task.completed_at != previous:
+		ctx.undo_redo.add_do_property(task, &"completed_at", task.completed_at)
+		ctx.undo_redo.add_undo_property(task, &"completed_at", previous)
 
 
 func _notification(what: int) -> void:

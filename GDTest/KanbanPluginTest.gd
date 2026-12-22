@@ -18,6 +18,8 @@ const EDITED_SCRIPTS: PackedStringArray = [
 	"res://addons/kanban_tasks/view/task/task.gd",
 	"res://addons/kanban_tasks/view/details/details.gd",
 	"res://addons/kanban_tasks/view/filter.gd",
+	"res://addons/kanban_tasks/view/stage/stage.gd",
+	"res://addons/kanban_tasks/view/settings/stages/stages.gd",
 ]
 
 
@@ -246,3 +248,89 @@ func test_a_media_thumbnail_is_cached_and_downscaled() -> void:
 	assert_bool(details.call("__thumbnail", absolute + ".missing") == null).is_true()
 	DirAccess.remove_absolute(absolute)
 	details.free()
+
+
+func test_a_renamed_done_column_still_closes_and_a_task_round_trips_its_stamp() -> void:
+	var legacy: STAGE = STAGE.new()
+	legacy.from_json({"title": " Done ", "tasks": []})
+	assert_bool(legacy.is_done_stage()).override_failure_message(
+		"a `Done` column closes tasks even with is_done false, like Tools/kanban_board.py").is_true()
+	var shipped: STAGE = STAGE.new()
+	shipped.from_json({"title": "Shipped", "tasks": [], "is_done": true})
+	assert_bool(shipped.is_done_stage()).is_true()
+	var open_stage: STAGE = STAGE.new()
+	open_stage.from_json({"title": "Backend", "tasks": []})
+	assert_bool(open_stage.is_done_stage()).is_false()
+	var task: TASK = TASK.new()
+	task.from_json({
+		"title": "x", "description": "", "category": "c1", "steps": [],
+		"completed_at": "2026-12-21T10:00:00+00:00",
+	})
+	assert_str(task.completed_at).is_equal("2026-12-21T10:00:00+00:00")
+	assert_str(str(task.to_json().get("completed_at"))).is_equal("2026-12-21T10:00:00+00:00")
+
+
+func test_a_task_closed_today_is_stamped_then_archived_after_thirty_days() -> void:
+	var board: BOARD = BOARD.new()
+	board.from_json(_board_json())
+	var now: int = 1798000000
+	board.get_stage("s1").tasks = ["t1"]
+	board.get_stage("s2").tasks = ["t2"]
+
+	var counts: Dictionary = board.prune_completed_tasks(30, now)
+	assert_that(counts.get("stamped")).override_failure_message(
+		"a task already in the Done column must get a grace period, not a delete").is_equal(1)
+	assert_that(counts.get("archived")).is_equal(0)
+	var stamp: String = board.get_task("t2").completed_at
+	assert_bool(stamp.ends_with("+00:00")).override_failure_message(
+		"the stamp must be UTC with an offset, got '%s'" % stamp).is_true()
+
+	var young: Dictionary = board.prune_completed_tasks(30, now + 29 * 86400)
+	assert_that(young.get("archived")).override_failure_message("29 days is not 30").is_equal(0)
+	var old: Dictionary = board.prune_completed_tasks(30, now + 31 * 86400)
+	assert_that(old.get("archived")).is_equal(1)
+	assert_bool("t2" in board.get_tasks()).override_failure_message(
+		"the archived task must leave the board").is_false()
+	assert_bool("t2" in board.get_stage("s2").tasks).override_failure_message(
+		"the archived task must leave its column").is_false()
+	assert_int(board.next_code).is_equal(3)
+
+
+func test_a_task_that_never_closed_is_never_archived() -> void:
+	var board: BOARD = BOARD.new()
+	board.from_json(_board_json())
+	board.get_task("t1").completed_at = "2026-01-01T00:00:00+00:00"
+	var counts: Dictionary = board.prune_completed_tasks(30, 1798000000)
+	assert_that(counts.get("cleared")).is_equal(1)
+	assert_that(counts.get("archived")).is_equal(0)
+	assert_str(board.get_task("t1").completed_at).is_empty()
+	assert_int(board.get_task_count()).is_equal(2)
+
+
+func test_the_shared_stamp_rule_starts_the_clock_on_entering_done() -> void:
+	var board: BOARD = BOARD.new()
+	board.from_json(_board_json())
+	board.stamp_completed_at("t1", "s2")
+	assert_str(board.get_task("t1").completed_at).is_not_empty()
+	var first: String = board.get_task("t1").completed_at
+	board.stamp_completed_at("t1", "s2")
+	assert_str(board.get_task("t1").completed_at).override_failure_message(
+		"re-entering the same column must not restart the 30 days").is_equal(first)
+	board.stamp_completed_at("t1", "s1")
+	assert_str(board.get_task("t1").completed_at).override_failure_message(
+		"moving out of Done must clear the stamp").is_empty()
+
+
+func test_a_board_with_no_done_column_archives_nothing() -> void:
+	var board: BOARD = BOARD.new()
+	board.from_json({
+		"categories": [{"uuid": "c1", "title": "Task", "color": "569eff"}],
+		"stages": [{"uuid": "s1", "title": "Backlog", "tasks": ["t1"]}],
+		"tasks": [{"uuid": "t1", "title": "x", "description": "", "category": "c1",
+			"steps": [], "completed_at": "2026-01-01T00:00:00+00:00"}],
+		"layout": {"columns": [["s1"]]},
+	})
+	var counts: Dictionary = board.prune_completed_tasks(30, 1798000000)
+	assert_that(counts.get("archived")).is_equal(0)
+	assert_that(counts.get("cleared")).is_equal(1)
+	assert_int(board.get_task_count()).is_equal(1)

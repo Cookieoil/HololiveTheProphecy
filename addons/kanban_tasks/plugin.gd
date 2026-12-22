@@ -379,6 +379,8 @@ func __keep_conflicting_edit(path: String) -> void:
 func __open_board(path: String) -> void:
 	var data := __BoardData.new()
 	data.load(path)
+	var pruned: Dictionary = data.prune_completed_tasks()
+
 	data.changed.connect(__on_board_changed)
 
 	__make_board_view_visible(data)
@@ -386,6 +388,12 @@ func __open_board(path: String) -> void:
 
 	board_path = path
 	board_changed = false
+	var touched: int = 0
+	for count in pruned.values():
+		touched += int(count)
+	if touched > 0:
+		# ORDER: save before the digest is read, or the panel reports its own archive as an external edit.
+		data.save(path)
 	__board_digest = FileAccess.get_md5(path)
 
 

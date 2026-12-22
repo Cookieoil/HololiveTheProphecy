@@ -11,6 +11,10 @@ const __Stage := preload("stage.gd")
 const __Task := preload("task.gd")
 const __KanbanResource := preload("kanban_resource.gd")
 
+## A closed task leaves the board this long after `completed_at`, so the Done column stays a list.
+const DONE_ARCHIVE_DAYS: int = 30
+const SECONDS_PER_DAY: int = 86400
+
 var layout: __Layout:
 	set(value):
 		if layout:
@@ -204,6 +208,57 @@ func remove_task(uuid: String, silent: bool = false) -> void:
 		push_warning("Trying to remove uuid wich is not associated with a task.")
 
 
+## Stamps a task that entered a closing column and archives one closed `max_age_days` ago.
+## Returns `{stamped, cleared, archived}` so a caller can save only when the board moved.
+func prune_completed_tasks(max_age_days: int = DONE_ARCHIVE_DAYS, now_unix: int = -1) -> Dictionary:
+	var now: int = now_unix if now_unix > 0 else int(Time.get_unix_time_from_system())
+	var cutoff: int = now - maxi(max_age_days, 1) * SECONDS_PER_DAY
+	var counts: Dictionary = {"stamped": 0, "cleared": 0, "archived": 0}
+
+	var closing: Array[String] = []
+	for stage_uuid in get_stages():
+		if get_stage(stage_uuid).is_done_stage():
+			closing.append(stage_uuid)
+
+	for task_uuid in get_tasks():
+		var task: __Task = get_task(task_uuid)
+		var closed := false
+		for stage_uuid in closing:
+			if task_uuid in get_stage(stage_uuid).tasks:
+				closed = true
+				break
+		if not closed:
+			if not task.completed_at.is_empty():
+				task.completed_at = ""
+				counts["cleared"] = int(counts["cleared"]) + 1
+			continue
+
+		var completed: int = __unix_of(task.completed_at)
+		if completed <= 0:
+			# GRACE: a task that predates this field gets its 30 days from the first open, not today.
+			task.completed_at = __iso_of(now)
+			counts["stamped"] = int(counts["stamped"]) + 1
+		elif completed <= cutoff:
+			__detach_task(task_uuid)
+			remove_task(task_uuid, true)
+			counts["archived"] = int(counts["archived"]) + 1
+	return counts
+
+
+## Stamps a task for the column it now sits in: entering a closing column starts its 30 days.
+func stamp_completed_at(task_uuid: String, stage_uuid: String) -> void:
+	var task: __Task = get_task(task_uuid)
+	var closing: bool = not stage_uuid.is_empty() and get_stage(stage_uuid).is_done_stage()
+	var next: String = task.completed_at
+	if closing:
+		if next.is_empty():
+			next = __iso_of(int(Time.get_unix_time_from_system()))
+	elif not next.is_empty():
+		next = ""
+	if next != task.completed_at:
+		task.completed_at = next
+
+
 # Internal version of `add_category` which can be provided with an uuid suggestion.
 # The uuid that is passed can be altered by the board if it is already used by
 # an other category. Therefore always use the returned uuid.
@@ -275,6 +330,27 @@ func __code_in_use(value: int) -> bool:
 		if other.code == value:
 			return true
 	return false
+
+
+# WHY: task.gd writes `<utc>+00:00`; the engine parser reads only `YYYY-MM-DDTHH:MM:SS`.
+func __unix_of(stamp: String) -> int:
+	var parts: PackedStringArray = stamp.strip_edges().split("T")
+	if parts.size() != 2 or parts[0].length() != 10 or parts[1].length() < 8:
+		return 0
+	return Time.get_unix_time_from_datetime_string("%sT%s" % [parts[0], parts[1].substr(0, 8)])
+
+
+func __iso_of(unix: int) -> String:
+	return Time.get_datetime_string_from_unix_time(unix) + "+00:00"
+
+
+func __detach_task(task_uuid: String) -> void:
+	for stage_uuid in get_stages():
+		var stage: __Stage = get_stage(stage_uuid)
+		var tasks: Array[String] = stage.tasks
+		if task_uuid in tasks:
+			tasks.erase(task_uuid)
+			stage.tasks = tasks
 
 
 # HACK: `array` should have the type `Array` but then `null` could not be passed.

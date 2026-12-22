@@ -176,6 +176,7 @@ func __remove_stage(uuid: String) -> void:
 		for task in old_tasks.duplicate():
 			old_tasks.erase(task)
 			new_tasks.append(task)
+			board_data.stamp_completed_at(task, str(task_destination.get_selected_metadata()))
 		board_data.get_stage(uuid).tasks = old_tasks
 		board_data.get_stage(task_destination.get_selected_metadata()).tasks = new_tasks
 

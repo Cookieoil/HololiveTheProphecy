@@ -73,7 +73,8 @@
 			"appetite_hours": 0.0,
 			"created_at": "",
 			"scopes": [],
-			"attachments": []
+			"attachments": [],
+			"completed_at": "2026-12-22T01:56:57+00:00"
 		},
 		{
 			"uuid": "ebba78a7-806b-432c-bbac-ccd618c780cd",
@@ -99,7 +100,8 @@
 			"appetite_hours": 0.0,
 			"created_at": "",
 			"scopes": [],
-			"attachments": []
+			"attachments": [],
+			"completed_at": "2026-12-22T01:56:57+00:00"
 		},
 		{
 			"uuid": "31c2f2a9-5bd2-4359-be65-5572811e98eb",
@@ -121,7 +123,8 @@
 			"appetite_hours": 0.0,
 			"created_at": "",
 			"scopes": [],
-			"attachments": []
+			"attachments": [],
+			"completed_at": "2026-12-22T01:56:57+00:00"
 		},
 		{
 			"uuid": "8a66d4e0-9bfa-4b5b-8d76-9298796f8698",
@@ -147,7 +150,8 @@
 			"appetite_hours": 0.0,
 			"created_at": "",
 			"scopes": [],
-			"attachments": []
+			"attachments": [],
+			"completed_at": "2026-12-22T01:56:57+00:00"
 		},
 		{
 			"uuid": "bade1e60-fe4b-4d94-bc4a-307a88c52d09",
@@ -160,7 +164,8 @@
 			"appetite_hours": 0.0,
 			"created_at": "",
 			"scopes": [],
-			"attachments": []
+			"attachments": [],
+			"completed_at": "2026-12-22T01:56:57+00:00"
 		},
 		{
 			"uuid": "dcefedab-d114-4a7e-a713-d6593ec93b26",
@@ -186,7 +191,8 @@
 			"appetite_hours": 0.0,
 			"created_at": "",
 			"scopes": [],
-			"attachments": []
+			"attachments": [],
+			"completed_at": "2026-12-22T01:56:57+00:00"
 		},
 		{
 			"uuid": "6307d856-42e9-4321-a133-698b920e7b88",
@@ -199,7 +205,8 @@
 			"appetite_hours": 0.0,
 			"created_at": "",
 			"scopes": [],
-			"attachments": []
+			"attachments": [],
+			"completed_at": "2026-12-22T01:56:57+00:00"
 		},
 		{
 			"uuid": "1123dfaa-782d-4cfc-8237-d490a01e159d",
@@ -221,7 +228,8 @@
 			"appetite_hours": 0.0,
 			"created_at": "",
 			"scopes": [],
-			"attachments": []
+			"attachments": [],
+			"completed_at": "2026-12-22T01:56:57+00:00"
 		},
 		{
 			"uuid": "690b4a52-3fbb-46c0-9b7c-039851f4241f",
@@ -255,7 +263,8 @@
 			"appetite_hours": 0.0,
 			"created_at": "",
 			"scopes": [],
-			"attachments": []
+			"attachments": [],
+			"completed_at": "2026-12-22T01:56:57+00:00"
 		},
 		{
 			"uuid": "258ca0ab-7514-4d3e-b7ba-ad11dc4ad6ba",
@@ -281,7 +290,8 @@
 			"appetite_hours": 0.0,
 			"created_at": "",
 			"scopes": [],
-			"attachments": []
+			"attachments": [],
+			"completed_at": "2026-12-22T01:56:57+00:00"
 		},
 		{
 			"uuid": "591fc37c-7d63-4f48-a283-d9feabaa7cdd",
@@ -294,7 +304,8 @@
 			"appetite_hours": 0.0,
 			"created_at": "",
 			"scopes": [],
-			"attachments": []
+			"attachments": [],
+			"completed_at": "2026-12-22T01:56:57+00:00"
 		},
 		{
 			"uuid": "cca31f3a-18a2-45b7-a7fe-ea5c08d23926",
@@ -307,7 +318,8 @@
 			"appetite_hours": 0.0,
 			"created_at": "",
 			"scopes": [],
-			"attachments": []
+			"attachments": [],
+			"completed_at": "2026-12-22T01:56:57+00:00"
 		},
 		{
 			"uuid": "bea9c58a-c30d-4df0-87e3-af0b58e218da",
@@ -320,7 +332,8 @@
 			"appetite_hours": 0.0,
 			"created_at": "",
 			"scopes": [],
-			"attachments": []
+			"attachments": [],
+			"completed_at": "2026-12-22T01:56:57+00:00"
 		},
 		{
 			"uuid": "5361585b-8897-45f3-82e1-8de82a2e037d",
@@ -333,7 +346,8 @@
 			"appetite_hours": 0.0,
 			"created_at": "",
 			"scopes": [],
-			"attachments": []
+			"attachments": [],
+			"completed_at": "2026-12-22T01:56:57+00:00"
 		},
 		{
 			"uuid": "2f4f80cd-f9b5-4e3d-a5a7-d42aa1c0b295",
@@ -359,7 +373,8 @@
 			"appetite_hours": 0.0,
 			"created_at": "",
 			"scopes": [],
-			"attachments": []
+			"attachments": [],
+			"completed_at": "2026-12-22T01:56:57+00:00"
 		},
 		{
 			"uuid": "59d40d14-a636-4871-a7de-141eaa7aa120",
@@ -372,7 +387,8 @@
 			"appetite_hours": 0.0,
 			"created_at": "",
 			"scopes": [],
-			"attachments": []
+			"attachments": [],
+			"completed_at": "2026-12-22T01:56:57+00:00"
 		},
 		{
 			"uuid": "df00be59-c397-44c4-9b70-6c4443f8f23b",
@@ -385,7 +401,8 @@
 			"appetite_hours": 0.0,
 			"created_at": "",
 			"scopes": [],
-			"attachments": []
+			"attachments": [],
+			"completed_at": "2026-12-22T01:56:57+00:00"
 		},
 		{
 			"uuid": "2a7d2146-394c-46a0-b49f-40be6a314c96",
@@ -401,7 +418,8 @@
 				"kanban",
 				"sprint"
 			],
-			"attachments": []
+			"attachments": [],
+			"completed_at": "2026-12-22T01:56:57+00:00"
 		},
 		{
 			"uuid": "0f347e93-a40f-4243-a5cc-7f7182706fc6",
@@ -414,7 +432,8 @@
 			"appetite_hours": 0.0,
 			"created_at": "",
 			"scopes": [],
-			"attachments": []
+			"attachments": [],
+			"completed_at": "2026-12-22T01:56:57+00:00"
 		},
 		{
 			"uuid": "a3737118-544c-431c-926e-027a017bcc53",
@@ -456,7 +475,8 @@
 					"kind": "image",
 					"caption": "Hover on the item will show a tooltip about its stats / description / stone slots. Used to quickly review the item instead of locking on it."
 				}
-			]
+			],
+			"completed_at": "2026-12-22T01:56:57+00:00"
 		},
 		{
 			"uuid": "06d90bad-3846-44aa-ab45-c197ed8c44c4",
@@ -653,7 +673,8 @@
 					"kind": "image",
 					"caption": ""
 				}
-			]
+			],
+			"completed_at": "2026-12-22T01:56:57+00:00"
 		}
 	],
 	"layout": {
