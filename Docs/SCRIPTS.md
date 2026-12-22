@@ -3,7 +3,7 @@
 
 [back to the codebase map](CODEBASE_MAP.md)
 
-## Game scripts at a glance (190)
+## Game scripts at a glance (189)
 
 | Script | class_name | lines | role |
 | --- | --- | --- | --- |
@@ -94,7 +94,7 @@
 | [`Scenes/BattleScene/PileViewerBinding.gd`](map/Scenes/BattleScene/PileViewerBinding.md) | `PileViewerBinding` | 281 | Opens the Deck / Discard pile viewer from the two top-bar st… |
 | [`Scenes/BattleScene/RunSaveBinding.gd`](map/Scenes/BattleScene/RunSaveBinding.md) | `RunSaveBinding` | 160 | Offers a stored run at launch, and keeps the run checkpoint… |
 | [`Scenes/BattleScene/StageBinding.gd`](map/Scenes/BattleScene/StageBinding.md) | `StageBinding` | 234 | Owns the multi-plane battle backdrop for one battle: creates… |
-| [`Scenes/BattleScene/UnitInspectorBinding.gd`](map/Scenes/BattleScene/UnitInspectorBinding.md) | `UnitInspectorBinding` | 312 | Owns the unit inspector: its layer, the panel, the sibling g… |
+| [`Scenes/BattleScene/UnitInspectorBinding.gd`](map/Scenes/BattleScene/UnitInspectorBinding.md) | `UnitInspectorBinding` | 352 | Owns the unit inspector: its layer, the panel, the sibling g… |
 | [`Scenes/BattleUnit/FloatingCombatText.gd`](map/Scenes/BattleUnit/FloatingCombatText.md) | `FloatingCombatText` | 297 | Owns the signed numbers that pop off one `UnitUI` when its H… |
 | [`Scenes/BattleUnit/HealthBarTicks.gd`](map/Scenes/BattleUnit/HealthBarTicks.md) | `HealthBarTicks` | 83 | The hanging-tick ruler of a `UnitHealthBar`: League's decade… |
 | [`Scenes/BattleUnit/SpinePortrait.gd`](map/Scenes/BattleUnit/SpinePortrait.md) | `SpinePortrait` | 736 | A unit's Spine portrait, plus the queue that plays its actio… |
@@ -102,7 +102,7 @@
 | [`Scenes/BattleUnit/UnitHealthBar.gd`](map/Scenes/BattleUnit/UnitHealthBar.md) | `UnitHealthBar` | 874 | Owns the HP / shield bar of one `UnitUI`: the display lag be… |
 | [`Scenes/BattleUnit/UnitHpReadout.gd`](map/Scenes/BattleUnit/UnitHpReadout.md) | `UnitHpReadout` | 98 | Owns the numeric HP / shield line above one `UnitUI`'s bar:… |
 | [`Scenes/BattleUnit/UnitStatusStrip.gd`](map/Scenes/BattleUnit/UnitStatusStrip.md) | `UnitStatusStrip` | 249 | Owns the status badge strip of one `UnitUI`: which statuses… |
-| [`Scenes/BattleUnit/UnitUI.gd`](map/Scenes/BattleUnit/UnitUI.md) | `UnitUI` | 899 | extends PanelContainer, 6 signal(s), 13 export(s), 59 functi… |
+| [`Scenes/BattleUnit/UnitUI.gd`](map/Scenes/BattleUnit/UnitUI.md) | `UnitUI` | 898 | extends PanelContainer, 6 signal(s), 13 export(s), 60 functi… |
 | [`Scenes/Cards/CardAnimator.gd`](map/Scenes/Cards/CardAnimator.md) | `CardAnimator` | 573 | Owns the fake-3D deal flight and the two-card merge choreogr… |
 | [`Scenes/Cards/CardDrag.gd`](map/Scenes/Cards/CardDrag.md) | `CardDrag` | 12 | Payload for all card drag operations. Consumed by: CardUI (m… |
 | [`Scenes/Cards/CardFace.gd`](map/Scenes/Cards/CardFace.md) | `CardFace` | 210 | The drawn half of a card: one frame, one value line, one sta… |
@@ -157,10 +157,9 @@
 | [`Scenes/HUD/TooltipIconCatalog.gd`](map/Scenes/HUD/TooltipIconCatalog.md) | `TooltipIconCatalog` | 362 | Inline icon registry for tooltip descriptions (SkillTooltipP… |
 | [`Scenes/HUD/TooltipIconEntry.gd`](map/Scenes/HUD/TooltipIconEntry.md) | `TooltipIconEntry` | 129 | One tooltip keyword/icon rule, consumed by TooltipIconCatalo… |
 | [`Scenes/HUD/TooltipInspectionState.gd`](map/Scenes/HUD/TooltipInspectionState.md) | `TooltipInspectionState` | 258 | What an open skill callout is doing, and when it belongs off… |
-| [`Scenes/HUD/UnitInspectorChrome.gd`](map/Scenes/HUD/UnitInspectorChrome.md) | `UnitInspectorChrome` | 148 | The flat chrome the docked unit frame and its parts draw: th… |
-| [`Scenes/HUD/UnitInspectorPanel.gd`](map/Scenes/HUD/UnitInspectorPanel.md) | `UnitInspectorPanel` | 794 | The docked unit frame: one panel for either row, one skill a… |
-| [`Scenes/HUD/UnitInspectorRoster.gd`](map/Scenes/HUD/UnitInspectorRoster.md) | `UnitInspectorRoster` | 177 | The navigation half of the docked unit frame: the two side t… |
-| [`Scenes/HUD/UnitInspectorVitals.gd`](map/Scenes/HUD/UnitInspectorVitals.md) | `UnitInspectorVitals` | 176 | The HP / Shield / Moxie block of the docked unit frame. One… |
+| [`Scenes/HUD/UnitInspectorChrome.gd`](map/Scenes/HUD/UnitInspectorChrome.md) | `UnitInspectorChrome` | 157 | The flat chrome the docked unit frame draws: the panel box,… |
+| [`Scenes/HUD/UnitInspectorPanel.gd`](map/Scenes/HUD/UnitInspectorPanel.md) | `UnitInspectorPanel` | 786 | The docked unit frame: one panel, one fixed anchor, every sk… |
+| [`Scenes/HUD/UnitInspectorVitals.gd`](map/Scenes/HUD/UnitInspectorVitals.md) | `UnitInspectorVitals` | 207 | The HP / Shield / Moxie block of the docked unit frame. One… |
 | [`Skills/EffectBlock.gd`](map/Skills/EffectBlock.md) | `EffectBlock` | 647 | The universal data skill effect component Use configureble r… |
 | [`Skills/KeywordGlossary.gd`](map/Skills/KeywordGlossary.md) | `KeywordGlossary` | 439 | The keyword cards a skill callout chains into. One table nam… |
 | [`Skills/SkillContext.gd`](map/Skills/SkillContext.md) | `SkillContext` | 80 | Runtime context passed to every EffectBlock.execute(). Three… |
@@ -313,6 +312,6 @@
 | [`GDTest/UnitHealthBarTest.gd`](map/GDTest/UnitHealthBarTest.md) | `UnitHealthBarTest` | 787 | Locks the HP / shield bar down before and after it moved out… |
 | [`GDTest/UnitHudPlaytestTest.gd`](map/GDTest/UnitHudPlaytestTest.md) | `UnitHudPlaytestTest` | 223 | Locks the status badge through the route a player takes: a r… |
 | [`GDTest/UnitHudReadabilityTest.gd`](map/GDTest/UnitHudReadabilityTest.md) | `UnitHudReadabilityTest` | 632 | Locks what a unit widget says without a hover: the `current/… |
-| [`GDTest/UnitInspectorPlaytestTest.gd`](map/GDTest/UnitInspectorPlaytestTest.md) | `UnitInspectorPlaytestTest` | 360 | Locks the player's own route into the unit inspector: mount… |
+| [`GDTest/UnitInspectorPlaytestTest.gd`](map/GDTest/UnitInspectorPlaytestTest.md) | `UnitInspectorPlaytestTest` | 379 | Locks the player's own route into the unit inspector: mount… |
 | [`GDTest/VendoredPluginsSmokeTest.gd`](map/GDTest/VendoredPluginsSmokeTest.md) | `VendoredPluginsSmokeTest` | 94 | Smoke tests for the two vendored editor plugins (Controller… |
 

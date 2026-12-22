@@ -95,6 +95,7 @@ var _stagger_style: StyleBoxEmpty
 var _is_target_highlighted: bool = false
 var _is_drag_hovering: bool = false
 var _is_orb_linked_highlighted: bool = false
+var _is_inspected_highlighted: bool = false
 var _hovered_drag_card: Card = null
 var _intent_style: StyleBoxEmpty
 var _glow: OutlineGlow
@@ -119,7 +120,6 @@ func _ready() -> void:
 		_glow = OutlineGlow.attach_to(sprite, 8.0, 15.0)
 	else:
 		_glow = OutlineGlow.attach_to(self, 8.0, 15.0)
-	
 	_ignore_mouse_recursively(self)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	intent_label.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -145,14 +145,11 @@ func _ready() -> void:
 	_build_combat_text_layer()
 	_hp_readout.bind(hp_readout, hp_label, shield_label)
 	_combat_text.set_icon(shield_icon)
-		
 	clear_intent()
-	
 	if sprite.has_signal("action_started"):
 		sprite.connect("action_started", _on_sprite_action_started)
 	if sprite.has_signal("action_finished"):
 		sprite.connect("action_finished", _on_sprite_action_finished)
-		
 	_set_hud_hidden(true, true)
 
 
@@ -195,7 +192,6 @@ func setup(p_unit: Unit, p_card_catalog: CardIconCatalog, p_status_catalog: Stat
 
 	if sprite.has_method("play_animation"):
 		sprite.call("play_animation", &"born")
-		
 	_skill_hud_active = false
 	play_intro()
 
@@ -288,7 +284,6 @@ func show_intent(text: String, _categories: PackedStringArray, delay: float = 0.
 	if _intro_active:
 		_pending_intent = {"text": text, "categories": _categories, "delay": delay}
 		return
-		
 	if _intent_visible and intent_label.text == text:
 		return
 
@@ -371,6 +366,13 @@ func set_orb_linked_highlight(highlight: bool) -> void:
 	_update_glow_visibility()
 
 
+## The docked unit frame is reading this unit: the board marks it in gold, so three identical
+## enemies never leave the frame's numbers ambiguous.
+func set_inspected_highlight(highlight: bool) -> void:
+	_is_inspected_highlighted = highlight
+	_update_glow_visibility()
+
+
 func _refresh_outline_glow() -> void:
 	if _glow == null:
 		return
@@ -379,6 +381,8 @@ func _refresh_outline_glow() -> void:
 		return
 	if _is_orb_linked_highlighted or _is_drag_hovering or _is_target_highlighted:
 		_glow.set_active(true, OutlineGlow.Preset.RUNETERRA_BLUE)
+	elif _is_inspected_highlighted:
+		_glow.set_active(true, OutlineGlow.Preset.ARCANE_GOLD)
 	elif _ult_warning_active or _enemy_holds_full_gauge():
 		_glow.set_active(true, OutlineGlow.Preset.THREAT_CRIMSON)
 	else:
@@ -394,15 +398,12 @@ func _on_unit_moxie_changed(_current: int, _maximum: int) -> void:
 		return
 	_ult_warning_active = false
 	_refresh_outline_glow()
-		
 
 func _update_glow_visibility() -> void:
 	_refresh_outline_glow()
-	
 	if _glow != null:
 		hover_glow.visible = false
 		return
-	
 	if _is_target_highlighted:
 		hover_glow.visible = true
 		hover_glow.modulate = Color(1.0, 0.35, 0.35, 1.0)
@@ -412,6 +413,9 @@ func _update_glow_visibility() -> void:
 	elif _is_orb_linked_highlighted:
 		hover_glow.visible = true
 		hover_glow.modulate = Color(0.75, 0.88, 1.0, 0.85)
+	elif _is_inspected_highlighted:
+		hover_glow.visible = true
+		hover_glow.modulate = Color(1.0, 0.84, 0.32, 0.9)
 	else:
 		hover_glow.visible = false
 		hover_glow.modulate = Color.WHITE
@@ -435,13 +439,11 @@ func _can_drop_data(_pos: Vector2, data: Variant) -> bool:
 		if _is_drag_hovering:
 			_reset_preview()
 		return false
-	
 	var changed_card := (not _is_drag_hovering) or (_hovered_drag_card != drag.card)
 	_is_drag_hovering = true
 	_hovered_drag_card = drag.card
 	_update_glow_visibility()
 	skill_preview_box.visible = SHOW_SKILL_PREVIEW_STRIP
-	
 	var is_merged: bool = drag.card.is_merged or drag.card.is_double_merged
 	if drag.card.is_odd():
 		skill_1_row.modulate = Color(1.3, 1.3, 1.0, 1.0)
@@ -451,11 +453,9 @@ func _can_drop_data(_pos: Vector2, data: Variant) -> bool:
 		skill_2_row.modulate = Color(1.3, 1.3, 1.0, 1.0)
 		skill_1_row.modulate = Color(0.5, 0.5, 0.5, 0.5)
 		_render_skill_preview_icons(skill_2_icons, unit.data.skill_2, is_merged)
-	
 	if changed_card:
 		var anchor := oval_body.get_global_rect() if is_instance_valid(oval_body) else get_global_rect()
 		card_hover_started.emit(unit, drag.card, anchor)
-	
 	return true
 
 
@@ -508,7 +508,6 @@ func play_skill_animation(skill_index: int, rank: int = 0, lead: float = 1.0) ->
 		await sprite.call("play_skill_and_wait", skill_index, rank)
 	elif sprite.has_method("play_skill"):
 		sprite.call("play_skill", skill_index, rank)
-		
 
 func play_ultimate_animation() -> void:
 	if sprite == null:

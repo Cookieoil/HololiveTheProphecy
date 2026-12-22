@@ -2,10 +2,10 @@ hover ally:0
 wait 30
 click ally:0
 wait 30
-shot 01_unit_inspector_ally_right.png
+shot 01_unit_inspector_ally.png
 click enemy:0
 wait 30
-shot 02_unit_inspector_enemy_left.png
+shot 02_unit_inspector_enemy.png
 key ESCAPE
 wait 30
 shot 03_unit_inspector_dismissed.png

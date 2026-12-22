@@ -39,6 +39,7 @@ var portrait_source: Callable
 var _root: Node
 var _tooltip_catalog: TooltipIconCatalog
 var _chain: Array[Dictionary] = []
+var _inspected: UnitUI
 #endregion
 
 
@@ -81,7 +82,7 @@ func setup(
 
 ## Routes one board click: true when the frame took it, either by switching to the unit under
 ## the pointer or by closing on a click that landed outside it. A click on the frame's own
-## widgets is left to them, and the board behind the scrim stays live, so a badge or a unit
+## widgets is left to them, and the board behind the frame stays live, so a badge or a unit
 ## still answers the player while the frame is open.
 func handle_click(click: InputEventMouseButton, units: Dictionary[Unit, UnitUI]) -> bool:
 	if popup == null or not is_active(_state()) or _dragging() or _prompt_pending():
@@ -91,8 +92,10 @@ func handle_click(click: InputEventMouseButton, units: Dictionary[Unit, UnitUI])
 	if _on_frame(click.position):
 		return false
 	if open_at(click.position, units):
+		_consume()
 		return true
 	popup.close_panel()
+	_consume()
 	return true
 
 
@@ -148,9 +151,8 @@ func open_at(point: Vector2, units: Dictionary[Unit, UnitUI]) -> bool:
 	var uui: UnitUI = AllyKitHitTest.unit_under(units, point)
 	if uui == null:
 		return false
-	if popup == null or not popup.is_open():
-		if not AllyKitHitTest.is_aimed_at(uui, _hovered()):
-			return false
+	if not AllyKitHitTest.is_aimed_at(uui, _hovered()):
+		return false
 	var allies: Array[Unit] = []
 	var enemies: Array[Unit] = []
 	for unit: Unit in units.keys():
@@ -161,7 +163,7 @@ func open_at(point: Vector2, units: Dictionary[Unit, UnitUI]) -> bool:
 		else:
 			enemies.append(unit)
 	call_deferred(
-		&"_open_deferred", uui.unit, allies, enemies, _portraits_of(units)
+		&"_open_deferred", uui, allies, enemies, _portraits_of(units)
 	)
 	return true
 
@@ -173,6 +175,15 @@ func sync_rows(
 	if popup == null or not popup.is_open():
 		return
 	refresh(allies, enemies, _portraits_of(units))
+	_sync_inspected(units)
+
+
+func _sync_inspected(units: Dictionary[Unit, UnitUI]) -> void:
+	if popup == null or _inspected != null and is_instance_valid(_inspected):
+		return
+	var selected: Unit = popup.selected_unit()
+	if selected != null and units.has(selected):
+		_mark_inspected(units[selected])
 
 
 ## True while the panel is on screen.
@@ -189,6 +200,19 @@ func refresh_accessibility() -> void:
 ## Test seam: read back what a real click on a linked term opened.
 func keyword_stack_for() -> KeywordTooltipStack:
 	return keyword_stack
+
+
+## Test seam: the unit whose widget the board is marking as inspected, or null.
+func inspected_unit() -> Unit:
+	var widget: UnitUI = inspected_widget()
+	return null if widget == null else widget.unit
+
+
+## Test seam: the widget wearing the inspected ring, or null.
+func inspected_widget() -> UnitUI:
+	if _inspected == null or not is_instance_valid(_inspected):
+		return null
+	return _inspected
 #endregion
 
 
@@ -200,10 +224,25 @@ func _state() -> GameState:
 
 
 func _open_deferred(
-	unit: Unit, allies: Array[Unit], enemies: Array[Unit], portraits: Dictionary[Unit, Texture2D]
+	uui: UnitUI, allies: Array[Unit], enemies: Array[Unit], portraits: Dictionary[Unit, Texture2D]
 ) -> void:
-	if unit == null or not open_for(unit, allies, enemies, portraits):
+	if uui == null or not open_for(uui.unit, allies, enemies, portraits):
 		return
+	_mark_inspected(uui)
+
+
+func _mark_inspected(uui: UnitUI) -> void:
+	if _inspected != null and is_instance_valid(_inspected):
+		_inspected.set_inspected_highlight(false)
+	_inspected = uui
+	if _inspected != null and is_instance_valid(_inspected):
+		_inspected.set_inspected_highlight(true)
+
+
+func _consume() -> void:
+	var viewport: Viewport = _viewport()
+	if viewport != null:
+		viewport.set_input_as_handled()
 
 
 func _portraits_of(units: Dictionary[Unit, UnitUI]) -> Dictionary[Unit, Texture2D]:
@@ -294,6 +333,7 @@ func _clear_chain() -> void:
 #region Signal Handlers
 func _on_popup_closed() -> void:
 	_clear_chain()
+	_mark_inspected(null)
 
 
 func _on_popup_selection_changed() -> void:

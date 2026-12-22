@@ -132,179 +132,142 @@ func _click_unit(unit: Unit) -> void:
 	_driver.click_at(point)
 	await _frames(SETTLE_FRAMES)
 
-## A click on an ally opens one panel on that ally, with a chip per skill and the first skill
-## already readable - no card is being held, and nothing on the board moved.
-func test_a_click_on_an_ally_opens_the_panel_on_that_ally() -> void:
+## A click on an ally opens the frame on that ally with every skill of its kit already readable,
+## sitting under the top bar and over the hand strip so neither is ever covered.
+func test_a_click_on_an_ally_opens_the_whole_kit() -> void:
 	var scene: BattleScene = await _open(true)
 	var ally: Unit = _living_ally()
 	await _click_unit(ally)
 	var panel: UnitInspectorPanel = _panel()
 	assert_bool(_inspector().is_open()).is_true()
-	assert_str(panel.current_side()).is_equal(UnitInspectorPanel.SIDE_ALLIES)
 	assert_object(panel.selected_unit()).is_same(ally)
-	assert_bool(panel.detail_is_open()).is_true()
-	assert_str(panel.selected_slot()).is_equal(UnitInspectorPanel.SLOT_SKILL_1)
-	assert_int(panel.slot_chips().size()).is_greater_equal(2)
+	assert_int(panel.rendered_slots().size()).is_equal(3)
+	for slot: String in panel.rendered_slots():
+		assert_bool(panel.skill_body(slot).is_empty()).is_false()
+	var frame: Rect2 = panel.frame_rect()
+	assert_float(frame.position.y).is_equal(UnitInspectorPanel.TOP_BAR_CLEARANCE)
+	assert_float(frame.end.y).is_less_equal(
+		scene.get_viewport().get_visible_rect().size.y - UnitInspectorPanel.HAND_BAR_CLEARANCE
+	)
 	assert_int(scene.game_manager.state.actions_left).is_greater(0)
 
 
-## The enemy row reaches the same panel, and its pills are that row's units.
-func test_a_click_on_an_enemy_opens_the_panel_on_its_row() -> void:
-	var scene: BattleScene = await _open(true)
-	var enemy: Unit = _living_enemy()
-	await _click_unit(enemy)
+## The anchor is fixed: inspecting an enemy puts the frame in the same pixels as an ally, so a
+## player's eye never re-scans the screen when the faction changes.
+func test_the_anchor_is_the_same_for_an_ally_and_an_enemy() -> void:
+	await _open(true)
+	await _click_unit(_living_ally())
+	var ally_frame: Rect2 = _panel().frame_rect()
+	_driver.press_key(KEY_ESCAPE)
+	await _frames(SETTLE_FRAMES)
+	await _click_unit(_living_enemy())
 	var panel: UnitInspectorPanel = _panel()
+	var enemy_frame: Rect2 = panel.frame_rect()
+	assert_bool(panel.docked_right()).is_true()
+	assert_float(enemy_frame.position.x).is_equal(ally_frame.position.x)
+	assert_float(enemy_frame.size.x).is_equal(ally_frame.size.x)
+	assert_object(panel.selected_unit()).is_same(_living_enemy())
+
+
+## A click on another unit switches the frame in place and moves the board's gold ring with it,
+## so three identical enemies never leave the numbers ambiguous.
+func test_a_board_click_switches_the_unit_and_moves_the_gold_ring() -> void:
+	var scene: BattleScene = await _open(true)
+	var ally: Unit = _living_ally()
+	var enemy: Unit = _living_enemy()
+	await _click_unit(ally)
+	var panel: UnitInspectorPanel = _panel()
+	assert_object(_inspector().inspected_widget()).is_same(
+		scene.battle_overlay.unit_ui_for(ally)
+	)
+	await _click_unit(enemy)
 	assert_bool(_inspector().is_open()).is_true()
-	assert_str(panel.current_side()).is_equal(UnitInspectorPanel.SIDE_ENEMIES)
 	assert_object(panel.selected_unit()).is_same(enemy)
-	assert_int(panel.unit_pills().size()).is_equal(
-		scene.game_manager.state.get_living_enemies().size()
+	assert_object(_inspector().inspected_widget()).is_same(
+		scene.battle_overlay.unit_ui_for(enemy)
 	)
 
 
-## The two side tabs are real buttons: the enemy tab redraws the panel on that row.
-func test_the_side_tabs_switch_rows() -> void:
-	var scene: BattleScene = await _open(true)
+## Switching units repaints in place: the frame does not fade itself back in on every click.
+func test_switching_units_does_not_fade_the_frame_again() -> void:
+	await _open(true)
 	await _click_unit(_living_ally())
+	await _frames(SETTLE_FRAMES)
 	var panel: UnitInspectorPanel = _panel()
-	assert_str(panel.current_side()).is_equal(UnitInspectorPanel.SIDE_ALLIES)
-
-	var tabs: Array[Button] = panel.side_tabs()
-	assert_int(tabs.size()).is_equal(2)
-	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(tabs[1]))).is_true()
-	await _frames(SETTLE_FRAMES)
-	assert_str(panel.current_side()).is_equal(UnitInspectorPanel.SIDE_ENEMIES)
-	var first: Unit = panel.selected_unit()
-	assert_object(first).is_not_null()
-	assert_bool(first.is_ally).is_false()
-	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(panel.unit_pills()[0]))).is_true()
-	await _frames(SETTLE_FRAMES)
-	assert_object(panel.selected_unit()).is_same(first)
-
-
-## A pill is the row's unit index: pressing the second one redraws on that unit.
-func test_a_unit_pill_switches_the_inspected_unit() -> void:
-	var scene: BattleScene = await _open(true)
+	assert_float(panel.modulate.a).is_equal_approx(1.0, 0.001)
 	await _click_unit(_living_enemy())
-	var panel: UnitInspectorPanel = _panel()
-	var pills: Array[Button] = panel.unit_pills()
-	assert_int(pills.size()).is_greater_equal(2)
-	if pills.size() < 2:
-		return
-	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(pills[1]))).is_true()
-	await _frames(SETTLE_FRAMES)
-	assert_object(panel.selected_unit()).is_same(_living_enemy(1))
+	await _frames(2)
+	assert_float(panel.modulate.a).is_equal_approx(1.0, 0.001)
 
 
-## One skill at a time: the Even chip replaces the Odd prose instead of stacking it.
-func test_one_skill_is_read_at_a_time() -> void:
-	var scene: BattleScene = await _open(true)
+## An ally's kit reads in one pass: every slot's prose is on screen at once, so the surface never
+## hides two of three skills behind a tab and leaves its bottom half empty.
+func test_every_skill_is_readable_at_once() -> void:
+	await _open(true)
 	await _click_unit(_living_ally())
 	var panel: UnitInspectorPanel = _panel()
-	assert_str(panel.selected_slot()).is_equal(UnitInspectorPanel.SLOT_SKILL_1)
-
-	var chips: Array[Button] = panel.slot_chips()
-	assert_int(chips.size()).is_greater_equal(2)
-	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(chips[1]))).is_true()
-	await _frames(SETTLE_FRAMES)
-	assert_str(panel.selected_slot()).is_equal(UnitInspectorPanel.SLOT_SKILL_2)
-	assert_bool(panel.detail_is_open()).is_true()
-
-	var body: RichTextLabel = panel.find_child("DetailBody", true, false) as RichTextLabel
-	assert_object(body).is_not_null()
-	if body == null:
-		return
-	assert_str(body.text).contains(_copy("ui.skill.parity.even", "Even"))
-	var odd_header: String = _copy("ui.skill.header", "Skill %d (%s)") % [
-		1, _copy("ui.skill.parity.odd", "Odd")
-	]
-	assert_str(body.text).not_contains(odd_header)
+	var slots: PackedStringArray = panel.rendered_slots()
+	assert_int(slots.size()).is_greater_equal(2)
+	assert_array(slots).contains([UnitInspectorPanel.SLOT_SKILL_1])
+	assert_array(slots).contains([UnitInspectorPanel.SLOT_SKILL_2])
+	assert_bool(
+		panel.skill_body(UnitInspectorPanel.SLOT_SKILL_1) != panel.skill_body(UnitInspectorPanel.SLOT_SKILL_2)
+	).is_true()
 
 
-## A second press on the open chip leaves its prose up: an inspector that folds into empty
-## space reads as a broken panel, so the chip is a tab rather than a toggle.
-func test_a_second_click_on_the_open_chip_keeps_the_prose() -> void:
-	var scene: BattleScene = await _open(true)
-	await _click_unit(_living_ally())
-	var panel: UnitInspectorPanel = _panel()
-	var chips: Array[Button] = panel.slot_chips()
-	assert_bool(UiInteractionDriver.report_ok(_driver.click_control(chips[0]))).is_true()
-	await _frames(SETTLE_FRAMES)
-	assert_bool(panel.is_open()).is_true()
-	assert_bool(panel.detail_is_open()).is_true()
-	assert_str(panel.selected_slot()).is_equal(UnitInspectorPanel.SLOT_SKILL_1)
-	var body: RichTextLabel = panel.find_child("DetailBody", true, false) as RichTextLabel
-	assert_object(body).is_not_null()
-	if body == null:
-		return
-	assert_bool(body.text.strip_edges().is_empty()).is_false()
-
-
-## The frame docks on the row's own side - allies right, enemies left - so a player never
-## reads their squad's numbers over the enemy row while the enemies' sit over the allies'.
-func test_the_frame_docks_on_the_side_of_the_row_it_describes() -> void:
-	var scene: BattleScene = await _open(true)
-	await _click_unit(_living_ally())
-	var panel: UnitInspectorPanel = _panel()
-	assert_bool(panel.docked_right()).is_true()
-
-	await _click_unit(_living_enemy())
-	assert_bool(_inspector().is_open()).is_true()
-	assert_str(panel.current_side()).is_equal(UnitInspectorPanel.SIDE_ENEMIES)
-	assert_bool(panel.docked_right()).is_false()
-
-
-## A click on another unit while the frame is open switches it in place: closing first and
-## reopening is the two-click hunt this surface exists to remove.
-func test_a_board_click_switches_the_unit_without_closing() -> void:
-	var scene: BattleScene = await _open(true)
-	await _click_unit(_living_ally())
-	var panel: UnitInspectorPanel = _panel()
-	assert_object(panel.selected_unit()).is_same(_living_ally())
-
-	var enemy: Unit = _living_enemy()
-	await _click_unit(enemy)
-	assert_bool(_inspector().is_open()).is_true()
-	assert_object(panel.selected_unit()).is_same(enemy)
-	assert_str(panel.current_side()).is_equal(UnitInspectorPanel.SIDE_ENEMIES)
-
-
-## An enemy's rolled intent is named on the frame, and it is the skill the chips open on.
-func test_the_intended_skill_is_tagged_this_turn() -> void:
-	var scene: BattleScene = await _open(true)
+## The enemy's rolled skill is the card the frame marks this turn, and it names its resolved
+## value instead of printing a token the player has to compute.
+func test_the_intended_skill_is_tagged_with_its_resolved_value() -> void:
+	await _open(true)
 	await _click_unit(_living_enemy())
 	var panel: UnitInspectorPanel = _panel()
 	var intended: String = panel.intent_slot()
 	assert_bool(intended.is_empty()).is_false()
-	assert_str(panel.selected_slot()).is_equal(intended)
-	var tag: Label = panel.find_child("IntentLabel", true, false) as Label
+	assert_array(panel.rendered_slots()).contains([intended])
+	var tag: Label = panel.find_child("ThisTurn", true, false) as Label
 	assert_object(tag).is_not_null()
-	if tag == null:
-		return
-	assert_bool(tag.visible).is_true()
-	assert_str(tag.text).contains(_copy("ui.unit_inspector.this_turn", "This turn"))
+	if tag != null:
+		assert_bool(tag.visible).is_true()
+		assert_str(tag.text).contains(_copy("ui.unit_inspector.this_turn", "This turn"))
+	var subtitle: Label = panel.find_child("Subtitle", true, false) as Label
+	assert_object(subtitle).is_not_null()
+	if subtitle != null:
+		assert_bool(subtitle.text.strip_edges().is_empty()).is_false()
+
+
+## A bonus line names its own rule once: the card strips the label the source text already
+## opens with, so a player never reads "Merged" stacked directly over "Merged: ...".
+func test_a_bonus_line_never_repeats_its_own_label() -> void:
+	await _open(true)
+	await _click_unit(_living_ally())
+	var panel: UnitInspectorPanel = _panel()
+	var checked: int = 0
+	for slot: String in panel.rendered_slots():
+		var bonus: String = panel.skill_bonus(slot)
+		if bonus.is_empty():
+			continue
+		checked += 1
+		assert_str(bonus).not_contains("Merged:")
+		assert_str(bonus).not_contains("Roll ≥ 6:")
+	assert_int(checked).is_greater(0)
 
 
 ## A linked term inside the prose docks its card beside the panel, on the panel's own layer.
 func test_a_linked_term_opens_its_card_beside_the_panel() -> void:
-	var scene: BattleScene = await _open(true)
+	await _open(true)
 	await _click_unit(_living_ally())
 	var panel: UnitInspectorPanel = _panel()
-	var body: RichTextLabel = panel.find_child("DetailBody", true, false) as RichTextLabel
-	assert_object(body).is_not_null()
-	if body == null:
-		return
-	assert_str(body.text).contains("[url=")
+	assert_str(panel.skill_body(UnitInspectorPanel.SLOT_SKILL_1)).contains("[url=")
 
 	var stack: KeywordTooltipStack = _inspector().keyword_stack_for()
 	assert_object(stack).is_not_null()
 	assert_bool(stack.is_open()).is_false()
-	panel.keyword_clicked.emit(GLOSSARY_TERM, panel.detail_rect())
+	panel.keyword_clicked.emit(GLOSSARY_TERM, panel.panel_edge_rect())
 	await _frames(SETTLE_FRAMES)
 	assert_bool(stack.is_open()).is_true()
 	assert_int(stack.card_count()).is_equal(1)
 	assert_array(stack.showing_ids()).contains([GLOSSARY_TERM])
-	assert_float(panel.detail_rect().size.x).is_greater(0.0)
+	assert_float(panel.panel_edge_rect().size.x).is_greater(0.0)
 
 
 ## Escape and a click on the dimmed backdrop both close it, and neither spends an action.
@@ -352,6 +315,62 @@ func test_the_flag_off_route_keeps_the_callout_and_leaves_enemies_inert() -> voi
 	await _click_unit(_living_enemy())
 	assert_bool(_inspector().is_open()).is_false()
 	assert_bool(tooltip.visible).is_false()
+
+## The shield pill only exists above zero, and a status only draws a chip when there is one: a
+## readout of nothing is the "No statuses" clutter this frame was rebuilt to drop.
+func test_the_shield_and_status_readouts_only_exist_when_they_carry_something() -> void:
+	await _open(true)
+	var ally: Unit = _living_ally()
+	ally.shield = 0
+	await _click_unit(ally)
+	var panel: UnitInspectorPanel = _panel()
+	assert_bool(panel.shield_visible()).is_false()
+	assert_bool(panel.statuses_visible()).is_false()
+
+	ally.shield = 3
+	ally.apply_status("gloom", 2)
+	_inspector().sync_rows(_allies(), _enemies(), _units())
+	await _frames(SETTLE_FRAMES)
+	assert_bool(panel.shield_visible()).is_true()
+	assert_bool(panel.statuses_visible()).is_true()
+	assert_object(panel.find_child("StatusGloom", true, false)).is_not_null()
+
+
+## A dismiss click is spent on the frame: it never presses End Turn behind it, and no action is
+## paid for closing a panel.
+func test_a_dismiss_click_never_presses_end_turn() -> void:
+	var scene: BattleScene = await _open(true)
+	var turn_before: int = scene.game_manager.state.turn_number
+	var actions_before: int = scene.game_manager.state.actions_left
+	await _click_unit(_living_ally())
+	assert_bool(_inspector().is_open()).is_true()
+
+	var point: Vector2 = scene.end_turn_button.get_global_rect().get_center()
+	_driver.move_to(point)
+	_driver.click_at(point)
+	await _frames(SETTLE_FRAMES)
+	assert_bool(_inspector().is_open()).is_false()
+	assert_int(scene.game_manager.state.turn_number).is_equal(turn_before)
+	assert_int(scene.game_manager.state.actions_left).is_equal(actions_before)
+
+
+func _allies() -> Array[Unit]:
+	return _scene.game_manager.state.get_living_allies()
+
+
+func _enemies() -> Array[Unit]:
+	return _scene.game_manager.state.get_living_enemies()
+
+
+func _units() -> Dictionary[Unit, UnitUI]:
+	var out: Dictionary[Unit, UnitUI] = {}
+	for unit: Unit in _allies():
+		out[unit] = _scene.battle_overlay.unit_ui_for(unit)
+	for unit: Unit in _enemies():
+		out[unit] = _scene.battle_overlay.unit_ui_for(unit)
+	return out
+
+
 
 
 func _copy(key: String, source: String) -> String:
