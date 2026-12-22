@@ -224,6 +224,56 @@ func test_the_sprint_refresh_never_spawns_outside_the_editor() -> void:
 	board.free()
 
 
+func test_the_goal_row_is_editable_and_its_commands_are_hyphen_safe() -> void:
+	var script: GDScript = load("res://addons/kanban_tasks/view/board/board.gd") as GDScript
+	assert_that(script).is_not_null()
+	if script == null:
+		return
+	var board: Node = script.new()
+	board.call("__build_sprint_bar")
+	var edit: LineEdit = board.get("__goal_edit")
+	var done: CheckBox = board.get("__goal_done")
+	assert_that(edit).override_failure_message(
+		"the sprint bar must carry an editable goal field").is_not_null()
+	assert_that(done).override_failure_message(
+		"the sprint bar must carry a Won toggle").is_not_null()
+	if edit == null or done == null:
+		board.free()
+		return
+	board.call("__apply_goal", "land it", true)
+	assert_str(edit.text).is_equal("land it")
+	assert_bool(done.button_pressed).is_true()
+	board.call("__apply_goal", "", false)
+	assert_bool(done.disabled).override_failure_message(
+		"an empty goal has nothing to call won").is_true()
+	var set_args: PackedStringArray = board.call("__goal_command_args", "set", "- fix drag")
+	assert_bool(set_args.has("--set-day=- fix drag")).override_failure_message(
+		"a goal opening with a dash must ride the = form, or argparse reads it as a flag").is_true()
+	var done_args: PackedStringArray = board.call("__goal_command_args", "done", "land it")
+	assert_bool(done_args.has("--day-done")).is_true()
+	var undone_args: PackedStringArray = board.call("__goal_command_args", "undone", "land it")
+	assert_bool(undone_args.has("--day-undone")).override_failure_message(
+		"unchecking Won needs its own mode, or the toggle is one-way").is_true()
+	board.free()
+
+
+func test_a_goal_edit_never_spawns_outside_the_editor() -> void:
+	var script: GDScript = load("res://addons/kanban_tasks/view/board/board.gd") as GDScript
+	assert_that(script).is_not_null()
+	if script == null:
+		return
+	var board: Node = script.new()
+	board.call("__build_sprint_bar")
+	board.set("__current_goal", "land it")
+	if not Engine.is_editor_hint():
+		board.call("__run_tracker", board.call("__goal_command_args", "done", "land it"))
+		assert_that(board.get("__refresh_pid")).is_equal(-1)
+		var pending: Array = board.get("__pending_tracker")
+		assert_int(pending.size()).override_failure_message(
+			"a headless run must not queue a Python process it can never start").is_equal(0)
+	board.free()
+
+
 func test_a_media_thumbnail_is_cached_and_downscaled() -> void:
 	var script: GDScript = load("res://addons/kanban_tasks/view/details/details.gd") as GDScript
 	assert_that(script).is_not_null()

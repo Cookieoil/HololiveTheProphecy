@@ -8940,7 +8940,7 @@ test_a_blank_canary_reason_is_rejected	func	GDTest/FeatureFlagsTest.gd:227-231	(
 test_a_blank_line_inside_a_new_test_does_not_hide_its_assertion	func	GDTest/DiffReviewTest.gd:559-574	() -> void
 test_a_blow_at_the_threshold_is_felt_at_once	func	GDTest/ImpactPolicyTest.gd:65-69	() -> void
 test_a_board_click_switches_the_unit_and_moves_the_gold_ring	func	GDTest/UnitInspectorPlaytestTest.gd:174-188	() -> void
-test_a_board_with_no_done_column_archives_nothing	func	GDTest/KanbanPluginTest.gd:324-336	() -> void
+test_a_board_with_no_done_column_archives_nothing	func	GDTest/KanbanPluginTest.gd:374-386	() -> void
 test_a_bonus_line_never_repeats_its_own_label	func	GDTest/UnitInspectorPlaytestTest.gd:240-252	() -> void
 test_a_boolean_where_a_number_belongs_is_an_error	func	GDTest/GameDataValidatorTest.gd:201-204	() -> void
 test_a_boss_template_wears_the_boss_frame	func	GDTest/UnitHealthBarTest.gd:408-416	() -> void
@@ -9107,6 +9107,7 @@ test_a_fullscreen_window_is_never_resized_by_a_resync	func	GDTest/DisplayOptionB
 test_a_fullscreen_window_is_not_pulled_by_the_startup_apply	func	GDTest/DisplayOptionBindingTest.gd:401-408	() -> void
 test_a_fuzzy_entry_is_not_registered	func	GDTest/TranslationLoaderTest.gd:92-96	() -> void
 test_a_fuzzy_entry_with_a_previous_msgid_is_not_registered	func	GDTest/TranslationLoaderTest.gd:102-108	() -> void
+test_a_goal_edit_never_spawns_outside_the_editor	func	GDTest/KanbanPluginTest.gd:260-274	() -> void
 test_a_grant_naming_no_item_is_an_error	func	GDTest/ItemRulesTest.gd:219-221	() -> void
 test_a_graze_below_the_threshold_leaves_the_camera_still	func	GDTest/ImpactPolicyTest.gd:54-58	() -> void
 test_a_growth_mechanic_banks_a_permanent_stat_up_to_its_cap	func	GDTest/ItemSocketTest.gd:568-580	() -> void
@@ -9189,7 +9190,7 @@ test_a_mechanic_needs_the_line_that_describes_it	func	GDTest/ItemRulesTest.gd:21
 test_a_mechanic_that_grows_needs_its_step_and_its_ceiling	func	GDTest/ItemRulesTest.gd:151-157	() -> void
 test_a_mechanic_that_pays_out_needs_an_amount	func	GDTest/ItemRulesTest.gd:145-148	() -> void
 test_a_media_path_is_resolved_inside_the_media_folder_only	func	GDTest/KanbanPluginTest.gd:144-155	() -> void
-test_a_media_thumbnail_is_cached_and_downscaled	func	GDTest/KanbanPluginTest.gd:227-250	() -> void
+test_a_media_thumbnail_is_cached_and_downscaled	func	GDTest/KanbanPluginTest.gd:277-300	() -> void
 test_a_member_doc_block_belongs_to_the_declaration_below_it	func	GDTest/CodeIndexTest.gd:174-182	() -> void
 test_a_merge_decision_names_the_result_card	func	GDTest/TelemetryTest.gd:375-394	() -> void
 test_a_merge_plate_is_rendered_at_the_canvas_density	func	GDTest/CardDrawAnimationTest.gd:259-265	() -> void
@@ -9302,7 +9303,7 @@ test_a_regeneration_status_prints_its_own_round_heal	func	GDTest/KeywordGlossary
 test_a_release_build_never_mounts_the_overlay	func	GDTest/DebugMenuTest.gd:774-786	() -> void
 test_a_release_build_refuses_a_debug_command	func	GDTest/DebugMenuTest.gd:791-799	() -> void
 test_a_release_opens_the_letterbox_with_the_picture	func	GDTest/StageCameraRigTest.gd:491-501	() -> void
-test_a_renamed_done_column_still_closes_and_a_task_round_trips_its_stamp	func	GDTest/KanbanPluginTest.gd:253-270	() -> void
+test_a_renamed_done_column_still_closes_and_a_task_round_trips_its_stamp	func	GDTest/KanbanPluginTest.gd:303-320	() -> void
 test_a_renamed_signature_is_not_a_new_undocumented_function	func	GDTest/DiffReviewTest.gd:158-160	() -> void
 test_a_renderer_that_cannot_antialias_says_so_instead_of_offering_it	func	GDTest/DisplayOptionBindingTest.gd:615-628	() -> void
 test_a_rendering_option_is_not_a_display_mode_change	func	GDTest/GraphicsSettingsTest.gd:259-267	() -> void
@@ -9439,8 +9440,8 @@ test_a_tapped_term_pins_the_callout_and_names_its_card	func	GDTest/TooltipInspec
 test_a_target_prompt_leaves_the_panel_closed	func	GDTest/UnitInspectorPlaytestTest.gd:295-300	() -> void
 test_a_target_prompt_offers_both_sides_of_the_board	func	GDTest/SkillContextFactoryTest.gd:221-233	() -> void
 test_a_targeted_action_without_a_target_mode_is_an_error	func	GDTest/GameDataValidatorTest.gd:338-341	() -> void
-test_a_task_closed_today_is_stamped_then_archived_after_thirty_days	func	GDTest/KanbanPluginTest.gd:273-296	() -> void
-test_a_task_that_never_closed_is_never_archived	func	GDTest/KanbanPluginTest.gd:299-307	() -> void
+test_a_task_closed_today_is_stamped_then_archived_after_thirty_days	func	GDTest/KanbanPluginTest.gd:323-346	() -> void
+test_a_task_that_never_closed_is_never_archived	func	GDTest/KanbanPluginTest.gd:349-357	() -> void
 test_a_term_is_only_ever_listed_once	func	GDTest/KeywordGlossaryTest.gd:105-113	() -> void
 test_a_term_the_description_names_opens_the_chain	func	GDTest/KeywordGlossaryTest.gd:78-86	() -> void
 test_a_test_file_under_an_external_surface_is_a_two_way_door	func	GDTest/OneWayDoorReviewTest.gd:153-165	() -> void
@@ -10179,6 +10180,7 @@ test_the_foreground_draws_over_the_board_and_under_the_hud	func	GDTest/BattleSta
 test_the_gamepad_does_not_fire_while_the_bag_is_open	func	GDTest/InventoryModalPlaytestTest.gd:118-140	() -> void
 test_the_games_own_controller_settings_keeps_its_global_name	func	GDTest/VendoredPluginsSmokeTest.gd:65-72	() -> void
 test_the_gauge_only_lands_on_a_shipped_stop	func	GDTest/GameplaySettingsTest.gd:43-56	() -> void
+test_the_goal_row_is_editable_and_its_commands_are_hyphen_safe	func	GDTest/KanbanPluginTest.gd:227-257	() -> void
 test_the_graphics_page_explains_the_lock_the_editor_puts_on_the_window	func	GDTest/DisplayOptionBindingTest.gd:585-609	() -> void
 test_the_graphics_page_names_the_monitor_it_opens_on	func	GDTest/DisplayRevertPlaytestTest.gd:196-212	() -> void
 test_the_grid_is_centred_in_its_page	func	GDTest/PileViewerPlaytestTest.gd:338-362	() -> void
@@ -10307,7 +10309,7 @@ test_the_seed_is_recorded_on_the_run	func	GDTest/TelemetryTest.gd:580-592	() -> 
 test_the_selector_offers_the_ten_shipped_languages	func	GDTest/LanguageSettingsTest.gd:26-33	() -> void
 test_the_shader_receives_the_mode_and_the_clamped_strength	func	GDTest/ColorblindOverlayTest.gd:54-62	() -> void
 test_the_shake_is_gone_by_the_frame_the_release_lands	func	GDTest/StageCameraRigTest.gd:563-573	() -> void
-test_the_shared_stamp_rule_starts_the_clock_on_entering_done	func	GDTest/KanbanPluginTest.gd:310-321	() -> void
+test_the_shared_stamp_rule_starts_the_clock_on_entering_done	func	GDTest/KanbanPluginTest.gd:360-371	() -> void
 test_the_shatter_is_seeded_and_identical_every_time	func	GDTest/UnitHealthBarTest.gd:245-257	() -> void
 test_the_shield_and_status_readouts_only_exist_when_they_carry_something	func	GDTest/UnitInspectorPlaytestTest.gd:321-336	() -> void
 test_the_shield_families_stay_apart	func	GDTest/UnitHealthBarTest.gd:464-475	() -> void

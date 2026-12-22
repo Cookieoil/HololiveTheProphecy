@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/KanbanPluginTest.gd` — `class_name KanbanPluginTest` extends `GdUnitTestSuite`
 
-`337` lines · [back to the map](../../CODEBASE_MAP.md)
+`387` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the vendored Kanban board's schema and the scripts this project edited. Every GDScript gate in `Tools/preflight.ps1` skips `addons/`, so a broken preload…
 
@@ -23,12 +23,14 @@ Public API:
 - L158-194 `test_a_long_media_list_scrolls_instead_of_growing_the_dialog() -> void`
 - L197-211 `test_the_sprint_bar_names_when_the_card_was_measured() -> void`
 - L214-224 `test_the_sprint_refresh_never_spawns_outside_the_editor() -> void`
-- L227-250 `test_a_media_thumbnail_is_cached_and_downscaled() -> void`
-- L253-270 `test_a_renamed_done_column_still_closes_and_a_task_round_trips_its_stamp() -> void`
-- L273-296 `test_a_task_closed_today_is_stamped_then_archived_after_thirty_days() -> void`
-- L299-307 `test_a_task_that_never_closed_is_never_archived() -> void`
-- L310-321 `test_the_shared_stamp_rule_starts_the_clock_on_entering_done() -> void`
-- L324-336 `test_a_board_with_no_done_column_archives_nothing() -> void`
+- L227-257 `test_the_goal_row_is_editable_and_its_commands_are_hyphen_safe() -> void`
+- L260-274 `test_a_goal_edit_never_spawns_outside_the_editor() -> void`
+- L277-300 `test_a_media_thumbnail_is_cached_and_downscaled() -> void`
+- L303-320 `test_a_renamed_done_column_still_closes_and_a_task_round_trips_its_stamp() -> void`
+- L323-346 `test_a_task_closed_today_is_stamped_then_archived_after_thirty_days() -> void`
+- L349-357 `test_a_task_that_never_closed_is_never_archived() -> void`
+- L360-371 `test_the_shared_stamp_rule_starts_the_clock_on_entering_done() -> void`
+- L374-386 `test_a_board_with_no_done_column_archives_nothing() -> void`
 
 Private:
 - L26-39 `_board_json`
