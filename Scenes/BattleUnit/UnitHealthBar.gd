@@ -794,12 +794,15 @@ func _screen_snap(canvas: Control) -> Transform2D:
 func _draw_bar_ticks(canvas: Control, rail: Rect2, filled_end: float) -> void:
 	var high_contrast: bool = AccessibilityProfile.high_contrast_text
 	var snap: Transform2D = _screen_snap(canvas)
-	for tick: Dictionary in _tick_positions(filled_end, rail.size.x):
+	for tick: Dictionary in HealthBarTicks.positions(_display_max_cap, filled_end, rail.size.x):
 		var is_major: bool = tick["major"]
 		var tick_x: float = tick["x"]
+		var alpha: float = tick["alpha"]
 		var tick_col: Color = TICK_CONTRAST_COLOR if high_contrast else TICK_MINOR_COLOR
 		if is_major and not high_contrast:
 			tick_col = TICK_MAJOR_COLOR
+		if not is_major:
+			tick_col.a *= alpha
 		canvas.draw_rect(_tick_rect(rail, tick_x, is_major, snap), tick_col, true)
 
 
@@ -818,20 +821,6 @@ func _tick_width(is_major: bool, scale_x: float) -> float:
 	var minor_px: int = maxi(1, roundi(safe_scale * TICK_MINOR_DEVICE_PX))
 	var px: int = minor_px * TICK_MAJOR_DEVICE_RATIO if is_major else minor_px
 	return float(px) / safe_scale
-
-
-func _tick_positions(filled_end: float, rail_width: float) -> Array[Dictionary]:
-	var positions: Array[Dictionary] = []
-	var cap: float = maxf(1.0, _display_max_cap)
-	var minor_step: float = _get_tick_step(cap)
-	var px: float = rail_width / cap
-	var tick_index: int = 1
-	var tick_hp: float = minor_step
-	while tick_hp < cap - 0.05 and tick_hp < filled_end - 0.05:
-		positions.append({"hp": tick_hp, "x": tick_hp * px, "major": tick_index % 5 == 0})
-		tick_index += 1
-		tick_hp += minor_step
-	return positions
 
 
 func _draw_execute_notch(canvas: Control, rail: Rect2) -> void:
@@ -881,17 +870,4 @@ func _bar_rect(inner: Rect2, px: float, from_hp: float, to_hp: float, grow_y: fl
 	var x1 := clampf(inner.position.x + from_hp * px, inner.position.x, inner.end.x)
 	var x2 := clampf(inner.position.x + to_hp * px, inner.position.x, inner.end.x)
 	return Rect2(x1, inner.position.y - grow_y * 0.5, maxf(0.0, x2 - x1), inner.size.y + grow_y)
-
-
-func _get_tick_step(effective_max: float) -> float:
-	if effective_max <= 30.0:
-		return 2.0
-	elif effective_max <= 75.0:
-		return 5.0
-	elif effective_max <= 150.0:
-		return 10.0
-	elif effective_max <= 400.0:
-		return 25.0
-	else:
-		return 100.0
 #endregion

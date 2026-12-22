@@ -143,34 +143,115 @@ func test_the_bar_rescales_for_shield_and_chip_and_back() -> void:
 	assert_float(bar._display_max_cap).is_less(110.0)
 
 
+## A League decade ruler, scaled to this roster: 5 HP a hairline with a thick major every tenth,
+## promoted 10x once a pool would cross ten majors so an endgame bar never becomes a barcode.
 func test_tick_spacing_steps_with_the_bar_width() -> void:
-	var bar := UnitHealthBar.new()
-	assert_float(bar._get_tick_step(30.0)).is_equal(2.0)
-	assert_float(bar._get_tick_step(31.0)).is_equal(5.0)
-	assert_float(bar._get_tick_step(75.0)).is_equal(5.0)
-	assert_float(bar._get_tick_step(76.0)).is_equal(10.0)
-	assert_float(bar._get_tick_step(150.0)).is_equal(10.0)
-	assert_float(bar._get_tick_step(151.0)).is_equal(25.0)
-	assert_float(bar._get_tick_step(400.0)).is_equal(25.0)
-	assert_float(bar._get_tick_step(401.0)).is_equal(100.0)
+	assert_float(HealthBarTicks.step_for(10.0)).is_equal(5.0)
+	assert_float(HealthBarTicks.step_for(30.0)).is_equal(5.0)
+	assert_float(HealthBarTicks.step_for(40.0)).is_equal(5.0)
+	assert_float(HealthBarTicks.step_for(150.0)).is_equal(5.0)
+	assert_float(HealthBarTicks.step_for(500.0)).is_equal(5.0)
+	assert_float(HealthBarTicks.step_for(501.0)).is_equal(50.0)
+	assert_float(HealthBarTicks.step_for(5000.0)).is_equal(50.0)
+	assert_float(HealthBarTicks.step_for(5001.0)).is_equal(500.0)
+	assert_float(HealthBarTicks.step_for(50000.0)).is_equal(500.0)
+	assert_float(HealthBarTicks.step_for(50001.0)).is_equal(5000.0)
+	assert_float(HealthBarTicks.step_for(500000.0)).is_equal(5000.0)
+	assert_float(HealthBarTicks.step_for(500001.0)).is_equal(50000.0)
 
 
-## The shipped roster runs 10-18 HP and a 30 HP boss, so a 5 HP step drew 2-4 lonely ticks over
-## a lopsided tail. Every roster cap must hang an even ladder whose fifth step is the 10 HP mark.
-func test_a_roster_cap_hangs_even_ticks_and_a_major_landmark() -> void:
+## The shipped roster runs 10-40 HP, so the ruler hangs 1-7 hairlines and no unit has earned a
+## major yet: a starter bar reads as fragile, exactly what a level-up then visibly breaks past.
+func test_a_roster_cap_hangs_hairlines_and_no_major_yet() -> void:
 	var bar := UnitHealthBar.new()
-	for cap: float in [10.0, 14.0, 18.0, 20.0, 22.0, 30.0]:
+	for cap: float in [10.0, 14.0, 16.0, 18.0, 30.0, 40.0]:
 		var unit := _unit(int(cap))
 		bar.reset(unit)
 		_run(bar, unit, 240)
-		var ticks: Array[Dictionary] = bar._tick_positions(cap, 116.0)
-		var step: float = bar._get_tick_step(cap)
-		assert_int(ticks.size()).is_greater_equal(4)
+		var ticks: Array[Dictionary] = HealthBarTicks.positions(cap, cap, 116.0)
+		var step: float = HealthBarTicks.step_for(cap)
+		assert_int(ticks.size()).is_equal(int(floorf((cap - 0.05) / step)))
+		assert_int(ticks.size()).is_less_equal(7)
 		for i: int in ticks.size():
 			assert_float(ticks[i]["hp"]).is_equal_approx(step * float(i + 1), 0.05)
-		if cap >= 14.0:
-			assert_bool(ticks[4]["major"]).is_true()
-			assert_float(ticks[4]["hp"]).is_equal_approx(10.0, 0.05)
+			assert_bool(ticks[i]["major"]).is_false()
+			assert_float(ticks[i]["alpha"]).is_equal_approx(1.0, 0.001)
+
+
+## A unit leveled past 50 HP earns the first thick landmark, the one a tank in League wears at
+## 1000: the milestone is bought with HP, never handed to a 10 HP minion.
+func test_fifty_hp_earns_the_first_major_landmark() -> void:
+	var bar := UnitHealthBar.new()
+	var unit := _unit(100)
+	bar.reset(unit)
+	_run(bar, unit, 240)
+	var ticks: Array[Dictionary] = HealthBarTicks.positions(bar._display_max_cap, 100.0, 116.0)
+	assert_int(ticks.size()).is_equal(19)
+	var majors: int = 0
+	var major_hp: float = -1.0
+	for tick: Dictionary in ticks:
+		if tick["major"]:
+			majors += 1
+			major_hp = tick["hp"]
+	assert_int(majors).is_equal(1)
+	assert_float(major_hp).is_equal_approx(50.0, 0.05)
+
+
+## Twenty hairlines already crowd this rail, so they fade out over the next ten segments and the
+## majors carry it: a shield growing the cap dissolves the minors instead of popping them off.
+func test_dense_hairlines_fade_out_and_leave_the_majors() -> void:
+	var bar := UnitHealthBar.new()
+	assert_float(HealthBarTicks.minor_alpha(100.0, 5.0)).is_equal_approx(1.0, 0.001)
+	assert_float(HealthBarTicks.minor_alpha(125.0, 5.0)).is_equal_approx(0.5, 0.001)
+	assert_float(HealthBarTicks.minor_alpha(150.0, 5.0)).is_equal_approx(0.0, 0.001)
+
+	var unit := _unit(100)
+	bar.reset(unit)
+	unit.gain_shield(37)
+	_run(bar, unit, 600)
+	assert_float(bar._display_max_cap).is_equal_approx(137.0, 0.05)
+	var fading: Array[Dictionary] = HealthBarTicks.positions(bar._display_max_cap, 137.0, 116.0)
+	var minors: int = 0
+	for tick: Dictionary in fading:
+		if tick["major"]:
+			continue
+		minors += 1
+		assert_float(tick["alpha"]).is_less(1.0)
+		assert_float(tick["alpha"]).is_greater(0.0)
+	assert_int(minors).is_equal(25)
+
+	var dense_bar := UnitHealthBar.new()
+	var dense_unit := _unit(100)
+	dense_bar.reset(dense_unit)
+	dense_unit.gain_shield(50)
+	_run(dense_bar, dense_unit, 600)
+	assert_float(dense_bar._display_max_cap).is_equal_approx(150.0, 0.05)
+	var dense: Array[Dictionary] = HealthBarTicks.positions(
+		dense_bar._display_max_cap, 150.0, 116.0
+	)
+	assert_int(dense.size()).is_equal(2)
+	for tick: Dictionary in dense:
+		assert_bool(tick["major"]).is_true()
+		assert_float(tick["alpha"]).is_equal_approx(1.0, 0.001)
+
+
+## Level-ups, bonus stats and shields stack for a whole run, so the ruler has to stay bounded at
+## any endgame pool: a tick ceiling and a tappable gap between the ticks a dense bar still shows.
+func test_an_endgame_pool_keeps_a_bounded_ruler() -> void:
+	var bar := UnitHealthBar.new()
+	for cap: float in [500.0, 501.0, 5000.0, 5001.0, 50000.0, 500001.0, 1000000.0]:
+		var unit := _unit(int(cap))
+		bar.reset(unit)
+		_run(bar, unit, 4)
+		var ticks: Array[Dictionary] = HealthBarTicks.positions(cap, cap, 116.0)
+		var step: float = HealthBarTicks.step_for(cap)
+		assert_int(ticks.size()).is_greater(0)
+		assert_int(ticks.size()).is_less_equal(30)
+		for i: int in ticks.size():
+			var multiple: float = ticks[i]["hp"] / step
+			assert_float(multiple).is_equal_approx(roundf(multiple), 0.001)
+			if i > 0:
+				assert_float(ticks[i]["x"] - ticks[i - 1]["x"]).is_greater(4.0)
 
 
 ## The seam divides the HP fill from the shield stacked on it, so it lands on the edge
@@ -453,7 +534,8 @@ func test_the_shield_families_stay_apart() -> void:
 
 
 ## Ticks measure the whole filled rail - HP and the shield stacked over it - so a shield is
-## countable in HP units, and none is drawn over the empty trough past the fill.
+## countable in HP units, and none is drawn over the empty trough past the fill. The reachable
+## cap is what steps the ruler, never the fill: a bar wearing a shield keeps its own scale.
 func test_ticks_span_the_shield_and_stop_at_the_filled_edge() -> void:
 	var bar := UnitHealthBar.new()
 	var unit := _unit(100)
@@ -462,16 +544,21 @@ func test_ticks_span_the_shield_and_stop_at_the_filled_edge() -> void:
 	_run(bar, unit, 240)
 	assert_float(bar._display_max_cap).is_equal_approx(150.0, 0.05)
 
-	var with_shield: Array[Dictionary] = bar._tick_positions(
-		bar._display_hp + bar._display_shield, 120.0
+	var with_shield: Array[Dictionary] = HealthBarTicks.positions(
+		bar._display_max_cap, bar._display_hp + bar._display_shield, 120.0
 	)
-	assert_int(with_shield.size()).is_equal(14)
-	assert_float(with_shield[0]["x"]).is_equal_approx(8.0, 0.05)
-	assert_float(with_shield[9]["hp"]).is_equal_approx(100.0, 0.05)
-	assert_bool(with_shield[9]["major"]).is_true()
+	assert_int(with_shield.size()).is_equal(2)
+	assert_float(with_shield[0]["hp"]).is_equal_approx(50.0, 0.05)
+	assert_float(with_shield[0]["x"]).is_equal_approx(40.0, 0.05)
+	assert_bool(with_shield[0]["major"]).is_true()
+	assert_float(with_shield[1]["hp"]).is_equal_approx(100.0, 0.05)
+	assert_bool(with_shield[1]["major"]).is_true()
 
-	var hp_only: Array[Dictionary] = bar._tick_positions(bar._display_hp, 120.0)
-	assert_int(hp_only.size()).is_equal(9)
+	var hp_only: Array[Dictionary] = HealthBarTicks.positions(
+		bar._display_max_cap, bar._display_hp, 120.0
+	)
+	assert_int(hp_only.size()).is_equal(1)
+	assert_float(hp_only[0]["hp"]).is_equal_approx(50.0, 0.05)
 
 
 ## A tick is a whole-pixel rect on a whole-pixel edge, never an antialiased stroke straddling two
@@ -485,8 +572,8 @@ func test_a_tick_lands_on_whole_pixels_inside_the_rail() -> void:
 	assert_float(bar._display_max_cap).is_greater(130.0)
 
 	var rail := Rect2(Vector2(3.0, 3.0), Vector2(116.0, 8.0))
-	var ticks: Array[Dictionary] = bar._tick_positions(
-		bar._display_hp + bar._display_shield, rail.size.x
+	var ticks: Array[Dictionary] = HealthBarTicks.positions(
+		bar._display_max_cap, bar._display_hp + bar._display_shield, rail.size.x
 	)
 	assert_int(ticks.size()).is_greater(2)
 	var majors: int = 0
