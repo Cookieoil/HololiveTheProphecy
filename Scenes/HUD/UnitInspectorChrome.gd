@@ -58,9 +58,9 @@ static func panel_box(ally: bool) -> StyleBoxFlat:
 	return box
 
 
-## One skill of the kit: an inset card with a neutral hairline and a faction-ink rule down its
-## left edge, or the amber of a rolled intent when this is the skill the unit uses this turn.
-static func card_box(ally: bool, intended: bool) -> StyleBoxFlat:
+## One skill of the kit: an inset card whose hairline is neutral, or the amber of a rolled intent
+## when this is the skill the unit uses this turn. The faction ink belongs to `card_rule`.
+static func card_box(intended: bool) -> StyleBoxFlat:
 	var box: StyleBoxFlat = StyleBoxFlat.new()
 	box.bg_color = CARD_BG
 	box.border_color = Color(1.0, 1.0, 1.0, 0.07) if not intended \

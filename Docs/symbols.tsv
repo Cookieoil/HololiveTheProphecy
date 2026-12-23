@@ -3015,7 +3015,7 @@ _alias_patterns	var	Skills/KeywordGlossary.gd:85-85	: Dictionary[String, RegEx] 
 _alias_regex	func	Skills/KeywordGlossary.gd:233-240	static (alias: String) -> RegEx
 _all_errors	func	Tools/validate_gameData.gd:144-147	() -> PackedStringArray
 _all_warnings	func	Tools/validate_gameData.gd:149-152	() -> PackedStringArray
-_allies	func	GDTest/UnitInspectorPlaytestTest.gd:357-358	() -> Array[Unit]
+_allies	func	GDTest/UnitInspectorPlaytestTest.gd:376-377	() -> Array[Unit]
 _allies	func	Scenes/BattleScene/BattleControllerInput.gd:466-470	() -> Array[Unit]
 _allies	var	Scenes/HUD/UnitInspectorPanel.gd:103-103	: Array[Unit] = []
 _allies_row	var	Scenes/HUD/BattleOverlayController.gd:39-39	: Control
@@ -3774,7 +3774,7 @@ _controls	var	Scenes/BattleScene/CinematicChrome.gd:29-29	: Array[CanvasItem] = 
 _controls	var	Scenes/BattleScene/HudIntroFade.gd:42-42	: Array[CanvasItem] = []
 _cooldown_elapsed	func	Managers/AudioManager.gd:246-254	(id: StringName, cue: AudioCue) -> bool
 _copy	func	Core/Inventory/StoneText.gd:303-304	static (key: String, source: String) -> String
-_copy	func	GDTest/UnitInspectorPlaytestTest.gd:376-377	(key: String, source: String) -> String
+_copy	func	GDTest/UnitInspectorPlaytestTest.gd:395-396	(key: String, source: String) -> String
 _copy	func	Scenes/HUD/PileViewerPopup.gd:693-694	static (key: String, source: String) -> String
 _copy	func	Scenes/HUD/UnitInspectorPanel.gd:763-764	static (key: String, source: String) -> String
 _copy	func	Scenes/HUD/UnitInspectorVitals.gd:204-205	static (key: String, source: String) -> String
@@ -4059,7 +4059,7 @@ _enables_flag	func	Tools/DiffReviewParser.gd:473-474	static (text: String) -> bo
 _end_forge_state	func	Scenes/Cards/CardAnimator.gd:562-571	() -> void
 _end_of_turn_cleanup	func	Managers/GameManager.gd:676-694	() -> void
 _end_turn_and_advance	func	GDTest/RunSaveResumePlaytestTest.gd:169-179	() -> void
-_enemies	func	GDTest/UnitInspectorPlaytestTest.gd:361-362	() -> Array[Unit]
+_enemies	func	GDTest/UnitInspectorPlaytestTest.gd:380-381	() -> Array[Unit]
 _enemies	var	Scenes/HUD/UnitInspectorPanel.gd:104-104	: Array[Unit] = []
 _enemies_row	var	Scenes/HUD/BattleOverlayController.gd:40-40	: Control
 _enemy_colors_applied	var	Scenes/HUD/MoxieOrbUI.gd:80-80	: bool = false
@@ -6602,7 +6602,7 @@ _unit_signature	func	GDTest/RunSaveSerializerTest.gd:117-131	(unit: Unit) -> Str
 _unit_ui	func	Scenes/BattleScene/BattleControllerInput.gd:403-411	(unit: Unit) -> UnitUI
 _unit_uis	func	Tools/SnapshotRunner.gd:478-487	(scene: BattleScene, allies: bool) -> Array[UnitUI]
 _units	func	GDTest/DataLoaderTest.gd:50-55	() -> Dictionary
-_units	func	GDTest/UnitInspectorPlaytestTest.gd:365-371	() -> Dictionary[Unit, UnitUI]
+_units	func	GDTest/UnitInspectorPlaytestTest.gd:384-390	() -> Dictionary[Unit, UnitUI]
 _units_of	func	Scenes/HUD/BattleOverlayController.gd:271-275	(uis: Array[UnitUI]) -> Array[Unit]
 _units_text	func	GDTest/GameDataValidatorTest.gd:682-689	() -> String
 _units_to_ui	var	Scenes/HUD/BattleOverlayController.gd:35-35	: Dictionary[Unit, UnitUI] = {}
@@ -7176,7 +7176,7 @@ card	var	Scenes/Cards/CardDrag.gd:6-6	: Card
 card	var	Scenes/Cards/CardUI.gd:79-79	: Card
 card	var	Skills/SkillContext.gd:19-19	: Card ## Null for enemy skills (they use dices)
 card_back_logo_texture	func	Scenes/Cards/CardAnimator.gd:217-232	static () -> Texture2D
-card_box	func	Scenes/HUD/UnitInspectorChrome.gd:63-74	static (ally: bool, intended: bool) -> StyleBoxFlat
+card_box	func	Scenes/HUD/UnitInspectorChrome.gd:63-74	static (intended: bool) -> StyleBoxFlat
 card_clicked	signal	Scenes/Cards/HandBar.gd:8-8	(card: Card)
 card_count	export	Skills/EffectBlock.gd:89-89	: int = 1 # For draw_card and auto_top_n
 card_count	func	Scenes/HUD/KeywordTooltipStack.gd:136-137	() -> int
@@ -9564,6 +9564,7 @@ test_a_whole_enemy_phase_never_teleports_the_picture	func	GDTest/BattleStagePlay
 test_a_why_comment_is_not_junk	func	GDTest/DiffReviewCommentTest.gd:64-69	() -> void
 test_a_wide_line_wraps_instead_of_widening_the_slab	func	GDTest/HudTooltipTest.gd:369-387	() -> void
 test_a_wide_window_on_a_portrait_panel_keeps_the_frames_shape	func	GDTest/DisplayModePlanTest.gd:48-55	() -> void
+test_a_widget_freed_before_the_deferred_open_leaves_nothing_open	func	GDTest/UnitInspectorPlaytestTest.gd:359-373	() -> void
 test_a_widget_handling_its_own_gui_input_is_not_flagged	func	GDTest/DiffReviewTest.gd:257-267	() -> void
 test_a_window_dragged_onto_a_narrower_monitor_is_pulled_inside_it	func	GDTest/DisplayOptionBindingTest.gd:351-358	() -> void
 test_a_window_larger_than_the_monitor_is_cut_down_to_fit	func	GDTest/DisplayModePlanTest.gd:38-42	() -> void
