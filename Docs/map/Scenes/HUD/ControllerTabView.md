@@ -103,6 +103,6 @@ Private:
 - L437-438 `_on_steam_pressed`
 
 Uses: ControllerSettings, HotkeysTabView, HudOptionsChrome, SteamInputDetector
-Used by: GDTest/BattleControllerPlaytestTest.gd, GDTest/SettingsChromePlaytestTest.gd, Scenes/HUD/SettingsPopup.gd, Tools/SnapshotRunner.gd
+Used by: GDTest/BattleControllerPlaytestTest.gd, GDTest/HudTooltipTest.gd, GDTest/SettingsChromePlaytestTest.gd, Scenes/HUD/SettingsPopup.gd, Tools/SnapshotRunner.gd
 Loads: —
 

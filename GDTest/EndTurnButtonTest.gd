@@ -331,7 +331,9 @@ func test_hovering_the_plate_opens_its_tooltip_on_the_board() -> void:
 	await _frames(SETTLE_FRAMES)
 	assert_bool(overlay.is_open()).is_true()
 	assert_object(overlay.current_anchor()).is_equal(plate)
-	assert_array(_texts(overlay.slab())).contains_exactly([TITLE_TEXT, BODY_TEXT])
+	var promised: PackedStringArray = plate.tooltip_text.split("\n")
+	assert_int(promised.size()).is_equal(2)
+	assert_array(_texts(overlay.slab())).contains_exactly([promised[0], promised[1]])
 
 
 ## The press still ends the turn from where the plate now stands: it leaves the screen while the

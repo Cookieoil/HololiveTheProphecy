@@ -95,14 +95,14 @@ func _build_layout() -> void:
 
 	mute_all_box = _make_check(
 		MUTE_ALL_TEXT,
-		"Disable All Sound\nSilence every channel without losing the slider positions."
+		"Disable All Sound\nMute every channel, keeping slider levels."
 	)
 	mute_all_box.toggled.connect(_on_mute_all_toggled)
 	switches.add_child(mute_all_box)
 
 	mute_unfocused_box = _make_check(
 		MUTE_UNFOCUSED_TEXT,
-		"Mute When Unfocused\nSilence the game while another window has focus."
+		"Mute When Unfocused\nMute the game while it is in the background."
 	)
 	mute_unfocused_box.toggled.connect(_on_mute_unfocused_toggled)
 	switches.add_child(mute_unfocused_box)
@@ -139,7 +139,7 @@ func _build_channel_row(bus: String) -> void:
 	HudOptionsChrome.style_slider(slider)
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	slider.custom_minimum_size = Vector2(SLIDER_MIN_WIDTH, 0.0)
-	slider.tooltip_text = "%s\nDrag to set the %s channel." % [_bus_title(bus), bus]
+	slider.tooltip_text = "%s\nDrag to set this channel's volume." % _bus_title(bus)
 	slider.value_changed.connect(_on_slider_changed.bind(bus))
 	controls.add_child(slider)
 	sliders[bus] = slider

@@ -1,11 +1,11 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/AllyKitTest.gd` — `class_name AllyKitTest` extends `GdUnitTestSuite`
 
-`285` lines · [back to the map](../../CODEBASE_MAP.md)
+`351` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Tests for the MOBA-style pure-skill rework of all ally kits. Covers: shield-slam, hand-scaling, value-positive buff, self-shield cleave, and the corrected Skill…
 
-Sections: Helpers · EffectBlock: CASTER_SHIELD value source · EffectBlock: _add_bonus skips zero values · GameState: get_highest_card_in_hand with exclude · SkillPreviewFormatter: token substitution · SkillPreviewFormatter: build_card_on_ally_data with new kits
+Sections: Helpers · EffectBlock: CASTER_SHIELD value source · EffectBlock: _add_bonus skips zero values · GameState: get_highest_card_in_hand with exclude · SkillPreviewFormatter: token substitution · SkillPreviewFormatter: build_card_on_ally_data with new kits · SkillPreviewFormatter: build_unit_kit
 
 Public API:
 - L62-68 `test_caster_shield_computes_shield_value() -> void`
@@ -24,6 +24,11 @@ Public API:
 - L208-232 `test_build_healer_1_shows_shield_slam_preview() -> void`
 - L234-258 `test_build_buff_2_shows_value_positive_preview() -> void`
 - L260-283 `test_build_striker_2_shows_shield_category() -> void`
+- L288-303 `test_unit_kit_lists_one_entry_per_filled_slot() -> void`
+- L306-314 `test_unit_kit_ultimate_carries_no_bonus_block() -> void`
+- L317-327 `test_unit_kit_splits_a_merged_rule_out_of_the_base_prose() -> void`
+- L330-343 `test_unit_kit_reads_an_enemy_threshold_bonus() -> void`
+- L346-348 `test_unit_kit_of_a_skill_less_or_absent_unit_is_empty() -> void`
 
 Private:
 - L8-9 `_make_enemy_skill`

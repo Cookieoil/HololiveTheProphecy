@@ -66,6 +66,11 @@
 			"rollout_percent": 100,
 			"description": "The Deck / Discard pile viewer (Scenes/HUD/PileViewerPopup.gd, opened from the two top-bar stat widgets by Scenes/BattleScene/PileViewerBinding.gd): a read-only overlay that lists the cards left in the draw pile, sorted by value so it never reveals draw order, and the discard pile, most recent first. Graduated from the 25% canary to every run after the real-input audit: the stats take the same white tint and 6% lift the other clickable top-bar icons wear, the tiles are the hand's own card face, and a playtest scenario plays the whole hover, open and Escape route. The viewer is view-only and never touches GameState, so opening it cannot change a draw; the `enabled` switch stays as the kill switch."
 		},
+		"unit_inspector": {
+			"enabled": true,
+			"rollout_percent": 100,
+			"description": "The docked unit inspector (Scenes/HUD/UnitInspectorPanel.gd behind Scenes/BattleScene/UnitInspectorBinding.gd): a click on any live ally or enemy opens one frame at one fixed anchor for either faction, told apart by ink rather than by wording - emerald for the squad, coral for the wave - with the portrait, the name, the HP bar, the Shield pill, the Moxie pips, the status chips and every skill of the kit as its own card, so a beginner never meets two skills stacked into one paragraph and never has to hunt for the one a rolled intent names: that card wears the amber rule and the \"This turn\" tag and shows the resolved numbers instead of the base Value. A click on another unit switches it in place and moves the gold ring on the board; a click outside the frame closes it and is spent on the frame, so it never presses End Turn or plays a card. Rolled out to every run rather than a canary because it is presentation only: the frame reads the board and the rolled intents, never a turn, a roll or a save, so it cannot change a battle. The control path is the shipped ally-kit callout in Scenes/HUD/SkillTooltipPopup.gd, built by build_ally_skills_data() unchanged, because that is what a player saw before this frame existed; the `enabled` switch stays as the kill switch and restores that callout byte for byte, leaving an enemy click inert."
+		},
 		"grid_inventory": {
 			"enabled": true,
 			"rollout_percent": 100,

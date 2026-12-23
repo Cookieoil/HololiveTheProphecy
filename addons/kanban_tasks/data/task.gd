@@ -52,6 +52,12 @@ var created_at: String = "":
 		created_at = value
 		__notify_changed()
 
+## When the task entered a closing column, so `Board.prune_completed_tasks()` can archive it.
+var completed_at: String = "":
+	set(value):
+		completed_at = value
+		__notify_changed()
+
 ## Conventional-commit scopes this task owns, the fallback when a commit names no `#code`.
 var scopes: Array[String] = []:
 	get:
@@ -102,6 +108,7 @@ func to_json() -> Dictionary:
 		"in_sprint": in_sprint,
 		"appetite_hours": appetite_hours,
 		"created_at": created_at,
+		"completed_at": completed_at,
 		"scopes": scopes.duplicate(),
 		"attachments": attachments.duplicate(true),
 	}
@@ -137,6 +144,7 @@ func from_json(json: Dictionary) -> void:
 	in_sprint = bool(json["in_sprint"]) if json.has("in_sprint") else false
 	appetite_hours = float(json["appetite_hours"]) if json.has("appetite_hours") else 0.0
 	created_at = str(json["created_at"]) if json.has("created_at") else ""
+	completed_at = str(json["completed_at"]) if json.has("completed_at") else ""
 
 	var loaded_scopes: Array[String] = []
 	if json.has("scopes") and json["scopes"] is Array:

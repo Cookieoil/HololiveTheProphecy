@@ -40,6 +40,6 @@ Private:
 - L128-140 `_build_detail_column`
 
 Uses: InventoryChrome, InventoryGridCanvas, InventoryInspector, InventoryItemVisuals, InventoryScreenFit, InventorySidebar, InventoryStashView
-Used by: Scenes/HUD/InventoryPopup.gd
+Used by: GDTest/HudTooltipTest.gd, Scenes/HUD/InventoryPopup.gd
 Loads: —
 

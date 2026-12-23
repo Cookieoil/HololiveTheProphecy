@@ -237,12 +237,12 @@ func _build_buttons() -> HBoxContainer:
 	row.add_theme_constant_override("separation", BUTTON_SEPARATION)
 
 	revert_button = _make_button("RevertButton", REVERT_TEXT)
-	revert_button.tooltip_text = "Revert\nPut the previous display mode back."
+	revert_button.tooltip_text = "Revert\nRestore the previous display mode."
 	revert_button.pressed.connect(_on_revert_pressed)
 	row.add_child(revert_button)
 
 	keep_button = _make_button("KeepButton", KEEP_TEXT)
-	keep_button.tooltip_text = "Keep Changes\nStay on the display mode just picked."
+	keep_button.tooltip_text = "Keep Changes\nStay on the new display mode."
 	keep_button.pressed.connect(_on_keep_pressed)
 	row.add_child(keep_button)
 	return row

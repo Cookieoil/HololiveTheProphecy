@@ -12,6 +12,9 @@ extends GdUnitTestSuite
 ##
 ## Setup is still allowed to touch the model (a seeded run): the gesture under test is what has
 ## to go through the pointer.
+##
+## The run mounts with `unit_inspector` off on purpose: this suite pins the shipped ally-kit
+## callout, which is exactly the route that flag replaces.
 
 #region Constants
 const SCENE_PATH: String = "res://Scenes/BattleScene/BattleScene.tscn"
@@ -411,7 +414,10 @@ func _open() -> BattleScene:
 	scene.hotkey_settings_path_override = HOTKEY_PATH
 	scene.display_settings_dir_override = DISPLAY_DIR
 	scene.language_settings_path_override = DISPLAY_DIR.path_join("language.json")
-	scene.flag_overrides = {SkillPreviewFormatter.KEYWORD_FLAG: true}
+	scene.flag_overrides = {
+		SkillPreviewFormatter.KEYWORD_FLAG: true,
+		UnitInspectorBinding.FLAG_NAME: false,
+	}
 	add_child(scene)
 	auto_free(scene)
 	_scene = scene

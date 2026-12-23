@@ -46,10 +46,10 @@ anchors_preset = 4
 anchor_top = 0.5
 anchor_bottom = 0.5
 offset_left = 102.0
-offset_top = -185.0
+offset_top = -172.5
 offset_right = 572.0
-offset_bottom = 140.0
-grow_vertical = 2
+offset_bottom = 127.5
+grow_vertical = 0
 theme_override_constants/separation = 18
 alignment = 1
 
@@ -60,11 +60,11 @@ anchor_top = 0.5
 anchor_right = 1.0
 anchor_bottom = 0.5
 offset_left = -572.0
-offset_top = -185.0
+offset_top = -172.5
 offset_right = -102.0
-offset_bottom = 140.0
+offset_bottom = 127.5
 grow_horizontal = 0
-grow_vertical = 2
+grow_vertical = 0
 theme_override_constants/separation = 18
 alignment = 1
 
@@ -97,7 +97,7 @@ theme_override_constants/separation = 24
 [node name="WaveStat" type="HBoxContainer" parent="HUD/TopBar/Margin/HBox/LeftGroup" unique_id=863329902]
 layout_mode = 2
 theme_override_constants/separation = 6
-tooltip_text = "Wave\nEnemy wave you are fighting. Clear it to advance."
+tooltip_text = "Wave\nCurrent enemy wave. Clear it to advance."
 script = ExtResource("8_hudtip")
 
 [node name="Icon" type="TextureRect" parent="HUD/TopBar/Margin/HBox/LeftGroup/WaveStat" unique_id=863329903]
@@ -115,7 +115,7 @@ text = "2"
 [node name="DiceStat" type="HBoxContainer" parent="HUD/TopBar/Margin/HBox/LeftGroup" unique_id=863329905]
 layout_mode = 2
 theme_override_constants/separation = 6
-tooltip_text = "Dice\nThe die every enemy rolls each turn for its action value."
+tooltip_text = "Dice\nDie each enemy rolls for its action value."
 script = ExtResource("8_hudtip")
 
 [node name="Icon" type="TextureRect" parent="HUD/TopBar/Margin/HBox/LeftGroup/DiceStat" unique_id=863329906]
@@ -139,7 +139,7 @@ alignment = 1
 [node name="ActionsStat" type="HBoxContainer" parent="HUD/TopBar/Margin/HBox/CenterGroup" unique_id=863329909]
 layout_mode = 2
 theme_override_constants/separation = 6
-tooltip_text = "Actions\nActions left this turn. Playing a card or a convert spends one."
+tooltip_text = "Actions\nLeft this turn. Spent by cards and Convert."
 script = ExtResource("8_hudtip")
 
 [node name="Icon" type="TextureRect" parent="HUD/TopBar/Margin/HBox/CenterGroup/ActionsStat" unique_id=863329910]
@@ -157,7 +157,7 @@ text = "2"
 [node name="MergesStat" type="HBoxContainer" parent="HUD/TopBar/Margin/HBox/CenterGroup" unique_id=863329912]
 layout_mode = 2
 theme_override_constants/separation = 6
-tooltip_text = "Merges\nMerges left this turn. A merge fuses two cards into a stronger one."
+tooltip_text = "Merges\nLeft this turn. Fuse 2 cards, +1 Rank."
 script = ExtResource("8_hudtip")
 
 [node name="Icon" type="TextureRect" parent="HUD/TopBar/Margin/HBox/CenterGroup/MergesStat" unique_id=863329913]
@@ -175,7 +175,7 @@ text = "2"
 [node name="DeckStat" type="HBoxContainer" parent="HUD/TopBar/Margin/HBox/CenterGroup" unique_id=681888237]
 layout_mode = 2
 theme_override_constants/separation = 6
-tooltip_text = "Deck\nCards left to draw. It reshuffles when it runs out."
+tooltip_text = "Deck\nCards left to draw. Reshuffles when empty."
 script = ExtResource("8_hudtip")
 
 [node name="Icon" type="TextureRect" parent="HUD/TopBar/Margin/HBox/CenterGroup/DeckStat" unique_id=681888238]
@@ -193,7 +193,7 @@ text = "12"
 [node name="DiscardStat" type="HBoxContainer" parent="HUD/TopBar/Margin/HBox/CenterGroup" unique_id=681888240]
 layout_mode = 2
 theme_override_constants/separation = 6
-tooltip_text = "Discard\nCards played or discarded. They come back when the deck runs out."
+tooltip_text = "Discard\nSpent cards. Return when the deck empties."
 script = ExtResource("8_hudtip")
 
 [node name="Icon" type="TextureRect" parent="HUD/TopBar/Margin/HBox/CenterGroup/DiscardStat" unique_id=681888241]
@@ -217,7 +217,7 @@ alignment = 2
 [node name="ConvertButton" type="Button" parent="HUD/TopBar/Margin/HBox/RightGroup" unique_id=197317561]
 custom_minimum_size = Vector2(28, 28)
 layout_mode = 2
-tooltip_text = "Convert\nConvert 1 action into 1 merge."
+tooltip_text = "Convert\nSpend 1 action to gain 1 merge."
 focus_mode = 0
 theme_override_styles/normal = SubResource("StyleBoxEmpty_icon_button")
 theme_override_styles/hover = SubResource("StyleBoxEmpty_icon_button")
@@ -230,7 +230,7 @@ script = ExtResource("8_hudtip")
 [node name="SettingsButton" type="Button" parent="HUD/TopBar/Margin/HBox/RightGroup"]
 custom_minimum_size = Vector2(28, 28)
 layout_mode = 2
-tooltip_text = "Menu\nPause the battle to open settings, give up or save and quit."
+tooltip_text = "Menu\nPause, settings, give up, or quit."
 focus_mode = 0
 theme_override_styles/normal = SubResource("StyleBoxEmpty_icon_button")
 theme_override_styles/hover = SubResource("StyleBoxEmpty_icon_button")
@@ -332,7 +332,7 @@ grow_vertical = 0
 visible = false
 modulate = Color(1, 1, 1, 0)
 tooltip_text = "End Turn
-End your turn to start the enemy turn."
+Pass the turn to the enemy."
 focus_mode = 0
 disabled = true
 script = ExtResource("11_endturn")
@@ -350,7 +350,7 @@ offset_right = 122.0
 offset_bottom = -15.0
 grow_vertical = 0
 text = "Debug ▴"
-tooltip_text = "Debug\nOpen the tester debug menu (F1)."
+tooltip_text = "Debug\nOpen the tester menu (F1)."
 script = ExtResource("8_hudtip")
 
 [node name="HudTooltipLayer" type="CanvasLayer" parent="."]

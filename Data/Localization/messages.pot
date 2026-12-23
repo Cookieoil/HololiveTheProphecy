@@ -396,13 +396,13 @@ msgstr ""
 #. Interface label. Keep these tokens unchanged: %s
 #: Data/Localization/ui_strings.json
 msgctxt "ui.inventory.button.tooltip"
-msgid "Inventory - %s\nThe squad's shared inventory. Placed items buff every ally."
+msgid "Inventory - %s\nShared bag. Placed items buff all allies."
 msgstr ""
 
 #. Interface label.
 #: Data/Localization/ui_strings.json
 msgctxt "ui.inventory.button.tooltip.unbound"
-msgid "Inventory\nThe squad's shared inventory. Placed items buff every ally."
+msgid "Inventory\nShared bag. Placed items buff all allies."
 msgstr ""
 
 #. Interface label. Keep these tokens unchanged: %d
@@ -550,7 +550,7 @@ msgstr ""
 #. Interface label.
 #: Data/Localization/ui_strings.json
 msgctxt "ui.inventory.rotate.hint"
-msgid "Turn the item in hand a quarter clockwise (R, or a right click on a cell)."
+msgid "Rotate 90 degrees clockwise (R or right-click)."
 msgstr ""
 
 #. Interface label. Keep these tokens unchanged: %s
@@ -1251,6 +1251,54 @@ msgstr ""
 #: Data/Localization/ui_strings.json
 msgctxt "ui.skill.subtitle_bonus"
 msgid "%s  •  %d (%d%+d) Value"
+msgstr ""
+
+#. Interface label. Keep these tokens unchanged: %d
+#: Data/Localization/ui_strings.json
+msgctxt "ui.status.count_rounds"
+msgid "(%d round(s))"
+msgstr ""
+
+#. Interface label. Keep these tokens unchanged: %d
+#: Data/Localization/ui_strings.json
+msgctxt "ui.status.count_stacks"
+msgid "×%d"
+msgstr ""
+
+#. Interface label. Keep these tokens unchanged: %d
+#: Data/Localization/ui_strings.json
+msgctxt "ui.unit_inspector.bonus.threshold"
+msgid "Roll %d+"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.unit_inspector.slot.ultimate"
+msgid "Ultimate"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.unit_inspector.stat.hp"
+msgid "HP"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.unit_inspector.status.none"
+msgid "No statuses"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.unit_inspector.this_turn"
+msgid "This turn"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.unit_inspector.title"
+msgid "UNIT"
 msgstr ""
 
 #. Unit 'boss_enemy' display name.

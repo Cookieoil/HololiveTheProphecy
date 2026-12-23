@@ -125,6 +125,50 @@ static func build_ally_skills_data(
 	}
 
 
+## One entry per skill slot of `unit`, base prose first and the bonus rule split out.
+##
+## Returns [] when the unit has no data or no skills. Each entry carries the keys "slot",
+## "categories", "base_body", "bonus_kind", "bonus_threshold", "bonus_body" and "keywords";
+## `bonus_kind` is "merged", "threshold" or "". Tokens stay unresolved: this surface teaches
+## the rule, the card-drag callout resolves the number.
+static func build_unit_kit(
+	unit: Unit, state: GameState, tooltip_catalog: TooltipIconCatalog = null
+) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if unit == null or unit.data == null:
+		return out
+	var slots: Array[SkillData] = [unit.data.skill_1, unit.data.skill_2, unit.data.ultimate]
+	var ids: PackedStringArray = ["skill_1", "skill_2", "ultimate"]
+	for i: int in ids.size():
+		var skill: SkillData = slots[i]
+		if skill == null:
+			continue
+		out.append(_unit_kit_entry(ids[i], skill, state, tooltip_catalog))
+	return out
+
+
+static func _unit_kit_entry(
+	slot: String, skill: SkillData, state: GameState, catalog: TooltipIconCatalog
+) -> Dictionary:
+	var bonus_body: String = _readable(
+		_localized(skill, "merged_desc", skill.merged_description), catalog, MUTED_ICON_SIZE
+	)
+	var bonus_kind: String = ""
+	if not bonus_body.is_empty():
+		bonus_kind = "threshold" if skill.condition_threshold > 0 else "merged"
+	var keywords: Array[Dictionary] = _keywords(skill, false, state, catalog)
+	_absorb_keywords(keywords, _keywords(skill, true, state, catalog))
+	return {
+		"slot": slot,
+		"categories": skill.get_active_categories(false),
+		"base_body": _readable(_localized(skill, "desc", skill.description), catalog, 0),
+		"bonus_kind": bonus_kind,
+		"bonus_threshold": skill.condition_threshold,
+		"bonus_body": bonus_body,
+		"keywords": keywords,
+	}
+
+
 ## Returns structured data when hovering an Enemy's Dice IntentLabel.
 static func build_enemy_intent_data(
 	intent: EnemyIntent, state: GameState, tooltip_catalog: TooltipIconCatalog = null

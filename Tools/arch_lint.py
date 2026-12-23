@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Architecture gate: the layer direction and tree-path rules prose states but no gate checked.
+"""Architecture gate: the layer direction, tree-path and authored-art rules prose states without
+a gate.
+
+The art rule exists because a view once grew its own icon: a GDScript pixel mask (`set_pixel`)
+standing in for an asset nobody drew, which reads as an invented glyph on screen and cannot be
+swapped by an artist. Every UI icon must arrive as an authored `Texture2D`.
 
 `AGENTS.md` and `.agents/adr/0001-pure-core-logic.md` say the pure-logic layers point only
 downward, and that no script reaches into a hardcoded tree path. Those sentences are enforced
@@ -57,6 +62,15 @@ MANAGER_FORBIDDEN = ("Scenes", "Shaders")
 ## when the scene is reparented or embedded under a second root. Signal Up, Call Down exists
 ## to remove the need for it.
 ABSOLUTE_TREE_PATH = re.compile(r"""["']/root/""")
+
+## A shipped view may not draw its own art. `set_pixel()` inside `Scenes/` is how a synthesized
+## icon gets born: a hand-written pixel mask standing in for an asset nobody authored, which an
+## artist cannot swap from the Inspector and which never matches the hand-drawn set. The one
+## allowlisted file draws an anti-aliased slider thumb - chrome geometry, not a semantic icon -
+## and is named here rather than exempted by a rule.
+PROCEDURAL_PIXEL = re.compile(r"""\bset_pixelv?\s*\(""")
+ART_DRAWING_LAYER = "Scenes"
+ART_DRAWING_ALLOWED = {"Scenes/HUD/HudOptionsChrome.gd"}
 
 COMMENT_LINE = re.compile(r"^[ \t]*#")
 
@@ -134,6 +148,23 @@ def _check_tree_paths(rel: str, parts: tuple[str, ...], lines: list[str], errors
         )
 
 
+def _check_procedural_art(
+    rel: str, parts: tuple[str, ...], lines: list[str], errors: list[str]
+) -> None:
+    """Fails a shipped view that draws pixels instead of loading an authored texture."""
+    if not parts or parts[0] != ART_DRAWING_LAYER or rel in ART_DRAWING_ALLOWED:
+        return
+    for line_no, line in enumerate(lines, start=1):
+        if COMMENT_LINE.match(line) or not PROCEDURAL_PIXEL.search(line):
+            continue
+        errors.append(
+            f"{rel}:{line_no}: ERROR: `set_pixel()` draws a glyph in code, so no artist can "
+            f"swap it and it cannot match the hand-drawn icon set.\n"
+            f"  FIX: load an authored `Texture2D` - `res://Scenes/BattleScene/Assets/icon.svg` "
+            f"while the icon is a placeholder, or a catalog entry - into an `@export` slot."
+        )
+
+
 def lint(root: pathlib.Path) -> int:
     """Judge every first-party script; returns 0 when the invariants hold."""
     errors: list[str] = []
@@ -145,6 +176,7 @@ def lint(root: pathlib.Path) -> int:
         lines = path.read_text(encoding="utf-8").splitlines()
         _check_layers(rel, parts, lines, errors)
         _check_tree_paths(rel, parts, lines, errors)
+        _check_procedural_art(rel, parts, lines, errors)
 
     if checked == 0:
         errors.append(

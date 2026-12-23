@@ -565,7 +565,7 @@ func _build_header() -> HBoxContainer:
 	restore_button = Button.new()
 	restore_button.text = RESTORE_TEXT
 	restore_button.custom_minimum_size = Vector2(0.0, 24.0)
-	restore_button.tooltip_text = "Restore Defaults\nPut every page back where it shipped."
+	restore_button.tooltip_text = "Restore Defaults\nReset every page to its shipped value."
 	restore_button.pressed.connect(_on_restore_pressed)
 	SettingsRowChrome.attach_focus_ring(restore_button)
 	header.add_child(restore_button)
@@ -573,7 +573,7 @@ func _build_header() -> HBoxContainer:
 	close_button = Button.new()
 	close_button.text = "X"
 	close_button.custom_minimum_size = Vector2(28.0, 24.0)
-	close_button.tooltip_text = "Close\nKeep the changes and close the settings window."
+	close_button.tooltip_text = "Close\nKeep the changes and close."
 	close_button.pressed.connect(_on_close_pressed)
 	SettingsRowChrome.attach_focus_ring(close_button)
 	header.add_child(close_button)
@@ -634,7 +634,7 @@ func _build_footer() -> HBoxContainer:
 	apply_button = Button.new()
 	apply_button.text = APPLY_TEXT
 	apply_button.custom_minimum_size = FOOTER_BUTTON_SIZE
-	apply_button.tooltip_text = "Apply\nSave every page and close the settings window."
+	apply_button.tooltip_text = "Apply\nSave every page and close."
 	apply_button.pressed.connect(_on_apply_pressed)
 	SettingsRowChrome.attach_focus_ring(apply_button)
 	footer.add_child(apply_button)
@@ -642,7 +642,7 @@ func _build_footer() -> HBoxContainer:
 	cancel_button = Button.new()
 	cancel_button.text = CANCEL_TEXT
 	cancel_button.custom_minimum_size = FOOTER_BUTTON_SIZE
-	cancel_button.tooltip_text = "Cancel\nPut every page back the way it was when this window opened."
+	cancel_button.tooltip_text = "Cancel\nDiscard every change made here."
 	cancel_button.pressed.connect(_on_cancel_pressed)
 	SettingsRowChrome.attach_focus_ring(cancel_button)
 	footer.add_child(cancel_button)

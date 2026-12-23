@@ -12,6 +12,6 @@ Public API:
 - L12-13 `get_icon(category: StringName) -> Texture2D`
 
 Uses: —
-Used by: Scenes/BattleScene/BattleScene.gd, Scenes/BattleUnit/UnitUI.gd, Scenes/Cards/CardUI.gd, Scenes/HUD/BattleOverlayController.gd, Scenes/HUD/SkillTooltipPopup.gd, Scenes/HUD/TooltipIconCatalog.gd
+Used by: Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/UnitInspectorBinding.gd, Scenes/BattleUnit/UnitUI.gd, Scenes/Cards/CardUI.gd, Scenes/HUD/BattleOverlayController.gd, Scenes/HUD/SkillTooltipPopup.gd, Scenes/HUD/TooltipIconCatalog.gd, Scenes/HUD/UnitInspectorPanel.gd
 Loads: —
 

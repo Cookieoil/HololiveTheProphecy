@@ -332,6 +332,8 @@ func _capture_unit_bars(scene: BattleScene) -> void:
 	_drive_shield_gain(allies[0])
 	_drive_heal_and_badges(allies[mini(1, allies.size() - 1)])
 	_drive_damage_chip(allies[mini(2, allies.size() - 1)])
+	if enemies.size() >= 2:
+		_drive_shield_absorbed_hit(enemies[1])
 
 	await _wait_frames(BAR_SETTLE_FRAMES)
 	if enemies.is_empty():
@@ -385,6 +387,13 @@ func _drive_damage_chip(ui: UnitUI) -> void:
 		return
 	ui.hit_flash_delay = BAR_HIT_DELAY
 	ui.unit.take_damage(maxi(1, int(float(ui.unit.current_hp) / 4.0)))
+
+
+func _drive_shield_absorbed_hit(ui: UnitUI) -> void:
+	if ui == null or ui.unit == null:
+		return
+	ui.unit.gain_shield(maxi(2, int(float(ui.unit.max_hp) / 2.0)))
+	ui.unit.take_damage(maxi(1, int(float(ui.unit.max_hp) / 4.0)))
 
 
 func _drive_death_shatter(ui: UnitUI) -> void:

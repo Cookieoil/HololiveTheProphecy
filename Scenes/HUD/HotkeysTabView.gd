@@ -83,16 +83,16 @@ const INDICATOR_TEXT: String = "Quick Cast With Indicator"
 const SWITCH_ON_PRESS_TEXT: String = "Switch selected card upon pressing another slot"
 const CAPTURE_GLYPH: String = "…"
 ## Hover text for a quick-cast bolt. `%s` is the state the press would switch to.
-const BOLT_TOOLTIP: String = "Quick Cast\nPlay on the hovered ally without a second key press.\nPress to turn %s."
+const BOLT_TOOLTIP: String = "Quick Cast\nOne press casts on the hovered ally.\nPress to turn %s."
 ## Hover text for a turn action's bolt. Those keys have no target to pick, so the flag is
 ## stored with the slot rather than promising a second press it will never take.
-const TURN_BOLT_TOOLTIP: String = "Quick Cast\nStored with this slot, so both cast modes cover every action.\nThis key acts on a single press either way. Press to turn %s."
+const TURN_BOLT_TOOLTIP: String = "Quick Cast\nSaved per slot. Always one press anyway.\nPress to turn %s."
 ## One line of why per option button, keyed by its own label.
 const OPTION_HINTS: Dictionary = {
 	QUICK_CAST_ALL_TEXT: "Turns quick cast on for every slot at once.",
 	NORMAL_CAST_ALL_TEXT: "Turns quick cast off for every slot at once.",
-	INDICATOR_TEXT: "A quick cast that finds no ally under the cursor selects and highlights the card instead of doing nothing.",
-	SWITCH_ON_PRESS_TEXT: "Pressing another slot moves the selection to it. Unchecked, the two slots are merged instead.",
+	INDICATOR_TEXT: "With no ally hovered, selects the card instead.",
+	SWITCH_ON_PRESS_TEXT: "On: selects it. Off: merges the two cards.",
 }
 const CAPTURE_PROMPT: String = "Press a key for %s  —  Esc cancels, Backspace unbinds"
 const RESERVED_PROMPT: String = "That key is reserved (F1 opens the tester palette)  —  press another"

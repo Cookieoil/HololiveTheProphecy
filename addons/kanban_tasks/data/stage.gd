@@ -4,6 +4,8 @@ extends "kanban_resource.gd"
 ## Data of a stage.
 
 
+## SYNC: mirrors `DONE_STAGE_TITLES` in Tools/kanban_board.py - a renamed legacy column closes tasks.
+const DONE_TITLES: PackedStringArray = ["done", "shipped", "completed", "closed", "archive", "archived"]
 var title: String:
 	set(value):
 		title = value
@@ -28,6 +30,11 @@ func _init(p_title: String = "", p_tasks: Array[String] = []) -> void:
 	title = p_title
 	tasks = p_tasks
 	super._init()
+
+
+## Whether a task in this column is done: `is_done` decides, a renamed legacy column falls back to its title.
+func is_done_stage() -> bool:
+	return is_done or DONE_TITLES.has(title.strip_edges().to_lower())
 
 
 func to_json() -> Dictionary:

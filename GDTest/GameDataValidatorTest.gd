@@ -481,6 +481,14 @@ func test_an_is_enemy_mismatch_is_an_error() -> void:
 	assert_bool(_has(_errors(bundle), "'is_enemy' is true but the unit lives in allies.json")).is_true()
 
 
+## `is_boss` publishes the gold rail, and an ally wearing it would read as an enemy forever, so
+## the validator refuses it in allies.json instead of letting the bar mislead the board.
+func test_is_boss_on_an_ally_is_an_error() -> void:
+	var bundle: Dictionary = _with_ally({"is_boss": true})
+
+	assert_bool(_has(_errors(bundle), "'is_boss' on an ally")).is_true()
+
+
 func test_a_missing_is_enemy_is_a_warning() -> void:
 	var bundle: Dictionary = _valid_bundle()
 	var allies: Dictionary = bundle["allies"]

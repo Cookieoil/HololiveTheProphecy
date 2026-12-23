@@ -758,6 +758,11 @@ try:
     check("--set-day writes today's goal to the state file",
           code == 0 and saved["goals"]["2026-12-13"]["goal"] == "ship the guard"
           and saved["today"]["goal"] == "ship the guard", out)
+    card_path = writable / "reports/sprint_summary.json"
+    check("--set-day republishes the board card, so a stale goal cannot linger there",
+          card_path.is_file()
+          and json.loads(card_path.read_text(encoding="utf-8"))["goal"]["text"] == "ship the guard",
+          repr(card_path))
     check("...and never writes the committed plan", not (writable / "ROADMAP.md").exists())
     code, out, _err = run_cli("--root", str(writable))
     check("...and the dashboard prints the goal with its stretch beside it",
@@ -767,6 +772,25 @@ try:
     check("--day-done flips the goal to won",
           code == 0 and saved["goals"]["2026-12-13"]["done"] is True
           and saved["today"]["done"] is True, saved)
+    check("...and --day-done republishes the card as won",
+          json.loads(card_path.read_text(encoding="utf-8"))["goal"]["done"] is True,
+          repr(card_path))
+    code, _out, _err = run_cli("--day-undone", "--root", str(writable))
+    saved = json.loads((writable / "reports/sprint_state.json").read_text(encoding="utf-8"))
+    check("--day-undone reopens the goal the board's Won toggle unchecked",
+          code == 0 and saved["goals"]["2026-12-13"]["done"] is False
+          and saved["today"]["done"] is False, saved)
+    check("...and republishes the card as open",
+          json.loads(card_path.read_text(encoding="utf-8"))["goal"]["done"] is False,
+          repr(card_path))
+    code, _out, _err = run_cli("--set-day", "ship the guard", "--root", str(writable))
+    saved = json.loads((writable / "reports/sprint_state.json").read_text(encoding="utf-8"))
+    check("a goal edit that omits --stretch keeps the day's stretch",
+          code == 0 and saved["goals"]["2026-12-13"]["stretch"] == "~ tooltip pass", saved)
+    code, _out, _err = run_cli("--set-day=- leading dash", "--root", str(writable))
+    saved = json.loads((writable / "reports/sprint_state.json").read_text(encoding="utf-8"))
+    check("a goal that opens with a dash is still one argument",
+          code == 0 and saved["goals"]["2026-12-13"]["goal"] == "- leading dash", saved)
 
     next_root = checkout("tomorrow")
     code, _out, _err = run_cli("--set-day", "next bet", "--tomorrow", "--stretch", "~ tooltip pass",
@@ -798,6 +822,8 @@ stale = checkout("stale-goal")
 remember(stale, "old goal", "2026-12-12")
 code, _out, err = run_cli("--day-done", "--root", str(stale))
 check("--day-done refuses a goal dated yesterday", code == 1 and "empty" in err, err)
+code, _out, err = run_cli("--day-undone", "--root", str(stale))
+check("--day-undone refuses when today's goal is empty", code == 1 and "empty" in err, err)
 
 good = checkout("check-good")
 roadmap(good)
@@ -969,6 +995,9 @@ code, _out, _err = run_cli("--init", "--daily-cap", "7.5", "--quiet", "23:00-07:
 saved = json.loads((init_root / "reports/sprint_state.json").read_text(encoding="utf-8"))
 check("--init writes the tuned ceilings",
       code == 0 and saved["daily_cap"] == 7.5 and saved["quiet"] == ["23:00", "07:30"], repr(saved))
+check("...and republishes the board card with the new cap, like --set-day",
+      json.loads((init_root / "reports/sprint_summary.json").read_text(encoding="utf-8"))
+      ["hours"]["daily_cap"] == 7.5, repr(init_root))
 code, _out, _err = run_cli("--init", "--quiet", "23:00", "--root", str(init_root))
 check("...and refuses a window it cannot read", code == 2)
 code, _out, err = run_cli("--init", "--daily-cap", "0", "--root", str(init_root))

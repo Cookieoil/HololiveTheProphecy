@@ -34,11 +34,11 @@ const HOVER_TINT: Color = Color(1.25, 1.25, 1.25, 1.0)
 ## The tooltip names the inventory and the key that opens it. The key half is filled in from the
 ## live binding by the scene, so a rebind never leaves the button claiming a key that is gone.
 const KEY_BUTTON_TOOLTIP: String = "ui.inventory.button.tooltip"
-const SOURCE_BUTTON_TOOLTIP: String = "Inventory - %s\nThe squad's shared inventory. Placed items buff every ally."
+const SOURCE_BUTTON_TOOLTIP: String = "Inventory - %s\nShared bag. Placed items buff all allies."
 ## The same slab for a run whose inventory key is unbound: the title line has to survive without
 ## a key, because a two-line payload is what the hover overlay is built to draw.
 const KEY_BUTTON_TOOLTIP_UNBOUND: String = "ui.inventory.button.tooltip.unbound"
-const SOURCE_BUTTON_TOOLTIP_UNBOUND: String = "Inventory\nThe squad's shared inventory. Placed items buff every ally."
+const SOURCE_BUTTON_TOOLTIP_UNBOUND: String = "Inventory\nShared bag. Placed items buff all allies."
 #endregion
 
 #region Public Variables

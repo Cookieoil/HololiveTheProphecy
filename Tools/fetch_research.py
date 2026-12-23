@@ -6,6 +6,7 @@
     python Tools/fetch_research.py talk.json3 --slug tween-talk --kind youtube
     python Tools/fetch_research.py <url> --digest-only      # judge it before capturing
     python Tools/fetch_research.py <url> --show             # print the captured body
+    python Tools/fetch_research.py "https://host/anim.gif" --fetch-media   # save it, tile a gif
 
 Why this exists: the repository has no shortage of tools that answer questions about *this* tree
 (`Tools/context_pack.py`, `Docs/symbols.tsv`) and `context7` answers for a library
@@ -38,6 +39,15 @@ export the transcript from the video's own panel and pass it with `--transcript-
 parser accepts as `.json3`, `.vtt` or `.srt`. `yt-dlp` stays optional because a tool a fresh clone
 cannot run is a tool the gates cannot trust; the local-file path needs nothing installed.
 
+Bot walls: a page behind a JavaScript challenge answers a plain fetch with `403`. The User-Agent here
+is an honest tool token rather than a spoofed browser, which most walls now serve, but a stricter one
+still refuses it - so a `403`/`429`/`503` on a public URL is retried once through the reader proxy at
+`https://r.jina.ai/` and the capture's header records `via: jina-reader`. A `404`, a private host or
+`--no-fallback` is refused at once, because the proxy cannot fix a wrong URL and a third party must
+never be handed an internal one. Images stay in the capture as `![alt](url)`; `--fetch-media` pulls
+one under `reports/research/media` and, for a gif, tiles the whole animation into a contact sheet when
+`ffmpeg` is on PATH (optional, exactly as `yt-dlp` is).
+
 Exit codes: 0 the source was captured (or digested with `--digest-only`); 2 a refused call - an
 unusable source, a fetch that failed, a video with no reachable transcript, or a capture that
 already exists.
@@ -50,7 +60,9 @@ import datetime
 import hashlib
 import html
 import http.client
+import ipaddress
 import json
+import math
 import os
 import pathlib
 import re
@@ -66,7 +78,7 @@ from html.parser import HTMLParser
 RESEARCH_DIR = "reports/research"
 GODOT_IGNORE = "reports/.gdignore"
 GODOT_IGNORE_TEXT = "# Written by Tools/fetch_research.py - captured research, not project resources.\n"
-USER_AGENT = "Mozilla/5.0 (compatible; HololiveTheProphecy research ingest; Tools/fetch_research.py)"
+USER_AGENT = "HololiveTheProphecy-Research/1.0 (+Tools/fetch_research.py)"
 DEFAULT_TIMEOUT = 30
 DEFAULT_MAX_CHARS = 120_000
 MAX_RAW_BYTES = 8_000_000
@@ -103,6 +115,28 @@ SPACE_RUN = re.compile(r"[ \t\u00a0]+")
 BLANK_RUN = re.compile(r"\n{3,}")
 # Sphinx and MkDocs permalink anchors carry a private-use glyph that would ride into every heading.
 PRIVATE_USE = re.compile(r"[\ue000-\uf8ff\u200b-\u200f\ufeff]")
+JINA_READER = "https://r.jina.ai/"
+JINA_VIA = "jina-reader"
+# FALLBACK: only a status a bot wall sends; a 404 is a wrong URL the proxy could not answer either.
+FALLBACK_STATUSES = frozenset({403, 429, 503})
+BLOCKED_HOSTS = frozenset({"localhost", "localhost.localdomain"})
+PRIVATE_SUFFIXES = (".local", ".internal")
+MEDIA_DIR = "reports/research/media"
+MEDIA_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".webp")
+MEDIA_TYPES = {"image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif", "image/webp": ".webp"}
+# MAGIC: a bot wall answers 200 with HTML under an image URL, so the bytes decide what was stored.
+IMAGE_SIGNATURES = (
+    (b"\x89PNG\r\n\x1a\n", ".png"),
+    (b"\xff\xd8\xff", ".jpg"),
+    (b"GIF87a", ".gif"),
+    (b"GIF89a", ".gif"),
+)
+# SHEET: cap the tile count so a long gif stays one readable image; the sample spans every frame.
+CONTACT_SHEET_SAMPLES = 12
+CONTACT_SHEET_COLUMNS = 4
+FFMPEG = "ffmpeg"
+FFPROBE = "ffprobe"
+IMAGE_MARKER = re.compile(r"!\[[^\]]*\]\(")
 
 
 class ResearchError(ValueError):
@@ -114,6 +148,19 @@ class ResearchError(ValueError):
     """
 
 
+class FetchError(ResearchError):
+    """A direct HTTP fetch answered a status the fallback ladder can act on, carrying the code.
+
+    Split from `ResearchError` so `fetch_page` falls back on a bot wall's 403 and still refuses a
+    404 at once: only the status tells the two apart, and re-parsing the message for it would make
+    the ladder depend on how a sentence is phrased.
+    """
+
+    def __init__(self, message: str, status: int | None = None) -> None:
+        super().__init__(message)
+        self.status = status
+
+
 class MarkdownWriter(HTMLParser):
     """Turns an HTML page into the Markdown a Plan model cites: headings, lists, code, links.
 
@@ -123,14 +170,16 @@ class MarkdownWriter(HTMLParser):
     so a capture is the article and not the page it arrived in.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, base_url: str = "") -> None:
         super().__init__(convert_charrefs=True)
         self.parts: list[str] = []
         self.title = ""
+        self._base_url = base_url
         self._dropped = 0
         self._in_title = False
         self._in_pre = 0
         self._links: list[list[str]] = []
+        self._link_image: list[bool] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag in DROPPED_ELEMENTS:
@@ -168,6 +217,12 @@ class MarkdownWriter(HTMLParser):
             return
         if tag == "a":
             self._links.append([self._attribute(attrs, "href"), ""])
+            self._link_image.append(False)
+            return
+        if tag == "img":
+            if self._link_image:
+                self._link_image[-1] = True
+            self._emit(self._image(attrs))
             return
         if tag in ("td", "th"):
             self._emit(" | ")
@@ -202,8 +257,9 @@ class MarkdownWriter(HTMLParser):
             return
         if tag == "a" and self._links:
             href, text = self._links.pop()
+            had_image = self._link_image.pop() if self._link_image else False
             label = PRIVATE_USE.sub("", " ".join(text.split())).strip()
-            if not label and href.startswith("#"):
+            if not label and (href.startswith("#") or had_image):
                 return
             if not label:
                 label = href
@@ -239,6 +295,19 @@ class MarkdownWriter(HTMLParser):
             if key == name and value:
                 return value
         return ""
+
+    def _image(self, attrs: list[tuple[str, str | None]]) -> str:
+        """`![alt](src)` with the source resolved against the page, skipping inline data blobs.
+
+        A page whose visuals are dropped reads to a Plan model as prose-only and hides the one thing
+        an art or HUD reference is cited for - the picture itself and the URL that still serves it.
+        """
+        source = self._attribute(attrs, "src")
+        if not source or source.startswith("data:"):
+            return ""
+        resolved = urllib.parse.urljoin(self._base_url, source) if self._base_url else source
+        alt = " ".join(self._attribute(attrs, "alt").split()).replace("[", "(").replace("]", ")")
+        return f"\n![{alt}]({resolved})\n"
 
     def markdown(self) -> str:
         text = PRIVATE_USE.sub("", "".join(self.parts).replace("\r", ""))
@@ -296,12 +365,93 @@ def fetch_url(url: str, timeout: int) -> str:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             raw = response.read(MAX_RAW_BYTES)
             charset = response.headers.get_content_charset() or "utf-8"
+    except urllib.error.HTTPError as refusal:
+        raise FetchError(f"could not fetch `{url}`: {refusal}", refusal.code) from refusal
     except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as refusal:
         raise ResearchError(f"could not fetch `{url}`: {refusal}") from refusal
     try:
         return raw.decode(charset, errors="replace")
     except LookupError:
         return raw.decode("utf-8", errors="replace")
+
+
+def _looks_like_shorthand_ip(host: str) -> bool:
+    """A dotted host whose every label is decimal or hex - the shorthand IPv4 urllib still accepts."""
+    for label in host.split("."):
+        if label.isdigit():
+            continue
+        if label[:2].lower() == "0x" and label[2:] and all(
+            char in "0123456789abcdefABCDEF" for char in label[2:]
+        ):
+            continue
+        return False
+    return True
+
+
+def is_public_http(url: str) -> bool:
+    """Whether a URL is a public http(s) target the reader proxy may be asked about.
+
+    The proxy is a third party, so an internal host is never handed to it: a private IP, a loopback,
+    a `.local` mDNS name, a bare `localhost`, a single-label intranet name, a credential-bearing URL
+    or the proxy itself is answered here rather than leaked outwards.
+    """
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme not in ("http", "https"):
+        return False
+    if parsed.username or parsed.password:
+        return False
+    host = (parsed.hostname or "").lower().rstrip(".")
+    if not host or host in BLOCKED_HOSTS or host.endswith(PRIVATE_SUFFIXES):
+        return False
+    if host == urllib.parse.urlparse(JINA_READER).hostname:
+        return False
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return "." in host and not _looks_like_shorthand_ip(host)
+    return not (
+        address.is_private or address.is_loopback or address.is_link_local
+        or address.is_reserved or address.is_multicast or address.is_unspecified
+    )
+
+
+def reader_title(text: str) -> str:
+    """The `Title:` line the reader proxy puts above a capture, or \"\" when it carries none."""
+    for line in text.splitlines()[:6]:
+        if line.startswith("Title:"):
+            return " ".join(line[len("Title:"):].split())
+    return ""
+
+
+def fetch_page(url: str, timeout: int, allow_fallback: bool = True) -> tuple[str, str]:
+    """`(body, via)` for a page: direct first, the public reader proxy on a status it can answer.
+
+    A bot wall answers the honest User-Agent with a 403 a plain fetch cannot solve, so the proxy is
+    the second attempt - but only for a public URL and only on a status it can actually fix. A 404 or
+    a private host is refused at once, because the proxy would only repeat the answer or leak it.
+    """
+    try:
+        return fetch_url(url, timeout), "direct"
+    except FetchError as refusal:
+        if not (allow_fallback and refusal.status in FALLBACK_STATUSES and is_public_http(url)):
+            raise
+    return fetch_url(JINA_READER + url, timeout), JINA_VIA
+
+
+def fetch_binary(url: str, timeout: int) -> tuple[bytes, str]:
+    """The raw bytes and content type of an image; a failed fetch is a refused call, not empty bytes."""
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "*/*"})
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            data = response.read(MAX_RAW_BYTES + 1)
+            content_type = response.headers.get_content_type() or ""
+    except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as refusal:
+        raise ResearchError(f"could not fetch `{url}`: {refusal}") from refusal
+    if len(data) > MAX_RAW_BYTES:
+        raise ResearchError(
+            f"`{url}` is larger than the {MAX_RAW_BYTES:,}-byte media budget - save it by hand"
+        )
+    return data, content_type
 
 
 def read_local(path: pathlib.Path) -> str:
@@ -588,9 +738,9 @@ def format_transcript(cues: list[tuple[int, str]]) -> str:
     return "\n".join(f"{format_timestamp(offset)} {spoken}" for offset, spoken in cues) + "\n"
 
 
-def html_to_markdown(page: str) -> tuple[str, str]:
-    """`(title, markdown)` for an HTML page, with the chrome removed."""
-    writer = MarkdownWriter()
+def html_to_markdown(page: str, base_url: str = "") -> tuple[str, str]:
+    """`(title, markdown)` for an HTML page, image URLs resolved against `base_url` when given."""
+    writer = MarkdownWriter(base_url)
     writer.feed(page)
     writer.close()
     return " ".join(writer.title.split()), writer.markdown()
@@ -617,7 +767,14 @@ def headings_of(body: str, limit: int) -> tuple[list[str], int]:
     return found[:limit], len(found)
 
 
-def build_capture(source: str, kind: str, title: str, body: str, truncated: bool) -> str:
+def count_images(body: str) -> int:
+    """How many Markdown image references a capture keeps, so a page's visuals are not invisible."""
+    return len(IMAGE_MARKER.findall(body))
+
+
+def build_capture(
+    source: str, kind: str, title: str, body: str, truncated: bool, via: str = "direct"
+) -> str:
     """The capture file: a citation header a reader can verify, then the body itself."""
     digest = hashlib.sha256(body.encode("utf-8")).hexdigest()[:16]
     fetched = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -625,6 +782,7 @@ def build_capture(source: str, kind: str, title: str, body: str, truncated: bool
         "---",
         f"source: {source}",
         f"kind: {kind}",
+        f"via: {via}",
         f"title: {title or 'capture'}",
         f"fetched: {fetched}",
         f"sha256: {digest}",
@@ -653,14 +811,190 @@ def display_path(path: pathlib.Path, root: pathlib.Path) -> str:
         return path.as_posix()
 
 
+def ensure_gdignore(root: pathlib.Path) -> None:
+    """Write `reports/.gdignore` once so the engine never imports a capture or a downloaded image."""
+    ignore = root / GODOT_IGNORE
+    if ignore.exists():
+        return
+    ignore.parent.mkdir(parents=True, exist_ok=True)
+    ignore.write_text(GODOT_IGNORE_TEXT, encoding="utf-8")
+
+
 def write_capture(root: pathlib.Path, target: pathlib.Path, text: str) -> None:
     """Write the capture, creating `reports/` and its `.gdignore` so the engine never imports one."""
     target.parent.mkdir(parents=True, exist_ok=True)
-    ignore = root / GODOT_IGNORE
-    if not ignore.exists():
-        ignore.parent.mkdir(parents=True, exist_ok=True)
-        ignore.write_text(GODOT_IGNORE_TEXT, encoding="utf-8")
+    ensure_gdignore(root)
     target.write_text(text, encoding="utf-8")
+
+
+def media_extension(url: str, content_type: str) -> str:
+    """The stored suffix for an image URL: its own extension, else the server's content type.
+
+    A bot wall or hotlink page answers `200` with HTML under an image URL, so a declared non-image
+    type wins over the suffix; the bytes are checked again with `sniff_image` after the download.
+    """
+    declared = content_type.split(";", 1)[0].strip().lower()
+    if declared and not declared.startswith("image/") and declared != "application/octet-stream":
+        return ""
+    suffix = pathlib.PurePosixPath(urllib.parse.urlparse(url).path).suffix.lower()
+    if suffix in MEDIA_SUFFIXES:
+        return ".jpg" if suffix == ".jpeg" else suffix
+    return MEDIA_TYPES.get(declared, "")
+
+
+def sniff_image(data: bytes) -> str:
+    """The suffix the bytes themselves declare, or "" when they are not a stored image."""
+    for signature, suffix in IMAGE_SIGNATURES:
+        if data.startswith(signature):
+            return suffix
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return ".webp"
+    return ""
+
+
+def _to_int(value: str) -> int:
+    try:
+        return int(float(value.strip()))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _to_float(value: str) -> float:
+    try:
+        return float(value.strip())
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def probe_gif(path: pathlib.Path) -> tuple[int, float]:
+    """`(frame count, duration seconds)` out of `ffprobe`, or `(0, 0.0)` when it cannot tell."""
+    binary = shutil.which(FFPROBE)
+    if not binary:
+        return 0, 0.0
+    command = [
+        binary, "-v", "error", "-count_frames", "-select_streams", "v:0",
+        "-show_entries", "stream=nb_read_frames:format=duration",
+        "-of", "default=noprint_wrappers=1", str(path),
+    ]
+    try:
+        done = subprocess.run(
+            command, capture_output=True, text=True, encoding="utf-8", errors="replace",
+            check=False, timeout=30,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return 0, 0.0
+    frames = 0
+    duration = 0.0
+    for line in done.stdout.splitlines():
+        key, _, value = line.partition("=")
+        if key == "nb_read_frames":
+            frames = _to_int(value)
+        elif key == "duration":
+            duration = _to_float(value)
+    return frames, duration
+
+
+def contact_sheet_indices(frames: int, limit: int) -> list[int]:
+    """The frame numbers a contact sheet draws: evenly spaced, first and last always included.
+
+    The count is rounded down to a whole row so the grid has no padding tile, and the last frame is
+    always sampled - the fixed `fps=4,tile=4x2` this replaces lost the tail and padded the grid.
+    """
+    if frames <= 0:
+        return []
+    count = min(limit, frames)
+    if count >= CONTACT_SHEET_COLUMNS:
+        count -= count % CONTACT_SHEET_COLUMNS
+    if count == 1:
+        return [0]
+    return [round(index * (frames - 1) / (count - 1)) for index in range(count)]
+
+
+def render_contact_sheet(
+    gif: pathlib.Path, frames: int, target: pathlib.Path
+) -> pathlib.Path | None:
+    """A tiled PNG sampling the whole animation, or None when there is nothing to tile."""
+    binary = shutil.which(FFMPEG)
+    indices = contact_sheet_indices(frames, CONTACT_SHEET_SAMPLES)
+    if not binary or not indices:
+        return None
+    columns = min(CONTACT_SHEET_COLUMNS, len(indices))
+    rows = math.ceil(len(indices) / columns)
+    selector = "+".join(f"eq(n\\,{index})" for index in indices)
+    filters = f"select={selector},scale=200:-1:flags=lanczos,tile={columns}x{rows}"
+    command = [
+        binary, "-y", "-v", "error", "-i", str(gif),
+        "-vf", filters, "-frames:v", "1", str(target),
+    ]
+    try:
+        done = subprocess.run(
+            command, capture_output=True, text=True, encoding="utf-8", errors="replace",
+            check=False, timeout=60,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if done.returncode != 0:
+        return None
+    return target if target.is_file() and target.stat().st_size else None
+
+
+def fetch_media(arguments: argparse.Namespace, root: pathlib.Path) -> str:
+    """Save an image or gif under `reports/research/media`, plus a contact sheet for a gif."""
+    source = arguments.source
+    parsed = urllib.parse.urlparse(source)
+    if parsed.scheme in ("http", "https"):
+        data, content_type = fetch_binary(source, arguments.timeout)
+        extension = sniff_image(data) if media_extension(source, content_type) else ""
+        if not extension:
+            raise ResearchError(
+                f"`{source}` did not answer image bytes (content-type `{content_type}`) - "
+                "a bot wall or hotlink page is not a picture"
+            )
+        fallback = pathlib.PurePosixPath(parsed.path).stem or "media"
+    elif parsed.scheme:
+        raise ResearchError(
+            f"`{parsed.scheme}` is not a source this tool reads - pass an http(s) URL or a local image"
+        )
+    else:
+        written = resolve_local(root, source)
+        try:
+            data = written.read_bytes()
+        except OSError as refusal:
+            raise ResearchError(f"cannot read `{written}`: {refusal}") from refusal
+        extension = written.suffix.lower()
+        if extension not in MEDIA_SUFFIXES or not sniff_image(data):
+            raise ResearchError(f"`{written.name}` is not a .png/.jpg/.gif/.webp image")
+        extension = ".jpg" if extension == ".jpeg" else extension
+        fallback = written.stem or "media"
+    directory = (local_directory(root, arguments.out) / "media") if arguments.out else root / MEDIA_DIR
+    target = directory / f"{arguments.slug or slugify(fallback)}{extension}"
+    if target.exists() and not arguments.force:
+        raise ResearchError(
+            f"`{display_path(target, root)}` already exists - pass --force to overwrite it, "
+            "or --slug to keep both"
+        )
+    target.parent.mkdir(parents=True, exist_ok=True)
+    ensure_gdignore(root)
+    target.write_bytes(data)
+    lines = [
+        f"fetch_research: {target.name}",
+        f"  source     {source}",
+        f"  saved      {display_path(target, root)}  ({len(data):,} bytes)",
+    ]
+    next_target = target
+    if extension == ".gif":
+        frames, duration = probe_gif(target)
+        sheet = target.with_name(f"{target.stem}_sheet.png")
+        rendered = render_contact_sheet(target, frames, sheet)
+        lines.append(f"  frames     {frames}  ({duration:.2f}s)")
+        if rendered is not None:
+            tiles = len(contact_sheet_indices(frames, CONTACT_SHEET_SAMPLES))
+            lines.append(f"  sheet      {display_path(rendered, root)}  ({tiles} tiles)")
+            next_target = rendered
+        else:
+            lines.append("  sheet      (none - install ffmpeg to tile it, or open the gif)")
+    lines.append(f"next: view {display_path(next_target, root)} with read_files")
+    return "\n".join(lines)
 
 
 def title_from_page(page: str) -> str:
@@ -688,13 +1022,16 @@ def embed_transcript(video_id: str, timeout: int) -> tuple[str, str]:
     return title, format_transcript(transcript_cues(track))
 
 
-def collect(source: str, arguments: argparse.Namespace, root: pathlib.Path) -> tuple[str, str, str]:
-    """`(title, body, kind)` for the requested source, or a `ResearchError` naming the recovery.
+def collect(
+    source: str, arguments: argparse.Namespace, root: pathlib.Path
+) -> tuple[str, str, str, str]:
+    """`(title, body, kind, via)` for the requested source, or a `ResearchError` naming the recovery.
 
     A local transcript wins over the URL whether or not the URL is a YouTube one: the common case
     is a video whose captions the tool cannot reach (an age wall, a consent page, a non-English
     track) and the caller already has the export, so requiring them to strip the URL would be the
-    hand-holding this tool exists to remove.
+    hand-holding this tool exists to remove. `via` records how a page arrived, so a capture that the
+    public reader proxy fetched says so in its header instead of reading as a direct fetch.
     """
     if arguments.transcript_file:
         written = resolve_local(root, arguments.transcript_file)
@@ -702,7 +1039,7 @@ def collect(source: str, arguments: argparse.Namespace, root: pathlib.Path) -> t
         body = format_transcript(cues)
         if not body.strip():
             raise ResearchError(f"`{written}` carried no transcript text")
-        return arguments.title or written.stem, body, "transcript"
+        return arguments.title or written.stem, body, "transcript", "local"
 
     video_id = youtube_video_id(source)
     if video_id:
@@ -712,20 +1049,37 @@ def collect(source: str, arguments: argparse.Namespace, root: pathlib.Path) -> t
             body = format_transcript(transcript_cues(pulled)) if pulled else ""
         if not body.strip():
             raise ResearchError(f"no transcript came back for that video - {CAPTION_RECOVERY}")
-        return arguments.title or page_title or f"YouTube {video_id}", body, "transcript"
+        return arguments.title or page_title or f"YouTube {video_id}", body, "transcript", "direct"
 
     parsed = urllib.parse.urlparse(source)
     if parsed.scheme in ("http", "https"):
-        raw = fetch_url(source, arguments.timeout)
+        allow = not arguments.no_fallback
         if parsed.path.lower().endswith((".json3", ".vtt", ".srt")):
+            raw = fetch_url(source, arguments.timeout)
             body = format_transcript(transcript_cues(raw))
             fallback = pathlib.PurePosixPath(parsed.path).stem or parsed.netloc
-            return arguments.title or fallback, body, "transcript"
-        title, body = html_to_markdown(raw)
+            return arguments.title or fallback, body, "transcript", "direct"
         fallback = pathlib.PurePosixPath(parsed.path).stem or parsed.netloc
+        raw, via = fetch_page(source, arguments.timeout, allow_fallback=allow)
+        if via == JINA_VIA:
+            title = reader_title(raw)
+            body = raw.strip() + "\n"
+        else:
+            title, body = html_to_markdown(raw, base_url=source)
+            if not body.strip() and allow and is_public_http(source):
+                try:
+                    proxy = fetch_url(JINA_READER + source, arguments.timeout)
+                except ResearchError as refusal:
+                    raise ResearchError(
+                        f"`{source}` produced no readable HTML and the reader proxy also failed: "
+                        f"{refusal}"
+                    ) from refusal
+                title = reader_title(proxy) or title
+                body = proxy.strip() + "\n"
+                via = JINA_VIA
         if not body.strip():
             raise ResearchError(f"`{source}` produced no readable text - is it a page or a PDF?")
-        return arguments.title or title or fallback, body, "page"
+        return arguments.title or title or fallback, body, "page", via
     if parsed.scheme:
         raise ResearchError(
             f"`{parsed.scheme}` is not a source this tool reads - pass an http(s) URL or a local file"
@@ -735,10 +1089,10 @@ def collect(source: str, arguments: argparse.Namespace, root: pathlib.Path) -> t
     stem = pathlib.Path(source).stem
     if pathlib.Path(source).suffix.lower() in (".html", ".htm"):
         title, body = html_to_markdown(text)
-        return arguments.title or title or stem, body, "page"
+        return arguments.title or title or stem, body, "page", "local"
     if pathlib.Path(source).suffix.lower() in (".md", ".txt", ".rst"):
-        return arguments.title or stem, text, "file"
-    return arguments.title or stem, format_transcript(transcript_cues(text)), "transcript"
+        return arguments.title or stem, text, "file", "local"
+    return arguments.title or stem, format_transcript(transcript_cues(text)), "transcript", "local"
 
 
 def digest_report(
@@ -750,6 +1104,7 @@ def digest_report(
         f"fetch_research: {title or 'capture'}",
         f"  source     {source}",
         f"  kind       {kind}",
+        f"  images     {count_images(body)}",
     ]
     if saved is None:
         lines.append("  capture    (not written - --digest-only)")
@@ -801,6 +1156,16 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--show", action="store_true", help="Print the body as well as the digest.")
     parser.add_argument("--force", action="store_true", help="Overwrite a capture that exists.")
+    parser.add_argument(
+        "--no-fallback",
+        action="store_true",
+        help="Never route a blocked page through the public reader proxy.",
+    )
+    parser.add_argument(
+        "--fetch-media",
+        action="store_true",
+        help="Treat the source as an image/gif and save it under reports/research/media.",
+    )
     return parser
 
 
@@ -817,7 +1182,10 @@ def main(argv: list[str]) -> int:
         print(f"fetch_research: {arguments.root} is not a directory", file=sys.stderr)
         return 2
     try:
-        title, body, kind = collect(arguments.source, arguments, root)
+        if arguments.fetch_media:
+            print(fetch_media(arguments, root))
+            return 0
+        title, body, kind, via = collect(arguments.source, arguments, root)
     except ResearchError as refusal:
         print(f"fetch_research: {refusal}", file=sys.stderr)
         return 2
@@ -834,7 +1202,7 @@ def main(argv: list[str]) -> int:
                 file=sys.stderr,
             )
             return 2
-        write_capture(root, target, build_capture(arguments.source, kind, title, body, truncated))
+        write_capture(root, target, build_capture(arguments.source, kind, title, body, truncated, via))
         saved = display_path(target, root)
     print(digest_report(arguments.source, kind, title, body, saved, len(body) // 4))
     if arguments.show:

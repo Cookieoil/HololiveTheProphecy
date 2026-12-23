@@ -6,6 +6,7 @@
     python Tools/sprint_tracker.py --set-day "<outcome>"  # today's goal, written to reports/sprint_state.json
     python Tools/sprint_tracker.py --set-day --tomorrow "<outcome>"
     python Tools/sprint_tracker.py --day-done             # mark today's goal won
+    python Tools/sprint_tracker.py --day-undone           # reopen it (the board's Won toggle)
     python Tools/sprint_tracker.py --retro                # the end-of-sprint summary
     python Tools/sprint_tracker.py --check                # lint ROADMAP.md
     python Tools/sprint_tracker.py --init --quiet 23:00-07:30 --daily-cap 8.5
@@ -56,8 +57,8 @@ evidence source here; and the streak counts days with a landed commit, because a
 day is not distinguishable from a day off. Each is a measurement choice, and the card prints what it
 measured.
 
-Exit codes: 0 the mode answered, 1 a refusal (`--check` found a gap, today's goal is not set or was
-already won), 2 an argument the tool cannot use.
+Exit codes: 0 the mode answered, 1 a refusal (`--check` found a gap, today's goal is not set, was
+already won, or has nothing to reopen), 2 an argument the tool cannot use.
 """
 
 from __future__ import annotations
@@ -1629,10 +1630,13 @@ def main(argv: list[str]) -> int:
     modes.add_argument("--set-day", dest="set_day", default=None,
                        help="today's goal, written to reports/sprint_state.json")
     modes.add_argument("--day-done", dest="day_done", action="store_true", help="mark today's goal won")
+    modes.add_argument("--day-undone", dest="day_undone", action="store_true",
+                       help="reopen today's won goal, so the board's Won toggle is reversible")
     parser.add_argument("--tomorrow", action="store_true",
                         help="with --set-day: date the goal to the next workday (the 22:30 note)")
-    parser.add_argument("--stretch", default="",
-                        help="with --set-day: the optional nice-to-have, printed beside the goal")
+    parser.add_argument("--stretch", default=None,
+                        help="with --set-day: the optional nice-to-have; omit to keep the day's own, "
+                             "pass an empty string to clear it")
     parser.add_argument("--daily-cap", dest="daily_cap", type=float, default=None,
                         help=f"hours a day that count as full (default {DEFAULT_DAILY_CAP})")
     parser.add_argument("--crunch", type=float, default=None,
@@ -1645,7 +1649,7 @@ def main(argv: list[str]) -> int:
     arguments = parser.parse_args(argv)
 
     # SYNC: a modifier flag with no mode refuses; before, a typo'd --daily-cap printed the card.
-    if (arguments.tomorrow or arguments.stretch) and arguments.set_day is None:
+    if (arguments.tomorrow or arguments.stretch is not None) and arguments.set_day is None:
         print("sprint_tracker.py: --tomorrow and --stretch only apply with --set-day.", file=sys.stderr)
         return 2
     if arguments.set_day is not None and not arguments.set_day.strip():
@@ -1694,6 +1698,8 @@ def main(argv: list[str]) -> int:
         if not save_state(root, state):
             print(f"sprint_tracker.py: cannot write {state_path(root)}.", file=sys.stderr)
             return 1
+        # SYNC: the board re-reads the card, so tuned ceilings must republish it like --set-day does.
+        write_sprint_summary(root, snapshot_of(root, state, now))
         quiet_start, quiet_end = quiet_bounds(state)
         print(f"wrote {state_path(root)}")
         print(
@@ -1723,14 +1729,18 @@ def main(argv: list[str]) -> int:
     if arguments.set_day is not None:
         goal = arguments.set_day.strip()
         date = workday + datetime.timedelta(days=1) if arguments.tomorrow else workday
+        # SYNC: an omitted --stretch keeps the day's own, so a typo fix from the board cannot erase it.
+        stretch = load_goal(state, date).stretch if arguments.stretch is None else arguments.stretch.strip()
         saved = set_goal(
             root, state,
-            Today(date=date, goal=goal, stretch=arguments.stretch.strip(), done=False),
+            Today(date=date, goal=goal, stretch=stretch, done=False),
             workday,
         )
         if not saved:
             print(f"sprint_tracker.py: cannot write {state_path(root)}.", file=sys.stderr)
             return 1
+        # SYNC: the board only re-reads the summary file, so a goal write must republish it.
+        write_sprint_summary(root, snapshot_of(root, state, now))
         print(f"goal for {date.isoformat()}: {goal}")
         return 0
 
@@ -1748,7 +1758,21 @@ def main(argv: list[str]) -> int:
         if not set_goal(root, state, dataclasses.replace(goal, done=True), workday):
             print(f"sprint_tracker.py: cannot write {state_path(root)}.", file=sys.stderr)
             return 1
+        write_sprint_summary(root, snapshot_of(root, state, now))
         print(f"goal won for {workday.isoformat()}: {goal.goal}")
+        return 0
+
+    if arguments.day_undone:
+        goal = load_goal(state, workday)
+        if not goal.goal:
+            print("sprint_tracker.py: today's goal is empty, so there is nothing to reopen.",
+                  file=sys.stderr)
+            return 1
+        if not set_goal(root, state, dataclasses.replace(goal, done=False), workday):
+            print(f"sprint_tracker.py: cannot write {state_path(root)}.", file=sys.stderr)
+            return 1
+        write_sprint_summary(root, snapshot_of(root, state, now))
+        print(f"goal reopened for {workday.isoformat()}: {goal.goal}")
         return 0
 
     snapshot = snapshot_of(root, state, now)

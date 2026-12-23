@@ -34,6 +34,6 @@ Private:
 - L166-178 `_unescape`
 
 Uses: LanguageSettings
-Used by: Core/Inventory/StoneText.gd, Core/Save/RunSaveSerializer.gd, GDTest/TranslationLoaderTest.gd, Scenes/BattleScene/GeneralOptionBinding.gd, Scenes/BattleScene/InventoryBinding.gd, Scenes/BattleScene/RunSaveBinding.gd, Scenes/HUD/EndTurnButton.gd, Scenes/HUD/InventoryItemVisuals.gd, Scenes/HUD/PauseMenuOverlay.gd, Scenes/HUD/PileViewerPopup.gd, Scenes/HUD/ResumeRunPrompt.gd, Skills/KeywordGlossary.gd, Skills/SkillPreviewFormatter.gd
+Used by: Core/Inventory/StoneText.gd, Core/Save/RunSaveSerializer.gd, GDTest/TranslationLoaderTest.gd, GDTest/UnitInspectorPlaytestTest.gd, Scenes/BattleScene/GeneralOptionBinding.gd, Scenes/BattleScene/InventoryBinding.gd, Scenes/BattleScene/RunSaveBinding.gd, Scenes/BattleUnit/UnitStatusStrip.gd, Scenes/HUD/EndTurnButton.gd, Scenes/HUD/InventoryItemVisuals.gd, Scenes/HUD/PauseMenuOverlay.gd, Scenes/HUD/PileViewerPopup.gd, Scenes/HUD/ResumeRunPrompt.gd, Scenes/HUD/UnitInspectorPanel.gd, Scenes/HUD/UnitInspectorVitals.gd, Skills/KeywordGlossary.gd, Skills/SkillPreviewFormatter.gd
 Loads: res://Data/Localization
 

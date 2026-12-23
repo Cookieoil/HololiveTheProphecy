@@ -25,6 +25,9 @@ const INTENT_OUTLINE_COLOR: Color = Color(0.0, 0.0, 0.0, 0.92)
 
 @export var icon_catalog: CardIconCatalog
 @export var status_icon_catalog: StatusIconCatalog
+## The authored glyph a shield popup carries until a hand-drawn one lands: swapping this one
+## resource in the Inspector is the whole icon change. The bar and its reading are text-only.
+@export var shield_icon: Texture2D = PLACEHOLDER_ICON
 
 @export_group("Spine Override")
 ## Toggle this on to manually assign a .tres file below.
@@ -67,6 +70,7 @@ var _skill_hud_active: bool = false
 
 var unit: Unit
 
+@onready var v_box: VBoxContainer = $VBox
 @onready var intent_label: Label = $VBox/IntentLabel
 @onready var status_section: VBoxContainer = $VBox/StatusSection
 @onready var status_icons_grid: GridContainer = $VBox/StatusSection/StatusIconsGrid
@@ -78,8 +82,9 @@ var unit: Unit
 
 @onready var health_bar_canvas: Control = $VBox/HealthShieldContainer/BarCanvas
 @onready var health_shield_container: Control = $VBox/HealthShieldContainer
-@onready var hp_bar: ProgressBar = $VBox/HealthShieldContainer/HpBar
-@onready var shield_bar: ProgressBar = $VBox/HealthShieldContainer/ShieldBar
+@onready var hp_readout: Control = $VBox/HealthShieldContainer/HpReadout
+@onready var hp_label: Label = $VBox/HealthShieldContainer/HpReadout/HpLabel
+@onready var shield_label: Label = $VBox/HealthShieldContainer/HpReadout/ShieldLabel
 
 @onready var oval_body: PanelContainer = $VBox/OvalBody
 @onready var sprite: Control = $VBox/OvalBody/BodyVBox/CharacterSprite
@@ -90,6 +95,7 @@ var _stagger_style: StyleBoxEmpty
 var _is_target_highlighted: bool = false
 var _is_drag_hovering: bool = false
 var _is_orb_linked_highlighted: bool = false
+var _is_inspected_highlighted: bool = false
 var _hovered_drag_card: Card = null
 var _intent_style: StyleBoxEmpty
 var _glow: OutlineGlow
@@ -98,6 +104,8 @@ var _ult_warning_active: bool = false
 #region Health bar
 # SPLIT: HealthBar owns HP/shield visuals; UnitUI keeps sprite, HUD, glow, intent.
 var health_bar: UnitHealthBar = UnitHealthBar.new()
+var _hp_readout: UnitHpReadout = UnitHpReadout.new()
+var _combat_text: FloatingCombatText = FloatingCombatText.new()
 
 var _status_strip: UnitStatusStrip = UnitStatusStrip.new()
 #endregion
@@ -112,7 +120,6 @@ func _ready() -> void:
 		_glow = OutlineGlow.attach_to(sprite, 8.0, 15.0)
 	else:
 		_glow = OutlineGlow.attach_to(self, 8.0, 15.0)
-	
 	_ignore_mouse_recursively(self)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	intent_label.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -135,14 +142,14 @@ func _ready() -> void:
 	_setup_glow_style()
 	if health_bar_canvas:
 		health_bar_canvas.draw.connect(_draw_health_bar)
-		
+	_build_combat_text_layer()
+	_hp_readout.bind(hp_readout, hp_label, shield_label)
+	_combat_text.set_icon(shield_icon)
 	clear_intent()
-	
 	if sprite.has_signal("action_started"):
 		sprite.connect("action_started", _on_sprite_action_started)
 	if sprite.has_signal("action_finished"):
 		sprite.connect("action_finished", _on_sprite_action_finished)
-		
 	_set_hud_hidden(true, true)
 
 
@@ -185,7 +192,6 @@ func setup(p_unit: Unit, p_card_catalog: CardIconCatalog, p_status_catalog: Stat
 
 	if sprite.has_method("play_animation"):
 		sprite.call("play_animation", &"born")
-		
 	_skill_hud_active = false
 	play_intro()
 
@@ -198,6 +204,7 @@ func _bind_unit(p_unit: Unit) -> void:
 	if unit != null and unit.moxie_changed.is_connected(_on_unit_moxie_changed):
 		unit.moxie_changed.disconnect(_on_unit_moxie_changed)
 	unit = p_unit
+	_combat_text.bind_unit(unit)
 	if unit != null and not unit.damaged.is_connected(_on_unit_damaged):
 		unit.damaged.connect(_on_unit_damaged)
 	if unit != null and not unit.statuses_changed.is_connected(_on_unit_statuses_changed):
@@ -205,6 +212,8 @@ func _bind_unit(p_unit: Unit) -> void:
 	if unit != null and not unit.moxie_changed.is_connected(_on_unit_moxie_changed):
 		unit.moxie_changed.connect(_on_unit_moxie_changed)
 	_ult_warning_active = false
+	var gap: float = float(v_box.get_theme_constant("separation"))
+	UnitStatusStrip.apply_slot(intent_label, status_section, p_unit != null and p_unit.is_ally, gap)
 	_status_strip.reset()
 
 
@@ -248,6 +257,8 @@ func refresh_accessibility() -> void:
 	if intent_label == null:
 		return
 	_setup_intent_badge_style(_ult_warning_active)
+	_hp_readout.refresh_accessibility()
+	health_bar.mark_dirty()
 	if _glow != null:
 		_glow.refresh_motion()
 
@@ -273,7 +284,6 @@ func show_intent(text: String, _categories: PackedStringArray, delay: float = 0.
 	if _intro_active:
 		_pending_intent = {"text": text, "categories": _categories, "delay": delay}
 		return
-		
 	if _intent_visible and intent_label.text == text:
 		return
 
@@ -356,6 +366,13 @@ func set_orb_linked_highlight(highlight: bool) -> void:
 	_update_glow_visibility()
 
 
+## The docked unit frame is reading this unit: the board marks it in gold, so three identical
+## enemies never leave the frame's numbers ambiguous.
+func set_inspected_highlight(highlight: bool) -> void:
+	_is_inspected_highlighted = highlight
+	_update_glow_visibility()
+
+
 func _refresh_outline_glow() -> void:
 	if _glow == null:
 		return
@@ -364,6 +381,8 @@ func _refresh_outline_glow() -> void:
 		return
 	if _is_orb_linked_highlighted or _is_drag_hovering or _is_target_highlighted:
 		_glow.set_active(true, OutlineGlow.Preset.RUNETERRA_BLUE)
+	elif _is_inspected_highlighted:
+		_glow.set_active(true, OutlineGlow.Preset.ARCANE_GOLD)
 	elif _ult_warning_active or _enemy_holds_full_gauge():
 		_glow.set_active(true, OutlineGlow.Preset.THREAT_CRIMSON)
 	else:
@@ -379,15 +398,12 @@ func _on_unit_moxie_changed(_current: int, _maximum: int) -> void:
 		return
 	_ult_warning_active = false
 	_refresh_outline_glow()
-		
 
 func _update_glow_visibility() -> void:
 	_refresh_outline_glow()
-	
 	if _glow != null:
 		hover_glow.visible = false
 		return
-	
 	if _is_target_highlighted:
 		hover_glow.visible = true
 		hover_glow.modulate = Color(1.0, 0.35, 0.35, 1.0)
@@ -397,6 +413,9 @@ func _update_glow_visibility() -> void:
 	elif _is_orb_linked_highlighted:
 		hover_glow.visible = true
 		hover_glow.modulate = Color(0.75, 0.88, 1.0, 0.85)
+	elif _is_inspected_highlighted:
+		hover_glow.visible = true
+		hover_glow.modulate = Color(1.0, 0.84, 0.32, 0.9)
 	else:
 		hover_glow.visible = false
 		hover_glow.modulate = Color.WHITE
@@ -420,13 +439,11 @@ func _can_drop_data(_pos: Vector2, data: Variant) -> bool:
 		if _is_drag_hovering:
 			_reset_preview()
 		return false
-	
 	var changed_card := (not _is_drag_hovering) or (_hovered_drag_card != drag.card)
 	_is_drag_hovering = true
 	_hovered_drag_card = drag.card
 	_update_glow_visibility()
 	skill_preview_box.visible = SHOW_SKILL_PREVIEW_STRIP
-	
 	var is_merged: bool = drag.card.is_merged or drag.card.is_double_merged
 	if drag.card.is_odd():
 		skill_1_row.modulate = Color(1.3, 1.3, 1.0, 1.0)
@@ -436,11 +453,9 @@ func _can_drop_data(_pos: Vector2, data: Variant) -> bool:
 		skill_2_row.modulate = Color(1.3, 1.3, 1.0, 1.0)
 		skill_1_row.modulate = Color(0.5, 0.5, 0.5, 0.5)
 		_render_skill_preview_icons(skill_2_icons, unit.data.skill_2, is_merged)
-	
 	if changed_card:
 		var anchor := oval_body.get_global_rect() if is_instance_valid(oval_body) else get_global_rect()
 		card_hover_started.emit(unit, drag.card, anchor)
-	
 	return true
 
 
@@ -493,7 +508,6 @@ func play_skill_animation(skill_index: int, rank: int = 0, lead: float = 1.0) ->
 		await sprite.call("play_skill_and_wait", skill_index, rank)
 	elif sprite.has_method("play_skill"):
 		sprite.call("play_skill", skill_index, rank)
-		
 
 func play_ultimate_animation() -> void:
 	if sprite == null:
@@ -686,6 +700,10 @@ func _refresh_display(delta: float) -> void:
 	var hit_flash: float = result["hit_flash"]
 	var is_dead_visual: bool = result["is_dead_visual"]
 	var needs_redraw: bool = result["needs_redraw"]
+	var visual_hp: int = result["visual_hp"]
+	var visual_shield: int = result["visual_shield"]
+	var landed_hp: int = result["landed_hp_loss"]
+	var landed_shield: int = result["landed_shield_loss"]
 
 	if died_now:
 		_on_death_visual_started()
@@ -697,12 +715,26 @@ func _refresh_display(delta: float) -> void:
 	else:
 		sprite.modulate = Color.WHITE
 
-	if needs_redraw and health_bar_canvas != null:
-		health_bar_canvas.queue_redraw()
+	if health_bar_canvas != null:
+		var resnap: bool = health_bar.snap_changed(health_bar_canvas)
+		if needs_redraw or resnap:
+			health_bar_canvas.queue_redraw()
+	_hp_readout.refresh(visual_hp, unit.max_hp, visual_shield, not is_dead_visual)
+	if landed_hp > 0 or landed_shield > 0:
+		_combat_text.on_hit_landed(landed_hp, landed_shield, unit.max_hp)
 
 
 func _draw_health_bar() -> void:
 	health_bar.draw(health_bar_canvas, unit)
+
+
+func _build_combat_text_layer() -> void:
+	var layer := Control.new()
+	layer.name = "CombatTextLayer"
+	layer.z_index = 50
+	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(layer)
+	_combat_text.bind(layer, oval_body)
 
 
 func _bar_delays() -> Dictionary:

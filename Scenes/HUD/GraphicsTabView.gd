@@ -140,7 +140,7 @@ func _build_editor_notice() -> void:
 
 
 func _build_fullscreen_row() -> void:
-	var tip: String = "Fullscreen\nFill the whole monitor instead of a window."
+	var tip: String = "Fullscreen\nFill the monitor instead of a window."
 	var row: HBoxContainer = SettingsRowChrome.add_row(self, "Fullscreen", tip)
 	fullscreen_check = SettingsRowChrome.make_check(tip)
 	fullscreen_check.toggled.connect(_on_fullscreen_toggled)
@@ -156,7 +156,7 @@ func _build_display_row() -> void:
 
 
 func _build_resolution_row() -> void:
-	var tip: String = "Windowed Resolution\nThe window size while the game is not fullscreen."
+	var tip: String = "Windowed Resolution\nWindow size when not fullscreen."
 	var row: HBoxContainer = SettingsRowChrome.add_row(self, "Windowed Resolution", tip)
 	resolution_option = SettingsRowChrome.make_dropdown(tip)
 	resolution_option.item_selected.connect(_on_resolution_selected)
@@ -164,7 +164,7 @@ func _build_resolution_row() -> void:
 
 
 func _build_aspect_row() -> void:
-	var tip: String = "Aspect Ratio\nWhich window shapes the resolution list offers. A fixed\nratio letterboxes the game frame; Unconstrained fills\nthe window instead."
+	var tip: String = "Aspect Ratio\nFixed ratios letterbox; Unconstrained fills."
 	var row: HBoxContainer = SettingsRowChrome.add_row(self, "Aspect Ratio", tip)
 	aspect_option = SettingsRowChrome.make_dropdown(tip)
 	aspect_option.item_selected.connect(_on_aspect_selected)
@@ -172,7 +172,7 @@ func _build_aspect_row() -> void:
 
 
 func _build_resizing_row() -> void:
-	var tip: String = "Window Resizing\nAllow the window to be dragged to a new size."
+	var tip: String = "Window Resizing\nDrag the window edge to resize it."
 	var row: HBoxContainer = SettingsRowChrome.add_row(self, "Window Resizing", tip)
 	resizing_check = SettingsRowChrome.make_check(tip)
 	resizing_check.toggled.connect(_on_resizing_toggled)
@@ -180,7 +180,7 @@ func _build_resizing_row() -> void:
 
 
 func _build_vsync_row() -> void:
-	var tip: String = "VSync\nSynchronise the frame rate with the monitor."
+	var tip: String = "VSync\nSync frame rate with the monitor."
 	var row: HBoxContainer = SettingsRowChrome.add_row(self, "VSync", tip)
 	var group: HBoxContainer = SettingsRowChrome.make_stepper(row, tip, _on_vsync_prev, _on_vsync_next)
 	vsync_prev = group.get_child(0) as Button
@@ -189,7 +189,7 @@ func _build_vsync_row() -> void:
 
 
 func _build_fps_row() -> void:
-	var tip: String = "FPS Limit\nThe highest frame rate the game will draw."
+	var tip: String = "FPS Limit\nHighest frame rate the game will draw."
 	var row: HBoxContainer = SettingsRowChrome.add_row(self, "FPS Limit", tip)
 	var group: HBoxContainer = SettingsRowChrome.make_stepper(row, tip, _on_fps_prev, _on_fps_next)
 	fps_prev = group.get_child(0) as Button
@@ -198,7 +198,7 @@ func _build_fps_row() -> void:
 
 
 func _build_msaa_row() -> void:
-	var tip: String = "MSAA\nSmooth the edges of 2D shapes with multisampling."
+	var tip: String = "MSAA\nSmooth 2D edges with multisampling."
 	var row: HBoxContainer = SettingsRowChrome.add_row(self, "MSAA", tip)
 	var group: HBoxContainer = SettingsRowChrome.make_stepper(row, tip, _on_msaa_prev, _on_msaa_next)
 	msaa_prev = group.get_child(0) as Button

@@ -127,16 +127,16 @@ const ACTION_SHORT_LABELS: Dictionary = {
 }
 ## The second line of a chip's tooltip: what the button actually does.
 const ACTION_HINTS: Dictionary = {
-	ACTION_CONFIRM: "Plays the selected card on the focused ally, or confirms what the board is asking for.",
-	ACTION_CANCEL: "Puts the card down and returns the cursor to the hand.",
-	ACTION_MERGE: "Merges the selected card with the one the cursor is on.",
-	ACTION_ULTIMATE: "Previews a ready ally Ultimate; press again to cast it.",
+	ACTION_CONFIRM: "Plays the selected card or confirms.",
+	ACTION_CANCEL: "Puts the card down, back to the hand.",
+	ACTION_MERGE: "Merges the selected card with the focused one.",
+	ACTION_ULTIMATE: "Previews a ready Ultimate; press again to cast.",
 	ACTION_CONVERT: "Spends one action to gain one merge.",
-	ACTION_END_TURN: "Ends your turn and starts the enemy turn.",
-	ACTION_NAV_LEFT: "Moves the cursor left, across the hand or the allies.",
-	ACTION_NAV_RIGHT: "Moves the cursor right, across the hand or the allies.",
-	ACTION_NAV_UP: "Moves the cursor from the hand up to the allies.",
-	ACTION_NAV_DOWN: "Moves the cursor from the allies down to the hand.",
+	ACTION_END_TURN: "Passes the turn to the enemy.",
+	ACTION_NAV_LEFT: "Moves the cursor left across hand or allies.",
+	ACTION_NAV_RIGHT: "Moves the cursor right across hand or allies.",
+	ACTION_NAV_UP: "Moves the cursor up to the allies.",
+	ACTION_NAV_DOWN: "Moves the cursor down to the hand.",
 	ACTION_SETTINGS: "Opens or closes the options window.",
 }
 #endregion

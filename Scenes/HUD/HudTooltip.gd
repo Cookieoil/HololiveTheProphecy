@@ -7,12 +7,12 @@ extends Control
 ## icon-only button carries a short `tooltip_text`:
 ##
 ## [codeblock]
-## tooltip_text = "End Turn\nEnd your turn to start the enemy turn."
+## tooltip_text = "End Turn\nPass the turn to the enemy."
 ## [endcodeblock]
 ##
 ## `build_tooltip_content()` turns that payload into the slab `HudTooltipOverlay` draws. The
-## first line becomes the title (accent colour), every following line the short description. A
-## description is never wrapped, so it stays on one line that fits.
+## first line becomes the title (accent colour), every following line the short description, which
+## wraps at MAX_LINE_WIDTH once the interface font draws it wider than that.
 ##
 ## Godot's own tooltip popup is an embedded Window whose render target is resampled onto the
 ## board, so its label is soft at every scale (`Scenes/HUD/HudTooltipOverlay.gd` carries the
@@ -25,7 +25,16 @@ const TITLE_FONT_SIZE: int = 13
 const BODY_FONT_SIZE: int = 12
 ## Space between the title and the description.
 const LINE_SEPARATION: int = 2
-
+## Widest a tooltip line may draw before it wraps, in canvas pixels. Measured with the interface
+## font rather than counted in characters: a 30-character Japanese line is already wider than this,
+## and a 50-character line of narrow glyphs is not.
+const MAX_LINE_WIDTH: float = 280.0
+## Break opportunities the wrap honours: a word boundary first, then any character once a single
+## word - or a CJK run, which has no spaces at all - is wider than the slab. These are the flags
+## `AUTOWRAP_WORD_SMART` draws with, so the height measured here is the height drawn.
+const WRAP_BREAK_FLAGS: int = (
+	TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+)
 ## Text colours. The slab itself is the tooltip theme's (HudTooltipTheme.tres).
 const TITLE_COLOR: Color = Color(0.55, 0.86, 1.0)
 const BODY_COLOR: Color = Color(0.80, 0.85, 0.93)
@@ -81,5 +90,46 @@ static func _build_label(text: String, font_size: int, color: Color) -> Label:
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
+	_fit_line(label, text, font_size)
 	return label
+
+
+# GODOT: autowrap Labels report a one-line minimum height, so the measured height is set.
+static func _fit_line(label: Label, text: String, font_size: int) -> void:
+	var font: Font = interface_font()
+	if font == null or measure_line_width(text, font_size) <= MAX_LINE_WIDTH:
+		return
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.add_theme_constant_override("line_spacing", 0)
+	label.custom_minimum_size = Vector2(MAX_LINE_WIDTH, font.get_multiline_string_size(
+		text, HORIZONTAL_ALIGNMENT_LEFT, MAX_LINE_WIDTH, font_size, -1, WRAP_BREAK_FLAGS
+	).y)
+
+
+## Widest line of `text` as the interface font draws it at `font_size`, in canvas pixels. The wrap
+## decision reads this instead of a character count, because the two disagree exactly where it
+## matters: a short line of CJK glyphs is wide, and a long line of narrow ones is not.
+## @param text - the label's whole text, line breaks included
+## @param font_size - the size the label draws it at
+## @return the widest line's width, or 0.0 when no font could be resolved
+static func measure_line_width(text: String, font_size: int) -> float:
+	var font: Font = interface_font()
+	if font == null:
+		return 0.0
+	var widest: float = 0.0
+	for line: String in text.split("\n"):
+		widest = maxf(widest, font.get_string_size(
+			line, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size
+		).x)
+	return widest
+
+
+## The font every label in the slab draws with: the project theme's `Label` font (UiTheme.tres
+## carries the interface chain and its CJK fallbacks), or the engine fallback before it loads.
+## @return the font to measure with, never null in a running game
+static func interface_font() -> Font:
+	var project_theme: Theme = ThemeDB.get_project_theme()
+	if project_theme != null and project_theme.has_font("font", "Label"):
+		return project_theme.get_font("font", "Label")
+	return ThemeDB.get_fallback_font()
 #endregion

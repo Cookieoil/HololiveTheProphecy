@@ -15,6 +15,7 @@ var game_manager: Node
 ## The squad's shared grid inventory, opened from the Bag button on the same bar.
 var pile_viewer: PileViewerBinding = PileViewerBinding.new()
 var inventory_panel: InventoryBinding = InventoryBinding.new()
+var unit_inspector: UnitInspectorBinding = UnitInspectorBinding.new()
 ## The scene whose `EntityOverlay/AlliesRow` and `EnemiesRow` this controller binds to.
 ## Left unset it defaults to the scene root that owns this node; a test can inject a
 ## stand-in. The rows are resolved from it, never by walking up the tree.
@@ -115,6 +116,9 @@ func _handle_click(click: InputEventMouseButton) -> void:
 		return
 	if _top_bar_panel_open():
 		return
+	if unit_inspector.handle_click(click, _units_to_ui):
+		_dismiss_inspection()
+		return
 	if not _inspection.is_open():
 		_open_ally_kit_at(click.position)
 		return
@@ -143,7 +147,9 @@ func _top_bar_panel_open() -> bool:
 func _handle_escape(key: InputEventKey) -> bool:
 	if key.keycode != KEY_ESCAPE:
 		return false
-	if key.pressed and _inspection.is_open():
+	if key.pressed and unit_inspector.close_if_open():
+		_escape_swallowed = true
+	elif key.pressed and _inspection.is_open():
 		_dismiss_inspection()
 		_escape_swallowed = true
 	elif not key.pressed and _escape_swallowed:
@@ -206,7 +212,8 @@ func _pin_inspection() -> void:
 func setup(
 	p_game_manager: Node,
 	p_icon_catalog: CardIconCatalog,
-	p_tooltip_icon_catalog: TooltipIconCatalog = null
+	p_tooltip_icon_catalog: TooltipIconCatalog = null,
+	p_status_icon_catalog: StatusIconCatalog = null
 ) -> void:
 	game_manager = p_game_manager
 	icon_catalog = p_icon_catalog
@@ -220,8 +227,10 @@ func setup(
 		_keyword_stack.icon_catalog = tooltip_icon_catalog
 	pile_viewer.game_manager = p_game_manager as GameManager
 	inventory_panel.game_manager = p_game_manager as GameManager
+	unit_inspector.game_manager = p_game_manager as GameManager
+	unit_inspector.portrait_source = _extract_unit_portrait
 	_auto_bind_scene_rows()
-	_setup_top_bar_panels()
+	_setup_top_bar_panels(p_status_icon_catalog)
 
 ## Call whenever allies or a new enemy wave spawns, passing active UnitUI nodes.
 func rebuild_for_units(ally_uis: Array[UnitUI], enemy_uis: Array[UnitUI]) -> void:
@@ -240,6 +249,7 @@ func rebuild_for_units(ally_uis: Array[UnitUI], enemy_uis: Array[UnitUI]) -> voi
 	var run: GameManager = game_manager as GameManager
 	pile_viewer.refresh(run.state if run != null else null)
 	inventory_panel.refresh(run.state if run != null else null)
+	unit_inspector.sync_rows(_current_ally_units, _current_enemy_units, _units_to_ui)
 
 
 func _live_uis(candidates: Array[UnitUI]) -> Array[UnitUI]:
@@ -335,6 +345,7 @@ func retreat_for_result() -> void:
 		pile_viewer.close_if_open()
 	if inventory_panel != null:
 		inventory_panel.close_if_open()
+	unit_inspector.close_if_open()
 	if _enemy_rail == null and _ally_rail == null:
 		return
 	var tween: Tween = create_tween()
@@ -370,6 +381,7 @@ func refresh_accessibility() -> void:
 	for orb: MoxieOrbUI in _orbs_by_unit.values():
 		if orb != null and is_instance_valid(orb):
 			orb.refresh_accessibility()
+	unit_inspector.refresh_accessibility()
 
 
 ## Shows the ally Ultimate callout for the unit at `index`, anchored on its orb, and
@@ -468,6 +480,7 @@ func _on_row_children_changed(_node: Node) -> void:
 
 func _on_wave_or_turn_changed(_idx: int) -> void:
 	_dismiss_inspection()
+	unit_inspector.close_if_open()
 	_queue_auto_sync()
 
 
@@ -567,12 +580,13 @@ func _build_tooltip() -> void:
 	_keyword_stack.keyword_clicked.connect(_on_keyword_clicked)
 
 
-func _setup_top_bar_panels() -> void:
+func _setup_top_bar_panels(status_catalog: StatusIconCatalog = null) -> void:
 	var root: Node = scene_root if scene_root != null else owner
 	if root == null:
 		return
 	pile_viewer.setup(root)
 	inventory_panel.setup(root)
+	unit_inspector.setup(root, icon_catalog, tooltip_icon_catalog, status_catalog)
 
 
 func _spawn_orb(parent: BoxContainer, unit: Unit, code: String, uui: UnitUI = null) -> MoxieOrbUI:
@@ -801,6 +815,7 @@ func _on_ultimate_cast(caster: Unit, _skill_name: String) -> void:
 
 func _on_game_over(_victory: bool) -> void:
 	_dismiss_inspection()
+	unit_inspector.close_if_open()
 	set_player_turn_interactive(false)
 	for u: Unit in _orbs_by_unit.keys().duplicate():
 		var orb := _get_valid_orb(u)

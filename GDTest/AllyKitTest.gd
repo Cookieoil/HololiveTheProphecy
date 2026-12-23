@@ -282,3 +282,69 @@ func test_build_striker_2_shows_shield_category() -> void:
 	var data: Dictionary = SkillPreviewFormatter.build_card_on_ally_data(ally, card, state, null)
 	assert_array(data.get("categories", [])).contains(["damage", "shield"])
 #endregion
+
+
+#region SkillPreviewFormatter: build_unit_kit
+func test_unit_kit_lists_one_entry_per_filled_slot() -> void:
+	var first: SkillData = SkillData.new()
+	first.description = "Deal [Value] damage."
+	var second: SkillData = SkillData.new()
+	second.description = "Gain 2 Shield."
+	var ult: SkillData = SkillData.new()
+	ult.description = "Strike every enemy."
+	var unit: Unit = _make_ally(first, second, ult)
+
+	var kit: Array[Dictionary] = SkillPreviewFormatter.build_unit_kit(unit, GameState.new())
+	assert_int(kit.size()).is_equal(3)
+	assert_str(str(kit[0].get("slot", ""))).is_equal("skill_1")
+	assert_str(str(kit[1].get("slot", ""))).is_equal("skill_2")
+	assert_str(str(kit[2].get("slot", ""))).is_equal("ultimate")
+	assert_str(str(kit[0].get("base_body", ""))).contains("damage")
+	assert_str(str(kit[2].get("base_body", ""))).contains("every enemy")
+
+
+func test_unit_kit_ultimate_carries_no_bonus_block() -> void:
+	var ult: SkillData = SkillData.new()
+	ult.description = "Strike every enemy."
+	var unit: Unit = _make_ally(null, null, ult)
+
+	var kit: Array[Dictionary] = SkillPreviewFormatter.build_unit_kit(unit, GameState.new())
+	assert_int(kit.size()).is_equal(1)
+	assert_str(str(kit[0].get("bonus_kind", ""))).is_equal("")
+	assert_str(str(kit[0].get("bonus_body", ""))).is_equal("")
+
+
+func test_unit_kit_splits_a_merged_rule_out_of_the_base_prose() -> void:
+	var skill: SkillData = SkillData.new()
+	skill.description = "Deal [Value] damage."
+	skill.merged_description = "Merged: Deal [Value] damage twice."
+	var unit: Unit = _make_ally(skill)
+
+	var kit: Array[Dictionary] = SkillPreviewFormatter.build_unit_kit(unit, GameState.new())
+	assert_int(kit.size()).is_equal(1)
+	assert_str(str(kit[0].get("bonus_kind", ""))).is_equal("merged")
+	assert_str(str(kit[0].get("base_body", ""))).not_contains("twice")
+	assert_str(str(kit[0].get("bonus_body", ""))).contains("twice")
+
+
+func test_unit_kit_reads_an_enemy_threshold_bonus() -> void:
+	var skill: SkillData = SkillData.new()
+	skill.description = "Deal [Value] damage."
+	skill.merged_description = "Merged: Deal [Value] damage twice."
+	skill.condition_threshold = 4
+	var data: UnitData = _make_ally_data(skill)
+	data.is_enemy = true
+	var unit: Unit = Unit.new(data)
+
+	var kit: Array[Dictionary] = SkillPreviewFormatter.build_unit_kit(unit, GameState.new())
+	assert_int(kit.size()).is_equal(1)
+	assert_str(str(kit[0].get("bonus_kind", ""))).is_equal("threshold")
+	assert_that(kit[0].get("bonus_threshold")).is_equal(4)
+	assert_str(str(kit[0].get("base_body", ""))).not_contains("twice")
+
+
+func test_unit_kit_of_a_skill_less_or_absent_unit_is_empty() -> void:
+	assert_int(SkillPreviewFormatter.build_unit_kit(_make_ally(), GameState.new()).size()).is_equal(0)
+	assert_int(SkillPreviewFormatter.build_unit_kit(null, GameState.new()).size()).is_equal(0)
+#endregion
+
