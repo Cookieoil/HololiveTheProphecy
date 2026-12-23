@@ -354,6 +354,25 @@ func test_a_dismiss_click_never_presses_end_turn() -> void:
 	assert_int(scene.game_manager.state.actions_left).is_equal(actions_before)
 
 
+## A widget freed between the click and the deferred open leaves nothing open and no ring behind:
+## a wave that clears in that same frame is the case this invariant exists for.
+func test_a_widget_freed_before_the_deferred_open_leaves_nothing_open() -> void:
+	await _open(true)
+	var ally: Unit = _living_ally()
+	var uui: UnitUI = _scene.battle_overlay.unit_ui_for(ally)
+	assert_object(uui).is_not_null()
+	if uui == null:
+		return
+	var point: Vector2 = uui.get_global_rect().get_center()
+	_driver.move_to(point)
+	await _frames(2)
+	assert_bool(_inspector().open_at(point, _units())).is_true()
+	uui.free()
+	await _frames(4)
+	assert_bool(_inspector().is_open()).is_false()
+	assert_object(_inspector().inspected_widget()).is_null()
+
+
 func _allies() -> Array[Unit]:
 	return _scene.game_manager.state.get_living_allies()
 

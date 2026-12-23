@@ -464,7 +464,7 @@ func _make_skill_card(
 ) -> PanelContainer:
 	var card: PanelContainer = PanelContainer.new()
 	card.name = "Card" + slot.capitalize()
-	card.add_theme_stylebox_override("panel", UnitInspectorChrome.card_box(ally, intended))
+	card.add_theme_stylebox_override("panel", UnitInspectorChrome.card_box(intended))
 	var outer: HBoxContainer = HBoxContainer.new()
 	outer.add_theme_constant_override("separation", 6)
 	card.add_child(outer)

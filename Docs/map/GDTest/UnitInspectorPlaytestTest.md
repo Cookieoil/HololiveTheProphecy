@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/UnitInspectorPlaytestTest.gd` — `class_name UnitInspectorPlaytestTest` extends `GdUnitTestSuite`
 
-`379` lines · [back to the map](../../CODEBASE_MAP.md)
+`398` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the player's own route into the unit inspector: mount the shipped scene, then click a live unit with real pointer input and read the docked panel back. No…
 
@@ -39,6 +39,7 @@ Public API:
 - L304-317 `test_the_flag_off_route_keeps_the_callout_and_leaves_enemies_inert() -> void` — With the flag off the shipped ally-kit callout is the route, and an enemy click is inert.
 - L321-336 `test_the_shield_and_status_readouts_only_exist_when_they_carry_something() -> void` — The shield pill only exists above zero, and a status only draws a chip when there is one: a readout of nothing is the "No statuses" clutter this frame was rebui…
 - L341-354 `test_a_dismiss_click_never_presses_end_turn() -> void` — A dismiss click is spent on the frame: it never presses End Turn behind it, and no action is paid for closing a panel.
+- L359-373 `test_a_widget_freed_before_the_deferred_open_leaves_nothing_open() -> void` — A widget freed between the click and the deferred open leaves nothing open and no ring behind: a wave that clears in that same frame is the case this invariant…
 
 Private:
 - L50-58 `_remove_tree`
@@ -51,10 +52,10 @@ Private:
 - L117-118 `_living_ally`
 - L121-122 `_living_enemy`
 - L125-133 `_click_unit`
-- L357-358 `_allies`
-- L361-362 `_enemies`
-- L365-371 `_units`
-- L376-377 `_copy`
+- L376-377 `_allies`
+- L380-381 `_enemies`
+- L384-390 `_units`
+- L395-396 `_copy`
 
 Uses: AccessibilityProfile, BattleScene, BattleSpeedProfile, GameState, KeywordTooltipStack, SkillTooltipPopup, TelemetryConsent, TranslationLoader, UiInteractionDriver, Unit, UnitInspectorBinding, UnitInspectorPanel, UnitUI
 Used by: —

@@ -33,7 +33,7 @@ Constants:
 Public API:
 - L42-43 `static faction_ink(ally: bool) -> Color` — The faction ink, so the frame never answers "ally or enemy" by text alone.
 - L48-58 `static panel_box(ally: bool) -> StyleBoxFlat` — The frame itself: one flat opaque surface, an accent border in the faction ink, and the border lifted in weight for a high-contrast reader.
-- L63-74 `static card_box(ally: bool, intended: bool) -> StyleBoxFlat` — One skill of the kit: an inset card with a neutral hairline and a faction-ink rule down its left edge, or the amber of a rolled intent when this is the skill th…
+- L63-74 `static card_box(intended: bool) -> StyleBoxFlat` — One skill of the kit: an inset card whose hairline is neutral, or the amber of a rolled intent when this is the skill the unit uses this turn. The faction ink b…
 - L78-84 `static card_rule(ally: bool, intended: bool) -> ColorRect` — The 3 px rule the card wears, in the frame's faction ink or the intent's amber.
 - L88-98 `static chip_box(ink: Color) -> StyleBoxFlat` — A small readout pill - the shield count, a status badge - in the ink its number owns.
 - L102-117 `static style_close_button(button: Button) -> void` — The close button: no default engine chrome, an inline glyph that only lights on hover.
