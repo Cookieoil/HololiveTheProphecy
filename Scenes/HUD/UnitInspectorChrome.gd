@@ -1,28 +1,36 @@
 class_name UnitInspectorChrome
 extends RefCounted
-## The flat chrome the docked unit frame draws: the panel box, a skill card, a stat chip, the
-## close button, the divider, and the palette they all share.
+## The flat chrome the unit frame draws: the rounded panel, its faction accent, one skill row,
+## the parity pill, the chip, the close button and the palette they share.
 ##
-## Self-contained like `HudOptionsChrome`: the tones are literals lifted from the debug palette
+## Self-contained like `HudOptionsChrome`: the tones are literals lifted from the board palette
 ## rather than a read through another panel, so the frame and that palette cannot form a cycle.
 ## The faction ink is the one tone that changes per unit - emerald for an ally, coral for an
-## enemy - so a glance answers whose numbers are on screen.
+## enemy - and it is spent on the frame's top accent and the skills' labels, never on a second
+## perimeter border: a box inside a box is what made the frame read as a console, not a card.
 
 #region Constants
-const PADDING: int = 14
-const CORNER_RADIUS: int = 0
-const BORDER_WIDTH: int = 2
-const FACTION_RULE_WIDTH: int = 4
-const CLOSE_BUTTON_SIZE: Vector2 = Vector2(24.0, 24.0)
+const PADDING: int = 16
+const CORNER_RADIUS: int = 6
+const BORDER_WIDTH: int = 1
+const ACCENT_HEIGHT: float = 3.0
+const CLOSE_BUTTON_SIZE: Vector2 = Vector2(26.0, 26.0)
+const ROW_CORNER_RADIUS: int = 4
+const PILL_RADIUS: int = 3
+const ROW_PAD_X: float = 8.0
+const ROW_PAD_TOP: float = 7.0
+const ROW_PAD_BOTTOM: float = 8.0
 
-const PANEL_BG: Color = Color(0.07, 0.08, 0.11, 1.0)
-const TITLE_COLOR: Color = Color(0.55, 0.86, 1.0)
-const SECTION_COLOR: Color = Color(0.62, 0.72, 0.85)
-const READOUT_COLOR: Color = Color(0.80, 0.85, 0.93)
-const MUTED_COLOR: Color = Color(0.60, 0.66, 0.76)
-const DIVIDER_COLOR: Color = Color(1.0, 1.0, 1.0, 0.10)
-const CARD_BG: Color = Color(0.10, 0.12, 0.16, 1.0)
-const CHIP_BG: Color = Color(0.13, 0.16, 0.21, 1.0)
+## A plum-slate surface, the sky's own shadow tone rather than a blue-grey console slab.
+const PANEL_BG: Color = Color(0.078, 0.072, 0.102, 0.97)
+const PANEL_RIM: Color = Color(1.0, 1.0, 1.0, 0.13)
+const PANEL_SHADOW: Color = Color(0.0, 0.0, 0.0, 0.42)
+const TITLE_COLOR: Color = Color(0.96, 0.97, 1.0)
+const SECTION_COLOR: Color = Color(0.66, 0.74, 0.88)
+const READOUT_COLOR: Color = Color(0.86, 0.90, 0.97)
+const MUTED_COLOR: Color = Color(0.62, 0.68, 0.79)
+const DIVIDER_COLOR: Color = Color(1.0, 1.0, 1.0, 0.07)
+const CHIP_BG: Color = Color(1.0, 1.0, 1.0, 0.05)
 ## The row's own ink: the emerald an ally wears and the coral an enemy does.
 const ALLY_INK: Color = Color(0.43, 0.91, 0.72)
 const ENEMY_INK: Color = Color(0.98, 0.55, 0.52)
@@ -34,6 +42,8 @@ const SHIELD_INK: Color = Color(0.52, 0.76, 1.0)
 const HP_ALLY_INK: Color = Color(0.30, 0.78, 0.42)
 const HP_ENEMY_INK: Color = Color(0.80, 0.32, 0.30)
 const HP_LOW_INK: Color = Color(0.86, 0.36, 0.30)
+## The Ultimate wears the Moxie gauge's violet, the ink that charged it.
+const ULTIMATE_INK: Color = Color(0.84, 0.72, 1.0)
 #endregion
 
 
@@ -43,14 +53,18 @@ static func faction_ink(ally: bool) -> Color:
 	return ALLY_INK if ally else ENEMY_INK
 
 
-## The frame itself: one flat opaque surface, an accent border in the faction ink, and the
-## border lifted in weight for a high-contrast reader.
-static func panel_box(ally: bool) -> StyleBoxFlat:
+## The frame itself: one rounded surface with a hairline rim and a soft drop shadow, so it reads
+## as a slab lifted off the town instead of a panel pasted onto it. The faction ink is spent by
+## `accent_bar` and by the skills' own labels, never by a second perimeter border.
+static func panel_box() -> StyleBoxFlat:
 	var box: StyleBoxFlat = StyleBoxFlat.new()
 	box.bg_color = PANEL_BG
-	box.border_color = faction_ink(ally)
+	box.border_color = PANEL_RIM
 	box.set_border_width_all(BORDER_WIDTH)
 	box.set_corner_radius_all(CORNER_RADIUS)
+	box.shadow_color = PANEL_SHADOW
+	box.shadow_size = 10
+	box.shadow_offset = Vector2(0.0, 3.0)
 	box.content_margin_left = float(PADDING)
 	box.content_margin_right = float(PADDING)
 	box.content_margin_top = float(PADDING)
@@ -58,39 +72,54 @@ static func panel_box(ally: bool) -> StyleBoxFlat:
 	return box
 
 
-## One skill of the kit: an inset card whose hairline is neutral, or the amber of a rolled intent
-## when this is the skill the unit uses this turn. The faction ink belongs to `card_rule`.
-static func card_box(intended: bool) -> StyleBoxFlat:
+## The one faction accent: a 3 px bar along the frame's top edge, rounded to meet the frame's
+## own corners, in the emerald an ally wears or the coral an enemy does.
+static func accent_bar(ally: bool) -> StyleBoxFlat:
 	var box: StyleBoxFlat = StyleBoxFlat.new()
-	box.bg_color = CARD_BG
-	box.border_color = Color(1.0, 1.0, 1.0, 0.07) if not intended \
-		else Color(THIS_TURN_INK.r, THIS_TURN_INK.g, THIS_TURN_INK.b, 0.45)
-	box.set_border_width_all(1)
-	box.set_corner_radius_all(CORNER_RADIUS)
-	box.content_margin_left = 2.0
-	box.content_margin_right = 8.0
-	box.content_margin_top = 5.0
-	box.content_margin_bottom = 5.0
+	var ink: Color = faction_ink(ally)
+	box.bg_color = Color(ink.r, ink.g, ink.b, 0.85)
+	box.corner_radius_top_left = CORNER_RADIUS
+	box.corner_radius_top_right = CORNER_RADIUS
 	return box
 
 
-## The 3 px rule the card wears, in the frame's faction ink or the intent's amber.
-static func card_rule(ally: bool, intended: bool) -> ColorRect:
-	var rule: ColorRect = ColorRect.new()
-	rule.name = "Rule"
-	rule.color = THIS_TURN_INK if intended else faction_ink(ally)
-	rule.custom_minimum_size = Vector2(3.0, 0.0)
-	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return rule
+## One skill of the kit: a row separated from its neighbours by a hairline, never a second box.
+## The skill a rolled intent names this turn wears a warm wash instead, and the last row drops
+## its hairline so the frame does not rule a line into its own padding.
+static func row_box(intended: bool, last: bool) -> StyleBoxFlat:
+	var box: StyleBoxFlat = StyleBoxFlat.new()
+	box.bg_color = Color(THIS_TURN_INK.r, THIS_TURN_INK.g, THIS_TURN_INK.b, 0.09) if intended \
+		else Color(0.0, 0.0, 0.0, 0.0)
+	box.border_color = DIVIDER_COLOR
+	box.border_width_bottom = 0 if last else 1
+	box.set_corner_radius_all(ROW_CORNER_RADIUS if intended else 0)
+	box.content_margin_left = ROW_PAD_X
+	box.content_margin_right = ROW_PAD_X
+	box.content_margin_top = ROW_PAD_TOP
+	box.content_margin_bottom = ROW_PAD_BOTTOM
+	return box
+
+
+## A badge short enough to sit beside a title - a parity word, "This turn", "Ready" - in the ink
+## its rule owns, with no outline of its own.
+static func pill_box(ink: Color) -> StyleBoxFlat:
+	var box: StyleBoxFlat = StyleBoxFlat.new()
+	box.bg_color = Color(ink.r, ink.g, ink.b, 0.16)
+	box.set_corner_radius_all(PILL_RADIUS)
+	box.content_margin_left = 5.0
+	box.content_margin_right = 5.0
+	box.content_margin_top = 1.0
+	box.content_margin_bottom = 1.0
+	return box
 
 
 ## A small readout pill - the shield count, a status badge - in the ink its number owns.
 static func chip_box(ink: Color) -> StyleBoxFlat:
 	var box: StyleBoxFlat = StyleBoxFlat.new()
 	box.bg_color = CHIP_BG
-	box.border_color = Color(ink.r, ink.g, ink.b, 0.35)
+	box.border_color = Color(ink.r, ink.g, ink.b, 0.28)
 	box.set_border_width_all(1)
-	box.set_corner_radius_all(CORNER_RADIUS)
+	box.set_corner_radius_all(PILL_RADIUS)
 	box.content_margin_left = 6.0
 	box.content_margin_right = 6.0
 	box.content_margin_top = 1.0
@@ -117,14 +146,16 @@ static func style_close_button(button: Button) -> void:
 	button.add_theme_stylebox_override("pressed", chip_box(TITLE_COLOR))
 
 
-## The portrait well: a dark slab ringed in the faction's ink, so the same face wears the same
-## frame on either row and the ink alone tells a beginner whose kit they are reading.
+## The portrait well: a dark slab ringed in the faction's ink at hairline weight, so the same face
+## wears the same frame on either row and the ink alone tells a beginner whose kit they are
+## reading.
 static func portrait_box(ally: bool) -> StyleBoxFlat:
 	var box: StyleBoxFlat = StyleBoxFlat.new()
-	box.bg_color = Color(0.05, 0.06, 0.08, 1.0)
-	box.border_color = faction_ink(ally)
-	box.set_border_width_all(2)
-	box.set_corner_radius_all(CORNER_RADIUS)
+	var ink: Color = faction_ink(ally)
+	box.bg_color = Color(0.05, 0.05, 0.07, 1.0)
+	box.border_color = Color(ink.r, ink.g, ink.b, 0.55)
+	box.set_border_width_all(BORDER_WIDTH)
+	box.set_corner_radius_all(ROW_CORNER_RADIUS)
 	return box
 
 
@@ -158,5 +189,15 @@ static func portrait_of(unit: Unit, portraits: Dictionary[Unit, Texture2D]) -> T
 		return texture
 	if unit != null and unit.data != null and unit.data.portrait != null:
 		return unit.data.portrait
+	return UnitUI.PLACEHOLDER_ICON
+
+
+## The glyph a keyword wears elsewhere in the game, so a readout in the frame speaks the same
+## picture language as the tooltip prose that names it. Falls back to the placeholder art.
+static func keyword_icon(catalog: TooltipIconCatalog, id: String) -> Texture2D:
+	if catalog != null:
+		var entry: TooltipIconEntry = catalog.find_entry(id)
+		if entry != null and entry.icon != null:
+			return entry.icon
 	return UnitUI.PLACEHOLDER_ICON
 #endregion

@@ -133,7 +133,8 @@ func _click_unit(unit: Unit) -> void:
 	await _frames(SETTLE_FRAMES)
 
 ## A click on an ally opens the frame on that ally with every skill of its kit already readable,
-## sitting under the top bar and over the hand strip so neither is ever covered.
+## beside the unit and never over it, sitting under the top bar and over the hand strip so
+## neither is ever covered.
 func test_a_click_on_an_ally_opens_the_whole_kit() -> void:
 	var scene: BattleScene = await _open(true)
 	var ally: Unit = _living_ally()
@@ -145,46 +146,62 @@ func test_a_click_on_an_ally_opens_the_whole_kit() -> void:
 	for slot: String in panel.rendered_slots():
 		assert_bool(panel.skill_body(slot).is_empty()).is_false()
 	var frame: Rect2 = panel.frame_rect()
-	assert_float(frame.position.y).is_equal(UnitInspectorPanel.TOP_BAR_CLEARANCE)
-	assert_float(frame.end.y).is_less_equal(
-		scene.get_viewport().get_visible_rect().size.y - UnitInspectorPanel.HAND_BAR_CLEARANCE
+	var viewport: Vector2 = scene.get_viewport().get_visible_rect().size
+	assert_float(frame.position.y).is_greater_equal(UnitInspectorPanel.TOP_BAR_CLEARANCE)
+	assert_float(frame.end.y).is_less_equal(viewport.y - UnitInspectorPanel.HAND_BAR_CLEARANCE)
+	assert_float(frame.position.x).is_greater_equal(UnitInspectorPanel.RAIL_CLEARANCE)
+	assert_float(frame.end.x).is_less_equal(viewport.x - UnitInspectorPanel.RAIL_CLEARANCE)
+	assert_bool(frame.intersects(_unit_rect(ally))).is_false()
+	assert_float(_horizontal_gap(frame, _unit_rect(ally))).is_less_equal(
+		UnitInspectorPanel.ANCHOR_GAP + 2.0
 	)
 	assert_int(scene.game_manager.state.actions_left).is_greater(0)
 
 
-## The anchor is fixed: inspecting an enemy puts the frame in the same pixels as an ally, so a
-## player's eye never re-scans the screen when the faction changes.
-func test_the_anchor_is_the_same_for_an_ally_and_an_enemy() -> void:
+## The frame follows the unit instead of a fixed dock: the squad sits on the right, so its frame
+## opens on the left, the wave sits on the left, so its frame opens on the right. Either way the
+## face the player clicked stays uncovered.
+func test_the_frame_opens_beside_the_unit_and_never_over_it() -> void:
 	await _open(true)
-	await _click_unit(_living_ally())
-	var ally_frame: Rect2 = _panel().frame_rect()
+	var ally: Unit = _living_ally()
+	await _click_unit(ally)
+	var panel: UnitInspectorPanel = _panel()
+	var ally_frame: Rect2 = panel.frame_rect()
+	assert_bool(ally_frame.intersects(_unit_rect(ally))).is_false()
+	assert_float(_horizontal_gap(ally_frame, _unit_rect(ally))).is_less_equal(
+		UnitInspectorPanel.ANCHOR_GAP + 2.0
+	)
+	assert_bool(panel.docked_right()).is_false()
+
 	_driver.press_key(KEY_ESCAPE)
 	await _frames(SETTLE_FRAMES)
-	await _click_unit(_living_enemy())
-	var panel: UnitInspectorPanel = _panel()
+	var enemy: Unit = _living_enemy()
+	await _click_unit(enemy)
 	var enemy_frame: Rect2 = panel.frame_rect()
+	assert_bool(enemy_frame.intersects(_unit_rect(enemy))).is_false()
+	assert_float(_horizontal_gap(enemy_frame, _unit_rect(enemy))).is_less_equal(
+		UnitInspectorPanel.ANCHOR_GAP + 2.0
+	)
 	assert_bool(panel.docked_right()).is_true()
-	assert_float(enemy_frame.position.x).is_equal(ally_frame.position.x)
-	assert_float(enemy_frame.size.x).is_equal(ally_frame.size.x)
-	assert_object(panel.selected_unit()).is_same(_living_enemy())
+	assert_object(panel.selected_unit()).is_same(enemy)
 
 
 ## A click on another unit switches the frame in place and moves the board's gold ring with it,
-## so three identical enemies never leave the numbers ambiguous.
+## so three identical allies never leave the numbers ambiguous.
 func test_a_board_click_switches_the_unit_and_moves_the_gold_ring() -> void:
 	var scene: BattleScene = await _open(true)
-	var ally: Unit = _living_ally()
-	var enemy: Unit = _living_enemy()
+	var ally: Unit = _living_ally(0)
+	var neighbour: Unit = _living_ally(1)
 	await _click_unit(ally)
 	var panel: UnitInspectorPanel = _panel()
 	assert_object(_inspector().inspected_widget()).is_same(
 		scene.battle_overlay.unit_ui_for(ally)
 	)
-	await _click_unit(enemy)
+	await _click_unit(neighbour)
 	assert_bool(_inspector().is_open()).is_true()
-	assert_object(panel.selected_unit()).is_same(enemy)
+	assert_object(panel.selected_unit()).is_same(neighbour)
 	assert_object(_inspector().inspected_widget()).is_same(
-		scene.battle_overlay.unit_ui_for(enemy)
+		scene.battle_overlay.unit_ui_for(neighbour)
 	)
 
 
@@ -213,6 +230,10 @@ func test_every_skill_is_readable_at_once() -> void:
 	assert_bool(
 		panel.skill_body(UnitInspectorPanel.SLOT_SKILL_1) != panel.skill_body(UnitInspectorPanel.SLOT_SKILL_2)
 	).is_true()
+	var parity: Label = panel.find_child("Parity", true, false) as Label
+	assert_object(parity).is_not_null()
+	if parity != null:
+		assert_str(parity.text).is_equal(CardFace.TAG_ODD)
 
 
 ## The enemy's rolled skill is the card the frame marks this turn, and it names its resolved
@@ -283,7 +304,11 @@ func test_escape_and_a_blank_click_close_it_without_playing_a_card() -> void:
 
 	await _click_unit(_living_ally())
 	assert_bool(_inspector().is_open()).is_true()
-	var blank: Vector2 = _panel().frame_rect().position + Vector2(-10.0, 24.0)
+	var viewport: Vector2 = scene.get_viewport().get_visible_rect().size
+	var blank: Vector2 = Vector2(
+		viewport.x - 120.0, UnitInspectorPanel.TOP_BAR_CLEARANCE + 4.0
+	)
+	assert_bool(_panel().frame_rect().has_point(blank)).is_false()
 	_driver.move_to(blank)
 	_driver.click_at(blank)
 	await _frames(SETTLE_FRAMES)
@@ -388,6 +413,20 @@ func _units() -> Dictionary[Unit, UnitUI]:
 	for unit: Unit in _enemies():
 		out[unit] = _scene.battle_overlay.unit_ui_for(unit)
 	return out
+
+
+func _unit_rect(unit: Unit) -> Rect2:
+	var uui: UnitUI = _scene.battle_overlay.unit_ui_for(unit)
+	assert_object(uui).is_not_null()
+	return AllyKitHitTest.body_rect(uui)
+
+
+static func _horizontal_gap(a: Rect2, b: Rect2) -> float:
+	if a.end.x <= b.position.x:
+		return b.position.x - a.end.x
+	if b.end.x <= a.position.x:
+		return a.position.x - b.end.x
+	return 0.0
 
 
 

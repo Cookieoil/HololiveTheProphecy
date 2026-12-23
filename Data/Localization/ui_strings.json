@@ -27,9 +27,6 @@
 		"ui.options.controller.enable": "Enable Controller",
 		"ui.options.controller.steam": "Steam Input",
 		"ui.display_change.title": "DISPLAY CHANGE",
-		"ui.skill.header": "Skill %d (%s)",
-		"ui.skill.parity.odd": "Odd",
-		"ui.skill.parity.even": "Even",
 		"ui.skill.merge.none": "Unmerged",
 		"ui.skill.merge.merged": "Merged",
 		"ui.skill.merge.double": "Double Merged (0 Act)",
@@ -153,9 +150,11 @@
 		"ui.pause.confirm.yes": "Yes",
 		"ui.unit_inspector.title": "UNIT",
 		"ui.unit_inspector.slot.ultimate": "Ultimate",
+		"ui.unit_inspector.slot.skill": "Skill %d",
 		"ui.unit_inspector.stat.hp": "HP",
 		"ui.unit_inspector.bonus.threshold": "Roll %d+",
 		"ui.unit_inspector.status.none": "No statuses",
-		"ui.unit_inspector.this_turn": "This turn"
+		"ui.unit_inspector.this_turn": "This turn",
+		"ui.unit_inspector.ready": "Ready"
 	}
 }

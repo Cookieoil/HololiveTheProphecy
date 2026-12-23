@@ -38,3 +38,15 @@ static func unit_under(units: Dictionary[Unit, UnitUI], point: Vector2) -> UnitU
 		if uui.get_global_rect().has_point(point):
 			return uui
 	return null
+
+
+## The rect the player actually sees and clicks: the unit's oval body, or the whole widget
+## before it is laid out. A frame docked beside a unit anchors to this, so a wide intent label
+## above the face never counts as part of the unit's own footprint.
+static func body_rect(uui: UnitUI) -> Rect2:
+	if uui == null or not is_instance_valid(uui):
+		return Rect2()
+	var body: Control = uui.oval_body
+	if body == null or not is_instance_valid(body):
+		return uui.get_global_rect()
+	return body.get_global_rect()

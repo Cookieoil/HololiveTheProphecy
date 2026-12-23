@@ -104,18 +104,20 @@ func is_active(state: GameState) -> bool:
 	return state != null and FeatureFlags.is_active(state.flags, FLAG_NAME)
 
 
-## Opens the panel on `unit`. False when the flag is off, there is no run, or no unit.
+## Opens the panel on `unit`, beside the board rect its widget occupies and never over it. False
+## when the flag is off, there is no run, or no unit.
 func open_for(
 	unit: Unit,
 	allies: Array[Unit],
 	enemies: Array[Unit],
-	portraits: Dictionary[Unit, Texture2D]
+	portraits: Dictionary[Unit, Texture2D],
+	anchor: Rect2 = Rect2()
 ) -> bool:
 	var state: GameState = _state()
 	if unit == null or popup == null or not is_active(state):
 		return false
 	_clear_chain()
-	popup.open_for(unit, allies, enemies, portraits, state, _intents())
+	popup.open_for(unit, allies, enemies, portraits, state, _intents(), anchor)
 	return true
 
 
@@ -123,12 +125,13 @@ func open_for(
 func refresh(
 	allies: Array[Unit],
 	enemies: Array[Unit],
-	portraits: Dictionary[Unit, Texture2D]
+	portraits: Dictionary[Unit, Texture2D],
+	anchor: Rect2 = Rect2()
 ) -> void:
 	if popup == null or not popup.is_open():
 		return
 	var state: GameState = _state()
-	popup.refresh(allies, enemies, portraits, state, _intents())
+	popup.refresh(allies, enemies, portraits, state, _intents(), anchor)
 
 
 ## Closes the panel and its cards. True when there was one to close, so the scene can spend
@@ -174,7 +177,7 @@ func sync_rows(
 ) -> void:
 	if popup == null or not popup.is_open():
 		return
-	refresh(allies, enemies, _portraits_of(units))
+	refresh(allies, enemies, _portraits_of(units), _inspected_rect())
 	_sync_inspected(units)
 
 
@@ -228,9 +231,16 @@ func _open_deferred(
 ) -> void:
 	if uui == null or not is_instance_valid(uui):
 		return
-	if not open_for(uui.unit, allies, enemies, portraits):
+	if not open_for(uui.unit, allies, enemies, portraits, AllyKitHitTest.body_rect(uui)):
 		return
 	_mark_inspected(uui)
+
+
+# INSPECTED: the widget the frame is reading, so a refresh keeps the frame beside it.
+func _inspected_rect() -> Rect2:
+	if _inspected == null or not is_instance_valid(_inspected):
+		return Rect2()
+	return AllyKitHitTest.body_rect(_inspected)
 
 
 func _mark_inspected(uui: UnitUI) -> void:

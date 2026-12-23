@@ -1,45 +1,38 @@
 class_name UnitInspectorVitals
 extends VBoxContainer
-## The HP / Shield / Moxie block of the docked unit frame.
+## The HP / Shield / Moxie block of the unit frame.
 ##
-## One filled HP bar with the numbers drawn over it, the shield count beside the bar and the
-## Moxie pips underneath: the three numbers a player reads before choosing a card, drawn as
-## rails rather than a sentence so they are scanned instead of parsed.
+## One slim HP rail with the numbers drawn over it, the Shield count beside it and the Moxie
+## rail underneath: the three numbers a player reads before choosing a card, drawn as rails
+## rather than a sentence so they are scanned instead of parsed.
 ##
-## The inks are the battlefield's own, so a colour never changes meaning between the board and
-## the frame: health is green for the squad and red for the wave, Shield is blue, Moxie purple.
-## A zero shield draws no pill at all, because an empty readout is the "no statuses" mistake.
+## The block is built to the height of the face beside it, so the header keeps no gutter under
+## the portrait. Inks are the battlefield's own: green health for the squad and red for the
+## wave, blue Shield, purple Moxie. A zero shield draws nothing at all.
 
 #region Constants
-const ROW_SEPARATION: int = 6
-const HP_BAR_HEIGHT: float = 22.0
-const PIP_HEIGHT: float = 8.0
+const ROW_SEPARATION: int = 3
+const HP_BAR_HEIGHT: float = 16.0
+const MOXIE_RAIL_HEIGHT: float = 6.0
 const MUTED_FONT_SIZE: int = 12
-## The right-hand readout column, shared by the shield pill and the Moxie count so both rows
-## end on the same x.
-const READOUT_WIDTH: float = 76.0
-
-const KEY_SHIELD: String = "ui.keyword.shield.title"
-const SOURCE_SHIELD: String = "Shield"
-const KEY_MOXIE: String = "ui.keyword.moxie.title"
-const SOURCE_MOXIE: String = "Moxie"
+const SHIELD_FONT_SIZE: int = 12
+const SHIELD_ICON_SIZE: float = 14.0
+## Five quintile marks, so a 20 Moxie gauge reads as five steps instead of twenty hairlines.
+const MOXIE_TICKS: int = 5
 #endregion
 
 
 class HpBar:
 	extends Control
-	const BACK: Color = Color(0.05, 0.06, 0.08, 1.0)
-	const RIM: Color = Color(0.0, 0.0, 0.0, 0.55)
+	const BACK: Color = Color(0.05, 0.05, 0.07, 1.0)
+	const RIM: Color = Color(1.0, 1.0, 1.0, 0.10)
 	const LOW_RATIO: float = 0.3
-	const SHIELD_MAX_RATIO: float = 0.6
 	var ratio: float = 1.0
-	var shield_ratio: float = 0.0
 	var ink: Color = UnitInspectorChrome.HP_ALLY_INK
 
-	func show_values(current: int, maximum: int, shield: int, ally: bool) -> void:
+	func show_values(current: int, maximum: int, ally: bool) -> void:
 		var pool: float = float(maxi(0, maximum))
 		ratio = 0.0 if pool <= 0.0 else clampf(float(current) / pool, 0.0, 1.0)
-		shield_ratio = 0.0 if pool <= 0.0 else clampf(float(shield) / pool, 0.0, SHIELD_MAX_RATIO)
 		ink = UnitInspectorChrome.HP_ALLY_INK if ally else UnitInspectorChrome.HP_ENEMY_INK
 		if ally and ratio <= LOW_RATIO:
 			ink = UnitInspectorChrome.HP_LOW_INK
@@ -52,22 +45,14 @@ class HpBar:
 		var fill_width: float = roundf(width * ratio)
 		if fill_width > 0.0:
 			draw_rect(Rect2(0.0, 0.0, fill_width, height), ink, true)
-		var shield_width: float = roundf(width * shield_ratio)
-		if shield_width > 0.0:
-			draw_rect(
-				Rect2(maxf(0.0, width - shield_width), 0.0, shield_width, height),
-				UnitInspectorChrome.SHIELD_INK,
-				true
-			)
 		draw_rect(Rect2(0.0, 0.0, width, 1.0), RIM, true)
 		draw_rect(Rect2(0.0, height - 1.0, width, 1.0), RIM, true)
 
 
-class MoxiePips:
+class MoxieRail:
 	extends Control
-	const FILLED: Color = UnitInspectorChrome.MOXIE_INK
-	const EMPTY: Color = Color(0.14, 0.17, 0.23, 1.0)
-	const GAP: float = 3.0
+	const TRACK: Color = Color(0.15, 0.12, 0.21, 1.0)
+	const TICK: Color = Color(0.0, 0.0, 0.0, 0.55)
 	var filled: int = 0
 	var total: int = 0
 
@@ -77,15 +62,20 @@ class MoxiePips:
 		queue_redraw()
 
 	func _draw() -> void:
+		var width: float = roundf(size.x)
+		var height: float = roundf(size.y)
+		if width <= 0.0 or height <= 0.0:
+			return
+		draw_rect(Rect2(0.0, 0.0, width, height), TRACK, true)
 		if total <= 0:
 			return
-		var height: float = roundf(size.y)
-		var width: float = roundf((size.x - GAP * float(total - 1)) / float(total))
-		if width <= 0.0:
-			return
-		for index: int in total:
-			var x: float = roundf(float(index) * (width + GAP))
-			draw_rect(Rect2(x, 0.0, width, height), FILLED if index < filled else EMPTY, true)
+		var fill_width: float = roundf(width * clampf(float(filled) / float(total), 0.0, 1.0))
+		if fill_width > 0.0:
+			draw_rect(Rect2(0.0, 0.0, fill_width, height), UnitInspectorChrome.MOXIE_INK, true)
+		var step: int = maxi(1, int(ceilf(float(total) / float(UnitInspectorVitals.MOXIE_TICKS))))
+		for index: int in range(step, total, step):
+			var x: float = roundf(width * float(index) / float(total))
+			draw_rect(Rect2(x, 0.0, 1.0, height), TICK, true)
 
 
 #region Public Variables
@@ -93,13 +83,14 @@ var hp_bar: HpBar
 var hp_value: Label
 var shield_chip: PanelContainer
 var shield_value: Label
-var pips: MoxiePips
+var shield_icon: TextureRect
+var moxie_rail: MoxieRail
 var moxie_value: Label
 #endregion
 
 
 #region Private Variables
-var _moxie_caption: Label
+var _tooltip_catalog: TooltipIconCatalog
 #endregion
 
 
@@ -112,26 +103,30 @@ func _init() -> void:
 
 
 #region Public Methods
+## Hands the block the catalog its Shield glyph resolves through, so the readout and the prose
+## that names Shield draw the same picture.
+func set_icon_catalog(catalog: TooltipIconCatalog) -> void:
+	_tooltip_catalog = catalog
+	if shield_icon != null:
+		shield_icon.texture = UnitInspectorChrome.keyword_icon(_tooltip_catalog, "shield")
+
+
 ## Draws `unit`'s HP, shield and Moxie, and blanks every rail for a null unit.
 func show_unit(unit: Unit) -> void:
 	if unit == null:
-		hp_bar.show_values(0, 0, 0, true)
+		hp_bar.show_values(0, 0, true)
 		hp_value.text = ""
 		shield_chip.visible = false
-		pips.show_values(0, 0)
+		moxie_rail.show_values(0, 0)
 		moxie_value.text = ""
 		return
-	hp_bar.show_values(unit.current_hp, unit.max_hp, unit.shield, unit.is_ally)
+	hp_bar.show_values(unit.current_hp, unit.max_hp, unit.is_ally)
 	hp_value.text = "%d/%d" % [unit.current_hp, unit.max_hp]
 	shield_chip.visible = unit.shield > 0
-	shield_value.text = "%s %d" % [_copy(KEY_SHIELD, SOURCE_SHIELD), unit.shield]
-	pips.show_values(unit.moxie, unit.max_moxie)
+	shield_value.text = "+%d" % unit.shield
+	moxie_rail.show_values(unit.moxie, unit.max_moxie)
 	moxie_value.text = "%d/%d" % [unit.moxie, unit.max_moxie]
 	moxie_value.add_theme_color_override(
-		"font_color",
-		UnitInspectorChrome.MOXIE_INK if unit.moxie > 0 else UnitInspectorChrome.MUTED_COLOR
-	)
-	_moxie_caption.add_theme_color_override(
 		"font_color",
 		UnitInspectorChrome.MOXIE_INK if unit.moxie > 0 else UnitInspectorChrome.MUTED_COLOR
 	)
@@ -142,13 +137,14 @@ func show_unit(unit: Unit) -> void:
 func _build() -> void:
 	var bar_row: HBoxContainer = HBoxContainer.new()
 	bar_row.name = "BarRow"
-	bar_row.add_theme_constant_override("separation", ROW_SEPARATION)
+	bar_row.add_theme_constant_override("separation", 8)
 	add_child(bar_row)
 
 	hp_bar = HpBar.new()
 	hp_bar.name = "HpBar"
 	hp_bar.custom_minimum_size = Vector2(0.0, HP_BAR_HEIGHT)
 	hp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar_row.add_child(hp_bar)
 
@@ -163,7 +159,7 @@ func _build() -> void:
 
 	shield_chip = PanelContainer.new()
 	shield_chip.name = "ShieldChip"
-	shield_chip.custom_minimum_size = Vector2(READOUT_WIDTH, 0.0)
+	shield_chip.custom_minimum_size = Vector2(52.0, 0.0)
 	shield_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	shield_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	shield_chip.add_theme_stylebox_override(
@@ -171,36 +167,42 @@ func _build() -> void:
 	)
 	bar_row.add_child(shield_chip)
 
-	shield_value = UnitInspectorChrome.label(MUTED_FONT_SIZE, UnitInspectorChrome.SHIELD_INK)
+	var shield_row: HBoxContainer = HBoxContainer.new()
+	shield_row.add_theme_constant_override("separation", 3)
+	shield_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shield_chip.add_child(shield_row)
+
+	shield_value = UnitInspectorChrome.label(SHIELD_FONT_SIZE, UnitInspectorChrome.SHIELD_INK)
 	shield_value.name = "ShieldValue"
-	shield_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	shield_chip.add_child(shield_value)
+	shield_row.add_child(shield_value)
 
-	var pip_row: HBoxContainer = HBoxContainer.new()
-	pip_row.name = "MoxieRow"
-	pip_row.add_theme_constant_override("separation", ROW_SEPARATION)
-	add_child(pip_row)
+	shield_icon = TextureRect.new()
+	shield_icon.name = "ShieldIcon"
+	shield_icon.texture = UnitInspectorChrome.keyword_icon(_tooltip_catalog, "shield")
+	shield_icon.custom_minimum_size = Vector2(SHIELD_ICON_SIZE, SHIELD_ICON_SIZE)
+	shield_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shield_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	shield_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	shield_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shield_row.add_child(shield_icon)
 
-	_moxie_caption = UnitInspectorChrome.label(MUTED_FONT_SIZE, UnitInspectorChrome.MUTED_COLOR)
-	_moxie_caption.name = "MoxieCaption"
-	_moxie_caption.text = _copy(KEY_MOXIE, SOURCE_MOXIE)
-	pip_row.add_child(_moxie_caption)
+	var moxie_row: HBoxContainer = HBoxContainer.new()
+	moxie_row.name = "MoxieRow"
+	moxie_row.add_theme_constant_override("separation", 8)
+	add_child(moxie_row)
 
-	pips = MoxiePips.new()
-	pips.name = "MoxiePips"
-	pips.custom_minimum_size = Vector2(0.0, PIP_HEIGHT)
-	pips.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pips.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	pips.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pip_row.add_child(pips)
+	moxie_rail = MoxieRail.new()
+	moxie_rail.name = "MoxieRail"
+	moxie_rail.custom_minimum_size = Vector2(0.0, MOXIE_RAIL_HEIGHT)
+	moxie_rail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	moxie_rail.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	moxie_rail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	moxie_row.add_child(moxie_rail)
 
 	moxie_value = UnitInspectorChrome.label(MUTED_FONT_SIZE, UnitInspectorChrome.MOXIE_INK)
 	moxie_value.name = "MoxieValue"
-	moxie_value.custom_minimum_size = Vector2(READOUT_WIDTH, 0.0)
+	moxie_value.custom_minimum_size = Vector2(46.0, 0.0)
 	moxie_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	pip_row.add_child(moxie_value)
-
-
-static func _copy(key: String, source: String) -> String:
-	return TranslationLoader.translate_key(key, source)
+	moxie_value.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	moxie_row.add_child(moxie_value)
 #endregion

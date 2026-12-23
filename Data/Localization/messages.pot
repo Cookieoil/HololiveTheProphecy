@@ -1199,12 +1199,6 @@ msgctxt "ui.resume_run.title"
 msgid "Continue Run"
 msgstr ""
 
-#. Interface label. Keep these tokens unchanged: %d %s
-#: Data/Localization/ui_strings.json
-msgctxt "ui.skill.header"
-msgid "Skill %d (%s)"
-msgstr ""
-
 #. Interface label.
 #: Data/Localization/ui_strings.json
 msgctxt "ui.skill.merge.double"
@@ -1227,18 +1221,6 @@ msgstr ""
 #: Data/Localization/ui_strings.json
 msgctxt "ui.skill.no_description"
 msgid "No description."
-msgstr ""
-
-#. Interface label.
-#: Data/Localization/ui_strings.json
-msgctxt "ui.skill.parity.even"
-msgid "Even"
-msgstr ""
-
-#. Interface label.
-#: Data/Localization/ui_strings.json
-msgctxt "ui.skill.parity.odd"
-msgid "Odd"
 msgstr ""
 
 #. Interface label. Keep these tokens unchanged: %d %s
@@ -1269,6 +1251,18 @@ msgstr ""
 #: Data/Localization/ui_strings.json
 msgctxt "ui.unit_inspector.bonus.threshold"
 msgid "Roll %d+"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.unit_inspector.ready"
+msgid "Ready"
+msgstr ""
+
+#. Interface label. Keep these tokens unchanged: %d
+#: Data/Localization/ui_strings.json
+msgctxt "ui.unit_inspector.slot.skill"
+msgid "Skill %d"
 msgstr ""
 
 #. Interface label.
