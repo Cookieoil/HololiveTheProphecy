@@ -67,7 +67,7 @@ func _stone(blocks: Dictionary) -> ItemDefinition:
 func _damage() -> ItemDefinition:
 	return _stone({
 		"primary": {"op": StoneEffect.OP_EMPOWER, "scale": 1.5},
-		"secondary": {"op": StoneEffect.OP_EMPOWER, "percent": 25},
+		"secondary": {"op": StoneEffect.OP_EMPOWER, "amount": 1},
 	})
 
 
@@ -206,7 +206,7 @@ func test_a_stone_says_what_it_does_in_each_role() -> void:
 func test_an_empower_promises_the_depth_its_role_grows() -> void:
 	var damage: String = StoneText.describe_stone(_damage())
 	assert_str(damage).contains("Primary: makes this item 50% stronger, its numbers and its effect.")
-	assert_str(damage).contains("Support: makes this item's numbers 25% bigger.")
+	assert_str(damage).contains("Support: adds +1 to this item's numbers.")
 
 
 ## A socket hover answers "what will this item read like", so it is the item's whole line with that

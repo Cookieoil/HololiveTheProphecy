@@ -4,10 +4,10 @@ extends Control
 ## yet, the item viewer beside it and the tray under both; tools live in the sidebar rail.
 ##
 ## The layout follows the decision. The bag is the window's subject, so it takes the upper left at
-## the largest cell size the tray under it leaves; the item viewer is the column beside it, and the
-## tray spans the width under both, split between items and stones. Crafting and the squad bonus
-## live in a rail on the left (`Scenes/HUD/InventorySidebar.gd`) that opens over the bag, so neither
-## crowds it and the grid never reflows when one opens.
+## the largest cell size the window leaves; the item viewer with the stash tray docked under it is
+## the column beside it, so a stone travels a short way from the tray to the sockets it fills.
+## Crafting and the squad bonus live in a rail on the left (`Scenes/HUD/InventorySidebar.gd`) that
+## opens over the bag, so neither crowds it and the grid never reflows when one opens.
 ##
 ## A piece in hand is answered from the pointer, never from the control under it; the release that
 ## lands it is read in `_input()`, because Godot delivers a release to whichever control took the
@@ -366,6 +366,10 @@ func _apply_screen_fit(panel_size: Vector2) -> void:
 		canvas.set_cell_size(layout.cell_size)
 	if _bag_column != null:
 		_bag_column.custom_minimum_size = Vector2(layout.bag_width, 0.0)
+	if inspector != null:
+		inspector.set_frame_width(panel_size.x - inset - layout.bag_width
+			- float(InventorySidebar.RAIL_WIDTH + InventoryScreenFit.COLUMN_SEPARATION * 2))
+		inspector.set_panel_height(layout.inspector_height)
 	_sync_body_min_size()
 
 
@@ -531,9 +535,8 @@ func _hold(instance_id: int) -> void:
 	_dragging = false
 	_drag_origin = _pointer
 	if held_preview != null:
-		held_preview.show_item(
-			canvas, state.item_definition(instance.item_id), _held_rotation, _to_local_point(_pointer)
-		)
+		held_preview.grab_offset = canvas.grab_offset_for(instance, canvas.local_point(_pointer))
+		held_preview.show_item(canvas, held_definition, _held_rotation, _to_local_point(_pointer))
 	_preview_at_pointer()
 	_sync_stash_drop()
 	_set_tooltip_suppressed(true)
@@ -554,8 +557,11 @@ func _release_hand(keep_slot: bool = false) -> void:
 	_dragging = false
 	_set_tooltip_suppressed(false)
 	if canvas != null:
+		var restore: bool = canvas.preview_ignore_id >= 0
 		canvas.preview_ignore_id = -1
 		canvas.clear_preview()
+		if restore:
+			canvas.rebuild()
 	if stash_view != null:
 		stash_view.set_drop_preview("", false)
 		if not keep_slot:
@@ -600,30 +606,31 @@ func _preview_at_pointer() -> void:
 	var instance: PlacedItem = state.inventory.find(_held_instance_id)
 	if instance == null:
 		return
-	_hover_cell = _cell_under_pointer()
+	_hover_cell = _drop_origin_cell()
 	canvas.preview_force_valid = InventorySockets.can_fill_slot(state, _held_instance_id, _instance_under_pointer())
-	canvas.set_preview(instance.item_id, _held_rotation, _hover_cell)
+	if _pointer_over(canvas):
+		canvas.set_preview(instance.item_id, _held_rotation, _hover_cell)
+	else:
+		canvas.clear_preview()
 	_sync_held_preview()
 
 
-func _cell_under_pointer() -> Vector2i:
-	if canvas == null or state == null or not _pointer_over(canvas):
+func _pointer_cell() -> Vector2i:
+	if not _pointer_over(canvas):
 		return Vector2i(-1, -1)
-	var local: Vector2 = canvas.get_global_transform_with_canvas().affine_inverse() * _pointer
-	var step: float = canvas.cell_size + InventoryGridCanvas.CELL_GAP
-	var cell: Vector2i = Vector2i(int(floorf(local.x / step)), int(floorf(local.y / step)))
-	if not state.inventory.is_inside(cell):
+	return canvas.cell_at(canvas.local_point(_pointer))
+
+
+func _drop_origin_cell() -> Vector2i:
+	if not _pointer_over(canvas) or held_preview == null:
 		return Vector2i(-1, -1)
-	var within: Vector2 = local - Vector2(float(cell.x) * step, float(cell.y) * step)
-	if within.x > canvas.cell_size or within.y > canvas.cell_size:
-		return Vector2i(-1, -1)
-	return cell
+	return canvas.origin_at(canvas.local_point(_pointer), held_preview.grab_offset)
 
 
 func _instance_under_pointer() -> int:
 	if state == null or canvas == null or not _pointer_over(canvas):
 		return 0
-	var cell: Vector2i = _cell_under_pointer()
+	var cell: Vector2i = _pointer_cell()
 	if cell.x < 0:
 		return 0
 	var instance: PlacedItem = state.inventory.item_at(cell)
@@ -638,9 +645,8 @@ func _drop_at_pointer() -> void:
 	if _pointer_over_stash_drop():
 		_stash_held()
 		return
-	var cell: Vector2i = _cell_under_pointer()
-	if cell.x >= 0:
-		_on_cell_pressed(cell)
+	if _pointer_over(canvas):
+		_on_cell_pressed(_drop_origin_cell())
 
 
 func _socket_at_drop() -> bool:
@@ -663,13 +669,7 @@ func _sync_held_preview() -> void:
 	held_preview.set_chip_mode(_held_from_stash and _pointer_over_stash_drop())
 	if canvas != null:
 		held_preview.set_placement_valid(canvas.preview_fits())
-	var cell: Control = null
-	if canvas != null and _hover_cell.x >= 0 and _hover_cell.y >= 0:
-		cell = canvas.cell_control(_hover_cell)
-	if cell == null:
-		held_preview.move_to(_to_local_point(_pointer))
-		return
-	held_preview.snap_to(_to_local_point(cell.get_global_rect().position))
+	held_preview.move_to(_to_local_point(_pointer))
 
 
 # DROP: the pile switches on release; a switch in flight takes the aimed chip from the pointer.
@@ -809,6 +809,8 @@ func _on_backdrop_input(event: InputEvent) -> void:
 func _on_cell_pressed(cell: Vector2i) -> void:
 	if state == null or _held_instance_id <= 0:
 		return
+	if _pointer_over(canvas):
+		cell = _drop_origin_cell()
 	if not state.move_inventory_item(_held_instance_id, cell, _held_rotation):
 		return
 	_let_go()

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/ItemRulesTest.gd` — `class_name ItemRulesTest` extends `GdUnitTestSuite`
 
-`446` lines · [back to the map](../../CODEBASE_MAP.md)
+`450` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks every rule the game-data gate enforces on `items.json` and on the bag `config.json` declares (Tools/ItemRules.gd): the shape an author draws, the recipe t…
 
@@ -42,14 +42,14 @@ Public API:
 - L346-350 `test_a_primary_slot_may_not_only_add_to_the_mechanic() -> void` — ...and the primary slot is the one that writes it, so a block that only adds (`ride`) is refused there: a twist that twists nothing is a slot a player paid for…
 - L355-369 `test_no_stone_block_names_a_trigger() -> void` — The beat is the item's, so no operator may name one - a twist replaces the payoff, not the moment, and an operator that named a trigger would be a beat the host…
 - L373-378 `test_a_twist_scale_must_grow_the_item() -> void` — A twist may lift the item's own numbers along with its payoff, but "bigger" has to mean bigger.
-- L381-389 `test_an_empower_block_is_sized_by_the_key_its_role_uses() -> void`
-- L392-394 `test_an_empower_block_must_state_its_size() -> void`
-- L397-401 `test_a_ride_block_must_name_a_known_payload() -> void`
-- L404-408 `test_a_ride_block_must_name_its_amount() -> void`
-- L411-415 `test_a_ride_status_must_name_a_shipped_status() -> void`
-- L418-420 `test_an_echo_block_must_name_the_chance_it_adds() -> void`
-- L423-427 `test_an_echo_block_must_add_at_least_one_percent() -> void`
-- L430-434 `test_only_a_stone_may_declare_an_operator_block() -> void`
+- L381-393 `test_an_empower_block_is_sized_by_the_key_its_role_uses() -> void`
+- L396-398 `test_an_empower_block_must_state_its_size() -> void`
+- L401-405 `test_a_ride_block_must_name_a_known_payload() -> void`
+- L408-412 `test_a_ride_block_must_name_its_amount() -> void`
+- L415-419 `test_a_ride_status_must_name_a_shipped_status() -> void`
+- L422-424 `test_an_echo_block_must_name_the_chance_it_adds() -> void`
+- L427-431 `test_an_echo_block_must_add_at_least_one_percent() -> void`
+- L434-438 `test_only_a_stone_may_declare_an_operator_block() -> void`
 
 Private:
 - L8-18 `_entry`
@@ -60,7 +60,7 @@ Private:
 - L50-51 `_errors`
 - L54-55 `_warnings`
 - L58-66 `_messages`
-- L437-444 `_shipped`
+- L441-448 `_shipped`
 
 Uses: DataLoader, ItemDefinition, ItemRules, ModifierKeys, StoneEffect
 Used by: —

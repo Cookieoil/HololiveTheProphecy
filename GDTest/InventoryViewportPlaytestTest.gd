@@ -72,8 +72,10 @@ func test_the_bag_window_stays_on_screen_at_every_ui_scale() -> void:
 		await _frames(SETTLE_FRAMES)
 		assert_bool(popup.is_open()).is_true()
 		var screen := Rect2(Vector2.ZERO, popup.get_viewport_rect().size)
-		assert_float(screen.size.y).is_less(InventoryScreenFit.PANEL_HEIGHT)
-		assert_float(popup.canvas.cell_size).is_less(InventoryGridCanvas.CELL_SIZE)
+		assert_float(popup.canvas.cell_size).is_less_equal(InventoryGridCanvas.CELL_SIZE)
+		if is_equal_approx(scale, 1.5):
+			assert_float(screen.size.y).is_less(InventoryScreenFit.PANEL_HEIGHT)
+			assert_float(popup.canvas.cell_size).is_less(InventoryGridCanvas.CELL_SIZE)
 		var panel: Control = popup.get_node_or_null("Center/Panel") as Control
 		assert_object(panel).is_not_null()
 		if panel == null:
@@ -176,8 +178,9 @@ func test_a_long_holding_hint_keeps_the_window_on_screen_at_the_largest_scale() 
 	assert_float(popup.hint_label.size.y).is_less(24.0)
 
 
-## The socket row stays reachable under a long effect line at the largest UI scale: the middle of the
-## item viewer scrolls, so the sockets a player aims a stone at are never clipped by the panel.
+## The socket row follows the description inside the item viewer's scroll: under a long effect line at
+## the largest UI scale it scrolls below the fold, and scrubbing the panel brings the sockets a
+## player aims a stone at back into reach instead of clipping them away.
 func test_the_socket_row_stays_reachable_at_the_largest_scale() -> void:
 	var scene: BattleScene = await _open()
 	var state: GameState = _clear_bag(scene)
@@ -218,6 +221,8 @@ func test_the_socket_row_stays_reachable_at_the_largest_scale() -> void:
 	assert_object(socket).is_not_null()
 	if socket == null:
 		return
+	scroll.ensure_control_visible(socket)
+	await _frames(SETTLE_FRAMES)
 	assert_bool(screen.encloses(popup.inspector.get_global_rect())).is_true()
 	assert_bool(popup.inspector.get_global_rect().encloses(socket.get_global_rect())).is_true()
 	_assert_reachable(socket)

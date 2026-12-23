@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/InventoryPopup.gd` — `class_name InventoryPopup` extends `Control`
 
-`899` lines · [back to the map](../../../CODEBASE_MAP.md)
+`901` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The shared inventory window: the grid the squad is packing, the stash of items that do not fit yet, the item viewer beside it and the tray under both; tools liv…
 
@@ -77,7 +77,7 @@ Public API:
 - L227-228 `inspected_item_id() -> String` — The item the inspector is describing, or an empty id while it shows its prompt.
 - L232-233 `bench_view() -> InventoryBenchView` — The crafting bench, so tooling can press a real Craft button through it.
 - L237-238 `stash_control(instance_id: int) -> Control` — The stash chip for `instance_id`, so tooling can click it where a player would pick it up.
-- L481-490 `unlock_inspected() -> void` — Releases the locked item, so the item viewer follows the pointer again.
+- L485-494 `unlock_inspected() -> void` — Releases the locked item, so the item viewer follows the pointer again.
 
 Private:
 - L108-114 `_init`
@@ -87,31 +87,32 @@ Private:
 - L289-301 `_build_header`
 - L304-337 `_build_body`
 - L340-346 `_fit_to_viewport`
-- L349-369 `_apply_screen_fit`
-- L372-377 `_sync_body_min_size`
-- L380-383 `_refresh_stash`
-- L386-388 `_set_tooltip_suppressed`
-- L391-395 `_refresh_inspector`
-- L398-406 `_refresh_cells`
-- L409-420 `_refresh_hint`
-- L423-425 `_set_hint`
-- L428-431 `_sync_scrim`
-- L434-445 `_set_inspected`
-- L448-449 `_tooltip_is_redundant`
-- L452-455 `_stone_focus`
-- L458-477 `_lock_inspected`
-- L493-504 `_track_lock_gesture`
-- L507-540 `_hold`
-- L543-546 `_let_go`
-- L549-563 `_release_hand`
-- L566-582 `_track_pointer`
-- L586-594 `_move_pointer`
-- L597-606 `_preview_at_pointer`
-- L609-620 `_cell_under_pointer`
-- L623-632 `_instance_under_pointer`
-- L635-643 `_drop_at_pointer`
-- L646-657 `_socket_at_drop`
-- L660-672 `_sync_held_preview`
+- L349-373 `_apply_screen_fit`
+- L376-381 `_sync_body_min_size`
+- L384-387 `_refresh_stash`
+- L390-392 `_set_tooltip_suppressed`
+- L395-399 `_refresh_inspector`
+- L402-410 `_refresh_cells`
+- L413-424 `_refresh_hint`
+- L427-429 `_set_hint`
+- L432-435 `_sync_scrim`
+- L438-449 `_set_inspected`
+- L452-453 `_tooltip_is_redundant`
+- L456-459 `_stone_focus`
+- L462-481 `_lock_inspected`
+- L497-508 `_track_lock_gesture`
+- L511-543 `_hold`
+- L546-549 `_let_go`
+- L552-569 `_release_hand`
+- L572-588 `_track_pointer`
+- L592-600 `_move_pointer`
+- L603-615 `_preview_at_pointer`
+- L618-621 `_pointer_cell`
+- L624-627 `_drop_origin_cell`
+- L630-639 `_instance_under_pointer`
+- L642-649 `_drop_at_pointer`
+- L652-663 `_socket_at_drop`
+- L666-672 `_sync_held_preview`
 - L676-687 `_sync_stash_drop`
 - L690-695 `_pointer_over`
 - L699-702 `_pointer_over_stash_drop`
@@ -127,18 +128,18 @@ Private:
 - L789-790 `_on_close_pressed`
 - L793-799 `_on_scrim_input`
 - L802-806 `_on_backdrop_input`
-- L809-815 `_on_cell_pressed`
-- L818-820 `_on_cell_hovered`
-- L823-829 `_on_item_pressed`
-- L832-839 `_on_item_alt_pressed`
-- L842-843 `_on_stash_drop_pressed`
-- L846-849 `_on_stash_instance_pressed`
-- L852-862 `_on_instance_hovered`
-- L865-870 `_on_item_hovered`
-- L873-883 `_on_socket_pressed`
-- L886-897 `_on_craft_pressed`
+- L809-817 `_on_cell_pressed`
+- L820-822 `_on_cell_hovered`
+- L825-831 `_on_item_pressed`
+- L834-841 `_on_item_alt_pressed`
+- L844-845 `_on_stash_drop_pressed`
+- L848-851 `_on_stash_instance_pressed`
+- L854-864 `_on_instance_hovered`
+- L867-872 `_on_item_hovered`
+- L875-885 `_on_socket_pressed`
+- L888-899 `_on_craft_pressed`
 
 Uses: AccessibilityProfile, GameState, GridInventory, HudTooltipOverlay, InventoryBenchView, InventoryBodyView, InventoryChrome, InventoryGridCanvas, InventoryHeaderView, InventoryHeldPreview, InventoryInspector, InventoryItemVisuals, InventoryScreenFit, InventorySidebar, InventorySockets, InventoryStashView, ItemDefinition, PlacedItem
-Used by: GDTest/InventoryGuardPlaytestTest.gd, GDTest/InventoryModalPlaytestTest.gd, GDTest/InventoryPlaytestTest.gd, GDTest/InventoryViewportPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, Scenes/BattleScene/InventoryBinding.gd
+Used by: GDTest/InventoryDragPlaytestTest.gd, GDTest/InventoryGuardPlaytestTest.gd, GDTest/InventoryInspectorPlaytestTest.gd, GDTest/InventoryModalPlaytestTest.gd, GDTest/InventoryPlaytestTest.gd, GDTest/InventoryViewportPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, Scenes/BattleScene/InventoryBinding.gd
 Loads: —
 

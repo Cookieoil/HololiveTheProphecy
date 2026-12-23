@@ -34,8 +34,8 @@ const PAD: int = 8
 ## Two rows of chips under the switch, so a tray with a few pieces in it still shows them without a
 ## scroll.
 const MIN_HEIGHT: float = 132.0
-## The shorter tray the window asks for when the grid had to shrink to fit the viewport: one chip
-## row, with the rest of the pile behind the tray's own scroll.
+## The shorter tray the window asks for when the detail column's full floors do not fit the body:
+## one chip row, with the rest of the pile behind the tray's own scroll.
 const COMPACT_HEIGHT: float = 96.0
 ## The tray lights up while a piece is over it: the one surface in the window that takes a *drag*
 ## has to say so before the player lets go, or the drop is a guess. White, because the tray itself
@@ -328,22 +328,22 @@ func _refresh_preview() -> void:
 
 
 func _chip(item_id: String, instance_id: int) -> Control:
-	var chip: PanelContainer = InventoryItemVisuals.chip_panel(state.item_definitions(), item_id)
-	chip.name = "StashItem_%d" % instance_id if instance_id > 0 else "StashChip"
-	chip.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	chip.tooltip_text = InventoryItemVisuals.item_name(state.item_definitions(), item_id)
+	var panel: PanelContainer = InventoryItemVisuals.chip_panel(state.item_definitions(), item_id)
+	panel.name = "StashItem_%d" % instance_id if instance_id > 0 else "StashChip"
+	panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	panel.tooltip_text = InventoryItemVisuals.item_name(state.item_definitions(), item_id)
 	if instance_id > 0:
 		var instance: PlacedItem = state.inventory.find(instance_id)
 		if instance != null:
-			chip.set_meta(HudTooltipOverlay.TOOLTIP_BUILDER_META, _tooltip_for.bind(instance))
+			panel.set_meta(HudTooltipOverlay.TOOLTIP_BUILDER_META, _tooltip_for.bind(instance))
 	if instance_id > 0 and instance_id == _lifted_id:
-		chip.modulate = Color(1.0, 1.0, 1.0, 0.0)
-		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.modulate = Color(1.0, 1.0, 1.0, 0.0)
+		panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	else:
-		chip.mouse_filter = Control.MOUSE_FILTER_STOP
-	chip.gui_input.connect(_on_chip_input.bind(instance_id))
-	chip.mouse_entered.connect(_on_chip_entered.bind(instance_id))
-	return chip
+		panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel.gui_input.connect(_on_chip_input.bind(instance_id))
+	panel.mouse_entered.connect(_on_chip_entered.bind(instance_id))
+	return panel
 
 
 func _tooltip_for(instance: PlacedItem) -> Control:

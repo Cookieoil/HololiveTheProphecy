@@ -1,8 +1,8 @@
 class_name InventoryBodyView
 extends RefCounted
 ## The bag window's body furniture, built in one place so the window script stays under its size
-## ceiling: the main column, the grid well, the tray, the item viewer, the sidebar rail and the
-## scrim that dims them. The window connects every signal itself.
+## ceiling: the main column, the grid well, the item viewer with the tray docked under it, the
+## sidebar rail and the scrim that dims them. The window connects every signal itself.
 
 #region Constants
 const KEY_BAG: String = "ui.inventory.section.bag"
@@ -71,7 +71,6 @@ func _build_main_column() -> Control:
 	top.add_child(_build_bag_column())
 	top.add_child(_build_detail_column())
 	column.add_child(top)
-	column.add_child(_build_stash_area())
 	return column
 
 
@@ -110,6 +109,7 @@ func _build_grid_well() -> Control:
 		)
 	)
 	well.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	well.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var centre: CenterContainer = CenterContainer.new()
 	centre.name = "GridCentre"
 	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -135,7 +135,7 @@ func _build_detail_column() -> Control:
 	)
 	inspector = InventoryInspector.new()
 	inspector.name = "Inspector"
-	inspector.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(inspector)
+	column.add_child(_build_stash_area())
 	return column
 #endregion

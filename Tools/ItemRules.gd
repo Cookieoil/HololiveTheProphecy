@@ -35,6 +35,9 @@ const GROWTH_ACTIONS: PackedStringArray = [
 const WHOLE_NUMBER_EPSILON: float = 0.0001
 ## The only characters an authored shape row may hold.
 const SHAPE_CHARS: PackedStringArray = [ItemShape.FILLED, ItemShape.EMPTY]
+## The key a support empower block was sized by before it became a flat `amount`; named so an old
+## block fails with the replacement spelled out instead of only "missing 'amount'".
+const LEGACY_EMPOWER_PERCENT: String = "percent"
 #endregion
 
 #region Public Methods
@@ -199,14 +202,19 @@ static func _check_stone_block(
 static func _check_empower(
 	block: Dictionary, primary: bool, context: String, errors: Array[String]
 ) -> void:
-	var key: String = StoneEffect.KEY_SCALE if primary else StoneEffect.KEY_PERCENT
-	var other: String = StoneEffect.KEY_PERCENT if primary else StoneEffect.KEY_SCALE
-	if block.has(other):
-		errors.append("%s: an %s block is sized by '%s', not '%s'" % [
-			context, "primary" if primary else "support", key, other
-		])
+	var key: String = StoneEffect.KEY_SCALE if primary else StoneEffect.KEY_AMOUNT
+	var wrong: PackedStringArray = PackedStringArray([LEGACY_EMPOWER_PERCENT])
+	wrong.append(StoneEffect.KEY_AMOUNT if primary else StoneEffect.KEY_SCALE)
+	for other: String in wrong:
+		if block.has(other):
+			errors.append("%s: a %s block is sized by '%s', not '%s'" % [
+				context, "primary" if primary else "support", key, other
+			])
 	if not block.has(key):
 		errors.append("%s: an empower stone has to name '%s'" % [context, key])
+		return
+	if not primary:
+		_check_positive_count(block, key, context, errors)
 		return
 	var amount: float = ModifierKeys.number(block[key], NAN)
 	if is_nan(amount) or amount <= 0.0:

@@ -16,9 +16,9 @@ extends RefCounted
 ## Pure: `StoneRunner` executes a compiled effect and `StoneText` writes its sentence.
 
 #region Constants
-## Grow what the host already does without changing its shape: in the primary slot it turns the item's
-## always-on numbers *and* the numbers and caps of its mechanic, while a support block turns only the
-## always-on numbers. The item stays itself, only bigger.
+## Grow what the host already does without changing its shape: in the primary slot `scale` multiplies
+## the item's always-on numbers *and* the numbers and caps of its mechanic, while a support block adds
+## `amount` to each always-on number and leaves the mechanic alone. The item stays itself, only bigger.
 const OP_EMPOWER: String = "empower"
 ## Add a payload of its own to the host's own trigger, so the item keeps doing what it did and
 ## starts doing one more thing at the same moment. Support only: a rider adds, it never rewrites.
@@ -86,7 +86,6 @@ const BANK_SPENT: String = "spent:"
 ## set, because they describe the same kind of thing: what fires, how often and what it pays.
 const KEY_OP: String = "op"
 const KEY_SCALE: String = "scale"
-const KEY_PERCENT: String = "percent"
 const KEY_TRIGGER: String = "trigger"
 const KEY_CHANCE: String = "chance_percent"
 const KEY_STEP: String = "step"
@@ -323,13 +322,15 @@ static func _growth(host: ItemDefinition, block: Dictionary, action: String) -> 
 
 #region Operators
 static func _empower(compiled: CompiledItemEffect, block: Dictionary, primary: bool) -> void:
-	var factor: float = ModifierKeys.number(block.get(KEY_SCALE, 1.5), 1.5) if primary \
-		else 1.0 + float(ModifierKeys.count(block.get(KEY_PERCENT, 0))) / 100.0
+	if not primary:
+		var step: int = ModifierKeys.count(block.get(KEY_AMOUNT, 0))
+		if step > 0:
+			compiled.boost_modifiers(float(step))
+		return
+	var factor: float = ModifierKeys.number(block.get(KEY_SCALE, 1.5), 1.5)
 	if factor <= 1.0:
 		return
 	compiled.scale_modifiers(factor)
-	if not primary:
-		return
 	for effect: Dictionary in compiled.effects:
 		_scale_effect(effect, factor)
 

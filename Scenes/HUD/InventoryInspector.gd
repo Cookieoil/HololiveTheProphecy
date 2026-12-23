@@ -21,15 +21,17 @@ signal lock_requested(instance_id: int)
 #endregion
 
 #region Constants
-## The well the panel sits in, and the floor its height is allowed to fall to. The floor is the tallest
-## thing the panel ever draws - a picture, the numbers it moves, a description of up to five wrapped
-## lines and the socket row - so hovering from one item to the next never reflows the bench underneath
-## it. A socketed item's line is generated from its compiled mechanic and can run longer than the
-## authored one, which is what the extra height is for.
+## The viewer's height: the tallest thing it draws - art, the numbers it moves, a description of a few
+## wrapped lines and the socket row - held fixed so hovering between items never reflows the tray
+## docked under it. A socketed item's line is compiled from its mechanic and can run past the panel;
+## the scroll answers that, and `COMPACT_HEIGHT` is the stop a shrunk window pays for instead.
 const HEIGHT: float = 204.0
+const COMPACT_HEIGHT: float = 172.0
 const PADDING: int = 10
 ## The gap between the item's footprint and the words beside it.
 const COLUMN_GAP: int = 12
+## The gap between the pieces of the title row: the name, the parts it is built from and the lock.
+const TITLE_SEPARATION: int = 6
 ## The footprint is one size for every item: a one-cell component is drawn at the same cell size as a
 ## three-cell one, in a box every shape shares, so the words never reflow and two items never change
 ## the panel's own width.
@@ -60,8 +62,6 @@ const KEY_EMPTY: String = "ui.inventory.inspect.empty"
 const SOURCE_EMPTY: String = "Point at an item - in the inventory, the stash or the bench - to read what it does."
 const KEY_ENEMIES: String = "ui.inventory.scope.enemies"
 const SOURCE_ENEMIES: String = "Enemies"
-const KEY_LOCKED: String = "ui.inventory.inspector.locked"
-const SOURCE_LOCKED: String = "LOCKED"
 const KEY_LOCK: String = "ui.inventory.inspector.lock"
 const SOURCE_LOCK: String = "Lock"
 const KEY_UNLOCK: String = "ui.inventory.inspector.unlock"
@@ -83,14 +83,15 @@ var _icon: ItemShapeIcon
 var _art: TextureRect
 var _scroll: ScrollContainer
 var _recipe_icons: HBoxContainer
+var _title: HBoxContainer
 var _description: Label
 var _stats_row: Control
 var _sockets: HBoxContainer
 var _empty: Label
-var _lock_badge: Label
 var _item_id: String = ""
 var _instance_id: int = 0
 var _locked: bool = false
+var _frame_width: float = 0.0
 #endregion
 
 #region Lifecycle Methods
@@ -153,6 +154,23 @@ func is_locked() -> bool:
 	return _locked
 
 
+## Tells the panel how wide the column it sits in is. The fit is the one bound a long name cannot
+## talk its way past: the name's own minimum width feeds the panel's, so a panel shaped only by the
+## row it drew could never shrink back once that name was long.
+func set_frame_width(width: float) -> void:
+	_frame_width = maxf(width, 0.0)
+	_fit_title()
+
+
+## Sets the height the detail column handed this panel: `HEIGHT` at full size, `COMPACT_HEIGHT` on a
+## window too short to pay for it. The rows inside scroll, so a shorter panel never clips a socket.
+func set_panel_height(height: float) -> void:
+	var wanted: float = maxf(height, 0.0)
+	if is_equal_approx(custom_minimum_size.y, wanted):
+		return
+	custom_minimum_size.y = wanted
+
+
 ## Redraws every line from the bag as it stands. Cheap enough to run on every change: it rebuilds
 ## small rows, never the bag.
 func refresh() -> void:
@@ -178,7 +196,6 @@ func refresh() -> void:
 	_stats_row.visible = known and not numbers.is_empty()
 	_sockets.visible = known and definition.has_stone_slots()
 	_empty.visible = not known
-	_lock_badge.visible = known and _locked
 	lock_button.visible = known and _instance_id > 0 and definition.has_stone_slots()
 	lock_button.text = InventoryItemVisuals.copy(
 		KEY_UNLOCK if _locked else KEY_LOCK, SOURCE_UNLOCK if _locked else SOURCE_LOCK
@@ -189,6 +206,7 @@ func refresh() -> void:
 		_clear(_recipe_icons)
 		_clear(_sockets)
 		_icon.setup([], SHAPE_CELL, InventoryChrome.WELL_BG, InventoryChrome.WELL_BORDER, SHAPE_BOX)
+		_fit_title()
 		return
 	name_label.text = definition.display_name
 	name_label.tooltip_text = definition.display_name
@@ -203,6 +221,7 @@ func refresh() -> void:
 	_swap(_stats_row, _stat_row_of(definition, numbers))
 	_swap(_recipe_icons, InventoryItemVisuals.recipe_icon_row(definitions, definition.recipe))
 	_refresh_sockets(definition, stones)
+	_fit_title()
 
 
 ## The socket button of one slot, so tooling can press the real one instead of calling the handler.
@@ -214,9 +233,12 @@ func socket_button(slot: int) -> Button:
 
 ## The slot whose socket button contains `point`, or -1. Read by the window when a carried stone is
 ## let go over the panel, so a drop on a socket fills that socket instead of being handed to the
-## cells (or to nothing) behind it.
+## cells (or to nothing) behind it. A socket scrolled out of the panel's view is not a target: the
+## scroll clips it, so its rect is not on screen even while the button reports itself visible.
 func socket_at(point: Vector2) -> int:
 	if _sockets == null or not _sockets.is_visible_in_tree() or _instance_id <= 0:
+		return -1
+	if _scroll != null and not _scroll.get_global_rect().has_point(point):
 		return -1
 	for slot: int in _sockets.get_child_count():
 		var button: Control = _sockets.get_child(slot) as Control
@@ -268,15 +290,15 @@ func _build() -> void:
 		"", ROW_FONT_SIZE, InventoryItemVisuals.MUTED_COLOR, "InspectorDescription"
 	)
 	middle.add_child(_description)
+	_sockets = HBoxContainer.new()
+	_sockets.name = "InspectorSockets"
+	_sockets.add_theme_constant_override("separation", SOCKET_GAP)
+	middle.add_child(_sockets)
 	_empty = InventoryItemVisuals.wrapped_label(
 		InventoryItemVisuals.copy(KEY_EMPTY, SOURCE_EMPTY), ROW_FONT_SIZE,
 		InventoryItemVisuals.MUTED_COLOR, "InspectorEmpty"
 	)
 	middle.add_child(_empty)
-	_sockets = HBoxContainer.new()
-	_sockets.name = "InspectorSockets"
-	_sockets.add_theme_constant_override("separation", SOCKET_GAP)
-	body.add_child(_sockets)
 	_shape = VBoxContainer.new()
 	_shape.name = "InspectorShape"
 	_shape.custom_minimum_size = Vector2(SHAPE_WIDTH, 0.0)
@@ -294,10 +316,12 @@ func _build_title() -> HBoxContainer:
 	var title: HBoxContainer = HBoxContainer.new()
 	title.name = "InspectorTitle"
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	title.add_theme_constant_override("separation", 6)
+	title.add_theme_constant_override("separation", TITLE_SEPARATION)
+	title.resized.connect(_fit_title)
+	_title = title
 	name_label = InventoryItemVisuals.label("", NAME_FONT_SIZE, InventoryItemVisuals.READOUT_COLOR)
 	name_label.name = "InspectorName"
-	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	name_label.clip_text = true
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_label.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -306,12 +330,11 @@ func _build_title() -> HBoxContainer:
 	_recipe_icons.name = "InspectorRecipeIcons"
 	_recipe_icons.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title.add_child(_recipe_icons)
-	_lock_badge = InventoryItemVisuals.label(
-		InventoryItemVisuals.copy(KEY_LOCKED, SOURCE_LOCKED), SOCKET_LABEL_FONT_SIZE,
-		InventoryChrome.LOCK_ACCENT
-	)
-	_lock_badge.name = "InspectorLockedBadge"
-	title.add_child(_lock_badge)
+	var spacer: Control = Control.new()
+	spacer.name = "InspectorTitleSpacer"
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title.add_child(spacer)
 	lock_button = Button.new()
 	lock_button.name = "InspectorUnlockButton"
 	lock_button.text = InventoryItemVisuals.copy(KEY_UNLOCK, SOURCE_UNLOCK)
@@ -433,6 +456,35 @@ func _clear(node: Node) -> void:
 	for child: Node in node.get_children():
 		node.remove_child(child)
 		child.queue_free()
+
+
+# NAME: the label hugs its text and trims with an ellipsis only when the row leaves it less room.
+func _fit_title() -> void:
+	if name_label == null or _title == null or _frame_width <= 0.0:
+		return
+	var taken: float = 0.0
+	var gaps: int = 1
+	for part: Control in [_recipe_icons, lock_button]:
+		if part != null and part.visible:
+			taken += part.get_combined_minimum_size().x
+			gaps += 1
+	var separations: float = float(TITLE_SEPARATION) * float(gaps)
+	# CHROME: measured off the drawn row, so art, footprint, padding and border need no second copy.
+	var chrome: float = maxf(size.x - _title.size.x, 0.0)
+	var body_w: float = _frame_width - chrome
+	if _title.size.x > 0.0:
+		body_w = minf(body_w, _title.size.x)
+	var room: float = maxf(0.0, body_w - taken - separations)
+	name_label.custom_minimum_size.x = minf(ceilf(_name_width(name_label.text)), room)
+
+
+func _name_width(text: String) -> float:
+	var font: Font = name_label.get_theme_font("font")
+	if font == null:
+		return 0.0
+	return font.get_string_size(
+		text, HORIZONTAL_ALIGNMENT_LEFT, -1, name_label.get_theme_font_size("font_size")
+	).x
 #endregion
 
 #region Signal Handlers

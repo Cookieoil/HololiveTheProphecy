@@ -3,7 +3,7 @@
 
 `142` lines · [back to the map](../../../CODEBASE_MAP.md)
 
-> The bag window's body furniture, built in one place so the window script stays under its size ceiling: the main column, the grid well, the tray, the item viewer…
+> The bag window's body furniture, built in one place so the window script stays under its size ceiling: the main column, the grid well, the item viewer with the…
 
 Sections: Constants · Public Variables · Public Methods · Private Methods
 
@@ -33,9 +33,9 @@ Public API:
 - L36-57 `build(scrim_color: Color) -> Control` — Builds the body subtree. The caller adds `body` to its column and wires every signal, because the window owns the handlers and the state they read.
 
 Private:
-- L61-75 `_build_main_column`
-- L78-101 `_build_bag_column`
-- L104-120 `_build_grid_well`
+- L61-74 `_build_main_column`
+- L77-100 `_build_bag_column`
+- L103-120 `_build_grid_well`
 - L123-125 `_build_stash_area`
 - L128-140 `_build_detail_column`
 

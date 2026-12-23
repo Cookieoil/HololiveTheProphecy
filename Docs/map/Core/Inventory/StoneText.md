@@ -41,7 +41,7 @@ Constants:
 - L73 `KEY_OP_EMPOWER: String = "ui.inventory.stone.op.empower"`
 - L74 `SOURCE_OP_EMPOWER: String`
 - L75 `KEY_OP_EMPOWER_NUMBERS: String = "ui.inventory.stone.op.empower_numbers"`
-- L76 `SOURCE_OP_EMPOWER_NUMBERS: String = "makes this item's numbers %d%% bigger"`
+- L76 `SOURCE_OP_EMPOWER_NUMBERS: String = "adds %+d to this item's numbers"`
 - L77 `KEY_OP_TWIST: String = "ui.inventory.stone.op.twist"`
 - L78 `SOURCE_OP_TWIST: String = "replaces this item's effect with %s"`
 - L79 `KEY_OP_RIDE: String = "ui.inventory.stone.op.ride"`
@@ -72,8 +72,8 @@ Private:
 - L231-238 `_rule_template`
 - L241-242 `_side_of`
 - L245-251 `_status_name`
-- L254-268 `_op_verb`
-- L271-275 `_empower_percent`
+- L254-270 `_op_verb`
+- L273-275 `_empower_percent`
 - L278-283 `_echo_verb`
 - L303-304 `_copy`
 
