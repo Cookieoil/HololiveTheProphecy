@@ -117,6 +117,8 @@ static func style_close_button(button: Button) -> void:
 	button.add_theme_stylebox_override("pressed", chip_box(TITLE_COLOR))
 
 
+## The portrait well: a dark slab ringed in the faction's ink, so the same face wears the same
+## frame on either row and the ink alone tells a beginner whose kit they are reading.
 static func portrait_box(ally: bool) -> StyleBoxFlat:
 	var box: StyleBoxFlat = StyleBoxFlat.new()
 	box.bg_color = Color(0.05, 0.06, 0.08, 1.0)
@@ -126,6 +128,8 @@ static func portrait_box(ally: bool) -> StyleBoxFlat:
 	return box
 
 
+## A one-pixel hairline rule, ignored by the mouse so it never swallows a click meant for the
+## row it separates.
 static func divider() -> ColorRect:
 	var line: ColorRect = ColorRect.new()
 	line.name = "Divider"
@@ -135,6 +139,8 @@ static func divider() -> ColorRect:
 	return line
 
 
+## A bare label the caller sizes and tints, never the theme, so a caption matches the card it
+## sits in rather than the global default.
 static func label(font_size: int, color: Color) -> Label:
 	var text: Label = Label.new()
 	text.add_theme_font_size_override("font_size", font_size)

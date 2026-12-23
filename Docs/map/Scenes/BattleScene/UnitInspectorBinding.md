@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleScene/UnitInspectorBinding.gd` — `class_name UnitInspectorBinding` extends `RefCounted`
 
-`352` lines · [back to the map](../../../CODEBASE_MAP.md)
+`354` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Owns the unit inspector: its layer, the panel, the sibling glue cards and the flag. Split out of `Scenes/HUD/BattleOverlayController.gd` for the reason the pile…
 
@@ -42,22 +42,22 @@ Public API:
 Private:
 - L181-186 `_sync_inspected`
 - L220-223 `_state`
-- L226-231 `_open_deferred`
-- L234-239 `_mark_inspected`
-- L242-245 `_consume`
-- L248-260 `_portraits_of`
-- L263-266 `_viewport`
-- L269-271 `_dragging`
-- L274-276 `_hovered`
-- L279-285 `_on_frame`
-- L288-295 `_prompt_pending`
-- L298-309 `_intents`
-- L312-322 `_open_keyword_card`
-- L325-329 `_clear_chain`
-- L334-336 `_on_popup_closed`
-- L339-340 `_on_popup_selection_changed`
-- L343-344 `_on_keyword_clicked`
-- L347-350 `_on_stack_keyword_clicked`
+- L226-233 `_open_deferred`
+- L236-241 `_mark_inspected`
+- L244-247 `_consume`
+- L250-262 `_portraits_of`
+- L265-268 `_viewport`
+- L271-273 `_dragging`
+- L276-278 `_hovered`
+- L281-287 `_on_frame`
+- L290-297 `_prompt_pending`
+- L300-311 `_intents`
+- L314-324 `_open_keyword_card`
+- L327-331 `_clear_chain`
+- L336-338 `_on_popup_closed`
+- L341-342 `_on_popup_selection_changed`
+- L345-346 `_on_keyword_clicked`
+- L349-352 `_on_stack_keyword_clicked`
 
 Uses: AllyKitHitTest, CardIconCatalog, EnemyIntent, FeatureFlags, GameManager, GameState, KeywordGlossary, KeywordTooltipStack, StatusIconCatalog, TooltipIconCatalog, Unit, UnitInspectorPanel, UnitUI
 Used by: GDTest/TooltipInspectionPlaytestTest.gd, GDTest/UnitInspectorPlaytestTest.gd, Scenes/HUD/BattleOverlayController.gd

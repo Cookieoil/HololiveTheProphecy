@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/UnitInspectorChrome.gd` — `class_name UnitInspectorChrome` extends `RefCounted`
 
-`157` lines · [back to the map](../../../CODEBASE_MAP.md)
+`163` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The flat chrome the docked unit frame draws: the panel box, a skill card, a stat chip, the close button, the divider, and the palette they all share. Self-conta…
 
@@ -37,10 +37,10 @@ Public API:
 - L78-84 `static card_rule(ally: bool, intended: bool) -> ColorRect` — The 3 px rule the card wears, in the frame's faction ink or the intent's amber.
 - L88-98 `static chip_box(ink: Color) -> StyleBoxFlat` — A small readout pill - the shield count, a status badge - in the ink its number owns.
 - L102-117 `static style_close_button(button: Button) -> void` — The close button: no default engine chrome, an inline glyph that only lights on hover.
-- L120-126 `static portrait_box(ally: bool) -> StyleBoxFlat`
-- L129-135 `static divider() -> ColorRect`
-- L138-143 `static label(font_size: int, color: Color) -> Label`
-- L148-155 `static portrait_of(unit: Unit, portraits: Dictionary[Unit, Texture2D]) -> Texture2D` — A unit's portrait, from the board extractor first and its own data second, so a row tile and the frame header always draw the same face for the same unit.
+- L122-128 `static portrait_box(ally: bool) -> StyleBoxFlat` — The portrait well: a dark slab ringed in the faction's ink, so the same face wears the same frame on either row and the ink alone tells a beginner whose kit the…
+- L133-139 `static divider() -> ColorRect` — A one-pixel hairline rule, ignored by the mouse so it never swallows a click meant for the row it separates.
+- L144-149 `static label(font_size: int, color: Color) -> Label` — A bare label the caller sizes and tints, never the theme, so a caption matches the card it sits in rather than the global default.
+- L154-161 `static portrait_of(unit: Unit, portraits: Dictionary[Unit, Texture2D]) -> Texture2D` — A unit's portrait, from the board extractor first and its own data second, so a row tile and the frame header always draw the same face for the same unit.
 
 Uses: Unit, UnitUI
 Used by: Scenes/HUD/UnitInspectorPanel.gd, Scenes/HUD/UnitInspectorVitals.gd

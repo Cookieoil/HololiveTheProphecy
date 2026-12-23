@@ -226,7 +226,9 @@ func _state() -> GameState:
 func _open_deferred(
 	uui: UnitUI, allies: Array[Unit], enemies: Array[Unit], portraits: Dictionary[Unit, Texture2D]
 ) -> void:
-	if uui == null or not open_for(uui.unit, allies, enemies, portraits):
+	if uui == null or not is_instance_valid(uui):
+		return
+	if not open_for(uui.unit, allies, enemies, portraits):
 		return
 	_mark_inspected(uui)
 
