@@ -101,7 +101,7 @@
 | [`Scenes/BattleUnit/StatusIconCatalog.gd`](map/Scenes/BattleUnit/StatusIconCatalog.md) | `StatusIconCatalog` | 338 | Catalog for character buff/debuff status icons (separate fro… |
 | [`Scenes/BattleUnit/UnitHealthBar.gd`](map/Scenes/BattleUnit/UnitHealthBar.md) | `UnitHealthBar` | 874 | Owns the HP / shield bar of one `UnitUI`: the display lag be… |
 | [`Scenes/BattleUnit/UnitHpReadout.gd`](map/Scenes/BattleUnit/UnitHpReadout.md) | `UnitHpReadout` | 98 | Owns the numeric HP / shield line above one `UnitUI`'s bar:… |
-| [`Scenes/BattleUnit/UnitStatusStrip.gd`](map/Scenes/BattleUnit/UnitStatusStrip.md) | `UnitStatusStrip` | 249 | Owns the status badge strip of one `UnitUI`: which statuses… |
+| [`Scenes/BattleUnit/UnitStatusStrip.gd`](map/Scenes/BattleUnit/UnitStatusStrip.md) | `UnitStatusStrip` | 260 | Owns the status badge strip of one `UnitUI`: which statuses… |
 | [`Scenes/BattleUnit/UnitUI.gd`](map/Scenes/BattleUnit/UnitUI.md) | `UnitUI` | 898 | extends PanelContainer, 6 signal(s), 13 export(s), 60 functi… |
 | [`Scenes/Cards/CardAnimator.gd`](map/Scenes/Cards/CardAnimator.md) | `CardAnimator` | 573 | Owns the fake-3D deal flight and the two-card merge choreogr… |
 | [`Scenes/Cards/CardDrag.gd`](map/Scenes/Cards/CardDrag.md) | `CardDrag` | 12 | Payload for all card drag operations. Consumed by: CardUI (m… |
@@ -143,7 +143,7 @@
 | [`Scenes/HUD/InventoryStashView.gd`](map/Scenes/HUD/InventoryStashView.md) | `InventoryStashView` | 440 | The stash tray: the items the bag has no room for yet, where… |
 | [`Scenes/HUD/InventoryTooltipBuilder.gd`](map/Scenes/HUD/InventoryTooltipBuilder.md) | `InventoryTooltipBuilder` | 193 | The rich card the hover slab draws for one item - a placed t… |
 | [`Scenes/HUD/ItemShapeIcon.gd`](map/Scenes/HUD/ItemShapeIcon.md) | `ItemShapeIcon` | 127 | A polyomino silhouette at a fixed cell size: the footprint a… |
-| [`Scenes/HUD/KeywordTooltipStack.gd`](map/Scenes/HUD/KeywordTooltipStack.md) | `KeywordTooltipStack` | 359 | The glossary cards chained beside an open skill callout. One… |
+| [`Scenes/HUD/KeywordTooltipStack.gd`](map/Scenes/HUD/KeywordTooltipStack.md) | `KeywordTooltipStack` | 369 | The glossary cards chained beside an open skill callout. One… |
 | [`Scenes/HUD/MoxieOrbUI.gd`](map/Scenes/HUD/MoxieOrbUI.md) | `MoxieOrbUI` | 586 | extends Control, 3 signal(s), 1 export(s), 30 function(s) |
 | [`Scenes/HUD/OutlineGlow.gd`](map/Scenes/HUD/OutlineGlow.md) | `OutlineGlow` | 261 | outer light border with scrolling sub-surface energy texture… |
 | [`Scenes/HUD/PauseMenuOverlay.gd`](map/Scenes/HUD/PauseMenuOverlay.md) | `PauseMenuOverlay` | 342 | The pause menu: the short stack of actions a player reaches… |
@@ -157,10 +157,10 @@
 | [`Scenes/HUD/TooltipIconCatalog.gd`](map/Scenes/HUD/TooltipIconCatalog.md) | `TooltipIconCatalog` | 362 | Inline icon registry for tooltip descriptions (SkillTooltipP… |
 | [`Scenes/HUD/TooltipIconEntry.gd`](map/Scenes/HUD/TooltipIconEntry.md) | `TooltipIconEntry` | 129 | One tooltip keyword/icon rule, consumed by TooltipIconCatalo… |
 | [`Scenes/HUD/TooltipInspectionState.gd`](map/Scenes/HUD/TooltipInspectionState.md) | `TooltipInspectionState` | 258 | What an open skill callout is doing, and when it belongs off… |
-| [`Scenes/HUD/UnitInspectorChrome.gd`](map/Scenes/HUD/UnitInspectorChrome.md) | `UnitInspectorChrome` | 204 | The flat chrome the unit frame draws: the rounded panel, its… |
-| [`Scenes/HUD/UnitInspectorPanel.gd`](map/Scenes/HUD/UnitInspectorPanel.md) | `UnitInspectorPanel` | 862 | The unit frame: one panel beside the unit it reads, every sk… |
+| [`Scenes/HUD/UnitInspectorChrome.gd`](map/Scenes/HUD/UnitInspectorChrome.md) | `UnitInspectorChrome` | 200 | The flat chrome the unit frame draws: the rounded panel, its… |
+| [`Scenes/HUD/UnitInspectorPanel.gd`](map/Scenes/HUD/UnitInspectorPanel.md) | `UnitInspectorPanel` | 892 | The unit frame: one panel beside the unit it reads, every sk… |
 | [`Scenes/HUD/UnitInspectorSkillRow.gd`](map/Scenes/HUD/UnitInspectorSkillRow.md) | `UnitInspectorSkillRow` | 121 | One skill of the kit as a hairline-separated row rather than… |
-| [`Scenes/HUD/UnitInspectorVitals.gd`](map/Scenes/HUD/UnitInspectorVitals.md) | `UnitInspectorVitals` | 209 | The HP / Shield / Moxie block of the unit frame. One slim HP… |
+| [`Scenes/HUD/UnitInspectorVitals.gd`](map/Scenes/HUD/UnitInspectorVitals.md) | `UnitInspectorVitals` | 299 | The HP / Shield / Moxie block of the unit frame. One slim HP… |
 | [`Skills/EffectBlock.gd`](map/Skills/EffectBlock.md) | `EffectBlock` | 647 | The universal data skill effect component Use configureble r… |
 | [`Skills/KeywordGlossary.gd`](map/Skills/KeywordGlossary.md) | `KeywordGlossary` | 439 | The keyword cards a skill callout chains into. One table nam… |
 | [`Skills/SkillContext.gd`](map/Skills/SkillContext.md) | `SkillContext` | 80 | Runtime context passed to every EffectBlock.execute(). Three… |
@@ -181,7 +181,7 @@
 | [`Tools/PlaytestRunner.gd`](map/Tools/PlaytestRunner.md) | — | 893 | Opens the real battle scene and plays it with real mouse and… |
 | [`Tools/PlaytestTooltips.gd`](map/Tools/PlaytestTooltips.md) | `PlaytestTooltips` | 51 | Reads the hover slab the board draws, for the playtest steps… |
 | [`Tools/ReportsDir.gd`](map/Tools/ReportsDir.md) | `ReportsDir` | 73 | Prepares the throwaway `reports/` directory a capturing tool… |
-| [`Tools/SnapshotRunner.gd`](map/Tools/SnapshotRunner.md) | — | 681 | Renders the canonical battle screens to PNGs for the "align… |
+| [`Tools/SnapshotRunner.gd`](map/Tools/SnapshotRunner.md) | — | 716 | Renders the canonical battle screens to PNGs for the "align… |
 | [`Tools/TriageParser.gd`](map/Tools/TriageParser.md) | `TriageParser` | 465 | Pure task-intake layer behind Tools/triage.gd: "forward pres… |
 | [`Tools/UiInteractionDriver.gd`](map/Tools/UiInteractionDriver.md) | `UiInteractionDriver` | 544 | Drives a live UI with real pointer and keyboard events and r… |
 | [`Tools/ValidationReporter.gd`](map/Tools/ValidationReporter.md) | `ValidationReporter` | 225 | GitHub Actions reporting for the game-data validator: workfl… |
@@ -316,6 +316,6 @@
 | [`GDTest/UnitHealthBarTest.gd`](map/GDTest/UnitHealthBarTest.md) | `UnitHealthBarTest` | 787 | Locks the HP / shield bar down before and after it moved out… |
 | [`GDTest/UnitHudPlaytestTest.gd`](map/GDTest/UnitHudPlaytestTest.md) | `UnitHudPlaytestTest` | 223 | Locks the status badge through the route a player takes: a r… |
 | [`GDTest/UnitHudReadabilityTest.gd`](map/GDTest/UnitHudReadabilityTest.md) | `UnitHudReadabilityTest` | 632 | Locks what a unit widget says without a hover: the `current/… |
-| [`GDTest/UnitInspectorPlaytestTest.gd`](map/GDTest/UnitInspectorPlaytestTest.md) | `UnitInspectorPlaytestTest` | 437 | Locks the player's own route into the unit inspector: mount… |
+| [`GDTest/UnitInspectorPlaytestTest.gd`](map/GDTest/UnitInspectorPlaytestTest.md) | `UnitInspectorPlaytestTest` | 501 | Locks the player's own route into the unit inspector: mount… |
 | [`GDTest/VendoredPluginsSmokeTest.gd`](map/GDTest/VendoredPluginsSmokeTest.md) | `VendoredPluginsSmokeTest` | 94 | Smoke tests for the two vendored editor plugins (Controller… |
 

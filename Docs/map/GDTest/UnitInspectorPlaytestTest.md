@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/UnitInspectorPlaytestTest.gd` — `class_name UnitInspectorPlaytestTest` extends `GdUnitTestSuite`
 
-`437` lines · [back to the map](../../CODEBASE_MAP.md)
+`501` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the player's own route into the unit inspector: mount the shipped scene, then click a live unit with real pointer input and read the docked panel back. No…
 
@@ -33,13 +33,16 @@ Public API:
 - L222-236 `test_every_skill_is_readable_at_once() -> void` — An ally's kit reads in one pass: every slot's prose is on screen at once, so the surface never hides two of three skills behind a tab and leaves its bottom half…
 - L241-256 `test_the_intended_skill_is_tagged_with_its_resolved_value() -> void` — The enemy's rolled skill is the card the frame marks this turn, and it names its resolved value instead of printing a token the player has to compute.
 - L261-273 `test_a_bonus_line_never_repeats_its_own_label() -> void` — A bonus line names its own rule once: the card strips the label the source text already opens with, so a player never reads "Merged" stacked directly over "Merg…
-- L277-291 `test_a_linked_term_opens_its_card_beside_the_panel() -> void` — A linked term inside the prose docks its card beside the panel, on the panel's own layer.
-- L295-316 `test_escape_and_a_blank_click_close_it_without_playing_a_card() -> void` — Escape and a click on the dimmed backdrop both close it, and neither spends an action.
-- L320-325 `test_a_target_prompt_leaves_the_panel_closed() -> void` — A board waiting for a skill target keeps the click: no panel may cover the units it names.
-- L329-342 `test_the_flag_off_route_keeps_the_callout_and_leaves_enemies_inert() -> void` — With the flag off the shipped ally-kit callout is the route, and an enemy click is inert.
-- L346-361 `test_the_shield_and_status_readouts_only_exist_when_they_carry_something() -> void` — The shield pill only exists above zero, and a status only draws a chip when there is one: a readout of nothing is the "No statuses" clutter this frame was rebui…
-- L366-379 `test_a_dismiss_click_never_presses_end_turn() -> void` — A dismiss click is spent on the frame: it never presses End Turn behind it, and no action is paid for closing a panel.
-- L384-398 `test_a_widget_freed_before_the_deferred_open_leaves_nothing_open() -> void` — A widget freed between the click and the deferred open leaves nothing open and no ring behind: a wave that clears in that same frame is the case this invariant…
+- L279-301 `test_a_linked_term_opens_its_card_beside_the_term() -> void` — A linked term docks its card on the far side of the frame and level with the line it explains: the definition never lands on the face the frame is describing, a…
+- L306-317 `test_the_ultimate_row_wears_its_own_badge() -> void` — The third slot wears a badge in the same rhythm as the hand's ODD and EVEN, so the Ultimate is not the one row a player has to pick out by reading.
+- L322-338 `test_the_rails_name_themselves() -> void` — A beginner reads which rail is which from the frame itself: both are named, and each one explains itself on hover instead of relying on its colour alone.
+- L343-355 `test_the_frame_ends_on_its_last_line() -> void` — The frame ends on its last line instead of on a dead strip: the gap under the Ultimate is the frame's own padding, the same one it leaves above the unit's name.
+- L359-380 `test_escape_and_a_blank_click_close_it_without_playing_a_card() -> void` — Escape and a click on the dimmed backdrop both close it, and neither spends an action.
+- L384-389 `test_a_target_prompt_leaves_the_panel_closed() -> void` — A board waiting for a skill target keeps the click: no panel may cover the units it names.
+- L393-406 `test_the_flag_off_route_keeps_the_callout_and_leaves_enemies_inert() -> void` — With the flag off the shipped ally-kit callout is the route, and an enemy click is inert.
+- L410-425 `test_the_shield_and_status_readouts_only_exist_when_they_carry_something() -> void` — The shield pill only exists above zero, and a status only draws a chip when there is one: a readout of nothing is the "No statuses" clutter this frame was rebui…
+- L430-443 `test_a_dismiss_click_never_presses_end_turn() -> void` — A dismiss click is spent on the frame: it never presses End Turn behind it, and no action is paid for closing a panel.
+- L448-462 `test_a_widget_freed_before_the_deferred_open_leaves_nothing_open() -> void` — A widget freed between the click and the deferred open leaves nothing open and no ring behind: a wave that clears in that same frame is the case this invariant…
 
 Private:
 - L50-58 `_remove_tree`
@@ -52,14 +55,14 @@ Private:
 - L117-118 `_living_ally`
 - L121-122 `_living_enemy`
 - L125-133 `_click_unit`
-- L401-402 `_allies`
-- L405-406 `_enemies`
-- L409-415 `_units`
-- L418-421 `_unit_rect`
-- L424-429 `_horizontal_gap`
-- L434-435 `_copy`
+- L465-466 `_allies`
+- L469-470 `_enemies`
+- L473-479 `_units`
+- L482-485 `_unit_rect`
+- L488-493 `_horizontal_gap`
+- L498-499 `_copy`
 
-Uses: AccessibilityProfile, AllyKitHitTest, BattleScene, BattleSpeedProfile, CardFace, GameState, KeywordTooltipStack, SkillTooltipPopup, TelemetryConsent, TranslationLoader, UiInteractionDriver, Unit, UnitInspectorBinding, UnitInspectorPanel, UnitUI
+Uses: AccessibilityProfile, AllyKitHitTest, BattleScene, BattleSpeedProfile, CardFace, GameState, KeywordTooltipStack, SkillTooltipPopup, TelemetryConsent, TranslationLoader, UiInteractionDriver, Unit, UnitInspectorBinding, UnitInspectorChrome, UnitInspectorPanel, UnitInspectorVitals, UnitUI
 Used by: —
 Loads: res://Scenes/BattleScene/BattleScene.tscn
 

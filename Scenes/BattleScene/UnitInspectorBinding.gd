@@ -331,7 +331,7 @@ func _open_keyword_card(id: String, depth: int, anchor: Rect2) -> void:
 		_chain.resize(depth)
 	_chain.append(card)
 	keyword_stack.set_interactive(true)
-	keyword_stack.show_keywords(_chain, anchor, not popup.docked_right())
+	keyword_stack.show_keywords(_chain, anchor, popup.docked_right())
 
 
 func _clear_chain() -> void:

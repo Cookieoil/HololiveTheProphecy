@@ -28,7 +28,7 @@ const SLOT_SKILL_1: String = "skill_1"
 const SLOT_SKILL_2: String = "skill_2"
 const SLOT_ULTIMATE: String = "ultimate"
 
-const PANEL_WIDTH: float = 392.0
+const PANEL_WIDTH: float = 368.0
 const PANEL_MAX_HEIGHT: float = 480.0
 const PANEL_MIN_HEIGHT: float = 96.0
 ## The top bar is 64 px tall (BattleScene.tscn), plus the same 12 px the frame keeps off an edge.
@@ -50,7 +50,7 @@ const BEAK_HALF_HEIGHT: float = 9.0
 ## The beak tip never reaches the frame's rounded corners.
 const BEAK_CORNER_MARGIN: float = 16.0
 const ROW_SEPARATION: int = 8
-const SECTION_SEPARATION: int = 12
+const SECTION_SEPARATION: int = 10
 const FADE_TIME: float = 0.12
 
 const PORTRAIT_SIZE: float = 56.0
@@ -67,6 +67,9 @@ const KEY_ULTIMATE: String = "ui.unit_inspector.slot.ultimate"
 const SOURCE_ULTIMATE: String = "Ultimate"
 const KEY_SLOT_SKILL: String = "ui.unit_inspector.slot.skill"
 const SOURCE_SLOT_SKILL: String = "Skill %d"
+## The Ultimate's slot badge, the third pill in the same rhythm as the hand's ODD and EVEN.
+const KEY_ULT_PILL: String = "ui.unit_inspector.pill.ult"
+const SOURCE_ULT_PILL: String = "ULT"
 const KEY_BONUS_THRESHOLD: String = "ui.unit_inspector.bonus.threshold"
 const SOURCE_BONUS_THRESHOLD: String = "Roll %d+"
 const KEY_THIS_TURN: String = "ui.unit_inspector.this_turn"
@@ -92,6 +95,7 @@ var _portrait: TextureRect
 var _name_label: Label
 var _close_button: Button
 var _vitals: UnitInspectorVitals
+var _statuses_margin: MarginContainer
 var _statuses_row: HFlowContainer
 var _skills_box: VBoxContainer
 
@@ -276,6 +280,7 @@ func refresh_accessibility() -> void:
 	if _panel == null:
 		return
 	_render_header()
+	_vitals.refresh_accessibility()
 	for body: RichTextLabel in _detail_labels():
 		body.add_theme_color_override(
 			"default_color",
@@ -323,7 +328,7 @@ func _build_header() -> void:
 	_portrait_frame.name = "PortraitFrame"
 	_portrait_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_portrait_frame.custom_minimum_size = Vector2(PORTRAIT_SIZE, PORTRAIT_SIZE)
-	_portrait_frame.add_theme_stylebox_override("panel", UnitInspectorChrome.portrait_box(true))
+	_portrait_frame.add_theme_stylebox_override("panel", UnitInspectorChrome.portrait_box())
 	row.add_child(_portrait_frame)
 
 	_portrait = TextureRect.new()
@@ -338,21 +343,23 @@ func _build_header() -> void:
 	var titles: VBoxContainer = VBoxContainer.new()
 	titles.name = "Titles"
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	titles.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	titles.add_theme_constant_override("separation", 4)
+	titles.add_theme_constant_override("separation", 5)
 	row.add_child(titles)
+
+	var title_row: HBoxContainer = HBoxContainer.new()
+	title_row.name = "TitleRow"
+	title_row.add_theme_constant_override("separation", 8)
+	titles.add_child(title_row)
 
 	_name_label = UnitInspectorChrome.label(TITLE_FONT_SIZE, UnitInspectorChrome.TITLE_COLOR)
 	_name_label.name = "UnitName"
-	titles.add_child(_name_label)
-
-	_vitals = UnitInspectorVitals.new()
-	_vitals.set_icon_catalog(_tooltip_catalog)
-	titles.add_child(_vitals)
+	_name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title_row.add_child(_name_label)
 
 	_close_button = Button.new()
 	_close_button.name = "CloseButton"
-	_close_button.text = "X"
+	_close_button.text = "×"
 	_close_button.tooltip_text = "%s\n%s" % [
 		_copy(KEY_CLOSE, SOURCE_CLOSE),
 		_copy("ui.unit_inspector.close_body", "Close this unit's frame."),
@@ -360,24 +367,35 @@ func _build_header() -> void:
 	_close_button.focus_mode = Control.FOCUS_ALL
 	_close_button.pressed.connect(close_panel)
 	UnitInspectorChrome.style_close_button(_close_button)
-	row.add_child(_close_button)
+	title_row.add_child(_close_button)
+
+	_vitals = UnitInspectorVitals.new()
+	_vitals.set_icon_catalog(_tooltip_catalog)
+	titles.add_child(_vitals)
 
 
 func _build_statuses() -> void:
+	var margin: MarginContainer = MarginContainer.new()
+	margin.name = "StatusMargin"
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_theme_constant_override("margin_left", int(UnitInspectorChrome.ROW_PAD_X))
+	margin.visible = false
+	_column.add_child(margin)
+	_statuses_margin = margin
+
 	_statuses_row = HFlowContainer.new()
 	_statuses_row.name = "StatusChips"
 	_statuses_row.add_theme_constant_override("h_separation", 6)
 	_statuses_row.add_theme_constant_override("v_separation", 4)
 	_statuses_row.mouse_filter = Control.MOUSE_FILTER_PASS
 	_statuses_row.visible = false
-	_column.add_child(_statuses_row)
+	margin.add_child(_statuses_row)
 
 
 func _build_skills() -> void:
 	_skills_box = VBoxContainer.new()
 	_skills_box.name = "Skills"
 	_skills_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_skills_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_skills_box.add_theme_constant_override("separation", 5)
 	_skills_box.minimum_size_changed.connect(_fit_to_viewport)
 	_column.add_child(_skills_box)
@@ -396,7 +414,7 @@ func _render_header() -> void:
 	_panel.add_theme_stylebox_override("panel", UnitInspectorChrome.panel_box())
 	_top_accent.add_theme_stylebox_override("panel", UnitInspectorChrome.accent_bar(ally))
 	_beak.ink = UnitInspectorChrome.PANEL_BG
-	_portrait_frame.add_theme_stylebox_override("panel", UnitInspectorChrome.portrait_box(ally))
+	_portrait_frame.add_theme_stylebox_override("panel", UnitInspectorChrome.portrait_box())
 	var name_line: String = _name_of(_selected)
 	_name_label.text = name_line if not name_line.is_empty() else _copy(KEY_TITLE, SOURCE_TITLE)
 	_portrait.texture = UnitInspectorChrome.portrait_of(_selected, _portraits)
@@ -408,9 +426,11 @@ func _render_statuses() -> void:
 		child.queue_free()
 	if _selected == null or _status_catalog == null:
 		_statuses_row.visible = false
+		_statuses_margin.visible = false
 		return
 	var statuses: Array[Dictionary] = _status_catalog.extract_unit_statuses(_selected)
 	_statuses_row.visible = not statuses.is_empty()
+	_statuses_margin.visible = _statuses_row.visible
 	for entry: Dictionary in statuses:
 		_statuses_row.add_child(_make_status_chip(entry))
 
@@ -441,7 +461,7 @@ func _make_status_chip(entry: Dictionary) -> Control:
 
 	var caption: String = _status_title(id)
 	if count > 1:
-		caption = "%s %s" % [caption, UnitStatusStrip.count_text(id, count)]
+		caption = "%s %s" % [caption, UnitStatusStrip.chip_count_text(id, count)]
 	var text: Label = UnitInspectorChrome.label(MUTED_FONT_SIZE, ink)
 	text.text = caption
 	row.add_child(text)
@@ -455,7 +475,6 @@ func _render_skills() -> void:
 	_slot_bodies = {}
 	_slot_bonuses = {}
 	_card_texts = []
-	var ally: bool = _selected != null and _selected.is_ally
 	var intended: String = _intent_slot(_selected)
 	var rows: Array[Dictionary] = []
 	for entry: Dictionary in _kit:
@@ -465,19 +484,19 @@ func _render_skills() -> void:
 		var entry: Dictionary = rows[index]
 		var slot: String = str(entry.get("slot", ""))
 		_skills_box.add_child(
-			_make_skill_row(entry, slot, ally, slot == intended, index == rows.size() - 1)
+			_make_skill_row(entry, slot, slot == intended, index == rows.size() - 1)
 		)
 
 
 func _make_skill_row(
-	entry: Dictionary, slot: String, ally: bool, intended: bool, last: bool
+	entry: Dictionary, slot: String, intended: bool, last: bool
 ) -> UnitInspectorSkillRow:
 	var row: UnitInspectorSkillRow = UnitInspectorSkillRow.new()
 	row.setup(slot, intended, last)
 	var parity: String = _parity_tag(slot)
 	if not parity.is_empty():
 		row.add_parity(parity, _slot_ink(slot))
-	row.add_title(_skill_header(slot), UnitInspectorChrome.faction_ink(ally))
+	row.add_title(_skill_header(slot), UnitInspectorChrome.TITLE_COLOR)
 	if intended:
 		row.add_badge(
 			_copy(KEY_THIS_TURN, SOURCE_THIS_TURN), "ThisTurnPill", "ThisTurn",
@@ -490,15 +509,16 @@ func _make_skill_row(
 		)
 	row.add_subtitle(_card_subtitle(intended))
 
-	var text_width: float = maxf(120.0, _panel.size.x if _panel.size.x > 0.0 else PANEL_WIDTH) \
-		- float(UnitInspectorChrome.PADDING) * 2.0 - 52.0
+	var text_width: float = maxf(
+		120.0, _frame_width() - FRAME_INSET - UnitInspectorChrome.ROW_PAD_X * 2.0
+	)
 	row.add_body(_card_body(entry, intended), text_width, _body_color())
 	var bonus: String = _card_bonus(entry, intended)
 	if not bonus.is_empty():
 		row.add_bonus(bonus, text_width)
 
 	for label: RichTextLabel in row.texts:
-		label.meta_clicked.connect(_on_detail_meta_clicked)
+		label.meta_clicked.connect(_on_detail_meta_clicked.bind(label))
 		_card_texts.append(label)
 	_slot_bodies[slot] = _plain(row.body.text)
 	if row.bonus != null:
@@ -512,6 +532,8 @@ func _parity_tag(slot: String) -> String:
 		return CardFace.TAG_ODD
 	if slot == SLOT_SKILL_2:
 		return CardFace.TAG_EVEN
+	if slot == SLOT_ULTIMATE:
+		return _copy(KEY_ULT_PILL, SOURCE_ULT_PILL)
 	return ""
 
 
@@ -573,7 +595,7 @@ func _bonus_line(entry: Dictionary, bonus: String) -> String:
 	if stripped == bonus:
 		return "[b]%s[/b]" % _linked(bonus)
 	return "[b][color=%s]%s[/color][/b]  ·  %s" % [
-		_ink(UnitInspectorChrome.THIS_TURN_INK), _bonus_label(entry), _linked(stripped)
+		_ink(UnitInspectorChrome.SECTION_COLOR), _bonus_label(entry), _linked(stripped)
 	]
 
 
@@ -677,6 +699,15 @@ func _detail_labels() -> Array[RichTextLabel]:
 	return _card_texts
 
 
+# ANCHOR: the term's own band, so its card opens level with the line it explains.
+func _keyword_anchor(source: RichTextLabel) -> Rect2:
+	if _panel == null or source == null or not is_instance_valid(source):
+		return panel_edge_rect()
+	var frame: Rect2 = _panel.get_global_rect()
+	var band: Rect2 = source.get_global_rect()
+	return Rect2(frame.position.x, band.position.y, frame.size.x, maxf(1.0, band.size.y))
+
+
 static func _plain(bbcode: String) -> String:
 	var rx: RegEx = RegEx.new()
 	rx.compile("\\[/?(?:b|i|color|font_size)(?:=[^\\]]*)?\\]")
@@ -694,7 +725,7 @@ func _fit_to_viewport() -> void:
 	if area.x <= 0.0 or area.y <= 0.0:
 		return
 	_fitting = true
-	var width: float = minf(PANEL_WIDTH, maxf(0.0, area.x - SCREEN_MARGIN * 2.0))
+	var width: float = _frame_width()
 	var available: float = maxf(0.0, area.y - TOP_BAR_CLEARANCE - HAND_BAR_CLEARANCE)
 	var height: float = _desired_height(available)
 	if absf(_panel.size.y - height) > 0.5 or absf(_panel.size.x - width) > 0.5:
@@ -705,6 +736,13 @@ func _fit_to_viewport() -> void:
 	_place_accent(spot, width)
 	_place_beak(spot, width, height)
 	_fitting = false
+
+
+func _frame_width() -> float:
+	var area: Vector2 = get_viewport_rect().size
+	if area.x <= 0.0:
+		return PANEL_WIDTH
+	return minf(PANEL_WIDTH, maxf(0.0, area.x - SCREEN_MARGIN * 2.0))
 
 
 # PLACE: a right-half unit opens left, a left-half unit right; a side that cannot fit flips.
@@ -730,7 +768,7 @@ func _placement(area: Vector2, width: float, height: float) -> Vector2:
 	return Vector2(x, y)
 
 
-# SIDE: the panel is pushed to the screen edge on its own side before it is ever flipped.
+# PLACE-SIDE: the panel hugs the screen edge on its own side before it is ever flipped.
 func _side_x(right_side: bool, width: float, min_x: float, max_x: float) -> float:
 	var raw: float = _anchor_rect.end.x + ANCHOR_GAP if right_side \
 		else _anchor_rect.position.x - ANCHOR_GAP - width
@@ -748,7 +786,6 @@ func _place_accent(spot: Vector2, width: float) -> void:
 	_top_accent.size = Vector2(width, UnitInspectorChrome.ACCENT_HEIGHT)
 
 
-# BEAK: its tip stays BEAK_CORNER_MARGIN off the frame's rounded corners.
 func _place_beak(spot: Vector2, width: float, height: float) -> void:
 	if _beak == null:
 		return
@@ -769,25 +806,18 @@ func _place_beak(spot: Vector2, width: float, height: float) -> void:
 	_beak.queue_redraw()
 
 
-# HEIGHT: measure laid-out card heights; a pre-width fit_content minimum reports one-char columns.
+# HEIGHT: the column's own minimum; a row measured from a stale size leaves a dead strip.
 func _desired_height(available: float) -> float:
-	var chrome: float = float(SECTION_SEPARATION) * float(maxi(0, _column.get_child_count() - 1))
+	var content: float = 0.0
+	var shown: int = 0
 	for child: Node in _column.get_children():
 		var block: Control = child as Control
-		if block == null or block == _skills_box or not block.is_visible_in_tree():
+		if block == null or not block.is_visible_in_tree():
 			continue
-		chrome += block.size.y if block.size.y > 0.0 else block.get_combined_minimum_size().y
-	var content: float = 0.0
-	var rows: int = 0
-	for child: Node in _skills_box.get_children():
-		var row: Control = child as Control
-		if row == null or not row.is_visible_in_tree():
-			continue
-		content += row.size.y if row.size.y > 0.0 else row.get_combined_minimum_size().y
-		rows += 1
-	if rows > 1:
-		content += float(_skills_box.get_theme_constant("separation")) * float(rows - 1)
-	return clampf(FRAME_INSET + chrome + content, PANEL_MIN_HEIGHT, minf(PANEL_MAX_HEIGHT, available))
+		shown += 1
+		content += block.get_combined_minimum_size().y
+	content += float(SECTION_SEPARATION) * float(maxi(0, shown - 1))
+	return clampf(FRAME_INSET + content, PANEL_MIN_HEIGHT, minf(PANEL_MAX_HEIGHT, available))
 
 
 func _animate_in() -> void:
@@ -824,11 +854,11 @@ static func _to_int(raw: Variant) -> int:
 
 
 #region Signal Handlers
-func _on_detail_meta_clicked(meta: Variant) -> void:
+func _on_detail_meta_clicked(meta: Variant, source: RichTextLabel) -> void:
 	var id: String = KeywordGlossary.id_of_meta(meta)
 	if id.is_empty():
 		return
-	keyword_clicked.emit(id, panel_edge_rect())
+	keyword_clicked.emit(id, _keyword_anchor(source))
 #endregion
 
 

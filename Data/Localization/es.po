@@ -1245,6 +1245,12 @@ msgstr ""
 
 #. Interface label. Keep these tokens unchanged: %d
 #: Data/Localization/ui_strings.json
+msgctxt "ui.status.count_short"
+msgid "· %d"
+msgstr ""
+
+#. Interface label. Keep these tokens unchanged: %d
+#: Data/Localization/ui_strings.json
 msgctxt "ui.status.count_stacks"
 msgid "×%d"
 msgstr ""
@@ -1253,6 +1259,12 @@ msgstr ""
 #: Data/Localization/ui_strings.json
 msgctxt "ui.unit_inspector.bonus.threshold"
 msgid "Roll %d+"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.unit_inspector.pill.ult"
+msgid "ULT"
 msgstr ""
 
 #. Interface label.
@@ -1277,6 +1289,36 @@ msgstr ""
 #: Data/Localization/ui_strings.json
 msgctxt "ui.unit_inspector.stat.hp"
 msgid "HP"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.unit_inspector.stat.hp_body"
+msgid "Unit health. Defeated at 0."
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.unit_inspector.stat.moxie"
+msgid "Moxie"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.unit_inspector.stat.moxie_body"
+msgid "Charges the Ultimate. Full at max."
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.unit_inspector.stat.shield"
+msgid "Shield"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.unit_inspector.stat.shield_body"
+msgid "Absorbs damage before HP."
 msgstr ""
 
 #. Interface label.

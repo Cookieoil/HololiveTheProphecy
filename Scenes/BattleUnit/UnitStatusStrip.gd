@@ -168,6 +168,17 @@ static func count_text(status_id: String, count: int) -> String:
 	return TranslationLoader.translate_key("ui.status.count_stacks", "×%d") % count
 
 
+## The count a chip prints beside the status name: the round count with no parenthetical, so
+## `Regeneration · 3` stays a badge instead of a sentence. The full phrasing lives in the
+## chip's own tooltip, which is where a player goes to ask what the 3 means.
+static func chip_count_text(status_id: String, count: int) -> String:
+	if count <= 0:
+		return ""
+	if count_mode_of(status_id) == Unit.COUNT_MODE_DURATION:
+		return TranslationLoader.translate_key("ui.status.count_short", "· %d") % count
+	return TranslationLoader.translate_key("ui.status.count_stacks", "×%d") % count
+
+
 ## The count mode `Unit.STATUS_DEFS` declares for `status_id`, defaulting to stacks for an id
 ## the table does not know yet.
 static func count_mode_of(status_id: String) -> String:

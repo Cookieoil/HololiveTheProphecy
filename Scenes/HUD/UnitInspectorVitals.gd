@@ -14,11 +14,30 @@ extends VBoxContainer
 const ROW_SEPARATION: int = 3
 const HP_BAR_HEIGHT: float = 16.0
 const MOXIE_RAIL_HEIGHT: float = 6.0
+const CAPTION_FONT_SIZE: int = 11
 const MUTED_FONT_SIZE: int = 12
 const SHIELD_FONT_SIZE: int = 12
 const SHIELD_ICON_SIZE: float = 14.0
 ## Five quintile marks, so a 20 Moxie gauge reads as five steps instead of twenty hairlines.
 const MOXIE_TICKS: int = 5
+## Both captions claim one column, so the two rails start on the same pixel column, and both
+## are right-aligned so the word sits against its rail instead of leaving a hole under `HP`.
+const CAPTION_WIDTH: float = 36.0
+## Both readouts end in one slot, so the rails also stop on the same pixel column whether or
+## not a Shield chip is on screen - a bar that resizes under a hit is a bar that jumped.
+const SLOT_WIDTH: float = 54.0
+const KEY_HP: String = "ui.unit_inspector.stat.hp"
+const SOURCE_HP: String = "HP"
+const KEY_MOXIE: String = "ui.unit_inspector.stat.moxie"
+const SOURCE_MOXIE: String = "Moxie"
+const KEY_SHIELD: String = "ui.unit_inspector.stat.shield"
+const SOURCE_SHIELD: String = "Shield"
+const KEY_HP_BODY: String = "ui.unit_inspector.stat.hp_body"
+const SOURCE_HP_BODY: String = "Unit health. Defeated at 0."
+const KEY_SHIELD_BODY: String = "ui.unit_inspector.stat.shield_body"
+const SOURCE_SHIELD_BODY: String = "Absorbs damage before HP."
+const KEY_MOXIE_BODY: String = "ui.unit_inspector.stat.moxie_body"
+const SOURCE_MOXIE_BODY: String = "Charges the Ultimate. Full at max."
 #endregion
 
 
@@ -86,6 +105,8 @@ var shield_value: Label
 var shield_icon: TextureRect
 var moxie_rail: MoxieRail
 var moxie_value: Label
+## The `HP` / `Moxie` words, so a proof can read the label a beginner reads.
+var captions: Array[Label] = []
 #endregion
 
 
@@ -130,42 +151,78 @@ func show_unit(unit: Unit) -> void:
 		"font_color",
 		UnitInspectorChrome.MOXIE_INK if unit.moxie > 0 else UnitInspectorChrome.MUTED_COLOR
 	)
+
+
+## Repaints the captions from the accessibility profile, so a low-vision reader gets the same
+## bright ink as the prose beside them instead of a muted label.
+func refresh_accessibility() -> void:
+	var ink: Color = UnitInspectorChrome.TITLE_COLOR if AccessibilityProfile.high_contrast_text \
+		else UnitInspectorChrome.MUTED_COLOR
+	for caption: Label in captions:
+		caption.add_theme_color_override("font_color", ink)
 #endregion
 
 
 #region Private Methods
 func _build() -> void:
-	var bar_row: HBoxContainer = HBoxContainer.new()
-	bar_row.name = "BarRow"
-	bar_row.add_theme_constant_override("separation", 8)
-	add_child(bar_row)
+	_build_hp_row()
+	_build_moxie_row()
 
+
+func _build_hp_row() -> void:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.name = "HpRow"
+	row.add_theme_constant_override("separation", 6)
+	row.mouse_filter = Control.MOUSE_FILTER_PASS
+	row.tooltip_text = _hint(KEY_HP, SOURCE_HP, KEY_HP_BODY, SOURCE_HP_BODY)
+	add_child(row)
+	row.add_child(_caption("HpCaption", KEY_HP, SOURCE_HP))
+	_build_hp_bar(row)
+	row.add_child(_build_shield_slot())
+
+
+func _build_hp_bar(row: HBoxContainer) -> void:
 	hp_bar = HpBar.new()
 	hp_bar.name = "HpBar"
 	hp_bar.custom_minimum_size = Vector2(0.0, HP_BAR_HEIGHT)
 	hp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bar_row.add_child(hp_bar)
+	row.add_child(hp_bar)
 
 	hp_value = UnitInspectorChrome.label(MUTED_FONT_SIZE, Color.WHITE)
 	hp_value.name = "HpValue"
 	hp_value.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hp_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hp_value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	hp_value.add_theme_constant_override("outline_size", 4)
-	hp_value.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.85))
+	hp_value.add_theme_constant_override("outline_size", 2)
+	hp_value.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.7))
 	hp_bar.add_child(hp_value)
+
+
+func _build_shield_slot() -> HBoxContainer:
+	var slot: HBoxContainer = HBoxContainer.new()
+	slot.name = "ShieldSlot"
+	slot.custom_minimum_size = Vector2(SLOT_WIDTH, 0.0)
+	slot.alignment = BoxContainer.ALIGNMENT_END
+	slot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slot.add_child(_build_shield_chip())
+	return slot
+
+
+func _build_shield_chip() -> PanelContainer:
 
 	shield_chip = PanelContainer.new()
 	shield_chip.name = "ShieldChip"
-	shield_chip.custom_minimum_size = Vector2(52.0, 0.0)
 	shield_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	shield_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shield_chip.mouse_filter = Control.MOUSE_FILTER_PASS
+	shield_chip.tooltip_text = _hint(
+		KEY_SHIELD, SOURCE_SHIELD, KEY_SHIELD_BODY, SOURCE_SHIELD_BODY
+	)
 	shield_chip.add_theme_stylebox_override(
 		"panel", UnitInspectorChrome.chip_box(UnitInspectorChrome.SHIELD_INK)
 	)
-	bar_row.add_child(shield_chip)
 
 	var shield_row: HBoxContainer = HBoxContainer.new()
 	shield_row.add_theme_constant_override("separation", 3)
@@ -185,11 +242,18 @@ func _build() -> void:
 	shield_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	shield_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	shield_row.add_child(shield_icon)
+	return shield_chip
 
-	var moxie_row: HBoxContainer = HBoxContainer.new()
-	moxie_row.name = "MoxieRow"
-	moxie_row.add_theme_constant_override("separation", 8)
-	add_child(moxie_row)
+
+func _build_moxie_row() -> void:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.name = "MoxieRow"
+	row.add_theme_constant_override("separation", 6)
+	row.mouse_filter = Control.MOUSE_FILTER_PASS
+	row.tooltip_text = _hint(KEY_MOXIE, SOURCE_MOXIE, KEY_MOXIE_BODY, SOURCE_MOXIE_BODY)
+	add_child(row)
+
+	row.add_child(_caption("MoxieCaption", KEY_MOXIE, SOURCE_MOXIE))
 
 	moxie_rail = MoxieRail.new()
 	moxie_rail.name = "MoxieRail"
@@ -197,12 +261,38 @@ func _build() -> void:
 	moxie_rail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	moxie_rail.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	moxie_rail.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	moxie_row.add_child(moxie_rail)
+	row.add_child(moxie_rail)
 
 	moxie_value = UnitInspectorChrome.label(MUTED_FONT_SIZE, UnitInspectorChrome.MOXIE_INK)
 	moxie_value.name = "MoxieValue"
-	moxie_value.custom_minimum_size = Vector2(46.0, 0.0)
+	moxie_value.custom_minimum_size = Vector2(SLOT_WIDTH, 0.0)
 	moxie_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	moxie_value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	moxie_value.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	moxie_row.add_child(moxie_value)
+	row.add_child(moxie_value)
+
+
+# CAPTION: the word a beginner needs, in one fixed column so both rails start on one pixel.
+func _caption(node_name: String, key: String, source: String) -> Label:
+	var caption: Label = UnitInspectorChrome.label(
+		CAPTION_FONT_SIZE, UnitInspectorChrome.MUTED_COLOR
+	)
+	caption.name = node_name
+	caption.custom_minimum_size = Vector2(CAPTION_WIDTH, 0.0)
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	caption.text = _copy(key, source)
+	captions.append(caption)
+	return caption
+
+
+# HINT: `Title\nBody`, the payload HudTooltip draws; a rail that only shows a colour names itself.
+static func _hint(
+	title_key: String, title_source: String, body_key: String, body_source: String
+) -> String:
+	return "%s\n%s" % [_copy(title_key, title_source), _copy(body_key, body_source)]
+
+
+static func _copy(key: String, source: String) -> String:
+	return TranslationLoader.translate_key(key, source)
 #endregion

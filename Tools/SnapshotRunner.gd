@@ -166,6 +166,7 @@ func _capture() -> void:
 	await _capture_unit_bars(scene)
 	await _capture_pile_viewer(scene)
 	await _capture_unit_inspector(scene)
+	await _capture_inspector_keyword(scene)
 
 	await scene.show_battle_result(true)
 	await _settle()
@@ -380,9 +381,43 @@ func _capture_unit_inspector(scene: BattleScene) -> void:
 	_shot("15_unit_inspector_ally.png")
 	inspector.close_if_open()
 	await _settle()
+	allies[0].unit.apply_status(Unit.STATUS_REGENERATION, 3)
+	allies[0].unit.apply_status("gloom", 2)
+	if await _open_inspector(scene, inspector, allies[0]):
+		_shot("18_unit_inspector_statuses.png")
+		inspector.close_if_open()
+		await _settle()
+	allies[0].unit.clear_statuses()
+	await _settle()
 	if not await _open_inspector(scene, inspector, enemies[0]):
 		return
 	_shot("16_unit_inspector_enemy.png")
+	inspector.close_if_open()
+	await _settle()
+
+
+# SHOT: the glossary card level with the term it explains, never over the face it describes.
+func _capture_inspector_keyword(scene: BattleScene) -> void:
+	var inspector: UnitInspectorBinding = scene.battle_overlay.unit_inspector
+	var allies: Array[UnitUI] = _unit_uis(scene, true)
+	if allies.is_empty():
+		_fail("the board has no UnitUI to open the inspector on")
+		return
+	if not await _open_inspector(scene, inspector, allies[0]):
+		return
+	var panel: UnitInspectorPanel = inspector.popup
+	var body: Control = panel.find_child("Body", true, false) as Control
+	var frame: Rect2 = panel.frame_rect()
+	if body == null:
+		_fail("the frame drew no skill prose to link a term from")
+		inspector.close_if_open()
+		return
+	var band: Rect2 = body.get_global_rect()
+	panel.keyword_clicked.emit(
+		"shield", Rect2(frame.position.x, band.position.y, frame.size.x, band.size.y)
+	)
+	await _settle()
+	_shot("17_unit_inspector_keyword.png")
 	inspector.close_if_open()
 	await _settle()
 

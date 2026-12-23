@@ -30,7 +30,6 @@ const SECTION_COLOR: Color = Color(0.66, 0.74, 0.88)
 const READOUT_COLOR: Color = Color(0.86, 0.90, 0.97)
 const MUTED_COLOR: Color = Color(0.62, 0.68, 0.79)
 const DIVIDER_COLOR: Color = Color(1.0, 1.0, 1.0, 0.07)
-const CHIP_BG: Color = Color(1.0, 1.0, 1.0, 0.05)
 ## The row's own ink: the emerald an ally wears and the coral an enemy does.
 const ALLY_INK: Color = Color(0.43, 0.91, 0.72)
 const ENEMY_INK: Color = Color(0.98, 0.55, 0.52)
@@ -96,7 +95,7 @@ static func row_box(intended: bool, last: bool) -> StyleBoxFlat:
 	box.content_margin_left = ROW_PAD_X
 	box.content_margin_right = ROW_PAD_X
 	box.content_margin_top = ROW_PAD_TOP
-	box.content_margin_bottom = ROW_PAD_BOTTOM
+	box.content_margin_bottom = 0.0 if last else ROW_PAD_BOTTOM
 	return box
 
 
@@ -113,12 +112,12 @@ static func pill_box(ink: Color) -> StyleBoxFlat:
 	return box
 
 
-## A small readout pill - the shield count, a status badge - in the ink its number owns.
+## A small readout pill - the shield count, a status badge, the close button's hover - tinted
+## in the ink its number owns and left unoutlined: the frame already draws one rim, and a
+## second border around a three-character tag reads as a text field, not a badge.
 static func chip_box(ink: Color) -> StyleBoxFlat:
 	var box: StyleBoxFlat = StyleBoxFlat.new()
-	box.bg_color = CHIP_BG
-	box.border_color = Color(ink.r, ink.g, ink.b, 0.28)
-	box.set_border_width_all(1)
+	box.bg_color = Color(ink.r, ink.g, ink.b, 0.14)
 	box.set_corner_radius_all(PILL_RADIUS)
 	box.content_margin_left = 6.0
 	box.content_margin_right = 6.0
@@ -146,15 +145,12 @@ static func style_close_button(button: Button) -> void:
 	button.add_theme_stylebox_override("pressed", chip_box(TITLE_COLOR))
 
 
-## The portrait well: a dark slab ringed in the faction's ink at hairline weight, so the same face
-## wears the same frame on either row and the ink alone tells a beginner whose kit they are
-## reading.
-static func portrait_box(ally: bool) -> StyleBoxFlat:
+## The portrait well: a dark slab the face sits in, with no perimeter border of its own. The
+## faction ink is already spent by `accent_bar`, and a second outline around a 56 px tile is the
+## box-inside-a-box the frame was rebuilt to lose.
+static func portrait_box() -> StyleBoxFlat:
 	var box: StyleBoxFlat = StyleBoxFlat.new()
-	var ink: Color = faction_ink(ally)
 	box.bg_color = Color(0.05, 0.05, 0.07, 1.0)
-	box.border_color = Color(ink.r, ink.g, ink.b, 0.55)
-	box.set_border_width_all(BORDER_WIDTH)
 	box.set_corner_radius_all(ROW_CORNER_RADIUS)
 	return box
 

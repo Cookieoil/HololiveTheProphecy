@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/SnapshotRunner.gd` extends `Node`
 
-`681` lines · [back to the map](../../CODEBASE_MAP.md)
+`716` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Renders the canonical battle screens to PNGs for the "align visually" loop. Every normal gate is headless, and Godot's headless display driver is the dummy rend…
 
@@ -43,51 +43,52 @@ State:
 Private:
 - L95-100 `_ready`
 - L104-109 `_output_dir`
-- L111-174 `_capture`
-- L177-185 `_capture_unsaved_settings`
-- L188-195 `_capture_hotkeys_tab`
-- L198-211 `_capture_general_tab`
-- L214-220 `_capture_general_preview`
-- L223-233 `_capture_graphics_tab`
-- L236-241 `_capture_accessibility_tab`
-- L244-249 `_capture_controller_tab`
-- L252-268 `_capture_orb_states`
-- L271-279 `_capture_cast_effects`
-- L282-295 `_capture_card_flight`
-- L298-313 `_capture_card_merge`
-- L316-323 `_mergeable_pair`
-- L326-346 `_capture_unit_bars`
-- L349-367 `_capture_pile_viewer`
-- L371-387 `_capture_unit_inspector`
-- L390-416 `_open_inspector`
-- L419-430 `_portraits_of`
-- L433-441 `_units_of`
-- L444-447 `_drive_shield_gain`
-- L450-457 `_drive_heal_and_badges`
-- L460-464 `_drive_damage_chip`
-- L467-471 `_drive_shield_absorbed_hit`
-- L474-479 `_drive_death_shatter`
-- L482-504 `_open_scene`
-- L507-511 `_fresh_scratch_path`
-- L514-516 `_wait_frames`
-- L519-520 `_settle`
-- L523-528 `_wait_for_consent`
-- L531-536 `_wait_for_board`
-- L539-542 `_board_is_ready`
-- L545-550 `_show_ultimate_callout`
-- L553-562 `_unit_uis`
-- L565-571 `_orbs`
-- L574-578 `_orb_for`
-- L581-584 `_fill_moxie`
-- L587-594 `_callout_data`
-- L598-628 `_shot`
-- L631-640 `_distinct_colors`
-- L643-649 `_file_size`
-- L652-664 `_write_manifest`
-- L667-669 `_fail`
-- L672-679 `_finish`
+- L111-175 `_capture`
+- L178-186 `_capture_unsaved_settings`
+- L189-196 `_capture_hotkeys_tab`
+- L199-212 `_capture_general_tab`
+- L215-221 `_capture_general_preview`
+- L224-234 `_capture_graphics_tab`
+- L237-242 `_capture_accessibility_tab`
+- L245-250 `_capture_controller_tab`
+- L253-269 `_capture_orb_states`
+- L272-280 `_capture_cast_effects`
+- L283-296 `_capture_card_flight`
+- L299-314 `_capture_card_merge`
+- L317-324 `_mergeable_pair`
+- L327-347 `_capture_unit_bars`
+- L350-368 `_capture_pile_viewer`
+- L372-396 `_capture_unit_inspector`
+- L400-422 `_capture_inspector_keyword`
+- L425-451 `_open_inspector`
+- L454-465 `_portraits_of`
+- L468-476 `_units_of`
+- L479-482 `_drive_shield_gain`
+- L485-492 `_drive_heal_and_badges`
+- L495-499 `_drive_damage_chip`
+- L502-506 `_drive_shield_absorbed_hit`
+- L509-514 `_drive_death_shatter`
+- L517-539 `_open_scene`
+- L542-546 `_fresh_scratch_path`
+- L549-551 `_wait_frames`
+- L554-555 `_settle`
+- L558-563 `_wait_for_consent`
+- L566-571 `_wait_for_board`
+- L574-577 `_board_is_ready`
+- L580-585 `_show_ultimate_callout`
+- L588-597 `_unit_uis`
+- L600-606 `_orbs`
+- L609-613 `_orb_for`
+- L616-619 `_fill_moxie`
+- L622-629 `_callout_data`
+- L633-663 `_shot`
+- L666-675 `_distinct_colors`
+- L678-684 `_file_size`
+- L687-699 `_write_manifest`
+- L702-704 `_fail`
+- L707-714 `_finish`
 
-Uses: AccessibilityTabView, AllyKitHitTest, AudioSettings, BattleScene, Card, CardUI, ControllerTabView, DataLoader, GameState, GameplaySettings, GeneralTabView, GraphicsTabView, HotkeySettings, HotkeysTabView, LanguageSettings, MoxieOrbUI, PileViewerBinding, PileViewerPopup, PlaytestFlags, ReportsDir, RunSaveStore, SoundTabView, UiInteractionDriver, Unit, UnitInspectorBinding, UnitUI
+Uses: AccessibilityTabView, AllyKitHitTest, AudioSettings, BattleScene, Card, CardUI, ControllerTabView, DataLoader, GameState, GameplaySettings, GeneralTabView, GraphicsTabView, HotkeySettings, HotkeysTabView, LanguageSettings, MoxieOrbUI, PileViewerBinding, PileViewerPopup, PlaytestFlags, ReportsDir, RunSaveStore, SoundTabView, UiInteractionDriver, Unit, UnitInspectorBinding, UnitInspectorPanel, UnitUI
 Used by: —
 Loads: res://Scenes/BattleScene/BattleScene.tscn, res://reports/ui-snapshots
 

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/UnitInspectorChrome.gd` — `class_name UnitInspectorChrome` extends `RefCounted`
 
-`204` lines · [back to the map](../../../CODEBASE_MAP.md)
+`200` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The flat chrome the unit frame draws: the rounded panel, its faction accent, one skill row, the parity pill, the chip, the close button and the palette they sha…
 
@@ -26,32 +26,31 @@ Constants:
 - L30 `READOUT_COLOR: Color = Color(0.86, 0.90, 0.97)`
 - L31 `MUTED_COLOR: Color = Color(0.62, 0.68, 0.79)`
 - L32 `DIVIDER_COLOR: Color = Color(1.0, 1.0, 1.0, 0.07)`
-- L33 `CHIP_BG: Color = Color(1.0, 1.0, 1.0, 0.05)`
-- L35 `ALLY_INK: Color = Color(0.43, 0.91, 0.72)` — The row's own ink: the emerald an ally wears and the coral an enemy does.
-- L36 `ENEMY_INK: Color = Color(0.98, 0.55, 0.52)`
-- L37 `THIS_TURN_INK: Color = Color(1.0, 0.78, 0.36)`
-- L40 `MOXIE_INK: Color = Color(0.78, 0.49, 1.0)` — The gauge inks the battlefield already taught: Moxie is purple, Shield is blue, health is green for the squad and red for the wave.
-- L41 `SHIELD_INK: Color = Color(0.52, 0.76, 1.0)`
-- L42 `HP_ALLY_INK: Color = Color(0.30, 0.78, 0.42)`
-- L43 `HP_ENEMY_INK: Color = Color(0.80, 0.32, 0.30)`
-- L44 `HP_LOW_INK: Color = Color(0.86, 0.36, 0.30)`
-- L46 `ULTIMATE_INK: Color = Color(0.84, 0.72, 1.0)` — The Ultimate wears the Moxie gauge's violet, the ink that charged it.
+- L34 `ALLY_INK: Color = Color(0.43, 0.91, 0.72)` — The row's own ink: the emerald an ally wears and the coral an enemy does.
+- L35 `ENEMY_INK: Color = Color(0.98, 0.55, 0.52)`
+- L36 `THIS_TURN_INK: Color = Color(1.0, 0.78, 0.36)`
+- L39 `MOXIE_INK: Color = Color(0.78, 0.49, 1.0)` — The gauge inks the battlefield already taught: Moxie is purple, Shield is blue, health is green for the squad and red for the wave.
+- L40 `SHIELD_INK: Color = Color(0.52, 0.76, 1.0)`
+- L41 `HP_ALLY_INK: Color = Color(0.30, 0.78, 0.42)`
+- L42 `HP_ENEMY_INK: Color = Color(0.80, 0.32, 0.30)`
+- L43 `HP_LOW_INK: Color = Color(0.86, 0.36, 0.30)`
+- L45 `ULTIMATE_INK: Color = Color(0.84, 0.72, 1.0)` — The Ultimate wears the Moxie gauge's violet, the ink that charged it.
 
 Public API:
-- L52-53 `static faction_ink(ally: bool) -> Color` — The faction ink, so the frame never answers "ally or enemy" by text alone.
-- L59-72 `static panel_box() -> StyleBoxFlat` — The frame itself: one rounded surface with a hairline rim and a soft drop shadow, so it reads as a slab lifted off the town instead of a panel pasted onto it. T…
-- L77-83 `static accent_bar(ally: bool) -> StyleBoxFlat` — The one faction accent: a 3 px bar along the frame's top edge, rounded to meet the frame's own corners, in the emerald an ally wears or the coral an enemy does.
-- L89-100 `static row_box(intended: bool, last: bool) -> StyleBoxFlat` — One skill of the kit: a row separated from its neighbours by a hairline, never a second box. The skill a rolled intent names this turn wears a warm wash instead…
-- L105-113 `static pill_box(ink: Color) -> StyleBoxFlat` — A badge short enough to sit beside a title - a parity word, "This turn", "Ready" - in the ink its rule owns, with no outline of its own.
-- L117-127 `static chip_box(ink: Color) -> StyleBoxFlat` — A small readout pill - the shield count, a status badge - in the ink its number owns.
-- L131-146 `static style_close_button(button: Button) -> void` — The close button: no default engine chrome, an inline glyph that only lights on hover.
-- L152-159 `static portrait_box(ally: bool) -> StyleBoxFlat` — The portrait well: a dark slab ringed in the faction's ink at hairline weight, so the same face wears the same frame on either row and the ink alone tells a beg…
-- L164-170 `static divider() -> ColorRect` — A one-pixel hairline rule, ignored by the mouse so it never swallows a click meant for the row it separates.
-- L175-180 `static label(font_size: int, color: Color) -> Label` — A bare label the caller sizes and tints, never the theme, so a caption matches the card it sits in rather than the global default.
-- L185-192 `static portrait_of(unit: Unit, portraits: Dictionary[Unit, Texture2D]) -> Texture2D` — A unit's portrait, from the board extractor first and its own data second, so a row tile and the frame header always draw the same face for the same unit.
-- L197-202 `static keyword_icon(catalog: TooltipIconCatalog, id: String) -> Texture2D` — The glyph a keyword wears elsewhere in the game, so a readout in the frame speaks the same picture language as the tooltip prose that names it. Falls back to th…
+- L51-52 `static faction_ink(ally: bool) -> Color` — The faction ink, so the frame never answers "ally or enemy" by text alone.
+- L58-71 `static panel_box() -> StyleBoxFlat` — The frame itself: one rounded surface with a hairline rim and a soft drop shadow, so it reads as a slab lifted off the town instead of a panel pasted onto it. T…
+- L76-82 `static accent_bar(ally: bool) -> StyleBoxFlat` — The one faction accent: a 3 px bar along the frame's top edge, rounded to meet the frame's own corners, in the emerald an ally wears or the coral an enemy does.
+- L88-99 `static row_box(intended: bool, last: bool) -> StyleBoxFlat` — One skill of the kit: a row separated from its neighbours by a hairline, never a second box. The skill a rolled intent names this turn wears a warm wash instead…
+- L104-112 `static pill_box(ink: Color) -> StyleBoxFlat` — A badge short enough to sit beside a title - a parity word, "This turn", "Ready" - in the ink its rule owns, with no outline of its own.
+- L118-126 `static chip_box(ink: Color) -> StyleBoxFlat` — A small readout pill - the shield count, a status badge, the close button's hover - tinted in the ink its number owns and left unoutlined: the frame already dra…
+- L130-145 `static style_close_button(button: Button) -> void` — The close button: no default engine chrome, an inline glyph that only lights on hover.
+- L151-155 `static portrait_box() -> StyleBoxFlat` — The portrait well: a dark slab the face sits in, with no perimeter border of its own. The faction ink is already spent by `accent_bar`, and a second outline aro…
+- L160-166 `static divider() -> ColorRect` — A one-pixel hairline rule, ignored by the mouse so it never swallows a click meant for the row it separates.
+- L171-176 `static label(font_size: int, color: Color) -> Label` — A bare label the caller sizes and tints, never the theme, so a caption matches the card it sits in rather than the global default.
+- L181-188 `static portrait_of(unit: Unit, portraits: Dictionary[Unit, Texture2D]) -> Texture2D` — A unit's portrait, from the board extractor first and its own data second, so a row tile and the frame header always draw the same face for the same unit.
+- L193-198 `static keyword_icon(catalog: TooltipIconCatalog, id: String) -> Texture2D` — The glyph a keyword wears elsewhere in the game, so a readout in the frame speaks the same picture language as the tooltip prose that names it. Falls back to th…
 
 Uses: TooltipIconCatalog, TooltipIconEntry, Unit, UnitUI
-Used by: Scenes/HUD/UnitInspectorPanel.gd, Scenes/HUD/UnitInspectorSkillRow.gd, Scenes/HUD/UnitInspectorVitals.gd
+Used by: GDTest/UnitInspectorPlaytestTest.gd, Scenes/HUD/UnitInspectorPanel.gd, Scenes/HUD/UnitInspectorSkillRow.gd, Scenes/HUD/UnitInspectorVitals.gd
 Loads: —
 

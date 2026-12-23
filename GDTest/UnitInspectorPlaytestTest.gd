@@ -273,22 +273,86 @@ func test_a_bonus_line_never_repeats_its_own_label() -> void:
 	assert_int(checked).is_greater(0)
 
 
-## A linked term inside the prose docks its card beside the panel, on the panel's own layer.
-func test_a_linked_term_opens_its_card_beside_the_panel() -> void:
+## A linked term docks its card on the far side of the frame and level with the line it explains:
+## the definition never lands on the face the frame is describing, and never jumps to a fixed
+## spot at the top of the kit.
+func test_a_linked_term_opens_its_card_beside_the_term() -> void:
 	await _open(true)
-	await _click_unit(_living_ally())
+	var ally: Unit = _living_ally()
+	await _click_unit(ally)
 	var panel: UnitInspectorPanel = _panel()
 	assert_str(panel.skill_body(UnitInspectorPanel.SLOT_SKILL_1)).contains("[url=")
 
 	var stack: KeywordTooltipStack = _inspector().keyword_stack_for()
 	assert_object(stack).is_not_null()
 	assert_bool(stack.is_open()).is_false()
-	panel.keyword_clicked.emit(GLOSSARY_TERM, panel.panel_edge_rect())
+	var frame: Rect2 = panel.frame_rect()
+	var band: Rect2 = Rect2(
+		frame.position.x, frame.position.y + frame.size.y * 0.5, frame.size.x, 20.0
+	)
+	panel.keyword_clicked.emit(GLOSSARY_TERM, band)
 	await _frames(SETTLE_FRAMES)
 	assert_bool(stack.is_open()).is_true()
 	assert_int(stack.card_count()).is_equal(1)
 	assert_array(stack.showing_ids()).contains([GLOSSARY_TERM])
 	assert_float(panel.panel_edge_rect().size.x).is_greater(0.0)
+	var card: Rect2 = stack.get_stack_rect()
+	assert_float(card.position.y).is_greater_equal(band.position.y - 2.0)
+	assert_bool(card.intersects(_unit_rect(ally))).is_false()
+
+
+## The third slot wears a badge in the same rhythm as the hand's ODD and EVEN, so the Ultimate
+## is not the one row a player has to pick out by reading.
+func test_the_ultimate_row_wears_its_own_badge() -> void:
+	await _open(true)
+	await _click_unit(_living_ally())
+	var panel: UnitInspectorPanel = _panel()
+	var row: Node = panel.find_child("CardUltimate", true, false)
+	assert_object(row).is_not_null()
+	if row == null:
+		return
+	var pill: Label = row.find_child("Parity", true, false) as Label
+	assert_object(pill).is_not_null()
+	if pill != null:
+		assert_str(pill.text).is_equal(_copy("ui.unit_inspector.pill.ult", "ULT"))
+
+
+## A beginner reads which rail is which from the frame itself: both are named, and each one
+## explains itself on hover instead of relying on its colour alone.
+func test_the_rails_name_themselves() -> void:
+	await _open(true)
+	await _click_unit(_living_ally())
+	var panel: UnitInspectorPanel = _panel()
+	var vitals: UnitInspectorVitals = panel.find_child("Vitals", true, false) as UnitInspectorVitals
+	assert_object(vitals).is_not_null()
+	if vitals == null:
+		return
+	assert_int(vitals.captions.size()).is_equal(2)
+	assert_str(vitals.captions[0].text).is_equal(_copy("ui.unit_inspector.stat.hp", "HP"))
+	assert_str(vitals.captions[1].text).is_equal(_copy("ui.unit_inspector.stat.moxie", "Moxie"))
+	for rail: Control in [
+		vitals.get_node("HpRow"), vitals.get_node("MoxieRow"), vitals.shield_chip
+	]:
+		assert_object(rail).is_not_null()
+		if rail != null:
+			assert_str(rail.tooltip_text).contains("\n")
+
+
+## The frame ends on its last line instead of on a dead strip: the gap under the Ultimate is the
+## frame's own padding, the same one it leaves above the unit's name.
+func test_the_frame_ends_on_its_last_line() -> void:
+	await _open(true)
+	await _click_unit(_living_ally())
+	await _frames(SETTLE_FRAMES)
+	var panel: UnitInspectorPanel = _panel()
+	var frame: Rect2 = panel.frame_rect()
+	var last_row: Control = panel.find_child("CardUltimate", true, false) as Control
+	assert_object(last_row).is_not_null()
+	if last_row == null:
+		return
+	assert_float(frame.end.y - last_row.get_global_rect().end.y).is_equal_approx(
+		float(UnitInspectorChrome.PADDING), 2.0
+	)
 
 
 ## Escape and a click on the dimmed backdrop both close it, and neither spends an action.

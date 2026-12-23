@@ -46,6 +46,12 @@ const BODY_FONT_SIZE: int = 12
 const LINE_SEPARATION: int = 2
 const ICON_SIZE: int = 16
 const FADE_TIME: float = 0.09
+## The card wears the unit frame's own geometry - one radius, one hairline rim, one soft
+## shadow - so a chained definition reads as that frame's child instead of a neon rectangle
+## pasted beside it.
+const CARD_RADIUS: int = 6
+const RIM_COLOR: Color = Color(1.0, 1.0, 1.0, 0.13)
+const CARD_SHADOW: Color = Color(0.0, 0.0, 0.0, 0.42)
 ## A debuff's card frame is amethyst, a buff's emerald, so the two read as the badge strip
 ## beside the portrait does.
 const DEBUFF_INK: Color = Color(0.75, 0.52, 0.98)
@@ -54,7 +60,9 @@ const TITLE_COLOR: Color = Color(0.86, 0.92, 1.0)
 const BODY_COLOR: Color = Color(0.80, 0.85, 0.93)
 const TITLE_COLOR_CONTRAST: Color = Color(1.0, 1.0, 1.0)
 const BODY_COLOR_CONTRAST: Color = Color(1.0, 1.0, 1.0)
-const PANEL_COLOR: Color = Color(0.08, 0.09, 0.13, 0.97)
+## The unit frame's plum-slate surface, so an open inspector and the card it opened share one
+## material rather than two dialects of dark.
+const PANEL_COLOR: Color = Color(0.078, 0.072, 0.102, 0.97)
 const PANEL_COLOR_CONTRAST: Color = Color(0.05, 0.05, 0.07, 1.0)
 #endregion
 
@@ -177,16 +185,18 @@ func _build_card(card: Dictionary) -> Control:
 	return frame
 
 
+# CARD: the frame's material with the term's ink kept to a quiet rim, never a neon outline.
 func _card_style(card: Dictionary) -> StyleBoxFlat:
 	var high_contrast: bool = AccessibilityProfile.high_contrast_text
 	var accent: Color = _accent_of(card)
 	var box := StyleBoxFlat.new()
 	box.bg_color = PANEL_COLOR_CONTRAST if high_contrast else PANEL_COLOR
-	box.border_width_left = 3
-	box.border_width_top = 1
-	box.border_width_right = 1
-	box.border_width_bottom = 1
-	box.border_color = accent
+	box.set_border_width_all(1)
+	box.border_color = RIM_COLOR if high_contrast else Color(accent.r, accent.g, accent.b, 0.30)
+	box.set_corner_radius_all(CARD_RADIUS)
+	box.shadow_color = CARD_SHADOW
+	box.shadow_size = 8
+	box.shadow_offset = Vector2(0.0, 2.0)
 	box.content_margin_left = PAD_X
 	box.content_margin_right = PAD_X
 	box.content_margin_top = PAD_Y
