@@ -29,8 +29,9 @@ signal rotate_requested()
 #endregion
 
 #region Constants
-## The bag is the window's subject, so its squares are the largest thing on screen: an 8x8 grid at
-## this size leaves the tray under it room to show two rows of chips on a 720-high window.
+## The bag is the window's subject, so its squares are the largest thing on screen: the widest cell
+## the 1000-wide window fits beside the 440-wide detail column, and `InventoryScreenFit` shrinks it
+## from here on a tighter viewport.
 const CELL_SIZE: float = 48.0
 const CELL_GAP: float = 3.0
 ## A cell is its own tile one step above the well behind the grid, so an empty bag reads as a grid
@@ -49,8 +50,11 @@ const FINISHED_BG: Color = Color(0.26, 0.18, 0.33, 1.0)
 const STONE_BG: Color = Color(0.36, 0.27, 0.10, 1.0)
 const STONE_BORDER: Color = Color(0.96, 0.78, 0.34, 0.85)
 const ITEM_BORDER: Color = Color(0.45, 0.78, 0.95, 0.75)
-const PREVIEW_OK: Color = Color(0.30, 0.80, 0.45, 0.55)
-const PREVIEW_BAD: Color = Color(0.88, 0.28, 0.28, 0.55)
+## The highlight that marks the cells the piece in hand would fill: bright enough to read around the
+## solid piece that hangs over it, and only drawn for cells inside the grid.
+const PREVIEW_OK: Color = Color(0.25, 0.92, 0.50, 0.85)
+const PREVIEW_BAD: Color = Color(0.94, 0.26, 0.26, 0.85)
+const PREVIEW_BORDER_WIDTH: int = 2
 const TILE_BORDER_WIDTH: int = 2
 const TILE_CORNER_RADIUS: int = 0
 ## The outline the item the viewer is holding wears: the same accent the locked panel frames.
@@ -122,12 +126,54 @@ func setup(p_inventory: GridInventory, p_definitions: Dictionary) -> void:
 
 
 ## Resizes every cell so the bag fits a smaller viewport, rebuilding the drawn grid once it moved.
-func set_cell_size(size: float) -> void:
-	var next: float = maxf(size, 1.0)
+func set_cell_size(p_cell_size: float) -> void:
+	var next: float = maxf(p_cell_size, 1.0)
 	if is_equal_approx(cell_size, next):
 		return
 	cell_size = next
 	rebuild()
+
+
+## `point` (in the viewport's canvas space) in this canvas's own pixels.
+func local_point(point: Vector2) -> Vector2:
+	return get_global_transform_with_canvas().affine_inverse() * point
+
+
+## The cell a canvas-local `point` sits in, or (-1, -1) outside the bag's grid. A point in the gap
+## between two cells belongs to the cell before it, so a drag never loses its target for three pixels.
+func cell_at(point: Vector2) -> Vector2i:
+	if inventory == null:
+		return Vector2i(-1, -1)
+	var step: float = cell_size + CELL_GAP
+	var cell: Vector2i = Vector2i(int(floorf(point.x / step)), int(floorf(point.y / step)))
+	if not inventory.is_inside(cell):
+		return Vector2i(-1, -1)
+	return cell
+
+
+## The origin cell a piece grabbed at `grab_offset` (canvas-local pixels from its top-left corner)
+## lands on when the pointer is at `point`. Not clamped to the grid: a piece dragged past the top or
+## left edge has an origin outside it, and the preview reads that as a refusal.
+func origin_at(point: Vector2, grab_offset: Vector2) -> Vector2i:
+	if inventory == null:
+		return Vector2i(-1, -1)
+	var step: float = cell_size + CELL_GAP
+	var origin: Vector2 = point - grab_offset
+	return Vector2i(int(roundf(origin.x / step)), int(roundf(origin.y / step)))
+
+
+## The offset from `instance`'s footprint top-left corner to `point` (canvas-local pixels), so a
+## piece lifted off the grid stays under the hand that picked it up instead of jumping its first
+## cell under the pointer. A stash instance has no footprint, so it answers the first cell's centre.
+func grab_offset_for(instance: PlacedItem, point: Vector2) -> Vector2:
+	var half: Vector2 = Vector2(cell_size, cell_size) * 0.5
+	if instance == null or not instance.is_placed():
+		return half
+	var step: float = cell_size + CELL_GAP
+	var top_left: Vector2 = Vector2(float(instance.origin.x) * step, float(instance.origin.y) * step)
+	var offset: Vector2 = point - top_left
+	var extent: Vector2 = _footprint_size(instance.offsets())
+	return Vector2(clampf(offset.x, 0.0, extent.x), clampf(offset.y, 0.0, extent.y))
 
 
 ## The fill an item's own cells are drawn with: the finished tone for a built item, the warm stone
@@ -153,7 +199,7 @@ static func border_of(definition: ItemDefinition) -> Color:
 	return ITEM_BORDER
 
 
-## The silhouette of `definition`, turned `rotation`, as a free-standing control: one tile per
+## The silhouette of `definition`, turned `p_rotation`, as a free-standing control: one tile per
 ## occupied cell with the seams inside the shape filled in. The grid uses it for a placed item, the
 ## window for the piece a player is carrying, so both draw one shape from one piece of code - and
 ## neither writes the item's name on it, because a piece is read by its shape: the words live in the
@@ -161,29 +207,27 @@ static func border_of(definition: ItemDefinition) -> Color:
 ## @param p_cell_size  how big one cell of the silhouette is
 ## @param alpha        the whole piece's opacity, 1.0 for a solid one
 func build_silhouette(
-	definition: ItemDefinition, rotation: int, p_cell_size: float, alpha: float
+	definition: ItemDefinition, p_rotation: int, p_cell_size: float, alpha: float
 ) -> Control:
 	var silhouette: Control = Control.new()
 	silhouette.name = "Silhouette"
 	silhouette.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if definition == null:
 		return silhouette
-	var offsets: Array[Vector2i] = definition.shape.rotated(rotation).cells
+	var offsets: Array[Vector2i] = definition.shape.rotated(p_rotation).cells
 	silhouette.custom_minimum_size = _footprint_of(offsets, p_cell_size)
 	silhouette.size = silhouette.custom_minimum_size
-	var step: float = p_cell_size + CELL_GAP
+	silhouette.modulate = Color(1.0, 1.0, 1.0, alpha)
 	for offset: Vector2i in offsets:
 		var tile: Panel = Panel.new()
 		tile.name = "Held_%d_%d" % [offset.x, offset.y]
-		tile.position = Vector2(float(offset.x) * step, float(offset.y) * step)
-		tile.size = Vector2(
-			p_cell_size + (CELL_GAP if offsets.has(offset + Vector2i.RIGHT) else 0.0),
-			p_cell_size + (CELL_GAP if offsets.has(offset + Vector2i.DOWN) else 0.0)
-		)
-		tile.add_theme_stylebox_override("panel", _item_box(definition, offset, offsets))
-		tile.modulate = Color(1.0, 1.0, 1.0, alpha)
+		var rect: Rect2 = ItemShapeIcon.fill_rect(offset, p_cell_size, CELL_GAP)
+		tile.position = rect.position
+		tile.size = rect.size
+		tile.add_theme_stylebox_override("panel", _fill_box(definition))
 		tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		silhouette.add_child(tile)
+	silhouette.add_child(_outline_of(definition, offsets, false, p_cell_size))
 	return silhouette
 
 
@@ -201,11 +245,11 @@ func rebuild() -> void:
 	_refresh_preview()
 
 
-## Shows where `item_id`, turned `rotation`, would land if it were dropped on `cell`. An empty id
+## Shows where `item_id`, turned `p_rotation`, would land if it were dropped on `cell`. An empty id
 ## clears the preview.
-func set_preview(item_id: String, rotation: int, cell: Vector2i) -> void:
+func set_preview(item_id: String, p_rotation: int, cell: Vector2i) -> void:
 	preview_item_id = item_id
-	preview_rotation = rotation
+	preview_rotation = p_rotation
 	_hover_cell = cell
 	_refresh_preview()
 
@@ -290,7 +334,13 @@ func _item_node(instance: PlacedItem) -> Control:
 	wrapper.position = _cell_rect(instance.origin).position
 	wrapper.size = _footprint_size(offsets)
 	for offset: Vector2i in offsets:
-		wrapper.add_child(_item_tile(instance, definition, offset, offsets, held))
+		wrapper.add_child(_item_tile(instance, definition, offset, held))
+	var outline: ItemShapeIcon = _outline_of(
+		definition, offsets, instance.instance_id == locked_instance_id, cell_size
+	)
+	if held:
+		outline.modulate = Color(1.0, 1.0, 1.0, HELD_ALPHA)
+	wrapper.add_child(outline)
 	if not held:
 		var pips: Control = _socket_pips(instance)
 		if pips != null:
@@ -299,21 +349,16 @@ func _item_node(instance: PlacedItem) -> Control:
 
 
 func _item_tile(
-	instance: PlacedItem, definition: ItemDefinition, offset: Vector2i,
-	offsets: Array[Vector2i], held: bool
+	instance: PlacedItem, definition: ItemDefinition, offset: Vector2i, held: bool
 ) -> Control:
 	var tile: Panel = Panel.new()
 	tile.name = "%s%d_%d_%d" % [
 		TILE_PREFIX, instance.instance_id, instance.origin.x + offset.x, instance.origin.y + offset.y
 	]
-	tile.position = _cell_rect(offset).position
-	tile.size = Vector2(
-		cell_size + (CELL_GAP if offsets.has(offset + Vector2i.RIGHT) else 0.0),
-		cell_size + (CELL_GAP if offsets.has(offset + Vector2i.DOWN) else 0.0)
-	)
-	tile.add_theme_stylebox_override(
-		"panel", _item_box(definition, offset, offsets, instance.instance_id == locked_instance_id)
-	)
+	var rect: Rect2 = ItemShapeIcon.fill_rect(offset, cell_size, CELL_GAP)
+	tile.position = rect.position
+	tile.size = rect.size
+	tile.add_theme_stylebox_override("panel", _fill_box(definition))
 	tile.modulate = Color(1.0, 1.0, 1.0, HELD_ALPHA) if held else Color.WHITE
 	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE if held else Control.MOUSE_FILTER_STOP
 	if not held:
@@ -376,8 +421,8 @@ func _pip_size(count: int) -> float:
 
 
 # PIP: the row's own width, which a Control outside a container never gets from its children.
-func _pip_width(count: int, size: float) -> float:
-	return float(count) * size + float(maxi(count - 1, 0) * PIP_GAP)
+func _pip_width(count: int, p_size: float) -> float:
+	return float(count) * p_size + float(maxi(count - 1, 0) * PIP_GAP)
 
 
 # PIP: the border thins with the pip, so a shrunk primary still shows its stone, not a white square.
@@ -404,20 +449,22 @@ func _refresh_preview() -> void:
 	_preview_valid = true
 	if inventory == null or preview_item_id.is_empty():
 		return
-	if not inventory.is_inside(_hover_cell):
-		return
 	var definition: ItemDefinition = ItemDefinition.find(definitions, preview_item_id)
 	if definition == null:
 		return
 	var offsets: Array[Vector2i] = definition.shape.rotated(preview_rotation).cells
+	# DROP: an out-of-grid origin still marks its in-grid cells, so an edge drag reads refused.
 	_preview_valid = preview_force_valid or inventory.can_place_offsets(
 		offsets, _hover_cell, preview_ignore_id
 	)
 	var valid: bool = _preview_valid
 	for offset: Vector2i in offsets:
+		var cell: Vector2i = _hover_cell + offset
+		if not inventory.is_inside(cell):
+			continue
 		var ghost: Panel = Panel.new()
 		ghost.name = "Ghost_%d_%d" % [offset.x, offset.y]
-		ghost.position = _cell_rect(_hover_cell + offset).position
+		ghost.position = _cell_rect(cell).position
 		ghost.size = Vector2(cell_size, cell_size)
 		ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		ghost.add_theme_stylebox_override("panel", _preview_box(valid))
@@ -451,26 +498,33 @@ func _grid_size() -> Vector2:
 	)
 
 
-func _item_box(
-	definition: ItemDefinition, offset: Vector2i, offsets: Array[Vector2i], locked: bool = false
-) -> StyleBoxFlat:
+func _fill_box(definition: ItemDefinition) -> StyleBoxFlat:
 	var box: StyleBoxFlat = StyleBoxFlat.new()
 	box.bg_color = fill_of(definition)
-	box.border_color = LOCK_BORDER_COLOR if locked else border_of(definition)
-	var width: int = LOCK_BORDER_WIDTH if locked else TILE_BORDER_WIDTH
-	box.border_width_left = 0 if offsets.has(offset + Vector2i.LEFT) else width
-	box.border_width_right = 0 if offsets.has(offset + Vector2i.RIGHT) else width
-	box.border_width_top = 0 if offsets.has(offset + Vector2i.UP) else width
-	box.border_width_bottom = 0 if offsets.has(offset + Vector2i.DOWN) else width
 	box.set_corner_radius_all(TILE_CORNER_RADIUS)
 	return box
+
+
+# EDGE: one border around the footprint; drawn per tile it leaves a stub in the notch.
+func _outline_of(
+	definition: ItemDefinition, offsets: Array[Vector2i], locked: bool, p_cell_size: float
+) -> ItemShapeIcon:
+	var outline: ItemShapeIcon = ItemShapeIcon.new()
+	outline.name = "ItemOutline"
+	outline.outline_width = float(LOCK_BORDER_WIDTH if locked else TILE_BORDER_WIDTH)
+	outline.setup(
+		offsets, p_cell_size, Color(0.0, 0.0, 0.0, 0.0),
+		LOCK_BORDER_COLOR if locked else border_of(definition), Vector2i.ZERO
+	)
+	outline.size = outline.custom_minimum_size
+	return outline
 
 
 func _preview_box(valid: bool) -> StyleBoxFlat:
 	var box: StyleBoxFlat = StyleBoxFlat.new()
 	box.bg_color = PREVIEW_OK if valid else PREVIEW_BAD
 	box.border_color = box.bg_color.lightened(0.35)
-	box.set_border_width_all(1)
+	box.set_border_width_all(PREVIEW_BORDER_WIDTH)
 	box.set_corner_radius_all(TILE_CORNER_RADIUS)
 	return box
 

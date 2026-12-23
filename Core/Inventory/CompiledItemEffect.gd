@@ -33,6 +33,19 @@ func scale_modifiers(factor: float) -> void:
 		passive[key] = scaled(ModifierKeys.number(passive[key]), factor)
 
 
+## Steps every always-on number by `amount`, each key keeping its own sign: an item's bonus grows and
+## a negative the item carries deepens, so the stone never pulls a number toward zero.
+func boost_modifiers(amount: float) -> void:
+	if is_zero_approx(amount):
+		return
+	for raw_key: Variant in passive.keys():
+		var key: String = str(raw_key)
+		var value: float = ModifierKeys.number(passive[key])
+		if is_zero_approx(value):
+			continue
+		passive[key] = value + (amount if value > 0.0 else -amount)
+
+
 ## True when the item changes nothing at all.
 func is_empty() -> bool:
 	return passive.is_empty() and effects.is_empty()
