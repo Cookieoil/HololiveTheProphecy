@@ -310,7 +310,9 @@ def _parse_rule_paths(rule_file: pathlib.Path) -> list[str]:
     return globs
 
 
-SKIPPED_WALK_DIRS = frozenset({".git", ".godot", ".venv", "node_modules", "addons", "Trash", "reports"})
+SKIPPED_WALK_DIRS = frozenset(
+    {".git", ".godot", ".venv", "node_modules", "addons", "Trash", "reports", "Playground"}
+)
 
 
 def _glob_hits_repo(root: pathlib.Path, pattern: str) -> bool:

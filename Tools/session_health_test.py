@@ -97,6 +97,11 @@ def compaction() -> dict:
     return {"role": "user", "content": [{"type": "text", "text": "Context summary:\n\n## Goal\nship"}]}
 
 
+def text_message(text: str) -> dict:
+    """One assistant message carrying `text`, the shape a prose turn is stored in."""
+    return {"role": "assistant", "content": [{"type": "text", "text": text}]}
+
+
 CHECKOUT = WORK / "checkout"
 CHECKOUT.mkdir(parents=True, exist_ok=True)
 opened = str(CHECKOUT / "Core/Card.gd")
@@ -708,6 +713,33 @@ try:
     check("...while the resume card still reads it", code == 0 and "compaction(s)" in out, out)
 finally:
     restore()
+
+# A degenerated provider poisons the window, so every turn after it re-reads the garbage.
+leaked = session_health.measure([text_message("a stream that leaked \u2581 and then stopped")])
+check("a message that leaks a tokenizer marker is named as a degenerated provider",
+      leaked.degenerate == 1 and any("degenerated" in line
+                                     for line in session_health.verdicts(leaked)),
+      str((leaked.degenerate, session_health.verdicts(leaked))))
+looped = session_health.measure([text_message("\u8bf7\u56de\u590d\u3002\n" * 30)])
+check("...and so is one that repeats a short line past the collapse limit",
+      looped.degenerate == 1, str(looped.degenerate))
+spaced = session_health.measure([text_message("\u8bf7\u56de\u590d\u3002\n\n" * 25)])
+check("...even when the loop spaces its repeats with a blank line",
+      spaced.degenerate == 1, str(spaced.degenerate))
+interleaved = session_health.measure([text_message("\n".join(["done", "next"] * 20))])
+check("...while a short line repeated between others is not a loop",
+      interleaved.degenerate == 0, str(interleaved.degenerate))
+braces = session_health.measure([text_message("\n".join("    }" for _ in range(25)))])
+check("...and neither is a code block of closing braces",
+      braces.degenerate == 0, str(braces.degenerate))
+quoted_token = session_health.measure([
+    text_message("the model leaked a `<|\uff5cbegin\uff5c>` token mid-turn")
+])
+check("...while a session that quotes one in prose is not accused",
+      quoted_token.degenerate == 0, str(quoted_token.degenerate))
+ordinary = session_health.measure([text_message("The deal wipes one narrow stripe across the face.")])
+check("...and an ordinary answer is not",
+      ordinary.degenerate == 0, str(ordinary.degenerate))
 
 failed = [name for name, passed, _detail in results if not passed]
 

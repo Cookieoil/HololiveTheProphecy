@@ -60,7 +60,7 @@ import subprocess
 import sys
 
 # Generated output, third-party code and scratch space are never linted.
-EXCLUDED_PARTS = {"addons", ".godot", "Trash", "bin", "reports", "__pycache__"}
+EXCLUDED_PARTS = {"addons", ".godot", "Trash", "bin", "reports", "__pycache__", "Playground"}
 
 # Tests legitimately need real frames to let containers lay out, so the frame
 # pump ban applies to shipped code only. Timers are still banned everywhere.

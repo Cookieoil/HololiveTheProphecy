@@ -148,6 +148,6 @@ Private:
 - L801-805 `_on_spawn_custom_pressed`
 
 Uses: HudOptionsChrome
-Used by: GDTest/BattleScenePlaytestTest.gd, GDTest/DebugFlagsTest.gd, GDTest/DebugMenuTest.gd, GDTest/DisplayDebugPlaytestTest.gd, GDTest/DisplayOptionBindingTest.gd, GDTest/EndTurnButtonTest.gd, GDTest/HudTooltipTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/HUD/CanvasDropdown.gd, Scenes/HUD/DisplayRevertDialog.gd, Scenes/HUD/EndTurnButton.gd, Scenes/HUD/InventoryBenchView.gd, Scenes/HUD/InventoryBonusView.gd, Scenes/HUD/InventoryChrome.gd, Scenes/HUD/InventoryHeaderView.gd, Scenes/HUD/InventoryItemVisuals.gd, Scenes/HUD/PauseMenuOverlay.gd, Scenes/HUD/PileViewerPopup.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SettingsRowChrome.gd, Scenes/HUD/SoundTabView.gd
+Used by: GDTest/BattleScenePlaytestTest.gd, GDTest/DebugFlagsTest.gd, GDTest/DebugMenuTest.gd, GDTest/DisplayDebugPlaytestTest.gd, GDTest/DisplayOptionBindingTest.gd, GDTest/EndTurnButtonTest.gd, GDTest/HudTooltipTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/HUD/CanvasDropdown.gd, Scenes/HUD/ConvertButton.gd, Scenes/HUD/DisplayRevertDialog.gd, Scenes/HUD/EndTurnButton.gd, Scenes/HUD/InventoryBenchView.gd, Scenes/HUD/InventoryBonusView.gd, Scenes/HUD/InventoryChrome.gd, Scenes/HUD/InventoryHeaderView.gd, Scenes/HUD/InventoryItemVisuals.gd, Scenes/HUD/PauseMenuOverlay.gd, Scenes/HUD/PileViewerPopup.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SettingsRowChrome.gd, Scenes/HUD/SoundTabView.gd
 Loads: —
 

@@ -11,6 +11,7 @@
 [ext_resource type="Resource" path="res://Data/Audio/SoundBank.tres" id="9_bank"]
 [ext_resource type="Script" path="res://Scenes/HUD/HudTooltipOverlay.gd" id="10_hudtip_overlay"]
 [ext_resource type="Script" path="res://Scenes/HUD/EndTurnButton.gd" id="11_endturn"]
+[ext_resource type="Script" path="res://Scenes/HUD/ConvertButton.gd" id="12_convert"]
 
 [sub_resource type="Environment" id="Environment_hqvvd"]
 background_mode = 3
@@ -214,19 +215,6 @@ size_flags_horizontal = 3
 theme_override_constants/separation = 22
 alignment = 2
 
-[node name="ConvertButton" type="Button" parent="HUD/TopBar/Margin/HBox/RightGroup" unique_id=197317561]
-custom_minimum_size = Vector2(28, 28)
-layout_mode = 2
-tooltip_text = "Convert\nSpend 1 action to gain 1 merge."
-focus_mode = 0
-theme_override_styles/normal = SubResource("StyleBoxEmpty_icon_button")
-theme_override_styles/hover = SubResource("StyleBoxEmpty_icon_button")
-theme_override_styles/pressed = SubResource("StyleBoxEmpty_icon_button")
-theme_override_styles/disabled = SubResource("StyleBoxEmpty_icon_button")
-icon = ExtResource("4_phsvg")
-expand_icon = true
-script = ExtResource("8_hudtip")
-
 [node name="SettingsButton" type="Button" parent="HUD/TopBar/Margin/HBox/RightGroup"]
 custom_minimum_size = Vector2(28, 28)
 layout_mode = 2
@@ -306,29 +294,24 @@ layout_mode = 2
 theme_override_constants/separation = 10
 alignment = 1
 
-[node name="EndTurnAnchor" type="Control" parent="HUD"]
+[node name="EndTurnAnchor" type="VBoxContainer" parent="HUD"]
 anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -360.0
-offset_top = -260.0
+offset_left = -50.0
+offset_top = -72.0
 offset_right = -50.0
-offset_bottom = -120.0
+offset_bottom = -72.0
 grow_horizontal = 0
 grow_vertical = 0
 mouse_filter = 2
+theme_override_constants/separation = 14
+alignment = 2
 
 [node name="EndTurnButton" type="Button" parent="HUD/EndTurnAnchor"]
-layout_mode = 1
-anchor_left = 1.0
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -94.0
-offset_top = -40.0
-grow_horizontal = 0
-grow_vertical = 0
+layout_mode = 2
+size_flags_horizontal = 1
 visible = false
 modulate = Color(1, 1, 1, 0)
 tooltip_text = "End Turn
@@ -336,6 +319,17 @@ Pass the turn to the enemy."
 focus_mode = 0
 disabled = true
 script = ExtResource("11_endturn")
+
+[node name="ConvertButton" type="Button" parent="HUD/EndTurnAnchor" unique_id=197317561]
+layout_mode = 2
+size_flags_horizontal = 1
+visible = false
+modulate = Color(1, 1, 1, 0)
+tooltip_text = "Convert
+Spend 1 action to gain 1 merge."
+focus_mode = 0
+disabled = true
+script = ExtResource("12_convert")
 
 [node name="DebugLayer" type="CanvasLayer" parent="." unique_id=200497709]
 layer = 20

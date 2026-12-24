@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/Cards/CardUI.gd` — `class_name CardUI` extends `PanelContainer`
 
-`691` lines · [back to the map](../../../CODEBASE_MAP.md)
+`702` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Visual representation of one Card in hand. Drag source (play / merge) and drop target (merge only). The card is rendered into an offscreen SubViewport and that…
 
@@ -23,12 +23,12 @@ Constants:
 - L29 `CARD_PADDING: Vector2 = CardSurfaceRig.CARD_PADDING`
 - L30 `QUAD_SIZE: Vector2 = CardSurfaceRig.QUAD_SIZE`
 - L34 `RENDER_SUPERSAMPLE: float = 2.0` — Offscreen supersampling used only while the deal is in flight, so the text and borders stay crisp under the perspective warp. A resting card renders at the canv…
-- L41 `DRAW_FLIGHT_TIME: float = CardAnimator.DRAW_FLIGHT_TIME` — A drawn card is dealt in from beyond the right edge of the hand and flips from back to front in mid-air, landing straight in its slot: it never stops in the mid…
-- L42 `DRAW_START_YAW: float = CardAnimator.DRAW_START_YAW`
-- L43 `DRAW_START_PITCH: float = CardAnimator.DRAW_START_PITCH`
-- L44 `DRAW_START_BANK: float = CardAnimator.DRAW_START_BANK`
-- L45 `DRAW_START_SCALE: float = CardAnimator.DRAW_START_SCALE`
-- L46 `DRAW_ARC_BASE: float = CardAnimator.DRAW_ARC_BASE`
+- L41 `DRAW_FLIGHT_TIME: float = CardDrawMotion.FLIGHT_TIME` — A drawn card is dealt in from beyond the right edge of the hand, hangs above its slot as it turns from back to front, then tucks into place: it never stops in t…
+- L42 `DRAW_REVEAL_FLIGHT_TIME: float = CardDrawMotion.REVEAL_FLIGHT_TIME`
+- L43 `DRAW_START_YAW: float = CardDrawMotion.START_YAW`
+- L44 `DRAW_START_PITCH: float = CardDrawMotion.START_PITCH`
+- L45 `DRAW_START_BANK: float = CardDrawMotion.START_BANK`
+- L46 `DRAW_START_SCALE: float = CardDrawMotion.START_SCALE`
 - L50 `FORGE_PLATE_A: String = CardAnimator.FORGE_PLATE_A`
 - L51 `FORGE_PLATE_B: String = CardAnimator.FORGE_PLATE_B`
 - L52 `MERGE_CONVERGE_TIME: float = CardAnimator.MERGE_CONVERGE_TIME`
@@ -81,12 +81,13 @@ Public API:
 - L253-254 `frame_style() -> StyleBoxFlat` — The frame this card is drawn with. The same one for every card: a merge is something a card has been through, not something that makes it a new object.
 - L327-342 `slide_to(target: Vector2, duration: float) -> void` — Glides this card's layout slot to `target` (row-local), so the hand closes up or opens smoothly when another card leaves or arrives instead of snapping.
 - L358-359 `is_drawing() -> bool`
-- L362-363 `play_draw_animation(start_offset: Vector2, delay: float = 0.0, stagger_index: int = 0) -> void`
-- L396-397 `is_merging() -> bool`
-- L400-401 `centre() -> Vector2`
-- L404-405 `make_merge_plate() -> ForgePlate`
-- L408-415 `play_merge_animation(plate_a: ForgePlate, plate_b: ForgePlate, start_centre_a: Vector2, start_centre_b: Vector2, start_scale_a: float) -> void`
-- L448-451 `setup(p_card: Card, p_hand_bar: HandBar = null) -> void` — Binds this widget to its model and repaints the face from it.
+- L365-368 `play_draw_animation(start_offset: Vector2, delay: float = 0.0, stagger_index: int = 0, batch_total: int = 0) -> void` — Deals this card in from `start_offset`, after `delay` seconds, as card `stagger_index` of a deal `batch_total` cards wide. The light band spans that many, so a…
+- L373-374 `retarget_draw_batch(batch_total: int) -> void` — Re-spans the deal's light for a batch that grew after this card started, so a burst of draws lights the row as one band instead of one per card.
+- L407-408 `is_merging() -> bool`
+- L411-412 `centre() -> Vector2`
+- L415-416 `make_merge_plate() -> ForgePlate`
+- L419-426 `play_merge_animation(plate_a: ForgePlate, plate_b: ForgePlate, start_centre_a: Vector2, start_centre_b: Vector2, start_scale_a: float) -> void`
+- L459-462 `setup(p_card: Card, p_hand_bar: HandBar = null) -> void` — Binds this widget to its model and repaints the face from it.
 
 Private:
 - L108-141 `_ready`
@@ -103,33 +104,33 @@ Private:
 - L319-320 `_reset_hover_immediate`
 - L345-348 `_stop_slide`
 - L351-353 `_on_viewport_resized`
-- L366-367 `_finish_draw_immediate`
-- L370-372 `_stop_pose_tweens`
-- L375-378 `_stop_hover_for_animation`
-- L381-383 `_restore_hover_if_wanted`
-- L386-387 `_apply_draw_pose`
-- L390-391 `_settle`
-- L418-419 `_finish_merge_immediate`
-- L422-423 `_mount_merge_plate`
-- L426-427 `_pose_converge`
-- L430-431 `_fold_visibility`
-- L434-435 `_pose_reveal`
-- L438-439 `_clear_merge_plates`
-- L454-455 `_refresh`
-- L462-484 `_get_drag_data`
-- L487-499 `_make_drag_preview`
-- L501-522 `_make_visual_copy`
-- L527-547 `_notification`
-- L550-556 `_restore_if_unconsumed`
-- L559-569 `_cancel_return_animation`
-- L572-612 `_animate_return_to_hand`
-- L615-625 `_on_return_finished`
-- L630-649 `_can_drop_data`
-- L652-667 `_drop_data`
-- L670-673 `_resolve_hand_bar`
-- L678-689 `_on_card_value_changed`
+- L377-378 `_finish_draw_immediate`
+- L381-383 `_stop_pose_tweens`
+- L386-389 `_stop_hover_for_animation`
+- L392-394 `_restore_hover_if_wanted`
+- L397-398 `_apply_draw_pose`
+- L401-402 `_settle`
+- L429-430 `_finish_merge_immediate`
+- L433-434 `_mount_merge_plate`
+- L437-438 `_pose_converge`
+- L441-442 `_fold_visibility`
+- L445-446 `_pose_reveal`
+- L449-450 `_clear_merge_plates`
+- L465-466 `_refresh`
+- L473-495 `_get_drag_data`
+- L498-510 `_make_drag_preview`
+- L512-533 `_make_visual_copy`
+- L538-558 `_notification`
+- L561-567 `_restore_if_unconsumed`
+- L570-580 `_cancel_return_animation`
+- L583-623 `_animate_return_to_hand`
+- L626-636 `_on_return_finished`
+- L641-660 `_can_drop_data`
+- L663-678 `_drop_data`
+- L681-684 `_resolve_hand_bar`
+- L689-700 `_on_card_value_changed`
 
-Uses: AccessibilityProfile, Card, CardAnimator, CardDrag, CardFace, CardIconCatalog, CardSurfaceRig, ForgePlate, GameState, HandBar, OutlineGlow
+Uses: AccessibilityProfile, Card, CardAnimator, CardDrag, CardDrawMotion, CardFace, CardIconCatalog, CardSurfaceRig, ForgePlate, GameState, HandBar, OutlineGlow
 Used by: GDTest/AccessibilityProfileCoverageTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/CardDrawAnimationTest.gd, GDTest/CardMergeAnimationTest.gd, GDTest/CardUITest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/MergeDuringSkillPlaytestTest.gd, GDTest/PileViewerPlaytestTest.gd, GDTest/TooltipInspectionPlaytestTest.gd, Scenes/Cards/HandBar.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd, Tools/UiInteractionDriver.gd
 Loads: res://Scenes/BattleScene/Assets/icon.svg
 

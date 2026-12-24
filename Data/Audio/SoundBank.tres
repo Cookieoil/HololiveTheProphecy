@@ -54,6 +54,7 @@ streams = Array[AudioStream]([ExtResource("8_shoot")])
 volume_db = -12.0
 pitch_min = 1.1
 pitch_max = 1.25
+max_polyphony = 6
 
 [sub_resource type="Resource" script_class="AudioCue" id="AudioCue_card_play"]
 script = ExtResource("2_cue")

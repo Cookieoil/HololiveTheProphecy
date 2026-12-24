@@ -41,7 +41,7 @@ import re
 import sys
 
 # Generated output, third-party code and scratch space are never linted.
-EXCLUDED_PARTS = {"addons", ".godot", "Trash", "bin", "reports", "__pycache__"}
+EXCLUDED_PARTS = {"addons", ".godot", "Trash", "bin", "reports", "__pycache__", "Playground"}
 
 # Tools and tests drive the tree deliberately (the playtest walks the live scene, the
 # fixtures build one), so only the shipped layers are judged for a hardcoded tree path.

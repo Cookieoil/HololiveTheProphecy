@@ -178,7 +178,7 @@ func test_the_plate_wraps_its_own_word() -> void:
 
 	var snug: Vector2 = plate.size
 	plate.text = "A considerably longer end turn label"
-	plate._fit_to_text()
+	plate.reset_size()
 	assert_float(plate.size.x).is_greater(snug.x + 40.0)
 	assert_float(absf(plate.size.y - snug.y)).override_failure_message(
 		"the bar grew taller instead of wider: %s -> %s" % [str(snug), str(plate.size)]

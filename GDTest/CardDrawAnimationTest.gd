@@ -3,28 +3,41 @@ extends GdUnitTestSuite
 ## Locks in the fake-3D card draw:
 ##   - every CardUI owns its own warp material, so tilting one card can never
 ##     tilt the rest of the hand
-##   - a dealt card leaves the deck showing its back and lands perfectly flat
-##   - the hand reconciles incrementally, so a deal that is still in flight is
-##     never torn down by the refresh BattleScene fires after every action
-##   - a card resting in hand is never warped, so its size and the spacing of the
-##     hand stay exactly as laid out
+##   - a dealt card slices in on one arc, crosses face-up with momentum still in hand,
+##     carries a hair past it and settles dead flat without deforming, so the frame it
+##     lands on is already at rest
+##   - the deal's light is one hand-space band that snaps in, races the middle and brakes
+##     out, and it keeps rolling after the card has seated instead of blocking the hand
+##   - a lone draw gets the longer flight and the deeper lift of a card of a batch
+##   - the hand reconciles incrementally, so a deal in flight is never torn down
+##     by the refresh BattleScene fires after every action
+##   - a card that has seated never moves again, whatever lands beside it
+##   - a card resting in hand is never warped and never lit, so its size, the spacing of
+##     the hand and its pixels stay exactly as laid out
 
 const CARD_UI_SCENE_PATH: String = "res://Scenes/Cards/CardUI.tscn"
 ## The window the game ships at. Pinned for the tests that read the canvas density, because a
 ## headless runner opens a zero-sized window and would answer a different question.
 const WINDOW_SIZE: Vector2i = Vector2i(1280, 720)
-## Comfortably longer than CardUI.DRAW_FLIGHT_TIME plus the largest deal stagger.
-const FLIGHT_SETTLE_MILLIS: int = 900
+## Comfortably longer than a card's flight plus the largest deal stagger and the light tail:
+## 0.56 * 1.07 + 0.075 * 8 + 0.34 is still under a second.
+const FLIGHT_SETTLE_MILLIS: int = 1200
 ## The deal's canonical sample points, pinned as literals so a change to the pose math
 ## shows up here instead of in a screenshot. Per row: `t`, the position the card is at
-## when it started from (700, -40), the bank in radians, the scale, the host's alpha, the
-## warp yaw and the warp pitch.
+## when it started from (700, -40), the bank in radians, the scale on each axis (equal,
+## because the card never deforms), the host's alpha, the warp yaw and the warp pitch.
+## The yaw row is the follow-through: it crosses 0 near t = 0.5 and carries to -19 before
+## easing back to flat.
 const DRAW_POSE_SAMPLES: Array = [
-	[0.0, Vector2(700.0, -40.0), 0.261799, 0.740000, 0.000000, 168.000000, 20.000000],
-	[0.25, Vector2(173.034668, -37.746277), 0.110447, 0.779542, 1.000000, 158.441079, 13.912286],
-	[0.5, Vector2(30.625000, -9.296875), 0.032725, 1.041621, 1.000000, -4.278239, -7.509314],
-	[0.85, Vector2(0.241032, -0.078945), 0.000884, 1.015532, 1.000000, 0.230842, -3.150452],
-	[1.0, Vector2(0.0, 0.0), 0.000000, 0.999467, 1.000000, 0.344506, 0.041013],
+	[0.00, Vector2(700.000000, -40.000000), 0.316509, 0.843876, 0.843876, 0.000000, 174.000000, -14.000000],
+	[0.12, Vector2(477.030400, -37.163689), 0.262271, 0.904891, 0.904891, 1.000000, 147.308102, -11.991030],
+	[0.26, Vector2(283.656800, -41.121046), 0.125102, 0.976699, 0.976699, 1.000000, 77.271928, -6.594274],
+	[0.40, Vector2(151.200000, -44.312349), 0.013084, 1.030071, 1.030071, 1.000000, 12.692283, -1.265194],
+	[0.53, Vector2(72.022775, -42.080195), -0.009460, 1.045812, 1.045812, 1.000000, -10.008114, 1.439888],
+	[0.66, Vector2(24.229201, -33.363968), -0.034866, 1.030287, 1.030287, 1.000000, -19.194395, 3.295625],
+	[0.80, Vector2(3.190562, -18.843034), -0.029499, 1.005524, 1.005524, 1.000000, -15.365112, 2.688895],
+	[0.90, Vector2(-0.081675, -7.826896), -0.010502, 0.999975, 0.999975, 1.000000, -5.469929, 0.957237],
+	[1.00, Vector2(0.000000, -0.000000), 0.000000, 1.000000, 1.000000, 1.000000, 0.000000, 0.000000],
 ]
 
 #region Private Variables
@@ -71,6 +84,8 @@ func before_test() -> void:
 
 
 func after_test() -> void:
+	AccessibilityProfile.reset()
+	BattleSpeedProfile.reset()
 	get_tree().root.content_scale_factor = 1.0
 	get_tree().root.size = _window_size
 
@@ -306,7 +321,8 @@ func test_survivors_glide_instead_of_snapping_into_place() -> void:
 	var third: Card = Card.new(5)
 	bar.set_hand([first, second, third])
 
-	await await_millis(60)
+	# INV: the survivors have to be resting, because a card still being dealt owns its path.
+	await await_millis(FLIGHT_SETTLE_MILLIS)
 	var last_ui: CardUI = _row(bar)[2]
 	var start_x: float = last_ui.position.x
 
@@ -374,35 +390,391 @@ func test_hover_scales_the_card_without_warping_it() -> void:
 	assert_float(_tilt(ui, "x_rot")).is_equal_approx(0.0, 0.001)
 
 
-## Locks the exact draw-flight pose math at the canonical sample points: the card leaves
-## the deck past the flip point, oversized and transparent, travels the arc while it flips
-## and banks back to level, and lands in its slot flat and opaque.
+## Locks the exact draw-flight pose math at the canonical sample points: the card slices
+## in on one arc showing its back, holds the back while it travels, turns face up through
+## edge on and lands flat, opaque and at exactly the scale it rests at.
 func test_draw_pose_math_matches_pinned_samples() -> void:
 	var ui: CardUI = _make_card_ui(Card.new(4))
 	var start: Vector2 = Vector2(700.0, -40.0)
-	var arc: float = -CardUI.DRAW_ARC_BASE
 
 	for sample: Array in DRAW_POSE_SAMPLES:
 		var t: float = sample[0]
 		var position: Vector2 = sample[1]
-		var bank: float = sample[2]
-		var scale: float = sample[3]
-		var alpha: float = sample[4]
-		var yaw: float = sample[5]
-		var pitch: float = sample[6]
+		var roll: float = sample[2]
+		var scale_x: float = sample[3]
+		var scale_y: float = sample[4]
+		var alpha: float = sample[5]
+		var yaw: float = sample[6]
+		var pitch: float = sample[7]
 
-		ui._apply_draw_pose(t, start, arc)
+		ui._apply_draw_pose(t, start, 0)
 		assert_vector(ui._visual_root.position).is_equal_approx(position, Vector2(0.01, 0.01))
-		assert_float(ui._visual_root.rotation).is_equal_approx(bank, 0.001)
-		assert_float(ui._visual_root.scale.x).is_equal_approx(scale, 0.001)
+		assert_float(ui._visual_root.rotation).is_equal_approx(roll, 0.001)
+		assert_float(ui._visual_root.scale.x).is_equal_approx(scale_x, 0.001)
+		assert_float(ui._visual_root.scale.y).is_equal_approx(scale_y, 0.001)
 		assert_float(ui.modulate.a).is_equal_approx(alpha, 0.001)
 		assert_float(_tilt(ui, "y_rot")).is_equal_approx(yaw, 0.05)
 		assert_float(_tilt(ui, "x_rot")).is_equal_approx(pitch, 0.05)
 
-	var first_yaw: float = DRAW_POSE_SAMPLES[0][5]
-	var last_yaw: float = DRAW_POSE_SAMPLES[DRAW_POSE_SAMPLES.size() - 1][5]
+	var first_yaw: float = DRAW_POSE_SAMPLES[0][6]
+	var last_yaw: float = DRAW_POSE_SAMPLES[DRAW_POSE_SAMPLES.size() - 1][6]
 	assert_float(absf(first_yaw)).is_greater(90.0)
 	assert_float(absf(last_yaw)).is_less(1.0)
 	assert_float(CardUI._settle(0.0)).is_equal_approx(0.0, 0.0001)
 	assert_float(CardUI._settle(1.0)).is_greater(0.99)
+
+
+## A lone draw is the turn's reward, so it flies longer and cuts a deeper arc than a card
+## that is only one of a batch, which tucks in tighter behind it.
+func test_a_lone_draw_gets_more_drama_than_a_card_of_a_batch() -> void:
+	assert_float(CardDrawMotion.drama_for(0)).is_equal_approx(1.0, 0.0001)
+	assert_float(CardDrawMotion.drama_for(1)).is_less(1.0)
+	assert_float(CardDrawMotion.drama_for(8)).is_equal_approx(0.0, 0.0001)
+	assert_float(CardDrawMotion.flight_time_for(0)).is_equal_approx(
+		CardDrawMotion.REVEAL_FLIGHT_TIME, 0.0001
+	)
+	assert_float(CardDrawMotion.flight_time_for(8)).is_equal_approx(
+		CardDrawMotion.FLIGHT_TIME, 0.0001
+	)
+	assert_float(CardDrawMotion.flight_time_for(0)).is_greater(CardDrawMotion.flight_time_for(8))
+
+	var ui: CardUI = _make_card_ui(Card.new(4))
+	var start: Vector2 = Vector2(700.0, -40.0)
+
+	ui._apply_draw_pose(0.40, start, 0)
+	var hero_height: float = ui._visual_root.position.y
+	ui._apply_draw_pose(0.40, start, 8)
+	assert_float(hero_height).is_less(ui._visual_root.position.y)
+
+
+## The light is the card's material, not its pose: the pose writes the warp and the
+## transform only, so a card carries no band at all until the deal's own light tween runs.
+func test_the_deal_pose_lights_nothing_of_its_own() -> void:
+	var ui: CardUI = _make_card_ui(Card.new(4))
+	var start: Vector2 = Vector2(700.0, -40.0)
+
+	for step: int in 101:
+		ui._apply_draw_pose(float(step) / 100.0, start, 0)
+		assert_float(_tilt(ui, "sweep_center")).is_equal_approx(CardDrawMotion.SWEEP_OFF, 0.0001)
+		assert_float(_tilt(ui, "sheen_progress")).is_equal_approx(
+			CardAnimator.SHEEN_OFF, 0.0001
+		)
+
+	ui._animator.apply_flat_pose()
+	assert_float(_tilt(ui, "sheen_progress")).is_equal_approx(
+		CardAnimator.SHEEN_OFF, 0.0001
+	)
+	assert_float(_tilt(ui, "spec_strength")).is_equal_approx(
+		CardDrawMotion.SPEC_STRENGTH, 0.0001
+	)
+
+
+## The complaint this covers: the old gloss was a stripe on its own constant-speed clock, so
+## the flash read as a scanner bar. The deal's light is a band in hand space now: it snaps in,
+## races the middle and brakes into the exit, breathing from a tight bright streak to a broad
+## dim afterglow, and it is always fully off the row at both ends.
+func test_the_deal_rolls_one_band_across_the_hand() -> void:
+	var ui: CardUI = _make_card_ui(Card.new(4))
+	var batch: int = 3
+
+	ui._animator.apply_draw_light(0.0, batch)
+	assert_float(_tilt(ui, "sweep_center")).is_equal_approx(CardDrawMotion.BAND_FROM, 0.01)
+
+	var previous: float = CardDrawMotion.BAND_FROM
+	var widest: float = 0.0
+	var tightest: float = 1.0
+	var brightest: float = 0.0
+	for step: int in 101:
+		var progress: float = float(step) / 100.0
+		ui._animator.apply_draw_light(progress, batch)
+		var centre: float = _tilt(ui, "sweep_center")
+		assert_float(centre).is_greater_equal(previous - 0.0001)
+		previous = centre
+		widest = maxf(widest, _tilt(ui, "sweep_width"))
+		tightest = minf(tightest, _tilt(ui, "sweep_width"))
+		brightest = maxf(brightest, _tilt(ui, "sweep_strength"))
+
+	assert_float(previous).override_failure_message(
+		"the band never left the row"
+	).is_equal_approx(CardDrawMotion.BAND_TO, 0.01)
+	assert_float(tightest).is_equal_approx(CardDrawMotion.BAND_WIDTH_WHIP, 0.001)
+	assert_float(widest).is_equal_approx(CardDrawMotion.BAND_WIDTH_SLOW, 0.001)
+	assert_float(brightest).is_equal_approx(CardDrawMotion.BAND_STRENGTH_WHIP, 0.001)
+
+	ui._animator.reset_draw_lighting()
+	assert_float(_tilt(ui, "sweep_center")).is_equal_approx(CardDrawMotion.SWEEP_OFF, 0.0001)
+
+
+## The card is playable the moment its pose lands; the light is a second clock that keeps
+## rolling across the seated row. Nothing about the band may hold the hand hostage.
+func test_the_band_keeps_rolling_after_the_card_has_seated() -> void:
+	var ui: CardUI = _make_card_ui(Card.new(4))
+	ui.play_draw_animation(Vector2(740.0, 42.0), 0.0, 0)
+
+	var seated_at: int = -1
+	for frame: int in 120:
+		await get_tree().process_frame
+		if not ui.is_drawing():
+			seated_at = frame
+			break
+
+	assert_int(seated_at).override_failure_message("the deal never seated").is_greater(-1)
+	var lit_after_seat: float = _tilt(ui, "sweep_center")
+	assert_float(lit_after_seat).override_failure_message(
+		"the band was already gone when the card landed"
+	).is_greater(CardDrawMotion.BAND_FROM)
+
+	await await_millis(FLIGHT_SETTLE_MILLIS)
+	assert_float(_tilt(ui, "sweep_center")).is_equal_approx(CardDrawMotion.SWEEP_OFF, 0.0001)
+
+
+## A burst of draws is one deal: the row's slots abut inside the band's hand space, so the
+## light runs continuously from one card to the next instead of lighting each card alone.
+func test_a_batch_shares_one_continuous_span_of_the_row() -> void:
+	var first: Vector2 = CardDrawMotion.hand_span(0, 4, CardUI.CARD_SIZE.x)
+	var second: Vector2 = CardDrawMotion.hand_span(1, 4, CardUI.CARD_SIZE.x)
+	var last: Vector2 = CardDrawMotion.hand_span(3, 4, CardUI.CARD_SIZE.x)
+	assert_float(first.x).is_equal_approx(0.0, 0.0001)
+	assert_float(first.y).is_equal_approx(second.x, 0.0001)
+	assert_float(last.y).is_equal_approx(1.0, 0.0001)
+	var single: Vector2 = CardDrawMotion.hand_span(0, 1, CardUI.CARD_SIZE.x)
+	assert_float(single.x).is_equal_approx(0.0, 0.0001)
+	assert_float(single.y).is_equal_approx(1.0, 0.0001)
+
+
+## A hand bar deals a burst card by card, so each card learns how many the deal spans only
+## once the frame's draws have all landed.
+func test_a_burst_of_draws_learns_its_batch_size() -> void:
+	var bar: HandBar = _make_hand_bar()
+	bar.set_hand([Card.new(2)])
+	var row: Array[CardUI] = _row(bar)
+	bar.add_card(Card.new(3))
+	bar.add_card(Card.new(4))
+
+	row = _row(bar)
+	assert_int(row.size()).is_equal(3)
+	for frame: int in 3:
+		await get_tree().process_frame
+
+	var batch: int = row[0]._animator._light_batch
+	assert_int(batch).is_equal(3)
+	for ui: CardUI in row:
+		assert_int(ui._animator._light_batch).is_equal(batch)
+	assert_float(_tilt(row[2], "hand_u_end")).is_equal_approx(1.0, 0.0001)
+
+
+## The band is a second clock, and this is the part a player feels: the pointer reaches the
+## card the instant its pose lands, with the light still crossing the row. Anything else
+## makes the deal something to sit through before the hand can be used.
+func test_the_pointer_reaches_the_card_the_moment_it_lands() -> void:
+	var ui: CardUI = _make_card_ui(Card.new(3))
+	# A clear patch of the window: earlier tests leave their cards mounted at the origin.
+	ui.position = Vector2(900.0, 420.0)
+	await _frames(2)
+	var driver: UiInteractionDriver = UiInteractionDriver.for_scene(ui)
+
+	ui.play_draw_animation(Vector2(740.0, 42.0), 0.0, 0)
+	await _frames(6)
+	assert_bool(ui.is_drawing()).is_true()
+	assert_float(ui._visual_root.scale.x).override_failure_message(
+		"the card lifted under the cursor while its deal was still flying"
+	).is_not_equal(CardUI.HOVER_SCALE)
+
+	for frame: int in 240:
+		await get_tree().process_frame
+		if not ui.is_drawing():
+			break
+	assert_bool(ui.is_drawing()).is_false()
+	assert_float(_tilt(ui, "sweep_center")).override_failure_message(
+		"the band was already off the row when the card landed"
+	).is_not_equal(CardDrawMotion.SWEEP_OFF)
+
+	var report: Dictionary = driver.interactable(ui)
+	assert_bool(UiInteractionDriver.report_ok(report)).override_failure_message(
+		"the landed card could not be reached: %s" % UiInteractionDriver.report_reason(report)
+	).is_true()
+
+
+## A player who asked for fewer flashes keeps the deal and loses the band: the pose is
+## untouched, the hand is never painted with a light rolling over it.
+func test_reduce_flashes_deals_the_cards_without_the_band() -> void:
+	AccessibilityProfile.reduce_flashes = true
+	var ui: CardUI = _make_card_ui(Card.new(4))
+	ui.play_draw_animation(Vector2(740.0, 42.0), 0.0, 0)
+
+	assert_bool(ui.is_drawing()).is_true()
+	assert_float(_tilt(ui, "sweep_center")).is_equal_approx(CardDrawMotion.SWEEP_OFF, 0.0001)
+	for frame: int in 20:
+		await get_tree().process_frame
+		assert_float(_tilt(ui, "sweep_center")).is_equal_approx(
+			CardDrawMotion.SWEEP_OFF, 0.0001
+		)
+	assert_float(_tilt(ui, "sheen_progress")).is_equal_approx(
+		CardAnimator.SHEEN_OFF, 0.0001
+	)
+
+
+## The complaint this covers: the cards visibly popped on the frame they landed. The pose at
+## the end of the flight was not the resting pose - a hero scale the flat pose then discarded,
+## a yaw still easing back to flat - so the hand-over jumped. The last flight frame has to be
+## the card already at rest, for every place in the deal.
+func test_the_last_flight_frame_is_already_the_card_at_rest() -> void:
+	var ui: CardUI = _make_card_ui(Card.new(4))
+	var start: Vector2 = Vector2(700.0, -40.0)
+
+	for index: int in [0, 4, 8]:
+		ui._apply_draw_pose(1.0, start, index)
+		assert_vector(ui._visual_root.position).is_equal_approx(
+			Vector2.ZERO, Vector2(0.001, 0.001)
+		)
+		assert_float(ui._visual_root.rotation).is_equal_approx(0.0, 0.0001)
+		assert_float(ui._visual_root.scale.x).is_equal_approx(1.0, 0.0001)
+		assert_float(ui._visual_root.scale.y).is_equal_approx(1.0, 0.0001)
+		assert_float(ui.modulate.a).is_equal_approx(1.0, 0.0001)
+		assert_float(_tilt(ui, "y_rot")).is_equal_approx(0.0, 0.0001)
+		assert_float(_tilt(ui, "x_rot")).is_equal_approx(0.0, 0.0001)
+
+
+## The same complaint measured where a player meets it: the pose can be smooth on the curve and
+## still jump when the tween hands the card over, so this walks the real flight frame by frame
+## and asks how far the card moves, and how much it resizes, on the frame it seats. A 3% scale
+## the flat pose discards, or a yaw still on its way back, shows up here as a step.
+func test_the_frame_the_deal_lands_on_does_not_jump() -> void:
+	var ui: CardUI = _make_card_ui(Card.new(5))
+	ui.play_draw_animation(Vector2(740.0, 42.0), 0.0, 0)
+
+	var previous_position: Vector2 = ui._visual_root.position
+	var previous_scale: float = ui._visual_root.scale.x
+	var landing_step: float = -1.0
+	var landing_scale_step: float = -1.0
+	for frame: int in 240:
+		await get_tree().process_frame
+		var position: Vector2 = ui._visual_root.position
+		var size: float = ui._visual_root.scale.x
+		if not ui.is_drawing():
+			landing_step = previous_position.distance_to(position)
+			landing_scale_step = absf(previous_scale - size)
+			break
+		previous_position = position
+		previous_scale = size
+
+	assert_float(landing_step).is_greater_equal(0.0).override_failure_message(
+		"the deal never landed"
+	)
+	assert_float(landing_step).is_less(3.0)
+	assert_float(landing_scale_step).is_less(0.01)
+
+
+## The other half of the same complaint: the old turn stopped on a wall at face-up and a
+## separate detent pulled the yaw back, so the card twitched just before it landed. The turn
+## is one swing now - it crosses face-up with speed still in hand, carries a hair past it,
+## and comes back to flat with no angular speed left at all.
+func test_the_turn_carries_past_face_up_and_settles_without_a_wall() -> void:
+	var ui: CardUI = _make_card_ui(Card.new(4))
+	var start: Vector2 = Vector2(700.0, -40.0)
+
+	var crossed_at: float = -1.0
+	var peak: float = 0.0
+	var previous: float = 1000.0
+	for step: int in 101:
+		var u: float = float(step) / 100.0
+		ui._apply_draw_pose(u, start, 0)
+		var yaw: float = _tilt(ui, "y_rot")
+		if crossed_at < 0.0:
+			assert_float(yaw).override_failure_message(
+				"the turn reversed before it reached face-up"
+			).is_less_equal(previous + 0.0001)
+			if yaw <= 0.0:
+				crossed_at = u
+		peak = minf(peak, yaw)
+		previous = yaw
+
+	assert_float(crossed_at).override_failure_message(
+		"the card never turned face-up mid-flight"
+	).is_greater(0.0)
+	assert_float(peak).override_failure_message(
+		"the turn stopped dead at face-up instead of carrying past it"
+	).is_less(-8.0)
+
+	ui._apply_draw_pose(0.97, start, 0)
+	assert_float(absf(_tilt(ui, "y_rot"))).is_less(4.0)
+	ui._apply_draw_pose(1.0, start, 0)
+	assert_float(absf(_tilt(ui, "y_rot"))).is_less(0.001)
+
+
+## The card is rigid cardstock: it never stretches along its travel and never squashes on
+## impact, and every part of the pose settles at the same time, so nothing is left to
+## correct on the frame it seats.
+func test_the_card_never_deforms_or_settles_after_it_lands() -> void:
+	var ui: CardUI = _make_card_ui(Card.new(4))
+	var start: Vector2 = Vector2(700.0, -40.0)
+
+	for step: int in 101:
+		ui._apply_draw_pose(float(step) / 100.0, start, 0)
+		assert_float(ui._visual_root.scale.x).is_equal_approx(
+			ui._visual_root.scale.y, 0.0001
+		)
+
+	ui._apply_draw_pose(1.0, start, 0)
+	assert_float(ui._visual_root.rotation).is_equal_approx(0.0, 0.0001)
+	assert_float(ui._visual_root.scale.x).is_equal_approx(1.0, 0.0001)
+	assert_float(absf(_tilt(ui, "y_rot"))).is_less(0.001)
+
+
+## The complaint this covers: a landed card "still moved slightly despite being in
+## place". Every finished deal used to shove the cards either side of it along the row,
+## so in a batch the card that had just seated was twitched a pixel and a half by the
+## next one landing beside it - and a lone draw twitched the card already in hand.
+## A card that has seated is finished moving, whatever lands next to it.
+func test_a_card_that_has_seated_never_moves_again() -> void:
+	var bar: HandBar = _make_hand_bar()
+	bar.set_hand([Card.new(2)])
+	bar.add_card(Card.new(3))
+	bar.add_card(Card.new(4))
+	bar.add_card(Card.new(5))
+	await await_millis(FLIGHT_SETTLE_MILLIS)
+	var row: Array[CardUI] = _row(bar)
+	assert_int(row.size()).is_equal(4)
+	for ui: CardUI in row:
+		assert_bool(ui.is_drawing()).is_false()
+
+	var slots: Array[Vector2] = []
+	for ui: CardUI in row:
+		slots.append(ui.position)
+	var worst: float = 0.0
+	for frame: int in 40:
+		await get_tree().process_frame
+		for index: int in row.size():
+			worst = maxf(worst, row[index].position.distance_to(slots[index]))
+			worst = maxf(worst, row[index]._visual_root.position.length())
+	assert_float(worst).override_failure_message(
+		"a seated card moved %.3f px afterwards" % worst
+	).is_less(0.01)
+
+
+## The other half of the same complaint: the row re-centres as cards arrive, and that
+## new slot used to be tweened under a card that was still flying in, so the flight was
+## dragged sideways under the card as it turned. A dealt card takes its layout slot on
+## the frame it is added now, and only its flight offset moves until it seats.
+func test_a_dealt_card_takes_its_slot_instead_of_being_slid_into_it() -> void:
+	var bar: HandBar = _make_hand_bar()
+	bar.add_card(Card.new(2))
+	bar.add_card(Card.new(3))
+	bar.add_card(Card.new(4))
+	await _frames(2)
+
+	var row: Array[CardUI] = _row(bar)
+	assert_int(row.size()).is_equal(3)
+	assert_bool(row[2].is_drawing()).is_true()
+	var slots: Array[Vector2] = []
+	for ui: CardUI in row:
+		slots.append(ui.position)
+	var worst: float = 0.0
+	for frame: int in 20:
+		await get_tree().process_frame
+		for index: int in row.size():
+			worst = maxf(worst, row[index].position.distance_to(slots[index]))
+	assert_float(worst).override_failure_message(
+		"a dealt card was slid %.3f px out from under its own flight" % worst
+	).is_less(0.01)
 

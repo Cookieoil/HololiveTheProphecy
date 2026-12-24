@@ -60,7 +60,7 @@ extends GameUI
 @onready var merges_value_label: Label = $HUD/TopBar/Margin/HBox/CenterGroup/MergesStat/Value
 @onready var deck_value_label: Label = $HUD/TopBar/Margin/HBox/CenterGroup/DeckStat/Value
 @onready var discard_value_label: Label = $HUD/TopBar/Margin/HBox/CenterGroup/DiscardStat/Value
-@onready var convert_button: Button = $HUD/TopBar/Margin/HBox/RightGroup/ConvertButton
+@onready var convert_button: ConvertButton = $HUD/EndTurnAnchor/ConvertButton
 @onready var end_turn_button: EndTurnButton = $HUD/EndTurnAnchor/EndTurnButton
 @onready var settings_button: Button = $HUD/TopBar/Margin/HBox/RightGroup/SettingsButton
 @onready var log_label: RichTextLabel = $HUD/MessageLog
@@ -132,9 +132,8 @@ const INTENT_STAGGER: float = 0.08
 const HOTKEY_FLAG: String = "combat_hotkeys"
 ## Staged feature flag that bounds gamepad play (Core/FeatureFlags.gd).
 const CONTROLLER_FLAG: String = "controller_support"
-## The two top-bar action buttons draw no button chrome (see BattleScene.tscn), so hovering
-## brightens their icon a little instead, the same cue the ultimate orbs give their
-## portrait. Above 1.0 the icon lights up; white is the resting state.
+## The top bar's icon button draws no button chrome (see BattleScene.tscn), so hovering brightens
+## its icon instead, the cue the ultimate orbs give their portrait. White is the resting state.
 const ICON_BUTTON_HOVER_TINT: Color = Color(1.25, 1.25, 1.25)
 
 func _ready() -> void:
@@ -145,7 +144,6 @@ func _ready() -> void:
 
 	end_turn_button.pressed.connect(func() -> void: action_decided.emit({"type": "end_turn"}))
 	convert_button.pressed.connect(func() -> void: action_decided.emit({"type": "convert"}))
-	_setup_icon_button_hover(convert_button)
 	_setup_icon_button_hover(settings_button)
 	hand_bar.merge_requested.connect(_on_merge_requested)
 	_setup_audio()
@@ -176,7 +174,6 @@ func _ready() -> void:
 	var config: Dictionary = db.config.duplicate()
 	if not turn_dice_progression.is_empty():
 		config["dice_progression"] = turn_dice_progression
-	# Replay tooling can pin the deal and the rolls; 0 keeps the random seed.
 	if fixed_seed_override != 0:
 		config["seed"] = fixed_seed_override
 	# DET: flags from registry+override, bucketed on run seed; reproducible.
@@ -214,7 +211,7 @@ func flash_auto_selected_cards(cards: Array[Card], hostile: bool = false) -> voi
 func show_battle_result(victory: bool) -> void:
 	end_turn_button.set_interactive(false)
 	end_turn_button.disappear()
-	convert_button.disabled = true
+	convert_button.disappear()
 	hand_bar.set_merge_input_enabled(false)
 	battle_overlay.set_player_turn_interactive(false)
 	stage_binding.release_for_result()
@@ -289,6 +286,7 @@ func _update_top_bar(state: GameState) -> void:
 	deck_value_label.text = str(state.deck.size())
 	discard_value_label.text = str(state.discard.size())
 	end_turn_button.set_actions_left(state.actions_left)
+	convert_button.set_actions_left(state.actions_left)
 
 
 func _setup_icon_button_hover(button: Button) -> void:
@@ -342,10 +340,10 @@ func _apply_intent_to(u_ui: UnitUI) -> void:
 func get_player_action(state: GameState) -> Dictionary:
 	await hud_intro.wait_finished()
 	await stage_binding.release_and_wait()
-	end_turn_button.set_actions_left(state.actions_left)
 	end_turn_button.set_interactive(true)
 	end_turn_button.appear()
-	convert_button.disabled = false
+	convert_button.set_interactive(true)
+	convert_button.appear()
 
 	battle_overlay.set_player_turn_interactive(true)
 	_awaiting_player_action = true
@@ -365,9 +363,10 @@ func get_player_action(state: GameState) -> Dictionary:
 	_set_debug_interactive(false)
 	battle_overlay.set_player_turn_interactive(false)
 	end_turn_button.set_interactive(false)
+	convert_button.set_interactive(false)
 	if str(action.get("type", "")) == "end_turn":
 		end_turn_button.disappear()
-	convert_button.disabled = true
+		convert_button.disappear()
 	if hotkeys != null:
 		hotkeys.clear_selection()
 	controller_options.clear_selection()

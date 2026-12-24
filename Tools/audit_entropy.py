@@ -33,6 +33,11 @@ false). Its code still ships, so the note is what keeps a parked backdrop or a s
 experiment from being forgotten between two releases; whether it comes back or the flag
 goes is again the review's call, not a linter's.
 
+A fifth is a scratch script left in the tree - a probe written to answer one question and
+never deleted. It parses and it lints, so no other gate sees it, but it ships in the next
+commit and the next session reads it as a real tool. Only its name says so, which is why
+this audit is the gate that can: a tool nobody declares is drift.
+
 Deliberately not checked here: a stale `Tools/slop_baseline.json` entry, which
 `Tools/line_godot_slop.py --strict` already fails on, and anything the navigation index
 already proves. A second copy of a gate is a cache that goes stale.
@@ -66,6 +71,11 @@ GRADE_TOP = 5
 COMMENT_LINE_COUNT = re.compile(r"^[ \t]*#(?!#)", re.MULTILINE)
 
 SIGNAL_DECLARATION = re.compile(r"^signal[ \t]+([A-Za-z_][A-Za-z0-9_]*)", re.MULTILINE)
+
+# SCRATCH: probe names this repo's transcripts used (`_tmp*`, `*_tmp*`, `Zz*`), and a `.uid` too.
+SCRATCH_NAME = re.compile(r"^(?:zz|_?tmp|[^/]*_tmp)", re.IGNORECASE)
+# SCRATCH: the code trees only; `reports/` is gitignored scratch space.
+SCRATCH_PARTS = ("Tools", TEST_DIR, *RUNTIME_DIRS)
 
 # A `#` line is prose, not a use: a flag named only in a doc comment gates nothing, and a
 # `.connect(` quoted in a comment listens to nothing. Stripping the lines before the search
@@ -120,7 +130,7 @@ def check(root: pathlib.Path) -> tuple[list[str], list[str], dict[str, int]]:
     """
     findings: list[str] = []
     notes: list[str] = []
-    counts = {"flags": 0, "signals": 0, "graduated": 0, "parked": 0}
+    counts = {"flags": 0, "signals": 0, "graduated": 0, "parked": 0, "scratch": 0}
 
     sources = _runtime_sources(root)
     if not sources:
@@ -128,6 +138,21 @@ def check(root: pathlib.Path) -> tuple[list[str], list[str], dict[str, int]]:
             f"no first-party script under {'/, '.join(RUNTIME_DIRS)}/ - nothing was judged"
         )
         return findings, notes, counts
+
+    leftovers: list[str] = []
+    for directory in SCRATCH_PARTS:
+        base = root / directory
+        if not base.is_dir():
+            continue
+        for path in sorted(base.rglob("*")):
+            if path.is_file() and SCRATCH_NAME.match(path.name):
+                leftovers.append(path.relative_to(root).as_posix())
+    for name in leftovers:
+        findings.append(
+            f"{name}: a scratch script left in the tree - it parses and it lints, so no other "
+            "gate sees it; delete it once its answer is recorded"
+        )
+    counts["scratch"] = len(leftovers)
 
     flags, problem = _flags(root)
     if problem:
@@ -276,14 +301,15 @@ def main() -> int:
             "source - no gate can see a flag that gates nothing.\n"
             "  FIX: a dead flag is deleted from `Data/json/features.json` (or read by the "
             "script that should gate on it); an orphan signal is deleted from "
-            "`Managers/EventBus.gd` (or emitted and connected where it was promised)."
+            "`Managers/EventBus.gd` (or emitted and connected where it was promised); a scratch "
+            "script is deleted once its answer is recorded."
         )
         return 1
     print(
         f"Entropy audit passed ({counts['flags']} flag(s) read, "
         f"{counts['signals']} EventBus signal(s) in use, "
         f"{counts['graduated']} graduation candidate(s), "
-        f"{counts['parked']} parked)."
+        f"{counts['parked']} parked, {counts['scratch']} scratch script(s))."
     )
     for note in notes:
         print(note)

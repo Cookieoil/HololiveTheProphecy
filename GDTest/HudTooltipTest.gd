@@ -45,10 +45,12 @@ const SLAB_CHROME_LIMIT: float = 24.0
 const BUDGET_ROOTS: Array[String] = [
 	"HUD/TopBar",
 	"HUD/EndTurnAnchor/EndTurnButton",
+	"HUD/EndTurnAnchor/ConvertButton",
 	"DebugLayer/DebugButton",
 ]
-## Top-bar widgets that must show a hover tooltip, in bar order. The End Turn plate moves out of
-## the bar (`Scenes/HUD/EndTurnButton.gd`); `GDTest/EndTurnButtonTest.gd` holds its tooltip.
+## Top-bar widgets that must show a hover tooltip, in bar order. The turn's two leaves left the
+## bar for the hand's corner (`Scenes/HUD/EndTurnButton.gd`, `Scenes/HUD/ConvertButton.gd`), so
+## their slabs are held by `GDTest/EndTurnButtonTest.gd` and `GDTest/ConvertButtonTest.gd`.
 const TOOLTIP_WIDGETS: Array[String] = [
 	"HUD/TopBar/Margin/HBox/LeftGroup/WaveStat",
 	"HUD/TopBar/Margin/HBox/LeftGroup/DiceStat",
@@ -56,13 +58,12 @@ const TOOLTIP_WIDGETS: Array[String] = [
 	"HUD/TopBar/Margin/HBox/CenterGroup/MergesStat",
 	"HUD/TopBar/Margin/HBox/CenterGroup/DeckStat",
 	"HUD/TopBar/Margin/HBox/CenterGroup/DiscardStat",
-	"HUD/TopBar/Margin/HBox/RightGroup/ConvertButton",
 	"HUD/TopBar/Margin/HBox/RightGroup/SettingsButton",
 ]
 ## The bar's icon-only action buttons, in bar order. The inventory is built by
 ## `Scenes/BattleScene/InventoryBinding.gd` rather than the scene, and it wears the same square.
 const ICON_BUTTONS: Array[String] = [
-	InventoryBinding.BUTTON_NAME, "ConvertButton", "SettingsButton",
+	InventoryBinding.BUTTON_NAME, "SettingsButton",
 ]
 
 

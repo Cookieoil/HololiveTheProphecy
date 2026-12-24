@@ -58,6 +58,7 @@ $ignoredPaths = @(
     '^Docs/',
     '^\.godot/',
     '^Trash/',
+    '^Playground/',
     '^__pycache__/',
     '^\.ruff_cache/',
     '^\.venv/',

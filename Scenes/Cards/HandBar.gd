@@ -17,9 +17,9 @@ const CARD_HEIGHT: float = 145.0
 const AUTO_FLASH_HOLD: float = 0.55
 
 #region Deal choreography
-## Seconds between two cards of the same deal, so a full opening hand fans out in
-## well under a second instead of arriving as one block.
-const DEAL_STAGGER: float = 0.068
+## Seconds between two cards of the same deal: wide enough that each card's arc and
+## turn are read on their own, so a hand arrives as a riffle instead of one block.
+const DEAL_STAGGER: float = 0.075
 ## Deck origin as an offset from the card's own slot: beyond the right edge of
 ## the hand, so every drawn card is dealt in from off-screen straight to its
 ## place instead of drifting in through the middle of the screen.
@@ -42,6 +42,9 @@ var _merge_input_enabled: bool = true
 
 var _deal_slot: int = 0
 var _deal_slot_queued: bool = false
+# BATCH: this frame's dealt cards, so one burst of draws lights the row as one band.
+var _deal_batch: Array[CardUI] = []
+var _deal_batch_queued: bool = false
 
 var _row_laid_out: bool = false
 
@@ -295,7 +298,8 @@ func _apply_glide(before: Dictionary[CardUI, Vector2]) -> void:
 	for ui: CardUI in before:
 		if not is_instance_valid(ui) or ui.is_consumed():
 			continue
-		if ui.is_merging():
+		# SLIDE: a card still being dealt is already flying to that new slot.
+		if ui.is_merging() or ui.is_drawing():
 			continue
 		var target: Vector2 = ui.position
 		var from: Vector2 = before[ui]
@@ -324,7 +328,25 @@ func _spawn_card(card: Card, animate: bool) -> CardUI:
 
 	var slot: int = _next_deal_slot()
 	ui.play_draw_animation(_deck_offset(slot), DEAL_STAGGER * float(slot), slot)
+	_track_deal(ui)
 	return ui
+
+
+# BATCH: the deal's true size is only known once this frame's draws have all arrived.
+func _track_deal(ui: CardUI) -> void:
+	_deal_batch.append(ui)
+	if not _deal_batch_queued:
+		_deal_batch_queued = true
+		_flush_deal_batch.call_deferred()
+
+
+func _flush_deal_batch() -> void:
+	_deal_batch_queued = false
+	var batch_total: int = _deal_batch.size()
+	for ui: CardUI in _deal_batch:
+		if is_instance_valid(ui) and not ui.is_consumed():
+			ui.retarget_draw_batch(batch_total)
+	_deal_batch.clear()
 
 
 func _next_deal_slot() -> int:

@@ -10,21 +10,12 @@ extends RefCounted
 const CARD_SIZE: Vector2 = Vector2(100, 145)
 const RENDER_SUPERSAMPLE: float = 2.0
 
-const DRAW_FLIGHT_TIME: float = 0.42
-const DRAW_ROTATION_DELAY: float = 0.22
-const DRAW_START_YAW: float = 168.0
-const DRAW_START_PITCH: float = 20.0
-const DRAW_MID_PITCH: float = -7.0
-const DRAW_START_BANK: float = 15.0
-const DRAW_START_SCALE: float = 0.74
-const DRAW_POP_SCALE: float = 0.035
-const DRAW_FADE_IN: float = 0.12
-const DRAW_ARC_BASE: float = 78.0
-const DRAW_ARC_STEP: float = 10.0
-const DRAW_ARC_SWING: float = 0.34
+## The deal's motion and its light live in `CardDrawMotion`; the animator only stacks cards in
+## depth and applies what that class samples.
 const DRAW_Z_BASE: int = 30
-const SETTLE_FREQUENCY: float = 7.0
-const SETTLE_DAMPING: float = 6.5
+
+## The value `sheen_progress` rests at, which the shader reads as no gleam at all.
+const SHEEN_OFF: float = -1.0
 
 const FORGE_PLATE_A: String = "ForgePlateA"
 const FORGE_PLATE_B: String = "ForgePlateB"
@@ -39,6 +30,10 @@ const MERGE_BRAND_SCALE: float = 1.32
 const MERGE_BRAND_DELAY: float = 0.06
 const MERGE_BRAND_TIME: float = 0.16
 const MERGE_Z_INDEX: int = 45
+## Damping of the merge's fold. Wide enough that the two plates arrive with a
+## small natural overshoot instead of a dead stop.
+const SETTLE_FREQUENCY: float = 7.0
+const SETTLE_DAMPING: float = 6.5
 
 ## Hovering only scales and lifts the card: it is never warped, so its footprint -
 ## and therefore the size and spacing of the hand - stays exactly as laid out.
@@ -85,11 +80,15 @@ var _make_visual_copy: Callable
 var _is_consumed: Callable
 
 var _draw_tween: Tween
+var _light_tween: Tween
 var _hover_tween: Tween
 var _is_drawing: bool = false
 var _is_merging: bool = false
 var _merge_tween: Tween
 var _brand_tween: Tween
+var _draw_index: int = 0
+var _light_batch: int = 1
+var _light_progress: float = 0.0
 #endregion
 
 #region Public Methods
@@ -126,6 +125,25 @@ func bind(
 	_stop_hover = stop_hover
 	_make_visual_copy = make_visual_copy
 	_is_consumed = is_consumed
+	configure_draw_light()
+
+
+## Writes the deal's light into a fresh card's material, at rest. Every value here is a
+## parameter the band and the glint move later; a card that is never dealt keeps them.
+func configure_draw_light() -> void:
+	if _card_material == null:
+		return
+	_card_material.set_shader_parameter("key_light_dir", CardDrawMotion.KEY_LIGHT)
+	_card_material.set_shader_parameter("spec_strength", CardDrawMotion.SPEC_STRENGTH)
+	_card_material.set_shader_parameter("spec_shininess", CardDrawMotion.SPEC_SHININESS)
+	_card_material.set_shader_parameter("spec_dome", CardDrawMotion.SPEC_DOME)
+	_card_material.set_shader_parameter("spec_flat_cutoff", CardDrawMotion.SPEC_FLAT_CUTOFF)
+	_card_material.set_shader_parameter("fresnel_strength", CardDrawMotion.FRESNEL)
+	_card_material.set_shader_parameter("grain_strength", CardDrawMotion.GRAIN)
+	_card_material.set_shader_parameter("sweep_width", CardDrawMotion.BAND_WIDTH_SLOW)
+	_card_material.set_shader_parameter("sweep_tail_scale", CardDrawMotion.BAND_TAIL_SLOW)
+	_card_material.set_shader_parameter("sweep_wobble", CardDrawMotion.BAND_WOBBLE)
+	reset_draw_lighting()
 
 
 ## True while the deal flight owns the card transform.
@@ -185,6 +203,7 @@ func reset_hover_immediate() -> void:
 	_visual_root.position = Vector2.ZERO
 	_visual_root.rotation = 0.0
 	set_tilt(0.0, 0.0)
+	set_sheen(SHEEN_OFF)
 
 
 ## Kills a hover in flight, leaving the transform where it is.
@@ -233,10 +252,14 @@ static func card_back_logo_texture() -> Texture2D:
 
 
 ## Deals the card in from `start_offset` (viewport space), flipping it from back to
-## front in mid-air so it lands straight in its slot. `delay` and `stagger_index`
-## stagger a multi-card deal, and the stagger also widens the flight arc so a hand
-## does not fly in as one slab.
-func play_draw(start_offset: Vector2, delay: float = 0.0, stagger_index: int = 0) -> void:
+## front above its slot so it lands straight in its place. `delay` and
+## `stagger_index` stagger a multi-card deal, and the place in the deal decides how
+## much of the hero reveal the card gets. `batch_total` is the size of the deal, which
+## is what the light band spans; 0 means "at least up to this card" and is corrected by
+## `retarget_draw_batch()` as the rest of a same-frame burst arrives.
+func play_draw(
+	start_offset: Vector2, delay: float = 0.0, stagger_index: int = 0, batch_total: int = 0
+) -> void:
 	if _consumed() or not is_instance_valid(_visual_root):
 		return
 	stop_draw_tween()
@@ -246,8 +269,8 @@ func play_draw(start_offset: Vector2, delay: float = 0.0, stagger_index: int = 0
 	_host.z_index = DRAW_Z_BASE + stagger_index
 	_set_surface_scale.call(RENDER_SUPERSAMPLE)
 
-	var arc: float = -(DRAW_ARC_BASE + DRAW_ARC_STEP * float(stagger_index))
-	apply_draw_pose(0.0, start_offset, arc)
+	apply_draw_pose(0.0, start_offset, stagger_index)
+	set_sheen(SHEEN_OFF)
 
 	_draw_tween = _host.create_tween()
 	_draw_tween.set_trans(Tween.TRANS_LINEAR)
@@ -255,19 +278,24 @@ func play_draw(start_offset: Vector2, delay: float = 0.0, stagger_index: int = 0
 	if wait > 0.0:
 		_draw_tween.tween_interval(wait)
 	_draw_tween.tween_method(
-		apply_draw_pose.bind(start_offset, arc), 0.0, 1.0, AccessibilityProfile.motion_duration(DRAW_FLIGHT_TIME)
+		func(t: float) -> void: apply_draw_pose(t, start_offset, stagger_index),
+		0.0, 1.0, AccessibilityProfile.motion_duration(CardDrawMotion.flight(stagger_index))
 	)
 	_draw_tween.tween_callback(_finish_draw)
+	start_draw_light(stagger_index, batch_total)
 
 
 ## Snaps a deal in flight to its resting pose, so a fast player can grab a card
-## without waiting the animation out.
+## without waiting the animation out. The light goes with it: a grabbed card must not
+## leave a band rolling across the row.
 func finish_draw_immediate() -> void:
 	if not _is_drawing:
 		return
 	stop_draw_tween()
+	stop_draw_light()
 	_is_drawing = false
 	apply_flat_pose()
+	reset_draw_lighting()
 	_refresh_glow.call()
 
 
@@ -278,22 +306,75 @@ func stop_draw_tween() -> void:
 	_draw_tween = null
 
 
-## One frame of the deal: the card travels a quadratic Bezier from `start_offset`
-## into its slot while it flips from `DRAW_START_YAW` to flat, banks back to level
-## and fades in over the first `DRAW_FADE_IN` of the flight.
-func apply_draw_pose(t: float, start_offset: Vector2, arc: float) -> void:
-	var travel: float = ease_out_quart(t)
-	var s: float = settle(clampf((t - DRAW_ROTATION_DELAY) / (1.0 - DRAW_ROTATION_DELAY), 0.0, 1.0))
-	var control := Vector2(start_offset.x * DRAW_ARC_SWING, arc)
-	_visual_root.position = quadratic_bezier(start_offset, control, Vector2.ZERO, travel)
+## Runs the deal's light band from the top, for the whole batch. A second clock on purpose:
+## the pose can land and the hand become playable while the band is still crossing.
+func start_draw_light(stagger_index: int, batch_total: int) -> void:
+	_draw_index = stagger_index
+	_light_batch = maxi(batch_total, stagger_index + 1)
+	if AccessibilityProfile.reduce_flashes:
+		reset_draw_lighting()
+		return
+	_run_draw_light(0.0, _light_batch)
 
-	var yaw: float = lerpf(DRAW_START_YAW, 0.0, s)
-	var pitch: float = lerpf(DRAW_START_PITCH, 0.0, s) + DRAW_MID_PITCH * sin(PI * t)
-	set_tilt(yaw, pitch)
 
-	_visual_root.rotation = deg_to_rad(lerpf(DRAW_START_BANK, 0.0, ease_out_cubic(t)))
-	_visual_root.scale = Vector2.ONE * (lerpf(DRAW_START_SCALE, 1.0, s) + DRAW_POP_SCALE * sin(PI * t))
-	_host.modulate.a = clampf(t / DRAW_FADE_IN, 0.0, 1.0)
+## Re-spans the deal's light for a batch that grew after this card started. The band's
+## position is a pure function of its progress, so restarting from where it is keeps the
+## light continuous and only rescales the travel that is left.
+func retarget_draw_batch(batch_total: int) -> void:
+	_light_batch = maxi(batch_total, _draw_index + 1)
+	if _light_tween == null or not _light_tween.is_valid():
+		return
+	_run_draw_light(_light_progress, _light_batch)
+
+
+## One frame of the deal's light. `progress` is batch-normalised, so every card of the deal
+## evaluates the same band and the row reads as one roll of light instead of one per card.
+func apply_draw_light(progress: float, batch_total: int) -> void:
+	_light_progress = clampf(progress, 0.0, 1.0)
+	if _card_material == null:
+		return
+	var band: CardDrawMotion.Band = CardDrawMotion.band(
+		_light_progress, _draw_index, maxi(batch_total, 1), CARD_SIZE.x
+	)
+	_card_material.set_shader_parameter("hand_u_start", band.span.x)
+	_card_material.set_shader_parameter("hand_u_end", band.span.y)
+	_card_material.set_shader_parameter("sweep_center", band.centre)
+	_card_material.set_shader_parameter("sweep_width", band.width)
+	_card_material.set_shader_parameter("sweep_strength", band.strength)
+	_card_material.set_shader_parameter("sweep_tail_scale", band.tail_scale)
+	_card_material.set_shader_parameter("sweep_wobble", band.wobble)
+	_card_material.set_shader_parameter("sweep_slant", band.slant)
+	_card_material.set_shader_parameter("sweep_phase", band.phase)
+
+
+## Puts the deal's light back to rest: band off the hand and the glint at its idle values.
+func reset_draw_lighting() -> void:
+	_light_progress = 0.0
+	if _card_material == null:
+		return
+	_card_material.set_shader_parameter("sweep_center", CardDrawMotion.SWEEP_OFF)
+	_card_material.set_shader_parameter("sweep_phase", 0.0)
+
+
+## Kills the deal's light tween where it is, for a card that is being consumed.
+func stop_draw_light() -> void:
+	if _light_tween != null and _light_tween.is_valid():
+		_light_tween.kill()
+	_light_tween = null
+
+
+## One frame of the deal: the card cuts in on a low arch, holds its back to the viewer
+## until it is most of the way home, crosses face-up with momentum still in hand, carries
+## a hair past it while it seats, and eases dead flat with zero slope at the end.
+func apply_draw_pose(t: float, start_offset: Vector2, stagger_index: int = 0) -> void:
+	if not is_instance_valid(_visual_root):
+		return
+	var frame: CardDrawMotion.Pose = CardDrawMotion.pose(stagger_index, t, start_offset)
+	_visual_root.position = frame.offset
+	_visual_root.rotation = frame.bank
+	_visual_root.scale = Vector2(frame.scale, frame.scale)
+	_host.modulate.a = frame.alpha
+	set_tilt(frame.yaw, frame.pitch)
 
 
 ## Puts the card back on the layout grid: flat, opaque, at 1:1 surface resolution
@@ -302,6 +383,7 @@ func apply_flat_pose() -> void:
 	_host.modulate.a = 1.0
 	_host.z_index = 0
 	_set_surface_scale.call(1.0)
+	set_sheen(SHEEN_OFF)
 	if not is_instance_valid(_visual_root):
 		return
 	_visual_root.position = Vector2.ZERO
@@ -316,6 +398,13 @@ func set_tilt(yaw: float, pitch: float) -> void:
 	if _card_material != null:
 		_card_material.set_shader_parameter("y_rot", yaw)
 		_card_material.set_shader_parameter("x_rot", pitch)
+
+## Pushes the gloss ribbon's position into the warp shader. 0 is the stripe entering
+## past the bottom-left corner, 1 the moment it has left by the top-right one, and
+## `SHEEN_OFF` means no gleam at all - the state a card at rest is left in.
+func set_sheen(progress: float) -> void:
+	if _card_material != null:
+		_card_material.set_shader_parameter("sheen_progress", progress)
 
 ## Merges two cards into this one, starting from where the player let the carried
 ## card go. The two plates drift together and fold edge on, this card takes over
@@ -385,7 +474,9 @@ func kill_merge_tween() -> void:
 ## never left invisible by a forge that was cancelled mid-burn.
 func cancel_on_consume() -> void:
 	stop_draw_tween()
+	stop_draw_light()
 	_is_drawing = false
+	reset_draw_lighting()
 	finish_merge_immediate()
 
 
@@ -422,6 +513,7 @@ func pose_reveal(u: float) -> void:
 	_visual_root.position = Vector2.ZERO
 	_visual_root.scale = Vector2.ONE * (1.0 + MERGE_POP_SCALE * (1.0 - s))
 	set_tilt(yaw, MERGE_UNFOLD_PITCH * sin(PI * eased))
+	set_sheen(u)
 	_host.modulate.a = fold_visibility(yaw)
 
 
@@ -442,7 +534,7 @@ static func fold_visibility(yaw: float) -> float:
 	return 1.0 - smoothstep(MERGE_FADE_FROM_YAW, MERGE_FOLD_YAW, absf(yaw))
 
 
-## A critically damped settle, so the flip arrives with a small natural overshoot
+## A damped settle, so a merge's fold arrives with a small natural overshoot
 ## instead of a dead stop. `x` is the normalised progress, 0 to 1.
 static func settle(x: float) -> float:
 	var decay: float = exp(-SETTLE_DAMPING * x)
@@ -463,19 +555,28 @@ static func ease_in_out_cubic(x: float) -> float:
 	return 1.0 - 4.0 * inverse * inverse * inverse
 
 
-## Easing: a sharper start than `ease_out_cubic`, for the deal's travel.
-static func ease_out_quart(x: float) -> float:
-	var inverse: float = 1.0 - x
-	return 1.0 - inverse * inverse * inverse * inverse
-
-
-## A quadratic Bezier from `a` to `b`, pulled towards `control` by `t`.
-static func quadratic_bezier(a: Vector2, control: Vector2, b: Vector2, t: float) -> Vector2:
-	var inverse: float = 1.0 - t
-	return inverse * inverse * a + 2.0 * inverse * t * control + t * t * b
 #endregion
 
 #region Private Methods
+# PAUSE: restarted from `from_progress`, so a re-spanned deal never restarts the light.
+func _run_draw_light(from_progress: float, batch_total: int) -> void:
+	stop_draw_light()
+	var duration: float = AccessibilityProfile.motion_duration(
+		CardDrawMotion.batch_duration(batch_total)
+	)
+	var start: float = clampf(from_progress, 0.0, 1.0)
+	if duration <= 0.0 or start >= 1.0:
+		reset_draw_lighting()
+		return
+	_light_tween = _host.create_tween()
+	_light_tween.set_trans(Tween.TRANS_LINEAR)
+	_light_tween.tween_method(
+		func(p: float) -> void: apply_draw_light(p, batch_total),
+		start, 1.0, duration * (1.0 - start)
+	)
+	_light_tween.tween_callback(reset_draw_lighting)
+
+
 func _consumed() -> bool:
 	var consumed: bool = _is_consumed.call()
 	return consumed

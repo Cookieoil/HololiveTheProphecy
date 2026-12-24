@@ -78,7 +78,7 @@ CLASS_NAME_DECLARATION = re.compile(r"^[ \t]*class_name[ \t]+([A-Za-z_][A-Za-z0-
 QUOTED_IDENTIFIER = re.compile(r'"([A-Za-z_][A-Za-z0-9_]*)"')
 # Scripts that are not this checkout's own: an `addons/` copy of a library declares names the
 # project does not own, and a `Trash/` or generated tree is not what an edit was judged against.
-FOREIGN_DIRECTORIES = frozenset({"addons", "Trash", ".git", ".godot", "reports"})
+FOREIGN_DIRECTORIES = frozenset({"addons", "Trash", ".git", ".godot", "reports", "Playground"})
 
 
 class LspUnavailable(RuntimeError):

@@ -367,6 +367,12 @@ msgstr ""
 
 #. Interface label.
 #: Data/Localization/ui_strings.json
+msgctxt "ui.battle.convert"
+msgid "Convert"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
 msgctxt "ui.battle.defeat"
 msgid "DEFEAT"
 msgstr ""

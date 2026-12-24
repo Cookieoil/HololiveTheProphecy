@@ -5,8 +5,9 @@ extends RefCounted
 ## The button is built here rather than added to `Scenes/BattleScene/BattleScene.tscn`, so the
 ## scene stays the seam every subsystem hangs from and the bar is unchanged on a run whose staged
 ## flag is off: the rollback is one JSON edit, not a scene edit. It wears the bar's one icon-button
-## shape - the 28 px square, no chrome and a hover lift - so it reads as a fourth action beside
-## Convert, End Turn and Settings instead of as a word in a box.
+## shape - the 28 px square, no chrome and a hover lift - so it reads as the bar's own action
+## beside the Settings icon instead of as a word in a box. The turn leaves are not here: the
+## Convert and End Turn plates sit in the hand's free corner (`Scenes/HUD/ConvertButton.gd`).
 ##
 ## Split out of the scene for the same reason the pile viewer and the options bindings are: this
 ## half needs the scene only for its flags, its top bar and its canvas. The window itself is
@@ -19,7 +20,7 @@ const FLAG_NAME: String = "grid_inventory"
 ## window the player opened on purpose still covers it.
 const LAYER: int = 24
 const POPUP_NAME: String = "InventoryPopup"
-## Where the button goes: the bar's right group, before Convert, End Turn and Settings.
+## Where the button goes: the bar's right group, before the Settings icon.
 const BUTTON_PARENT_PATH: String = "HUD/TopBar/Margin/HBox/RightGroup"
 const BUTTON_NAME: String = "InventoryButton"
 ## The board's one hover slab, handed to the window so a piece in the hand can hold it shut.
