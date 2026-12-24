@@ -10,33 +10,49 @@ extends RefCounted
 const CARD_SIZE: Vector2 = Vector2(100, 145)
 const RENDER_SUPERSAMPLE: float = 2.0
 
-const DRAW_FLIGHT_TIME: float = 0.28
+const DRAW_FLIGHT_TIME: float = 0.38
 ## A lone draw is the turn's whole reward, so it takes the longer flight instead
 ## of a pause; the cards of a batch ripple past each other behind it.
-const DRAW_REVEAL_FLIGHT_TIME: float = 0.34
-## The card holds its back for the first sixth of the flight and then turns through
-## a single smoothstep: brisk through edge on, zero velocity into flat. The reveal
-## and the landing are therefore the same beat, so the frame the deal hands over to
-## the resting card has nothing left to correct.
-const DRAW_FLIP_START: float = 0.16
+const DRAW_REVEAL_FLIGHT_TIME: float = 0.44
+## The card holds its back for the first fifth of the flight, then turns through a
+## single curve that is steepest across edge on and crawling by the time it is flat.
+## The turn is over before the card seats, so the last stretch of the flight is a
+## card already at rest gliding the final few pixels into its slot.
+const DRAW_FLIP_START: float = 0.22
+const DRAW_FLIP_END: float = 0.72
 ## The tuck's control point: a low taper across the hand rather than an apex the
 ## card hangs under, which is what made the old deal read as a balloon let go.
-const DRAW_ARC_BASE: float = 52.0
+const DRAW_ARC_BASE: float = 60.0
 const DRAW_ARC_STEP: float = 8.0
-const DRAW_HERO_ARC_LIFT: float = 14.0
+const DRAW_HERO_ARC_LIFT: float = 20.0
 const DRAW_ARC_SWING: float = 0.28
 const DRAW_START_YAW: float = 174.0
 const DRAW_START_PITCH: float = -14.0
-const DRAW_START_BANK: float = 12.0
-const DRAW_START_SCALE: float = 0.86
-## The featured card sits a hair larger at the crest of its arc. The scale stays
-## isotropic at every frame: a lacquered card bends the light, never its outline.
-const DRAW_HERO_SCALE_GAIN: float = 0.03
+const DRAW_START_BANK: float = 15.0
+const DRAW_START_SCALE: float = 0.80
+## The card swells as its face comes round and is back to its resting size well
+## before it seats, so the deal has an accent without a single pixel of the slot
+## moving. Every card of a deal takes the base swell; the featured one takes more.
+const DRAW_POP_GAIN: float = 0.045
+const DRAW_HERO_POP_GAIN: float = 0.035
+## Where the swell peaks and where it has fallen back to nothing, as a fraction of
+## the flight: an accent around the turn, then a still card for the last third.
+const DRAW_POP_PEAK: float = 0.46
+const DRAW_POP_END: float = 0.82
 const DRAW_FADE_IN: float = 0.08
 ## How steeply the drama falls off along a deal: the first card gets the full
 ## arc, the cards behind it tuck in tighter so a full hand still lands on beat.
 const DRAW_DRAMA_FALLOFF: float = 0.3
 const DRAW_Z_BASE: int = 30
+
+## The gloss wipe: it starts once the face is round to the camera and runs a little
+## past the seat, so the stripe is watched crossing the whole face and leaving by the
+## top-right corner. It writes light only - the pose has not moved since the flight
+## ended - so the sweep costs the landing nothing.
+const SHEEN_START: float = 0.42
+const SHEEN_TIME: float = 0.26
+## The value `sheen_progress` rests at, which the shader reads as no gleam at all.
+const SHEEN_OFF: float = -1.0
 
 const FORGE_PLATE_A: String = "ForgePlateA"
 const FORGE_PLATE_B: String = "ForgePlateB"
@@ -201,6 +217,7 @@ func reset_hover_immediate() -> void:
 	_visual_root.position = Vector2.ZERO
 	_visual_root.rotation = 0.0
 	set_tilt(0.0, 0.0)
+	set_sheen(SHEEN_OFF)
 
 
 ## Kills a hover in flight, leaving the transform where it is.
@@ -268,6 +285,7 @@ func play_draw(start_offset: Vector2, delay: float = 0.0, stagger_index: int = 0
 	)
 	var flight: float = flight_time_for(stagger_index)
 	apply_draw_pose(0.0, start_offset, arc, drama)
+	set_sheen(SHEEN_OFF)
 
 	_draw_tween = _host.create_tween()
 	_draw_tween.set_trans(Tween.TRANS_LINEAR)
@@ -278,6 +296,9 @@ func play_draw(start_offset: Vector2, delay: float = 0.0, stagger_index: int = 0
 		apply_draw_pose.bind(start_offset, arc, drama), 0.0, 1.0,
 		AccessibilityProfile.motion_duration(flight)
 	)
+	_draw_tween.parallel().tween_method(
+		set_sheen, 0.0, 1.0, AccessibilityProfile.motion_duration(SHEEN_TIME)
+	).set_delay(AccessibilityProfile.motion_delay(flight * SHEEN_START))
 	_draw_tween.tween_callback(_finish_draw)
 
 
@@ -322,13 +343,13 @@ func apply_draw_pose(t: float, start_offset: Vector2, arc: float, drama: float =
 	var control := Vector2(start_offset.x * DRAW_ARC_SWING, arc)
 	_visual_root.position = quadratic_bezier(start_offset, control, Vector2.ZERO, glide)
 
-	var turn: float = smoothstep(DRAW_FLIP_START, 1.0, clamped)
+	var turn: float = _turn_of(clamped)
 	set_tilt(DRAW_START_YAW * (1.0 - turn), DRAW_START_PITCH * (1.0 - turn))
 	_visual_root.rotation = deg_to_rad(DRAW_START_BANK * (1.0 - turn))
 
-	# LAND: the crest is a lobe, 0 at both ends, so the flat pose has nothing to undo.
-	var crest: float = DRAW_HERO_SCALE_GAIN * drama * sin(PI * glide)
-	var size_scale: float = lerpf(DRAW_START_SCALE, 1.0, glide) + crest
+	# POP: 0 at both ends, so t = 1 hands over the resting pose and the slot never moves.
+	var pop: float = (DRAW_POP_GAIN + DRAW_HERO_POP_GAIN * drama) * _pop_envelope(clamped)
+	var size_scale: float = lerpf(DRAW_START_SCALE, 1.0, glide) + pop
 	_visual_root.scale = Vector2(size_scale, size_scale)
 	_host.modulate.a = clampf(clamped / DRAW_FADE_IN, 0.0, 1.0)
 
@@ -339,6 +360,7 @@ func apply_flat_pose() -> void:
 	_host.modulate.a = 1.0
 	_host.z_index = 0
 	_set_surface_scale.call(1.0)
+	set_sheen(SHEEN_OFF)
 	if not is_instance_valid(_visual_root):
 		return
 	_visual_root.position = Vector2.ZERO
@@ -353,6 +375,13 @@ func set_tilt(yaw: float, pitch: float) -> void:
 	if _card_material != null:
 		_card_material.set_shader_parameter("y_rot", yaw)
 		_card_material.set_shader_parameter("x_rot", pitch)
+
+## Pushes the gloss ribbon's position into the warp shader. 0 is the stripe entering
+## past the bottom-left corner, 1 the moment it has left by the top-right one, and
+## `SHEEN_OFF` means no gleam at all - the state a card at rest is left in.
+func set_sheen(progress: float) -> void:
+	if _card_material != null:
+		_card_material.set_shader_parameter("sheen_progress", progress)
 
 ## Merges two cards into this one, starting from where the player let the carried
 ## card go. The two plates drift together and fold edge on, this card takes over
@@ -459,6 +488,7 @@ func pose_reveal(u: float) -> void:
 	_visual_root.position = Vector2.ZERO
 	_visual_root.scale = Vector2.ONE * (1.0 + MERGE_POP_SCALE * (1.0 - s))
 	set_tilt(yaw, MERGE_UNFOLD_PITCH * sin(PI * eased))
+	set_sheen(u)
 	_host.modulate.a = fold_visibility(yaw)
 
 
@@ -506,6 +536,13 @@ static func ease_out_quart(x: float) -> float:
 	return 1.0 - inverse * inverse * inverse * inverse
 
 
+## A quintic ease: steeper through the middle than `smoothstep`, so a card turning
+## over snaps across edge on and then arrives at flat with almost no velocity left.
+static func smootherstep(x: float) -> float:
+	var t: float = clampf(x, 0.0, 1.0)
+	return t * t * t * (t * (t * 6.0 - 15.0) + 10.0)
+
+
 ## A quadratic Bezier from `a` to `b`, pulled towards `control` by `t`.
 static func quadratic_bezier(a: Vector2, control: Vector2, b: Vector2, t: float) -> Vector2:
 	var inverse: float = 1.0 - t
@@ -515,6 +552,21 @@ static func quadratic_bezier(a: Vector2, control: Vector2, b: Vector2, t: float)
 #endregion
 
 #region Private Methods
+# TURN: reaches 1 before the flight ends, so the turn and the landing are two beats, not one decay.
+func _turn_of(progress: float) -> float:
+	return smootherstep((progress - DRAW_FLIP_START) / (DRAW_FLIP_END - DRAW_FLIP_START))
+
+
+# POP: peaks where the turn finishes and is 0 at both ends, so the resting pose is untouched.
+func _pop_envelope(progress: float) -> float:
+	if progress <= 0.0 or progress >= DRAW_POP_END:
+		return 0.0
+	var rise: float = progress / DRAW_POP_PEAK
+	if rise > 1.0:
+		rise = 1.0 - (progress - DRAW_POP_PEAK) / (DRAW_POP_END - DRAW_POP_PEAK)
+	return sin(PI * 0.5 * rise)
+
+
 func _consumed() -> bool:
 	var consumed: bool = _is_consumed.call()
 	return consumed

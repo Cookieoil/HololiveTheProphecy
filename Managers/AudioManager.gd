@@ -33,11 +33,13 @@ const AUDIO_RNG_SEED: int = 20260101
 ## plays by the deal's own stagger and lifts each one a little, so five cards
 ## sound like a deck being riffled instead of one sample stacked five times.
 ## SYNC: HandBar.DEAL_STAGGER, so the sound ticks with the deal it accompanies.
-const RIFFLE_STAGGER_SEC: float = 0.052
+const RIFFLE_STAGGER_SEC: float = 0.075
 const RIFFLE_PITCH_STEP: float = 0.035
 const RIFFLE_MAX_STEPS: int = 6
-## Draws further apart than this are separate draws, not one riffle.
-const RIFFLE_WINDOW_MS: int = 160
+## Draws further apart than this are separate draws, not one riffle. It has to clear
+## a full deal: `RIFFLE_MAX_STEPS` cards at the stagger above, plus the flight that
+## follows the last one.
+const RIFFLE_WINDOW_MS: int = 400
 #endregion
 
 #region Public Variables

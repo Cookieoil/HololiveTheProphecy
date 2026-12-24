@@ -38,10 +38,21 @@ uniform float edge_softness : hint_range(0.0, 3.0) = 1.0;
 // Paint the procedural card back while the printed side faces away.
 uniform bool draw_back = true;
 
-// Strength of the metallic sheen that sweeps the surface as the card tilts, peaking
-// where the band crosses the middle of the face rather than at the edge-on pose the
-// band is off the card at. A dead flat card gets none, so it stays as designed.
-uniform float glint_strength : hint_range(0.0, 2.0) = 0.24;
+// Gloss ribbon wiped across the card as it is dealt. `sheen_progress` walks one
+// narrow stripe along the diagonal: 0 enters past the bottom-left corner, 1 leaves
+// past the top-right one, and a negative value means no gleam at all - the state a
+// card at rest is left in. The stripe is deliberately narrow, because a wide wash
+// hides the art underneath and reads as a flash rather than as a gloss passing over
+// it, and `sheen_trail` hangs a thinner streak behind it: the pair together is what
+// makes the sweep read as lacquer instead of as a bright bar.
+uniform float sheen_progress : hint_range(-1.0, 2.0) = -1.0;
+uniform float sheen_strength : hint_range(0.0, 2.0) = 0.45;
+uniform float sheen_width : hint_range(0.005, 0.3) = 0.055;
+uniform float sheen_trail : hint_range(0.0, 0.4) = 0.115;
+uniform float sheen_trail_strength : hint_range(0.0, 2.0) = 0.5;
+// Share of the card's width in the ribbon's diagonal: 0.5 is a true 45 degrees.
+uniform float sheen_angle : hint_range(0.0, 1.0) = 0.58;
+uniform vec4 sheen_color : source_color = vec4(1.0, 0.98, 0.93, 1.0);
 
 // Card back palette.
 uniform vec4 back_deep : source_color = vec4(0.035, 0.042, 0.105, 1.0);
@@ -101,13 +112,36 @@ void vertex() {
 	v_ray = transpose(card_rotation()) * vec3((UV - 0.5) * quad_size, camera_depth());
 }
 
+// A soft-edged plateau: full strength across the ribbon's middle, feathering over
+// its outer edge. `d` is the signed offset from the ribbon's centre line in card
+// units and `width` its half width, so the feather is the outer 45% of it - wide
+// enough that the stripe never shimmers or reads as a hard-edged rectangle.
+float gloss_ribbon(float d, float width) {
+	return 1.0 - smoothstep(0.55, 1.0, abs(d) / max(width, 0.0005));
+}
+
+// The gleam this pixel catches, 0 when the card is at rest. One crisp stripe with a
+// thin companion trailing behind it, both riding `sheen_progress` along the card's
+// diagonal, so the sweep has a start the eye can see, a body that crosses the face,
+// and an end it leaves by.
+float card_sheen(vec2 card_uv) {
+	if (sheen_progress < 0.0) {
+		return 0.0;
+	}
+	float diagonal = card_uv.x * sheen_angle + (1.0 - card_uv.y) * (1.0 - sheen_angle);
+	float centre = mix(-0.10, 1.10, sheen_progress);
+	float main_band = gloss_ribbon(diagonal - centre, sheen_width);
+	float trail_band = gloss_ribbon(diagonal - centre + sheen_trail, sheen_width * 0.42);
+	return min((main_band + trail_band * sheen_trail_strength) * sheen_strength, 1.0);
+}
+
 // The emblem image, painted in the middle of the back. `card_uv` is the 0..1
 // coordinate across the card body, so the emblem is measured in card pixels:
 // that keeps its box square and centred whatever the card's own aspect ratio
 // is. The image is contained inside that box - letterboxed rather than squashed
 // - whatever shape it arrives in, and it is blended by its own alpha, so any
 // resolution and any format lands as an emblem instead of a pasted rectangle.
-vec4 card_back_logo(vec2 card_uv, float glint) {
+vec4 card_back_logo(vec2 card_uv, float gleam) {
 	float box = max(back_logo_size, 0.0);
 	if (box <= 0.0) {
 		return vec4(0.0);
@@ -141,13 +175,13 @@ vec4 card_back_logo(vec2 card_uv, float glint) {
 
 	// The same lacquer sheen the rest of the back wears, so the emblem reads as
 	// varnished onto the card rather than floating above it.
-	vec3 rgb = tex.rgb + vec3(1.0, 0.98, 0.92) * (glint * 0.8);
+	vec3 rgb = tex.rgb + sheen_color.rgb * (gleam * 0.8);
 	return vec4(rgb, alpha * back_logo_strength);
 }
 
 // Ornate lacquered back, drawn directly on the warped plane.
 // `p` is the card-local pixel offset, `card_uv` the matching 0..1 coordinate.
-vec4 card_back_color(vec2 p, vec2 card_uv, float glint) {
+vec4 card_back_color(vec2 p, vec2 card_uv, float gleam) {
 	float sd = sd_rounded_box(p, card_size * 0.5 - vec2(0.5), corner_radius);
 	float aa = max(fwidth(sd), 0.6) * edge_softness;
 	float body = 1.0 - smoothstep(-aa, aa, sd);
@@ -177,7 +211,7 @@ vec4 card_back_color(vec2 p, vec2 card_uv, float glint) {
 	// prophecy star when there is not, so a back without an emblem is never a
 	// blank hole.
 	if (draw_logo) {
-		vec4 logo = card_back_logo(card_uv, glint);
+		vec4 logo = card_back_logo(card_uv, gleam);
 		col = mix(col, logo.rgb, logo.a);
 	} else {
 		// Eight-point prophecy star in the middle.
@@ -202,8 +236,8 @@ vec4 card_back_color(vec2 p, vec2 card_uv, float glint) {
 	// Edge vignette, so the back reads as a glossy curved object.
 	col *= mix(0.60, 1.0, 1.0 - smoothstep(0.20, 0.50, radial));
 
-	// Lacquer sheen from the same tilt-driven glint as the printed side.
-	col += vec3(1.0, 0.98, 0.92) * glint * 1.20;
+	// Lacquer gleam from the same sweep the printed side wears.
+	col += sheen_color.rgb * gleam * 1.20;
 
 	return vec4(col, body);
 }
@@ -235,27 +269,18 @@ void fragment() {
 	vec2 quad_uv = p / quad_size + 0.5;
 	vec2 card_uv = p / card_size + 0.5;
 
-	// Metallic sheen: one diagonal band of specular light that crosses the whole
-	// face per turn. `facing` is 1 flat and 0 edge on, so the band rides it in from
-	// beyond the bottom-left corner and out past the top-right one - the old sweep
-	// was measured off the tilt itself, which peaks edge on, so the light could only
-	// ever be caught in a corner before the same tilt that carried it faded it out.
-	// The amplitude now holds through the crossing and only lets go once the band has
-	// left the card, and a dead flat card still gets none of it.
-	float facing = clamp(abs(normal_local.z), 0.0, 1.0);
-	float band = card_uv.x * 0.58 + (1.0 - card_uv.y) * 0.42;
-	float sheen_pos = mix(-0.15, 1.25, facing);
-	float falloff = (band - sheen_pos) * 3.2;
-	float lit = smoothstep(0.0, 0.06, facing) * (1.0 - smoothstep(0.86, 1.0, facing));
-	float glint = exp(-falloff * falloff) * glint_strength * lit;
+	// The gleam is the card's own material, not a product of its pose: it is wiped
+	// by `sheen_progress` alone, so a card standing still in the hand never wears
+	// one and the same stripe crosses the back, the face and the emblem alike.
+	float gleam = card_sheen(card_uv);
 
 	vec4 out_color;
 	if (normal_local.z > 0.0) {
 		// Printed side: the composited card, perspective-warped.
 		out_color = texture(TEXTURE, quad_uv);
-		out_color.rgb += vec3(1.0, 0.97, 0.90) * (glint * out_color.a);
+		out_color.rgb += sheen_color.rgb * (gleam * out_color.a);
 	} else if (draw_back) {
-		out_color = card_back_color(p, card_uv, glint);
+		out_color = card_back_color(p, card_uv, gleam);
 		if (out_color.a <= 0.001) {
 			discard;
 		}

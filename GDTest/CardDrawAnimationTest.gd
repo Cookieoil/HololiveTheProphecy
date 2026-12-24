@@ -18,20 +18,20 @@ const CARD_UI_SCENE_PATH: String = "res://Scenes/Cards/CardUI.tscn"
 const WINDOW_SIZE: Vector2i = Vector2i(1280, 720)
 ## Comfortably longer than CardUI.DRAW_REVEAL_FLIGHT_TIME plus the largest deal
 ## stagger.
-const FLIGHT_SETTLE_MILLIS: int = 800
+const FLIGHT_SETTLE_MILLIS: int = 1000
 ## The deal's canonical sample points, pinned as literals so a change to the pose math
 ## shows up here instead of in a screenshot. Per row: `t`, the position the card is at
 ## when it started from (700, -40), the bank in radians, the scale on each axis (equal,
 ## because the card never deforms), the host's alpha, the warp yaw and the warp pitch.
 const DRAW_POSE_SAMPLES: Array = [
-	[0.00, Vector2(700.000000, -40.000000), 0.209440, 0.860000, 0.860000, 0.000000, 174.000000, -14.000000],
-	[0.12, Vector2(345.848015, -39.351708), 0.209440, 0.916043, 0.916043, 1.000000, 174.000000, -14.000000],
-	[0.26, Vector2(145.242576, -25.431193), 0.201241, 0.958019, 0.958019, 1.000000, 167.189180, -13.452003],
-	[0.40, Vector2(55.976417, -12.403446), 0.167918, 0.981856, 0.981856, 1.000000, 139.504373, -11.224490],
-	[0.53, Vector2(19.861737, -4.922476), 0.123331, 0.993168, 0.993168, 1.000000, 102.462322, -8.244095],
-	[0.66, Vector2(5.293440, -1.378360), 0.075162, 0.998129, 0.998129, 1.000000, 62.443473, -5.024187],
-	[0.80, Vector2(0.627988, -0.166236), 0.029965, 0.999776, 0.999776, 1.000000, 24.894720, -2.003023],
-	[0.90, Vector2(0.039203, -0.010399), 0.008198, 0.999986, 0.999986, 1.000000, 6.810820, -0.547997],
+	[0.00, Vector2(700.000000, -40.000000), 0.261799, 0.800000, 0.800000, 0.000000, 174.000000, -14.000000],
+	[0.12, Vector2(345.848015, -43.192681), 0.261799, 0.897989, 0.897989, 1.000000, 174.000000, -14.000000],
+	[0.26, Vector2(145.242576, -28.790333), 0.260615, 0.974934, 0.974934, 1.000000, 173.212605, -13.936646],
+	[0.40, Vector2(55.976417, -14.208307), 0.196115, 1.018139, 1.018139, 1.000000, 130.343869, -10.487438],
+	[0.53, Vector2(19.861737, -5.665127), 0.074218, 1.033158, 1.033158, 1.000000, 49.327382, -3.968870],
+	[0.66, Vector2(5.293440, -1.589317), 0.003749, 1.026253, 1.026253, 1.000000, 2.491488, -0.200465],
+	[0.80, Vector2(0.627988, -0.191795), 0.000000, 1.003602, 1.003602, 1.000000, 0.000000, -0.000000],
+	[0.90, Vector2(0.039203, -0.011999), 0.000000, 0.999980, 0.999980, 1.000000, 0.000000, -0.000000],
 	[1.00, Vector2(0.000000, -0.000000), 0.000000, 1.000000, 1.000000, 1.000000, 0.000000, -0.000000],
 ]
 
@@ -446,12 +446,10 @@ func test_a_lone_draw_gets_more_drama_than_a_card_of_a_batch() -> void:
 	assert_float(hero_crest).is_greater(ui._visual_root.scale.x)
 
 
-## The complaint this covers: the deal used to light the card itself - a rim flare as it
-## passed edge on and a blade swept across the revealed face - and the flash read as the
-## shader fighting the animation instead of as the card. The deal only moves the card now:
-## a material only carries the parameters something wrote to it, so an unset one proves
-## nothing lit the card but the shader's own tilt sheen.
-func test_the_deal_lights_nothing_of_its_own() -> void:
+## The gloss is the card's material, not its pose: a material only carries the parameters
+## something wrote to it, and the pose writes none of them - so a card shows no gleam until
+## the deal's own sheen tween runs, and a resting card is left with none.
+func test_the_deal_pose_lights_nothing_of_its_own() -> void:
 	var ui: CardUI = _make_card_ui(Card.new(4))
 	var material: ShaderMaterial = ui._rig.material
 	var start: Vector2 = Vector2(700.0, -40.0)
@@ -459,14 +457,39 @@ func test_the_deal_lights_nothing_of_its_own() -> void:
 
 	for step: int in 101:
 		ui._apply_draw_pose(float(step) / 100.0, start, arc)
-		assert_object(material.get_shader_parameter("glint_strength")).is_null()
-		assert_object(material.get_shader_parameter("edge_flare")).is_null()
-		assert_object(material.get_shader_parameter("sweep_intensity")).is_null()
+		assert_object(material.get_shader_parameter("sheen_progress")).is_null()
 
 	ui._animator.apply_flat_pose()
-	assert_object(material.get_shader_parameter("glint_strength")).is_null()
-	assert_object(material.get_shader_parameter("edge_flare")).is_null()
-	assert_object(material.get_shader_parameter("sweep_intensity")).is_null()
+	assert_float(_tilt(ui, "sheen_progress")).is_equal_approx(
+		CardAnimator.SHEEN_OFF, 0.0001
+	)
+
+
+## The complaint this covers: the sheen was a wide wash tied to the tilt, so it flashed
+## the whole face for a few frames. The deal wipes one narrow stripe across the face now:
+## the progress only ever advances, and the card is left at rest with no gleam at all.
+func test_the_deal_wipes_one_gloss_across_the_face() -> void:
+	var ui: CardUI = _make_card_ui(Card.new(4))
+	ui.play_draw_animation(Vector2(740.0, 42.0), 0.0, 0)
+
+	var wiped: bool = false
+	var previous: float = CardAnimator.SHEEN_OFF
+	for frame: int in 240:
+		await get_tree().process_frame
+		var progress: float = _tilt(ui, "sheen_progress")
+		if progress >= 0.0:
+			wiped = true
+			assert_float(progress).is_greater_equal(previous - 0.0001)
+		previous = progress
+		if not ui.is_drawing():
+			break
+
+	assert_bool(wiped).override_failure_message(
+		"the deal never wiped a gloss across the face"
+	).is_true()
+	assert_float(_tilt(ui, "sheen_progress")).is_equal_approx(
+		CardAnimator.SHEEN_OFF, 0.0001
+	)
 
 
 ## The complaint this covers: the cards visibly popped on the frame they landed. The pose at

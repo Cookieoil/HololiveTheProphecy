@@ -17,9 +17,9 @@ const CARD_HEIGHT: float = 145.0
 const AUTO_FLASH_HOLD: float = 0.55
 
 #region Deal choreography
-## Seconds between two cards of the same deal, so a full opening hand fans out in
-## well under a second instead of arriving as one block.
-const DEAL_STAGGER: float = 0.052
+## Seconds between two cards of the same deal: wide enough that each card's arc and
+## turn are read on their own, so a hand arrives as a riffle instead of one block.
+const DEAL_STAGGER: float = 0.075
 ## Deck origin as an offset from the card's own slot: beyond the right edge of
 ## the hand, so every drawn card is dealt in from off-screen straight to its
 ## place instead of drifting in through the middle of the screen.

@@ -23,7 +23,7 @@
 				"8a66d4e0-9bfa-4b5b-8d76-9298796f8698",
 				"2f4f80cd-f9b5-4e3d-a5a7-d42aa1c0b295",
 				"06d90bad-3846-44aa-ab45-c197ed8c44c4",
-				"b0675d35-689b-4d6a-b127-3d2c187b777d"
+				"c093bf01-ea2a-42fb-b4f2-c1bac430f2b1"
 			],
 			"is_done": false
 		},
@@ -37,6 +37,7 @@
 			"uuid": "ad808fe2-5756-455e-8508-c095cfae22a0",
 			"title": "Done",
 			"tasks": [
+				"b0675d35-689b-4d6a-b127-3d2c187b777d",
 				"17d8ed8b-fea3-4823-9d9b-953cd68e891d",
 				"0f347e93-a40f-4243-a5cc-7f7182706fc6",
 				"2a7d2146-394c-46a0-b49f-40be6a314c96",
@@ -692,13 +693,33 @@
 			"in_sprint": false,
 			"appetite_hours": 0.0,
 			"created_at": "2026-12-22T10:34:39+00:00",
-			"completed_at": "",
+			"completed_at": "2026-12-24T11:44:29+00:00",
 			"scopes": [],
 			"attachments": [
 				{
 					"path": "kanban_media/T27_1797939452_741867.mp4",
 					"kind": "video",
 					"caption": "A reference preview for Reverse 1999 Unit tooltips"
+				}
+			]
+		},
+		{
+			"uuid": "c093bf01-ea2a-42fb-b4f2-c1bac430f2b1",
+			"title": "Renovate card draw animation",
+			"description": "Continue from our previous task renovating card draw animation. This renovation seems cartonish instead of giving me the cool vibe. Look up online to see how senior animators at big studios would judge this. ",
+			"category": "96b4fba8-5ece-4e96-82bf-274f2389d3d6",
+			"steps": [],
+			"code": 28,
+			"in_sprint": false,
+			"appetite_hours": 0.0,
+			"created_at": "2026-12-24T11:42:19+00:00",
+			"completed_at": "",
+			"scopes": [],
+			"attachments": [
+				{
+					"path": "kanban_media/T28_1798112568_410088.mp4",
+					"kind": "video",
+					"caption": "current animation"
 				}
 			]
 		}
@@ -719,5 +740,5 @@
 			]
 		]
 	},
-	"next_code": 28
+	"next_code": 29
 }
