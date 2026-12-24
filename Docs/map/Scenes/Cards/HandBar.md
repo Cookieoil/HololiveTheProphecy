@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/Cards/HandBar.gd` — `class_name HandBar` extends `PanelContainer`
 
-`441` lines · [back to the map](../../../CODEBASE_MAP.md)
+`439` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Bottom-edge hand of cards. View-only: it animates, GameManager validates.
 
@@ -49,34 +49,33 @@ Public API:
 - L146-166 `set_hand(cards: Array[Card]) -> void` — Rebuilds the row from the model, reusing every CardUI that is still valid. A deal that is still in flight, a hover, or a pick highlight therefore all survive th…
 - L172-178 `add_card(card: Card) -> void` — Appends one newly drawn card to the right end of the row, matching the model (which also appends), and deals it in from the deck. Safe to call twice for the sam…
 - L185-188 `note_merge_release(card: Card, global_centre: Vector2) -> void` — Records where a card was let go of, so the merge it triggers can start that card from that exact point on screen instead of from the slot it was dragged out of.…
-- L193-198 `set_merge_input_enabled(enabled: bool) -> void` — Whether a merge drop is accepted right now: during the player's own decision, and while an ally's skill is playing, where the merge waits for the hand the skill…
-- L204-209 `buffer_merge(card_a: Card, card_b: Card) -> bool` — Queues a merge the player dropped while an ally's skill was playing, so the turn loop runs it as soon as the skill hands the board back. False when a merge is a…
-- L215-225 `take_pending_merge(state: GameState) -> Dictionary` — The queued merge, when the hand still holds both cards and a merge is left; the release point is kept, so the fold starts where the player dropped the card. Emp…
-- L229-230 `has_pending_merge() -> bool` — Whether a merge the player dropped during a skill is still waiting for the hand back.
-- L235-238 `clear_merge_release() -> void` — Forgets the point a card was released at, so a merge the loop never ran cannot start a later one from the wrong place.
-- L253-299 `play_merge(card_a: Card, card_b: Card, merged_card: Card, new_hand: Array[Card]) -> void` — Merges two cards where the player left them: the dragged card drifts into the one it was dropped on, they fold to a single edge, and the merged card opens back…
-- L304-307 `remove_card(card: Card) -> void` — A card left the hand: it drops out of the row at once and the cards around it glide into the gap it left.
-- L401-409 `can_merge(card_a: Card, card_b: Card) -> bool`
+- L195-200 `set_merge_input_enabled(enabled: bool) -> void` — Whether a merge drop is accepted right now: during the player's own decision, and while an ally's skill is playing, where the merge waits for the hand the skill…
+- L206-213 `buffer_merge(card_a: Card, card_b: Card) -> bool` — Queues a merge the player dropped while an ally's skill was playing, so the turn loop runs it as soon as the skill hands the board back. False when a merge is a…
+- L220-230 `take_pending_merge(state: GameState) -> Dictionary` — The queued merge, when the hand still holds both cards and a merge is left. Its drop point is dropped with it: the card has been back in its slot for the whole…
+- L234-235 `has_pending_merge() -> bool` — Whether a merge the player dropped during a skill is still waiting for the hand back.
+- L240-243 `clear_merge_release() -> void` — Forgets the point a card was released at, so a merge the loop never ran cannot start a later one from the wrong place.
+- L251-297 `play_merge(card_a: Card, card_b: Card, merged_card: Card, new_hand: Array[Card]) -> void` — Merges two cards where the player left them: the dragged card drifts into the one it was dropped on, they fold to a single edge, and the merged card opens back…
+- L302-305 `remove_card(card: Card) -> void` — A card left the hand: it drops out of the row at once and the cards around it glide into the gap it left.
+- L399-407 `can_merge(card_a: Card, card_b: Card) -> bool`
 
 Private:
 - L54-60 `_ready`
 - L122-127 `_apply_pick_candidates`
 - L130-136 `_apply_keyboard_selection`
-- L241-245 `_discard_pending_merge`
-- L310-318 `_consume_card`
-- L321-325 `_snapshot_slots`
-- L328-333 `_glide_to_new_slots`
-- L336-347 `_apply_glide`
-- L350-369 `_spawn_card`
-- L372-378 `_next_deal_slot`
-- L381-383 `_reset_deal_slots`
-- L386-389 `_deck_offset`
-- L392-398 `_live_card_uis`
-- L412-415 `_get_game_state`
-- L418-423 `_find_card_ui`
-- L429-430 `_on_event_card_played`
-- L433-434 `_on_event_card_drawn`
-- L437-438 `_on_event_card_discarded`
+- L308-316 `_consume_card`
+- L319-323 `_snapshot_slots`
+- L326-331 `_glide_to_new_slots`
+- L334-345 `_apply_glide`
+- L348-367 `_spawn_card`
+- L370-376 `_next_deal_slot`
+- L379-381 `_reset_deal_slots`
+- L384-387 `_deck_offset`
+- L390-396 `_live_card_uis`
+- L410-413 `_get_game_state`
+- L416-421 `_find_card_ui`
+- L427-428 `_on_event_card_played`
+- L431-432 `_on_event_card_drawn`
+- L435-436 `_on_event_card_discarded`
 
 Uses: AccessibilityProfile, BattleSpeedProfile, Card, CardUI, ForgePlate, GameState, Unit
 Used by: GDTest/CardDrawAnimationTest.gd, GDTest/CardMergeAnimationTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/Cards/CardDrag.gd, Scenes/Cards/CardUI.gd

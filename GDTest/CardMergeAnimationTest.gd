@@ -215,6 +215,59 @@ func test_the_merge_starts_from_where_the_card_was_released() -> void:
 	assert_object(_card_ui(bar, merged)).is_same(merged_ui)
 
 
+## Closing the merge window as the decision returns must not wipe the point the merge it just
+## emitted folds from: BattleScene does that before the turn loop runs `play_merge`, and a
+## cleared point is what made a dropped merge fold out of its slot instead of from the cursor.
+func test_closing_the_window_keeps_the_point_the_emitted_merge_folds_from() -> void:
+	var bar: HandBar = _make_hand_bar()
+	var state: GameState = _ready_hand(bar, [2, 3, 5])
+	await await_millis(LAYOUT_SETTLE_MILLIS)
+
+	var dragged: Card = state.hand[1]
+	var target: Card = state.hand[2]
+	var released: Vector2 = _card_ui(bar, dragged).centre() + Vector2(-140.0, -90.0)
+	bar.note_merge_release(dragged, released)
+	bar.set_merge_input_enabled(false)
+
+	var merged: Card = state.try_merge(dragged, target)
+	assert_object(merged).is_not_null()
+	bar.play_merge(dragged, target, merged, state.hand)
+
+	var plates: Array[ForgePlate] = _plates(_card_ui(bar, merged))
+	assert_int(plates.size()).is_equal(2)
+	assert_float(plates[0].centre().distance_to(released)).is_less(0.5)
+	assert_float(plates[0].scale.x).is_equal_approx(CardUI.DRAG_PREVIEW_SCALE, 0.001)
+
+
+## A merge queued while an ally's skill played folds from the hand, not from the point it was
+## dropped at: the card has been back in its slot for the whole cast, so the stale point would
+## snap it out of the row into mid-air when the turn loop finally runs it.
+func test_a_queued_merge_folds_from_the_hand_instead_of_the_stale_drop_point() -> void:
+	var bar: HandBar = _make_hand_bar()
+	var state: GameState = _ready_hand(bar, [2, 3, 5])
+	state.merges_left = 1
+	bar.game_state = state
+	await await_millis(LAYOUT_SETTLE_MILLIS)
+
+	var dragged: Card = state.hand[1]
+	var target: Card = state.hand[2]
+	var slot_centre: Vector2 = _card_ui(bar, dragged).centre()
+	var released: Vector2 = slot_centre + Vector2(-140.0, -90.0)
+	bar.note_merge_release(dragged, released)
+	assert_bool(bar.buffer_merge(dragged, target)).is_true()
+	assert_bool(bar.take_pending_merge(state).is_empty()).is_false()
+
+	var merged: Card = state.try_merge(dragged, target)
+	assert_object(merged).is_not_null()
+	bar.play_merge(dragged, target, merged, state.hand)
+
+	var plates: Array[ForgePlate] = _plates(_card_ui(bar, merged))
+	assert_int(plates.size()).is_equal(2)
+	assert_float(plates[0].centre().distance_to(slot_centre)).is_less(0.5)
+	assert_float(plates[0].centre().distance_to(released)).is_greater(100.0)
+	assert_float(plates[0].scale.x).is_equal_approx(1.0, 0.001)
+
+
 ## A merge driven on the model rather than by a drag has no release point to pick
 ## up from, so the carried card starts from its own slot instead.
 func test_a_merge_with_no_release_starts_from_the_cards_own_slot() -> void:

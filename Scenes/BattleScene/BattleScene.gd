@@ -341,6 +341,9 @@ func get_player_action(state: GameState) -> Dictionary:
 	await hud_intro.wait_finished()
 	await stage_binding.release_and_wait()
 	var buffered: Dictionary = hand_bar.take_pending_merge(state)
+	if not buffered.is_empty() and not _give_up_pending:
+		hand_bar.set_merge_input_enabled(false)
+		return buffered
 	end_turn_button.set_actions_left(state.actions_left)
 	end_turn_button.set_interactive(true)
 	end_turn_button.appear()
@@ -355,8 +358,6 @@ func get_player_action(state: GameState) -> Dictionary:
 	var action: Dictionary
 	if _give_up_pending:
 		action = {"type": "give_up"}
-	elif not buffered.is_empty():
-		action = buffered
 	else:
 		action = await action_decided
 	_give_up_pending = false

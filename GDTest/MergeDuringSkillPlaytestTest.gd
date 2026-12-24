@@ -70,6 +70,13 @@ func test_a_merge_dropped_while_an_ally_casts_runs_when_the_hand_returns() -> vo
 	assert_bool(scene.is_awaiting_player_action()).is_false()
 	assert_bool(scene.hand_bar.has_pending_merge()).is_true()
 
+	var second_report: Dictionary = _driver.drag_control_to(source, target)
+	assert_bool(UiInteractionDriver.report_ok(second_report)).is_true()
+	assert_bool(scene.hand_bar.has_pending_merge()).is_true()
+	assert_int(state.merges_left).is_equal(merges_before)
+	await _frames(SETTLE_FRAMES)
+	assert_float(source.modulate.a).is_greater(0.99)
+
 	var parked: bool = await _wait_until_awaiting()
 	assert_bool(parked).is_true()
 	assert_int(state.merges_left).is_equal(merges_before - 1)
@@ -147,8 +154,8 @@ func _remove_tree(path: String) -> void:
 	var global: String = ProjectSettings.globalize_path(path)
 	if not DirAccess.dir_exists_absolute(global):
 		return
-	for name: String in DirAccess.get_files_at(global):
-		DirAccess.remove_absolute(global.path_join(name))
+	for file_name: String in DirAccess.get_files_at(global):
+		DirAccess.remove_absolute(global.path_join(file_name))
 	DirAccess.remove_absolute(global)
 
 
