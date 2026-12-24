@@ -42,17 +42,6 @@ uniform bool draw_back = true;
 // A dead flat card gets none, so the resting card stays exactly as designed.
 uniform float glint_strength : hint_range(0.0, 2.0) = 0.55;
 
-// Rim flash along the card's own silhouette while it passes edge on. The deal
-// owns the number (it is gaussian over the yaw), so 0 leaves any card that is
-// not being dealt exactly as it shipped.
-uniform float edge_flare : hint_range(0.0, 2.0) = 0.0;
-
-// A specular blade swept across the printed face once the flip has revealed it.
-// `sweep_progress` runs below 0 (off the top-left corner) to above 1 (off the
-// bottom-right); `sweep_intensity` is 0 on every resting card.
-uniform float sweep_progress : hint_range(-0.5, 1.5) = 0.0;
-uniform float sweep_intensity : hint_range(0.0, 2.0) = 0.0;
-
 // Card back palette.
 uniform vec4 back_deep : source_color = vec4(0.035, 0.042, 0.105, 1.0);
 uniform vec4 back_mid : source_color = vec4(0.115, 0.135, 0.295, 1.0);
@@ -253,33 +242,16 @@ void fragment() {
 	float falloff = (band - tilt_sweep) * 3.4;
 	float glint = exp(-falloff * falloff) * glint_strength * clamp(length(tilt) * 1.7, 0.0, 1.0);
 
-	// Rim flash on the card's own silhouette. `p` is already measured from the
-	// card centre, so the distance field is the body's rather than the padded
-	// quad's and nothing outside the card can light up.
-	float body_sd = sd_rounded_box(p, card_size * 0.5 - vec2(0.5), corner_radius);
-	float rim_width = max(fwidth(body_sd), 0.6) * 2.0;
-	float rim = (1.0 - smoothstep(0.0, rim_width, abs(body_sd))) * edge_flare;
-	vec3 rim_color = mix(back_gold.rgb, back_cyan.rgb, 0.45) * rim;
-
-	// The deal's own blade, independent of the tilt, so it can run while the
-	// card is already flat and the light is what moves.
-	float blade_band = card_uv.x * 0.62 + (1.0 - card_uv.y) * 0.38;
-	float blade_falloff = (blade_band - sweep_progress) * 10.0;
-	float blade = exp(-blade_falloff * blade_falloff) * sweep_intensity;
-
 	vec4 out_color;
 	if (normal_local.z > 0.0) {
 		// Printed side: the composited card, perspective-warped.
 		out_color = texture(TEXTURE, quad_uv);
-		float sheen = glint + blade;
-		out_color.rgb += vec3(1.0, 0.97, 0.90) * (sheen * out_color.a);
-		out_color.rgb += rim_color * out_color.a;
+		out_color.rgb += vec3(1.0, 0.97, 0.90) * (glint * out_color.a);
 	} else if (draw_back) {
 		out_color = card_back_color(p, card_uv, glint);
 		if (out_color.a <= 0.001) {
 			discard;
 		}
-		out_color.rgb += rim_color * out_color.a;
 	} else {
 		discard;
 	}

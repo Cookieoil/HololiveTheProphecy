@@ -14,16 +14,11 @@ const DRAW_FLIGHT_TIME: float = 0.28
 ## A lone draw is the turn's whole reward, so it takes the longer flight instead
 ## of a pause; the cards of a batch ripple past each other behind it.
 const DRAW_REVEAL_FLIGHT_TIME: float = 0.34
-## The flip lands this far into the flight and the last fifth is the lock, so the
-## card is already face up while it is still travelling into its slot.
-const DRAW_FLIP_END: float = 0.82
-## Exponents above 1 hold the back to the viewer early and whip the face round
-## late, which is what gives the turn a snap instead of a constant rotation.
-const DRAW_FLIP_POWER: float = 1.65
-const DRAW_DETENT_START: float = 0.80
-## Yaw the lock leans past flat before it holds. One half-sine, so the card stops
-## dead instead of bouncing the way a damped spring does.
-const DRAW_DETENT_OVERSHOOT: float = -2.5
+## The card holds its back for the first sixth of the flight and then turns through
+## a single smoothstep: brisk through edge on, zero velocity into flat. The reveal
+## and the landing are therefore the same beat, so the frame the deal hands over to
+## the resting card has nothing left to correct.
+const DRAW_FLIP_START: float = 0.16
 ## The tuck's control point: a low taper across the hand rather than an apex the
 ## card hangs under, which is what made the old deal read as a balloon let go.
 const DRAW_ARC_BASE: float = 52.0
@@ -42,20 +37,6 @@ const DRAW_FADE_IN: float = 0.08
 ## arc, the cards behind it tuck in tighter so a full hand still lands on beat.
 const DRAW_DRAMA_FALLOFF: float = 0.3
 const DRAW_Z_BASE: int = 30
-## SYNC: FakeCard3D.gdshader's `glint_strength` default; a resting card gets it back.
-const GLINT_BASE: float = 0.55
-## The bevel flash the card catches while it passes edge on, gaussian over the
-## yaw so it only exists for the instant the card is a blade.
-const EDGE_FLARE_CENTRE: float = 90.0
-const EDGE_FLARE_WIDTH: float = 18.0
-const EDGE_FLARE_MAX: float = 0.85
-## The printed face answers the flip with one blade of light, swept from before
-## the top-left corner to past the bottom-right while the face is up.
-const SWEEP_START: float = 0.56
-const SWEEP_END: float = 0.98
-const SWEEP_FROM: float = -0.35
-const SWEEP_TO: float = 1.35
-const SWEEP_MAX: float = 0.55
 ## A neighbour answers a landing beside it with a short shove along the row and
 ## settles back onto its slot.
 const NUDGE_TIME: float = 0.11
@@ -376,33 +357,25 @@ func stop_nudge() -> void:
 
 
 ## One frame of the deal: the card cuts in on a single low arc, holds its back to
-## the viewer until it is most of the way home, then turns face up, catches one
-## blade of light and locks flat into its slot. `drama` is 1 for a lone draw and
-## falls off along a batch; it lifts the arc and holds the crest scale, so the
-## featured card is the one the eye follows.
+## the viewer until it is most of the way home, then turns face up and eases dead
+## flat into its slot. `drama` is 1 for a lone draw and falls off along a batch; it
+## lifts the arc and swells the crest, so the featured card is the one the eye
+## follows.
 func apply_draw_pose(t: float, start_offset: Vector2, arc: float, drama: float = 0.0) -> void:
 	var clamped: float = clampf(t, 0.0, 1.0)
 	var glide: float = ease_out_quart(clamped)
 	var control := Vector2(start_offset.x * DRAW_ARC_SWING, arc)
 	_visual_root.position = quadratic_bezier(start_offset, control, Vector2.ZERO, glide)
 
-	var flip: float = pow(clampf(clamped / DRAW_FLIP_END, 0.0, 1.0), DRAW_FLIP_POWER)
-	var yaw: float = DRAW_START_YAW * (1.0 - flip) + DRAW_DETENT_OVERSHOOT * _detent(clamped)
-	set_tilt(yaw, DRAW_START_PITCH * (1.0 - flip))
-	_visual_root.rotation = deg_to_rad(DRAW_START_BANK * (1.0 - flip))
+	var turn: float = smoothstep(DRAW_FLIP_START, 1.0, clamped)
+	set_tilt(DRAW_START_YAW * (1.0 - turn), DRAW_START_PITCH * (1.0 - turn))
+	_visual_root.rotation = deg_to_rad(DRAW_START_BANK * (1.0 - turn))
 
-	var crest: float = 1.0 + DRAW_HERO_SCALE_GAIN * drama
-	var size_scale: float = lerpf(DRAW_START_SCALE, crest, glide)
+	# LAND: the crest is a lobe, 0 at both ends, so the flat pose has nothing to undo.
+	var crest: float = DRAW_HERO_SCALE_GAIN * drama * sin(PI * glide)
+	var size_scale: float = lerpf(DRAW_START_SCALE, 1.0, glide) + crest
 	_visual_root.scale = Vector2(size_scale, size_scale)
 	_host.modulate.a = clampf(clamped / DRAW_FADE_IN, 0.0, 1.0)
-
-	var blade: float = _beat(clamped, SWEEP_START, SWEEP_END)
-	_set_light(
-		GLINT_BASE,
-		EDGE_FLARE_MAX * _edge_flare(yaw),
-		lerpf(SWEEP_FROM, SWEEP_TO, blade),
-		SWEEP_MAX * sin(PI * blade)
-	)
 
 
 ## Puts the card back on the layout grid: flat, opaque, at 1:1 surface resolution
@@ -411,7 +384,6 @@ func apply_flat_pose() -> void:
 	_host.modulate.a = 1.0
 	_host.z_index = 0
 	_set_surface_scale.call(1.0)
-	_set_light(GLINT_BASE, 0.0, 0.0, 0.0)
 	if not is_instance_valid(_visual_root):
 		return
 	_visual_root.position = Vector2.ZERO
@@ -586,19 +558,6 @@ static func quadratic_bezier(a: Vector2, control: Vector2, b: Vector2, t: float)
 	return inverse * inverse * a + 2.0 * inverse * t * control + t * t * b
 
 
-static func _beat(t: float, from: float, to: float) -> float:
-	return clampf((t - from) / maxf(to - from, 0.0001), 0.0, 1.0)
-
-
-# DETENT: half-sine over the window, zero at both ends so the card stops dead flat.
-static func _detent(t: float) -> float:
-	return sin(PI * _beat(t, DRAW_DETENT_START, 1.0))
-
-
-# FLARE: gaussian over the yaw, so the bevel light dies before the face is readable.
-static func _edge_flare(yaw: float) -> float:
-	var distance: float = (absf(yaw) - EDGE_FLARE_CENTRE) / EDGE_FLARE_WIDTH
-	return exp(-distance * distance)
 #endregion
 
 #region Private Methods
@@ -621,16 +580,6 @@ func _apply_nudge(w: float, side: float) -> void:
 		return
 	var strength: float = sin(PI * w) * (1.0 - w)
 	_visual_root.position.x = side * NUDGE_PUSH * strength
-
-
-# SYNC: the shader's three light uniforms move together, so none is left switched on.
-func _set_light(glint: float, flare: float, sweep_at: float, sweep_power: float) -> void:
-	if _card_material == null:
-		return
-	_card_material.set_shader_parameter("glint_strength", clampf(glint, 0.0, 2.0))
-	_card_material.set_shader_parameter("edge_flare", clampf(flare, 0.0, 2.0))
-	_card_material.set_shader_parameter("sweep_progress", clampf(sweep_at, -0.5, 1.5))
-	_card_material.set_shader_parameter("sweep_intensity", clampf(sweep_power, 0.0, 2.0))
 
 
 func _finish_merge() -> void:
