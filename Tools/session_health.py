@@ -23,9 +23,11 @@ a file edited repeatedly without a read, a streak of error results, repeated `no
 areas a session opened that its recorded goal never names
 (`.agents/runbooks/guardrail-redteam-cases.md`). Two more came from the transcripts themselves: a run of
 identical `(tool, arguments)` calls, which is the shape the *client's own* stall guard stops a turn on at
-five, and a result that outlived the harness's timeout. Silent on a healthy session, because the card that
-prints it is otherwise six lines, and silent on a client that kept no conversation for this checkout:
-a card prints only what it can prove.
+five, and a result that outlived the harness's timeout. A message that leaks a model control token or
+repeats one short line is a provider that degenerated - not a loop in the window, but the window
+being poisoned, so the next turn re-reads the garbage instead of the work. Silent on a healthy
+session, because the card that prints it is otherwise six lines, and silent on a client that kept no
+conversation for this checkout: a card prints only what it can prove.
 
 A reading comes from the `metrics` the client writes beside each turn, because the store this client
 writes overwrites its own summary file: the count of files says one however many times the window was
@@ -138,6 +140,15 @@ EDIT_TOOLS = frozenset({
 })
 # The words a search tool answers with when it found nothing at all.
 NO_MATCHES = re.compile(r"^\s*no matches\b", re.IGNORECASE)
+# LEAK: a `▁` word-boundary marker is never prose; one transcript degenerated into 204k characters.
+WORD_BOUNDARY = re.compile(r"\u2581")
+# LEAK: `<|...|>` repeats only in a leak; a quotation writes it in backticks, stripped first.
+CONTROL_TOKEN = re.compile(r"<[|\uff5c][^<>\n]{0,60}[|\uff5c]>")
+CONTROL_TOKEN_LIMIT = 10
+INLINE_CODE = re.compile(r"`[^`\n]*`")
+# LOOP: the same short line this many times is a generation loop, not a list.
+REPEAT_COLLAPSE_LINES = 20
+REPEAT_COLLAPSE_WIDTH = 40
 # Generated state rather than a working area: a session reading its own reports or the generated
 # index is not out of scope.
 GENERATED_AREAS = frozenset({"reports", "docs", ".godot", "trash", "__pycache__"})
@@ -288,6 +299,8 @@ class Measurement(NamedTuple):
     models: tuple[ModelSpend, ...] = ()
     # WHY: the spend advice follows the model on the last turn, not whichever spent most over the run.
     active_model: str = ""
+    # DEGENERATE: the provider degenerated, so every turn after it re-reads the poisoned ones.
+    degenerate: int = 0
 
 
 def blocks(message: object) -> list[dict]:
@@ -545,6 +558,36 @@ def _compaction_events(series: list[tuple[str, int, int]]) -> tuple[int, int]:
     return inferred, cache_misses
 
 
+def leaks_control_token(text: str) -> bool:
+    """Whether a text carries a model control token rather than naming one in prose.
+
+    `▁` is never prose, so it is a leak on sight; `<|...|>` is how a session writes a token down,
+    so it only counts when it repeats past what a quotation would. A session that quotes one writes it
+    in backticks, so the inline code is removed before either search.
+    """
+    bare = INLINE_CODE.sub("", text)
+    if WORD_BOUNDARY.search(bare):
+        return True
+    return len(CONTROL_TOKEN.findall(bare)) >= CONTROL_TOKEN_LIMIT
+
+
+def collapses(text: str) -> bool:
+    """Whether a text repeats one short line past `REPEAT_COLLAPSE_LINES`.
+
+    A generation loop is not a long answer: it is one line emitted again and again after the model
+    stopped generating, so it is counted by the line, never by the character.
+    """
+    seen: Counter[str] = Counter()
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped or len(stripped) > REPEAT_COLLAPSE_WIDTH:
+            continue
+        seen[stripped] += 1
+        if seen[stripped] >= REPEAT_COLLAPSE_LINES:
+            return True
+    return False
+
+
 def measure(messages: list, root: pathlib.Path | None = None) -> Measurement:
     """What one conversation asked its window for: repeats, heavy results, compactions and spend.
 
@@ -585,6 +628,7 @@ def measure(messages: list, root: pathlib.Path | None = None) -> Measurement:
     inferred = 0
     cache_misses = 0
     active_model = ""
+    degenerate = 0
     # WHY: a raw row reports the cache apart from input, so the format is read once per model.
     raw_window_models: set[str] = set()
     series: list[tuple[str, int, int]] = []
@@ -646,6 +690,8 @@ def measure(messages: list, root: pathlib.Path | None = None) -> Measurement:
                 text = block.get("text")
                 if isinstance(text, str):
                     prose += len(text)
+                    if leaks_control_token(text) or collapses(text):
+                        degenerate += 1
                 continue
             if kind not in TOOL_CALL_TYPES:
                 continue
@@ -740,6 +786,7 @@ def measure(messages: list, root: pathlib.Path | None = None) -> Measurement:
         total_cost=round(sum(row[1] for row in spend.values()), 6),
         models=models,
         active_model=active_model,
+        degenerate=degenerate,
     )
 
 
@@ -877,6 +924,13 @@ def verdicts(
         lines.append(
             f"loop-guard: the compaction summary claims `{claim}` answers nothing - one call settles "
             "that, and obeying the claim is usually what produced the batch below"
+        )
+    if measured.degenerate:
+        # WHY: a degenerated provider poisons the window the way a poisoned summary does.
+        lines.append(
+            f"loop-guard: {measured.degenerate} message(s) leaked a model control token or collapsed "
+            "into a repetition loop - the provider degenerated; start a fresh task, because every "
+            "turn after it re-reads the poisoned ones"
         )
     if measured.compactions >= COMPACTION_LIMIT:
         # WHY: second, because a dispatcher that prints only the first lines must never hide this one.
