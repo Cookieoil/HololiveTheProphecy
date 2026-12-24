@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/UnitInspectorPlaytestTest.gd` — `class_name UnitInspectorPlaytestTest` extends `GdUnitTestSuite`
 
-`537` lines · [back to the map](../../CODEBASE_MAP.md)
+`599` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the player's own route into the unit inspector: mount the shipped scene, then click a live unit with real pointer input and read the docked panel back. No…
 
@@ -44,6 +44,8 @@ Public API:
 - L438-461 `test_the_shield_and_status_readouts_only_exist_when_they_carry_something() -> void` — The shield pill only exists above zero, and a status only draws a chip when there is one: a readout of nothing is the "No statuses" clutter this frame was rebui…
 - L466-479 `test_a_dismiss_click_never_presses_end_turn() -> void` — A dismiss click is spent on the frame: it never presses End Turn behind it, and no action is paid for closing a panel.
 - L484-498 `test_a_widget_freed_before_the_deferred_open_leaves_nothing_open() -> void` — A widget freed between the click and the deferred open leaves nothing open and no ring behind: a wave that clears in that same frame is the case this invariant…
+- L504-529 `test_a_click_above_the_face_closes_the_frame() -> void` — The frame closes from anywhere that is not the unit's face: the health rail, the badge strip and the empty column above the art belong to the board, so a click…
+- L534-560 `test_a_hovered_term_peeks_its_card_and_a_click_pins_it() -> void` — Pointing at a linked term peeks its card without a click, and the click is what keeps it: a moved pointer drops a peek, while a pinned card stays for reading an…
 
 Private:
 - L50-58 `_remove_tree`
@@ -56,12 +58,12 @@ Private:
 - L117-118 `_living_ally`
 - L121-122 `_living_enemy`
 - L125-133 `_click_unit`
-- L501-502 `_allies`
-- L505-506 `_enemies`
-- L509-515 `_units`
-- L518-521 `_unit_rect`
-- L524-529 `_horizontal_gap`
-- L534-535 `_copy`
+- L563-564 `_allies`
+- L567-568 `_enemies`
+- L571-577 `_units`
+- L580-583 `_unit_rect`
+- L586-591 `_horizontal_gap`
+- L596-597 `_copy`
 
 Uses: AccessibilityProfile, AllyKitHitTest, BattleScene, BattleSpeedProfile, CardFace, GameState, KeywordTooltipStack, SkillTooltipPopup, TelemetryConsent, TranslationLoader, UiInteractionDriver, Unit, UnitInspectorBinding, UnitInspectorChrome, UnitInspectorPanel, UnitInspectorVitals, UnitUI
 Used by: —

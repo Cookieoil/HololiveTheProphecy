@@ -271,6 +271,35 @@ func test_a_status_badge_row_does_not_shift_the_health_bar_or_portrait() -> void
 	)
 
 
+## The board's status badges wear the HUD's square geometry: every chip, pill, rail and slab a
+## player meets in this fight is square, so a rounded badge read as a different surface.
+func test_a_status_badge_is_square() -> void:
+	var ui: UnitUI = _mount(_unit(60))
+	if ui == null:
+		return
+	await _frames(2)
+	ui.set_manual_statuses([
+		{"id": "gloom", "count": 3, "is_debuff": true},
+		{"id": "regeneration", "count": 2, "is_debuff": false},
+	])
+	await _frames(2)
+	var checked: int = 0
+	for child: Node in ui.status_icons_grid.get_children():
+		var badge: Control = child as Control
+		if badge == null or badge.is_queued_for_deletion():
+			continue
+		var box: StyleBoxFlat = badge.get_theme_stylebox("panel") as StyleBoxFlat
+		assert_object(box).is_not_null()
+		if box == null:
+			continue
+		checked += 1
+		assert_int(box.corner_radius_top_left).is_equal(UnitStatusStrip.BADGE_RADIUS)
+		assert_int(box.corner_radius_top_right).is_equal(UnitStatusStrip.BADGE_RADIUS)
+		assert_int(box.corner_radius_bottom_left).is_equal(UnitStatusStrip.BADGE_RADIUS)
+		assert_int(box.corner_radius_bottom_right).is_equal(UnitStatusStrip.BADGE_RADIUS)
+	assert_int(checked).is_equal(2)
+
+
 ## Allies have no roll description, so their badge row sits directly over the health bar
 ## and their health bar and portrait share the enemy row's baseline.
 func test_ally_badges_sit_directly_above_the_health_bar_at_the_enemy_baseline() -> void:

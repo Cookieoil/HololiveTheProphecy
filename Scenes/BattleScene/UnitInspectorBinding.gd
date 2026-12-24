@@ -40,6 +40,8 @@ var _root: Node
 var _tooltip_catalog: TooltipIconCatalog
 var _chain: Array[Dictionary] = []
 var _inspected: UnitUI
+# PIN: the cards a click opened, which a moved pointer must not take away again.
+var _chain_pinned: bool = false
 #endregion
 
 
@@ -71,6 +73,8 @@ func setup(
 	)
 	popup.closed.connect(_on_popup_closed)
 	popup.keyword_clicked.connect(_on_keyword_clicked)
+	popup.keyword_hover_started.connect(_on_keyword_hover_started)
+	popup.keyword_hover_ended.connect(_on_keyword_hover_ended)
 	popup.selection_changed.connect(_on_popup_selection_changed)
 
 	keyword_stack = KeywordTooltipStack.new()
@@ -330,12 +334,14 @@ func _open_keyword_card(id: String, depth: int, anchor: Rect2) -> void:
 	if _chain.size() > depth:
 		_chain.resize(depth)
 	_chain.append(card)
-	keyword_stack.set_interactive(true)
+	# PEEK: a hovered card ignores the pointer; crossing into it must not yank it away.
+	keyword_stack.set_interactive(_chain_pinned)
 	keyword_stack.show_keywords(_chain, anchor, popup.docked_right())
 
 
 func _clear_chain() -> void:
 	_chain.clear()
+	_chain_pinned = false
 	if keyword_stack != null:
 		keyword_stack.set_interactive(false)
 		keyword_stack.hide_keywords()
@@ -353,11 +359,28 @@ func _on_popup_selection_changed() -> void:
 
 
 func _on_keyword_clicked(keyword_id: String, anchor: Rect2) -> void:
+	_chain_pinned = true
 	_open_keyword_card(keyword_id, 0, anchor)
+
+
+# HOVER: a term under the pointer peeks its card; the click is what keeps it there.
+func _on_keyword_hover_started(keyword_id: String, anchor: Rect2) -> void:
+	if _chain_pinned:
+		return
+	_open_keyword_card(keyword_id, 0, anchor)
+
+
+func _on_keyword_hover_ended(keyword_id: String) -> void:
+	if _chain_pinned or _chain.is_empty():
+		return
+	if str(_chain[0].get("id", "")) != keyword_id:
+		return
+	_clear_chain()
 
 
 func _on_stack_keyword_clicked(keyword_id: String, depth: int) -> void:
 	if popup == null:
 		return
+	_chain_pinned = true
 	_open_keyword_card(keyword_id, depth + 1, popup.panel_edge_rect())
 #endregion

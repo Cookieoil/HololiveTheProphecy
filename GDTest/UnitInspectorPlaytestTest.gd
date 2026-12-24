@@ -7,10 +7,10 @@ extends GdUnitTestSuite
 ## `Tools/UiInteractionDriver.gd` and is read back with `Viewport.gui_get_hovered_control()`,
 ## which is the only proof that a board click reaches the panel at all.
 ##
-## One case is not pointer input by construction: a linked term is a glyph inside a
-## `RichTextLabel`, which no driver can hit. That case asserts the link is rendered and then
-## fires the panel's own `keyword_clicked` - the signal a real tap on the glyph emits - and
-## reads the card stack back through the binding's seam.
+## Two cases are not pointer input by construction: a linked term is a glyph inside a
+## `RichTextLabel`, which no driver can hit. Those cases assert the link is rendered and then
+## fire the panel's own `keyword_clicked` / `keyword_hover_started` - the signals a real pointer
+## on the glyph emits - and read the card stack back through the binding's seam.
 
 const SCENE_PATH: String = "res://Scenes/BattleScene/BattleScene.tscn"
 ## A fixed seed, so the dealt hand and both rows are the same on every run.
@@ -127,7 +127,7 @@ func _click_unit(unit: Unit) -> void:
 	assert_object(uui).is_not_null()
 	if uui == null:
 		return
-	var point: Vector2 = uui.get_global_rect().get_center()
+	var point: Vector2 = AllyKitHitTest.hit_rect(uui).get_center()
 	_driver.move_to(point)
 	_driver.click_at(point)
 	await _frames(SETTLE_FRAMES)
@@ -496,6 +496,68 @@ func test_a_widget_freed_before_the_deferred_open_leaves_nothing_open() -> void:
 	await _frames(4)
 	assert_bool(_inspector().is_open()).is_false()
 	assert_object(_inspector().inspected_widget()).is_null()
+
+
+## The frame closes from anywhere that is not the unit's face: the health rail, the badge strip
+## and the empty column above the art belong to the board, so a click there dismisses instead of
+## counting as a second hit on the unit the frame is already reading.
+func test_a_click_above_the_face_closes_the_frame() -> void:
+	var scene: BattleScene = await _open(true)
+	var ally: Unit = _living_ally()
+	var uui: UnitUI = scene.battle_overlay.unit_ui_for(ally)
+	assert_object(uui).is_not_null()
+	if uui == null:
+		return
+	await _click_unit(ally)
+	assert_bool(_inspector().is_open()).is_true()
+
+	var rail: Vector2 = uui.health_shield_container.get_global_rect().get_center()
+	assert_bool(AllyKitHitTest.hit_rect(uui).has_point(rail)).is_false()
+	assert_bool(_panel().frame_rect().has_point(rail)).is_false()
+	_driver.move_to(rail)
+	_driver.click_at(rail)
+	await _frames(SETTLE_FRAMES)
+	assert_bool(_inspector().is_open()).is_false()
+
+	await _click_unit(ally)
+	assert_bool(_inspector().is_open()).is_true()
+	var sky: Vector2 = Vector2(rail.x, uui.get_global_rect().position.y + 2.0)
+	assert_bool(AllyKitHitTest.hit_rect(uui).has_point(sky)).is_false()
+	_driver.move_to(sky)
+	_driver.click_at(sky)
+	await _frames(SETTLE_FRAMES)
+	assert_bool(_inspector().is_open()).is_false()
+
+
+## Pointing at a linked term peeks its card without a click, and the click is what keeps it: a
+## moved pointer drops a peek, while a pinned card stays for reading and for following a term.
+func test_a_hovered_term_peeks_its_card_and_a_click_pins_it() -> void:
+	await _open(true)
+	await _click_unit(_living_ally())
+	var panel: UnitInspectorPanel = _panel()
+	var stack: KeywordTooltipStack = _inspector().keyword_stack_for()
+	assert_object(stack).is_not_null()
+	if stack == null:
+		return
+	assert_bool(stack.is_open()).is_false()
+	var frame: Rect2 = panel.frame_rect()
+	var band: Rect2 = Rect2(frame.position.x, frame.position.y + frame.size.y * 0.5, frame.size.x, 20.0)
+
+	panel.keyword_hover_started.emit(GLOSSARY_TERM, band)
+	await _frames(SETTLE_FRAMES)
+	assert_bool(stack.is_open()).is_true()
+	assert_array(stack.showing_ids()).contains([GLOSSARY_TERM])
+	panel.keyword_hover_ended.emit(GLOSSARY_TERM)
+	await _frames(SETTLE_FRAMES)
+	assert_bool(stack.is_open()).is_false()
+
+	panel.keyword_clicked.emit(GLOSSARY_TERM, band)
+	await _frames(SETTLE_FRAMES)
+	assert_bool(stack.is_open()).is_true()
+	panel.keyword_hover_ended.emit(GLOSSARY_TERM)
+	await _frames(SETTLE_FRAMES)
+	assert_bool(stack.is_open()).is_true()
+	assert_array(stack.showing_ids()).contains([GLOSSARY_TERM])
 
 
 func _allies() -> Array[Unit]:

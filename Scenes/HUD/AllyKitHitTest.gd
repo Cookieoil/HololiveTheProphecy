@@ -6,14 +6,14 @@ extends RefCounted
 ## enough to be read on its own: no nodes of its own, no state, no input devices.
 
 
-## The live ally whose rect holds `point`, or null. A unit that has left the board is not
+## The live ally whose face holds `point`, or null. A unit that has left the board is not
 ## evidence of who is on it.
 static func ally_under(units: Dictionary[Unit, UnitUI], point: Vector2) -> UnitUI:
 	for unit: Unit in units.keys():
 		var uui: UnitUI = units[unit]
 		if uui == null or not is_instance_valid(uui) or uui.unit == null or not uui.unit.is_ally:
 			continue
-		if uui.get_global_rect().has_point(point):
+		if hit_rect(uui).has_point(point):
 			return uui
 	return null
 
@@ -27,7 +27,7 @@ static func is_aimed_at(uui: UnitUI, hovered: Control) -> bool:
 	return hovered == uui or uui.is_ancestor_of(hovered)
 
 
-## The live unit on either row whose rect holds `point`, or null. The same evidence rule as
+## The live unit on either row whose face holds `point`, or null. The same evidence rule as
 ## `ally_under`, widened to the enemy row so the inspector can open on either side. A dead unit
 ## still owns its rect until the row is rebuilt, so it is not evidence of who is on the board.
 static func unit_under(units: Dictionary[Unit, UnitUI], point: Vector2) -> UnitUI:
@@ -35,14 +35,31 @@ static func unit_under(units: Dictionary[Unit, UnitUI], point: Vector2) -> UnitU
 		var uui: UnitUI = units[unit]
 		if uui == null or not is_instance_valid(uui) or uui.unit == null or uui.unit.is_dead:
 			continue
-		if uui.get_global_rect().has_point(point):
+		if hit_rect(uui).has_point(point):
 			return uui
 	return null
 
 
-## The rect the player actually sees and clicks: the unit's oval body, or the whole widget
-## before it is laid out. A frame docked beside a unit anchors to this, so a wide intent label
-## above the face never counts as part of the unit's own footprint.
+## The rect a click has to land in to mean "this unit": the face itself.
+##
+## The widget's own rect spans the badge strip, the intent line, the HP readout and the empty
+## column above them, so a click on the bar or on nothing at all used to count as a click on the
+## unit - which made the frame refuse to close and the callout open from the sky.
+static func hit_rect(uui: UnitUI) -> Rect2:
+	if uui == null or not is_instance_valid(uui):
+		return Rect2()
+	var face: Control = uui.sprite
+	if face != null and is_instance_valid(face):
+		var rect: Rect2 = face.get_global_rect()
+		if rect.size.x > 0.0 and rect.size.y > 0.0:
+			return rect
+	return body_rect(uui)
+
+
+## The rect the player actually sees: the unit's oval body, or the whole widget before it is
+## laid out. A frame docked beside a unit anchors to this, so a wide intent label above the face
+## never counts as part of the unit's own footprint. Wider than `hit_rect`, which is the click
+## zone: the frame keeps clear of the whole well the face sits in, not only of the art.
 static func body_rect(uui: UnitUI) -> Rect2:
 	if uui == null or not is_instance_valid(uui):
 		return Rect2()

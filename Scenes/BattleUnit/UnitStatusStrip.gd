@@ -17,6 +17,8 @@ const ZONE_ENEMY_HEIGHT: float = 30.0
 ## Square size of one status badge. The grid has 4 columns, so four badges fit inside the
 ## 114px strip without resizing the UnitUI.
 const BADGE_SIZE: float = 24.0
+## Square, like every other HUD surface: the badge strip was the last rounded edge on the board.
+const BADGE_RADIUS: int = 0
 ## Inset that keeps the icon art away from the badge frame.
 const ICON_INSET: float = 3.0
 ## Counter label styling (bottom-right corner, outlined white).
@@ -217,10 +219,7 @@ func _create_badge(tex: Texture2D, count: int, is_debuff: bool, status_id: Strin
 	bg.border_width_right = 1
 	bg.border_width_bottom = 1
 	bg.border_color = DEBUFF_FRAME_COLOR if is_debuff else BUFF_FRAME_COLOR
-	bg.corner_radius_top_left = 4
-	bg.corner_radius_top_right = 4
-	bg.corner_radius_bottom_left = 4
-	bg.corner_radius_bottom_right = 4
+	bg.set_corner_radius_all(BADGE_RADIUS)
 	box.add_theme_stylebox_override("panel", bg)
 
 	var icon_rect := TextureRect.new()

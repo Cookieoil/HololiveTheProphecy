@@ -19,6 +19,10 @@ extends Control
 signal closed()
 ## A linked term inside a skill card was clicked; the rect is in canvas space.
 signal keyword_clicked(keyword_id: String, detail_rect: Rect2)
+## The pointer landed on a linked term, so its card can be peeked without a click.
+signal keyword_hover_started(keyword_id: String, detail_rect: Rect2)
+## The pointer left that term.
+signal keyword_hover_ended(keyword_id: String)
 ## The inspected unit changed, so a card docked beside the frame is stale.
 signal selection_changed()
 #endregion
@@ -281,7 +285,7 @@ func refresh_accessibility() -> void:
 		return
 	_render_header()
 	_vitals.refresh_accessibility()
-	for body: RichTextLabel in _detail_labels():
+	for body: RichTextLabel in _card_texts:
 		body.add_theme_color_override(
 			"default_color",
 			BODY_COLOR_CONTRAST if AccessibilityProfile.high_contrast_text else BODY_COLOR
@@ -518,6 +522,8 @@ func _make_skill_row(
 
 	for label: RichTextLabel in row.texts:
 		label.meta_clicked.connect(_on_detail_meta_clicked.bind(label))
+		label.meta_hover_started.connect(_on_detail_meta_hover.bind(label, true))
+		label.meta_hover_ended.connect(_on_detail_meta_hover.bind(label, false))
 		_card_texts.append(label)
 	_slot_bodies[slot] = _plain(row.body.text)
 	if row.bonus != null:
@@ -559,20 +565,18 @@ func _card_body(entry: Dictionary, intended: bool) -> String:
 	return _linked(base_body)
 
 
-func _intended_body() -> String:
-	var data: Dictionary = SkillPreviewFormatter.build_enemy_intent_data(
+func _intent_data() -> Dictionary:
+	return SkillPreviewFormatter.build_enemy_intent_data(
 		_intent_for(_selected), _state, _tooltip_catalog
 	)
-	return str(data.get("body", ""))
+
+
+func _intended_body() -> String:
+	return str(_intent_data().get("body", ""))
 
 
 func _card_subtitle(intended: bool) -> String:
-	if not intended:
-		return ""
-	var data: Dictionary = SkillPreviewFormatter.build_enemy_intent_data(
-		_intent_for(_selected), _state, _tooltip_catalog
-	)
-	return str(data.get("subtitle", "")).strip_edges()
+	return str(_intent_data().get("subtitle", "")).strip_edges() if intended else ""
 
 
 func _card_bonus(entry: Dictionary, intended: bool) -> String:
@@ -692,10 +696,6 @@ func _keywords_active() -> bool:
 
 func _body_color() -> Color:
 	return BODY_COLOR_CONTRAST if AccessibilityProfile.high_contrast_text else BODY_COLOR
-
-
-func _detail_labels() -> Array[RichTextLabel]:
-	return _card_texts
 
 
 # ANCHOR: the term's own band, so its card opens level with the line it explains.
@@ -858,6 +858,16 @@ func _on_detail_meta_clicked(meta: Variant, source: RichTextLabel) -> void:
 	if id.is_empty():
 		return
 	keyword_clicked.emit(id, _keyword_anchor(source))
+
+
+func _on_detail_meta_hover(meta: Variant, source: RichTextLabel, started: bool) -> void:
+	var id: String = KeywordGlossary.id_of_meta(meta)
+	if id.is_empty():
+		return
+	if not started:
+		keyword_hover_ended.emit(id)
+		return
+	keyword_hover_started.emit(id, _keyword_anchor(source))
 #endregion
 
 
