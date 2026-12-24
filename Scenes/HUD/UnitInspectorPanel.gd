@@ -378,7 +378,6 @@ func _build_statuses() -> void:
 	var margin: MarginContainer = MarginContainer.new()
 	margin.name = "StatusMargin"
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	margin.add_theme_constant_override("margin_left", int(UnitInspectorChrome.ROW_PAD_X))
 	margin.visible = false
 	_column.add_child(margin)
 	_statuses_margin = margin
@@ -510,7 +509,7 @@ func _make_skill_row(
 	row.add_subtitle(_card_subtitle(intended))
 
 	var text_width: float = maxf(
-		120.0, _frame_width() - FRAME_INSET - UnitInspectorChrome.ROW_PAD_X * 2.0
+		120.0, _frame_width() - FRAME_INSET - UnitInspectorChrome.ROW_TEXT_INSET
 	)
 	row.add_body(_card_body(entry, intended), text_width, _body_color())
 	var bonus: String = _card_bonus(entry, intended)

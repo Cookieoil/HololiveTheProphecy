@@ -46,10 +46,15 @@ const BODY_FONT_SIZE: int = 12
 const LINE_SEPARATION: int = 2
 const ICON_SIZE: int = 16
 const FADE_TIME: float = 0.09
-## The card wears the unit frame's own geometry - one radius, one hairline rim, one soft
-## shadow - so a chained definition reads as that frame's child instead of a neon rectangle
-## pasted beside it.
-const CARD_RADIUS: int = 6
+## The card wears the unit frame's own geometry - square corners, one soft shadow - and spends
+## its term's ink on a stripe down the left edge rather than on a rim, so a chained definition
+## reads as that frame's child instead of a neon rectangle pasted beside it.
+const CARD_RADIUS: int = 0
+const STRIPE_WIDTH: int = 3
+## The stripe never touches its own text, or the two read as one smeared edge.
+const STRIPE_GAP: int = 3
+## The prose column, already inset by the stripe, so the card's own width is what it claims.
+const BODY_WIDTH: float = CARD_WIDTH - float(PAD_X * 2 + STRIPE_WIDTH + STRIPE_GAP)
 const RIM_COLOR: Color = Color(1.0, 1.0, 1.0, 0.13)
 const CARD_SHADOW: Color = Color(0.0, 0.0, 0.0, 0.42)
 ## A debuff's card frame is amethyst, a buff's emerald, so the two read as the badge strip
@@ -185,22 +190,22 @@ func _build_card(card: Dictionary) -> Control:
 	return frame
 
 
-# CARD: the frame's material with the term's ink kept to a quiet rim, never a neon outline.
+# CARD: the frame's material, square, with the term's ink spent on a left stripe instead of a rim.
 func _card_style(card: Dictionary) -> StyleBoxFlat:
 	var high_contrast: bool = AccessibilityProfile.high_contrast_text
 	var accent: Color = _accent_of(card)
 	var box := StyleBoxFlat.new()
 	box.bg_color = PANEL_COLOR_CONTRAST if high_contrast else PANEL_COLOR
-	box.set_border_width_all(1)
-	box.border_color = RIM_COLOR if high_contrast else Color(accent.r, accent.g, accent.b, 0.30)
+	box.border_width_left = STRIPE_WIDTH
+	box.border_color = RIM_COLOR if high_contrast else Color(accent.r, accent.g, accent.b, 0.85)
 	box.set_corner_radius_all(CARD_RADIUS)
 	box.shadow_color = CARD_SHADOW
 	box.shadow_size = 8
 	box.shadow_offset = Vector2(0.0, 2.0)
-	box.content_margin_left = PAD_X
-	box.content_margin_right = PAD_X
-	box.content_margin_top = PAD_Y
-	box.content_margin_bottom = PAD_Y
+	box.content_margin_left = float(PAD_X + STRIPE_WIDTH + STRIPE_GAP)
+	box.content_margin_right = float(PAD_X)
+	box.content_margin_top = float(PAD_Y)
+	box.content_margin_bottom = float(PAD_Y)
 	return box
 
 
@@ -238,7 +243,8 @@ func _build_body(card: Dictionary) -> RichTextLabel:
 	body.fit_content = true
 	body.scroll_active = false
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.custom_minimum_size = Vector2(CARD_WIDTH - PAD_X * 2, 0.0)
+	body.custom_minimum_size = Vector2(BODY_WIDTH, 0.0)
+	body.meta_underlined = false
 	body.add_theme_font_size_override("normal_font_size", BODY_FONT_SIZE)
 	body.add_theme_font_size_override("bold_font_size", BODY_FONT_SIZE)
 	body.add_theme_constant_override("line_separation", LINE_SEPARATION)

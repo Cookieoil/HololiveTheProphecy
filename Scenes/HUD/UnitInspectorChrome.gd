@@ -1,6 +1,6 @@
 class_name UnitInspectorChrome
 extends RefCounted
-## The flat chrome the unit frame draws: the rounded panel, its faction accent, one skill row,
+## The flat chrome the unit frame draws: the square panel, its faction accent, one skill row,
 ## the parity pill, the chip, the close button and the palette they share.
 ##
 ## Self-contained like `HudOptionsChrome`: the tones are literals lifted from the board palette
@@ -8,16 +8,26 @@ extends RefCounted
 ## The faction ink is the one tone that changes per unit - emerald for an ally, coral for an
 ## enemy - and it is spent on the frame's top accent and the skills' labels, never on a second
 ## perimeter border: a box inside a box is what made the frame read as a console, not a card.
+##
+## Every corner is square, like the rest of the HUD (`EndTurnButton`, `HudOptionsChrome`, the
+## tooltip slab): one geometry across the surface, so this frame cannot read as a guest panel.
 
 #region Constants
 const PADDING: int = 16
-const CORNER_RADIUS: int = 6
+const CORNER_RADIUS: int = 0
 const BORDER_WIDTH: int = 1
 const ACCENT_HEIGHT: float = 3.0
-const CLOSE_BUTTON_SIZE: Vector2 = Vector2(26.0, 26.0)
-const ROW_CORNER_RADIUS: int = 4
-const PILL_RADIUS: int = 3
-const ROW_PAD_X: float = 8.0
+## A bare glyph needs only a hit target, and its own edge is the grid the readouts end on.
+const CLOSE_BUTTON_SIZE: Vector2 = Vector2(20.0, 20.0)
+const PILL_RADIUS: int = 0
+## An ordinary row adds no inset, so its pill and prose start on the frame's own padding - the
+## same pixel column the portrait and the status chips start on.
+const ROW_PAD_X: float = 0.0
+## The row a rolled intent names steps forward instead: a stripe and an inset, never a border.
+const ROW_PAD_X_INTENDED: float = 8.0
+const INTENT_STRIPE_WIDTH: int = 2
+## The widest inset any row leaves, so the prose minimum size fits the narrowest row.
+const ROW_TEXT_INSET: float = (ROW_PAD_X_INTENDED + float(INTENT_STRIPE_WIDTH)) * 2.0
 const ROW_PAD_TOP: float = 7.0
 const ROW_PAD_BOTTOM: float = 8.0
 
@@ -52,7 +62,7 @@ static func faction_ink(ally: bool) -> Color:
 	return ALLY_INK if ally else ENEMY_INK
 
 
-## The frame itself: one rounded surface with a hairline rim and a soft drop shadow, so it reads
+## The frame itself: one square surface with a hairline rim and a soft drop shadow, so it reads
 ## as a slab lifted off the town instead of a panel pasted onto it. The faction ink is spent by
 ## `accent_bar` and by the skills' own labels, never by a second perimeter border.
 static func panel_box() -> StyleBoxFlat:
@@ -71,29 +81,34 @@ static func panel_box() -> StyleBoxFlat:
 	return box
 
 
-## The one faction accent: a 3 px bar along the frame's top edge, rounded to meet the frame's
-## own corners, in the emerald an ally wears or the coral an enemy does.
+## The one faction accent: a 3 px bar along the frame's top edge, square like the frame, in the
+## emerald an ally wears or the coral an enemy does.
 static func accent_bar(ally: bool) -> StyleBoxFlat:
 	var box: StyleBoxFlat = StyleBoxFlat.new()
 	var ink: Color = faction_ink(ally)
 	box.bg_color = Color(ink.r, ink.g, ink.b, 0.85)
-	box.corner_radius_top_left = CORNER_RADIUS
-	box.corner_radius_top_right = CORNER_RADIUS
+	box.set_corner_radius_all(CORNER_RADIUS)
 	return box
 
 
 ## One skill of the kit: a row separated from its neighbours by a hairline, never a second box.
-## The skill a rolled intent names this turn wears a warm wash instead, and the last row drops
-## its hairline so the frame does not rule a line into its own padding.
+## The skill a rolled intent names this turn wears a warm wash and a stripe down its left edge
+## instead, and the last row drops its hairline so the frame does not rule a line into its own
+## padding.
 static func row_box(intended: bool, last: bool) -> StyleBoxFlat:
 	var box: StyleBoxFlat = StyleBoxFlat.new()
 	box.bg_color = Color(THIS_TURN_INK.r, THIS_TURN_INK.g, THIS_TURN_INK.b, 0.09) if intended \
 		else Color(0.0, 0.0, 0.0, 0.0)
-	box.border_color = DIVIDER_COLOR
-	box.border_width_bottom = 0 if last else 1
-	box.set_corner_radius_all(ROW_CORNER_RADIUS if intended else 0)
-	box.content_margin_left = ROW_PAD_X
-	box.content_margin_right = ROW_PAD_X
+	box.set_corner_radius_all(0)
+	if intended:
+		box.border_color = Color(THIS_TURN_INK.r, THIS_TURN_INK.g, THIS_TURN_INK.b, 0.55)
+		box.border_width_left = INTENT_STRIPE_WIDTH
+	else:
+		box.border_color = DIVIDER_COLOR
+		box.border_width_bottom = 0 if last else 1
+	var pad: float = ROW_PAD_X_INTENDED if intended else ROW_PAD_X
+	box.content_margin_left = pad
+	box.content_margin_right = pad
 	box.content_margin_top = ROW_PAD_TOP
 	box.content_margin_bottom = 0.0 if last else ROW_PAD_BOTTOM
 	return box
@@ -126,14 +141,16 @@ static func chip_box(ink: Color) -> StyleBoxFlat:
 	return box
 
 
-## The close button: no default engine chrome, an inline glyph that only lights on hover.
+## The close button: no default engine chrome, a glyph pinned to the frame's own right edge so
+## it shares one column with the Moxie readout, and a flat square tint that only lights on hover.
 static func style_close_button(button: Button) -> void:
 	if button == null or not is_instance_valid(button):
 		return
 	button.custom_minimum_size = CLOSE_BUTTON_SIZE
 	button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	button.add_theme_font_size_override("font_size", 13)
+	button.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	button.add_theme_font_size_override("font_size", 14)
 	button.add_theme_color_override("font_color", SECTION_COLOR)
 	button.add_theme_color_override("font_hover_color", Color.WHITE)
 	button.add_theme_color_override("font_pressed_color", Color.WHITE)
@@ -141,17 +158,27 @@ static func style_close_button(button: Button) -> void:
 	var idle: StyleBoxEmpty = StyleBoxEmpty.new()
 	button.add_theme_stylebox_override("normal", idle)
 	button.add_theme_stylebox_override("focus", idle)
-	button.add_theme_stylebox_override("hover", chip_box(SECTION_COLOR))
-	button.add_theme_stylebox_override("pressed", chip_box(TITLE_COLOR))
+	button.add_theme_stylebox_override("hover", glyph_tint(SECTION_COLOR, 0.16))
+	button.add_theme_stylebox_override("pressed", glyph_tint(TITLE_COLOR, 0.22))
 
 
-## The portrait well: a dark slab the face sits in, with no perimeter border of its own. The
-## faction ink is already spent by `accent_bar`, and a second outline around a 56 px tile is the
-## box-inside-a-box the frame was rebuilt to lose.
+## The square tint a bare glyph wears under the pointer. No content margin, so a right-aligned
+## glyph stays on its own pixel instead of shifting when the hover box appears.
+static func glyph_tint(ink: Color, alpha: float) -> StyleBoxFlat:
+	var box: StyleBoxFlat = StyleBoxFlat.new()
+	box.bg_color = Color(ink.r, ink.g, ink.b, alpha)
+	box.set_corner_radius_all(0)
+	box.set_content_margin_all(0.0)
+	return box
+
+
+## The portrait well: a dark square slab the face sits in, with no perimeter border of its own.
+## The faction ink is already spent by `accent_bar`, and a second outline around a 56 px tile is
+## the box-inside-a-box the frame was rebuilt to lose.
 static func portrait_box() -> StyleBoxFlat:
 	var box: StyleBoxFlat = StyleBoxFlat.new()
 	box.bg_color = Color(0.05, 0.05, 0.07, 1.0)
-	box.set_corner_radius_all(ROW_CORNER_RADIUS)
+	box.set_corner_radius_all(0)
 	return box
 
 

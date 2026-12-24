@@ -3,7 +3,7 @@ extends PanelContainer
 ## One skill of the kit as a hairline-separated row rather than a box inside a box.
 ##
 ## The parity badge opens the row in the word and ink the hand already taught, the slot title
-## speaks in the frame's faction ink, and the badge on the right belongs to whatever the row has
+## follows in the frame's title ink, and the badge on the right belongs to whatever the row has
 ## to say right now: the skill a rolled intent names, or an Ultimate a full Moxie gauge charged.
 ## The prose then follows in one column, so three skills read as three paragraphs.
 ##
@@ -11,9 +11,11 @@ extends PanelContainer
 ## `Title`, `ThisTurn`, `Ready`, `Subtitle`, `Body`, `Bonus` - so a proof reads a player's copy.
 
 #region Constants
-const TITLE_FONT_SIZE: int = 12
+const TITLE_FONT_SIZE: int = 13
 const BODY_FONT_SIZE: int = 13
 const MUTED_FONT_SIZE: int = 12
+## The badge type is a step under its row's title, so ODD / EVEN / ULT / Ready read as tags.
+const PILL_FONT_SIZE: int = 11
 #endregion
 
 #region Public Variables
@@ -98,7 +100,7 @@ func _pill(text: String, pill_name: String, label_name: String, ink: Color) -> P
 	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	pill.add_theme_stylebox_override("panel", UnitInspectorChrome.pill_box(ink))
-	var caption: Label = UnitInspectorChrome.label(MUTED_FONT_SIZE, ink)
+	var caption: Label = UnitInspectorChrome.label(PILL_FONT_SIZE, ink)
 	caption.name = label_name
 	caption.text = text
 	pill.add_child(caption)
@@ -112,6 +114,7 @@ func _rich(font_size: int, color: Color) -> RichTextLabel:
 	label.scroll_active = false
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.meta_underlined = false
 	label.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
 	label.add_theme_font_size_override("normal_font_size", font_size)
 	label.add_theme_font_size_override("bold_font_size", font_size)

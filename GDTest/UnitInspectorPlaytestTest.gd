@@ -338,6 +338,34 @@ func test_the_rails_name_themselves() -> void:
 			assert_str(rail.tooltip_text).contains("\n")
 
 
+## The frame is one grid: both captions start on the name's left edge, both rails begin and end
+## on one column each, and the numbers end where the close glyph does.
+func test_the_header_is_one_grid() -> void:
+	await _open(true)
+	await _click_unit(_living_ally())
+	await _frames(SETTLE_FRAMES)
+	var panel: UnitInspectorPanel = _panel()
+	var vitals: UnitInspectorVitals = panel.find_child("Vitals", true, false) as UnitInspectorVitals
+	var close: Button = panel.find_child("CloseButton", true, false) as Button
+	assert_object(vitals).is_not_null()
+	assert_object(close).is_not_null()
+	if vitals == null or close == null:
+		return
+	assert_float(absf(
+		vitals.captions[1].get_global_rect().position.x
+			- vitals.captions[0].get_global_rect().position.x
+	)).is_less_equal(1.0)
+	assert_float(absf(
+		vitals.moxie_rail.get_global_rect().position.x - vitals.hp_bar.get_global_rect().position.x
+	)).is_less_equal(1.0)
+	assert_float(absf(
+		vitals.moxie_rail.get_global_rect().end.x - vitals.hp_bar.get_global_rect().end.x
+	)).is_less_equal(1.0)
+	assert_float(absf(
+		close.get_global_rect().end.x - vitals.moxie_value.get_global_rect().end.x
+	)).is_less_equal(2.0)
+
+
 ## The frame ends on its last line instead of on a dead strip: the gap under the Ultimate is the
 ## frame's own padding, the same one it leaves above the unit's name.
 func test_the_frame_ends_on_its_last_line() -> void:
@@ -422,7 +450,15 @@ func test_the_shield_and_status_readouts_only_exist_when_they_carry_something() 
 	await _frames(SETTLE_FRAMES)
 	assert_bool(panel.shield_visible()).is_true()
 	assert_bool(panel.statuses_visible()).is_true()
-	assert_object(panel.find_child("StatusGloom", true, false)).is_not_null()
+	var chip: Control = panel.find_child("StatusGloom", true, false) as Control
+	assert_object(chip).is_not_null()
+	var pill: Control = panel.find_child("ParityPill", true, false) as Control
+	assert_object(pill).is_not_null()
+	if chip == null or pill == null:
+		return
+	assert_float(absf(
+		chip.get_global_rect().position.x - pill.get_global_rect().position.x
+	)).is_less_equal(1.0)
 
 
 ## A dismiss click is spent on the frame: it never presses End Turn behind it, and no action is

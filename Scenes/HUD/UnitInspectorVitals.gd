@@ -20,12 +20,15 @@ const SHIELD_FONT_SIZE: int = 12
 const SHIELD_ICON_SIZE: float = 14.0
 ## Five quintile marks, so a 20 Moxie gauge reads as five steps instead of twenty hairlines.
 const MOXIE_TICKS: int = 5
-## Both captions claim one column, so the two rails start on the same pixel column, and both
-## are right-aligned so the word sits against its rail instead of leaving a hole under `HP`.
-const CAPTION_WIDTH: float = 36.0
+## Both captions claim one column and both start on its left pixel, so `HP` and `Moxie` sit on
+## the same axis as the unit's name above them while the two rails still begin on one column of
+## their own. Right-aligning the words instead leaves a hole under the short one.
+const CAPTION_WIDTH: float = 38.0
 ## Both readouts end in one slot, so the rails also stop on the same pixel column whether or
-## not a Shield chip is on screen - a bar that resizes under a hit is a bar that jumped.
-const SLOT_WIDTH: float = 54.0
+## not a Shield chip is on screen - a bar that resizes under a hit is a bar that jumped. Wide
+## enough for `20/20` and for a two-digit Shield pill, and no wider: the number ends on the
+## frame's right edge, where the close glyph does.
+const SLOT_WIDTH: float = 44.0
 const KEY_HP: String = "ui.unit_inspector.stat.hp"
 const SOURCE_HP: String = "HP"
 const KEY_MOXIE: String = "ui.unit_inspector.stat.moxie"
@@ -272,14 +275,14 @@ func _build_moxie_row() -> void:
 	row.add_child(moxie_value)
 
 
-# CAPTION: the word a beginner needs, in one fixed column so both rails start on one pixel.
+# CAPTION: the word a beginner needs, on one axis with the name above it and both rails.
 func _caption(node_name: String, key: String, source: String) -> Label:
 	var caption: Label = UnitInspectorChrome.label(
 		CAPTION_FONT_SIZE, UnitInspectorChrome.MUTED_COLOR
 	)
 	caption.name = node_name
 	caption.custom_minimum_size = Vector2(CAPTION_WIDTH, 0.0)
-	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	caption.text = _copy(key, source)
 	captions.append(caption)
