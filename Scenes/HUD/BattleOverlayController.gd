@@ -700,8 +700,6 @@ func _bind_unit_ui(uui: UnitUI) -> void:
 		uui.intent_hover_started.connect(_on_unit_intent_hover_started)
 	if uui.has_signal("intent_hover_ended") and not uui.intent_hover_ended.is_connected(_on_unit_intent_hover_ended):
 		uui.intent_hover_ended.connect(_on_unit_intent_hover_ended)
-	if uui.unit.is_ally:
-		uui.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 func _get_state() -> GameState:
 	if game_manager != null and is_instance_valid(game_manager):

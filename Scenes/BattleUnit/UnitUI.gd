@@ -426,6 +426,9 @@ func _update_glow_visibility() -> void:
 #region Drag & Drop
 
 func _gui_input(event: InputEvent) -> void:
+	var motion: InputEventMouseMotion = event as InputEventMouseMotion
+	if motion != null:
+		mouse_default_cursor_shape = AllyKitHitTest.cursor_shape(self, motion.position)
 	var mb: InputEventMouseButton = event as InputEventMouseButton
 	if mb != null and mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
 		unit_clicked.emit(unit)

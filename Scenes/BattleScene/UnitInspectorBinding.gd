@@ -40,6 +40,8 @@ var _root: Node
 var _tooltip_catalog: TooltipIconCatalog
 var _chain: Array[Dictionary] = []
 var _inspected: UnitUI
+# PIN: the cards a click opened, which a moved pointer must not take away again.
+var _chain_pinned: bool = false
 #endregion
 
 
@@ -71,6 +73,8 @@ func setup(
 	)
 	popup.closed.connect(_on_popup_closed)
 	popup.keyword_clicked.connect(_on_keyword_clicked)
+	popup.keyword_hover_started.connect(_on_keyword_hover_started)
+	popup.keyword_hover_ended.connect(_on_keyword_hover_ended)
 	popup.selection_changed.connect(_on_popup_selection_changed)
 
 	keyword_stack = KeywordTooltipStack.new()
@@ -104,18 +108,20 @@ func is_active(state: GameState) -> bool:
 	return state != null and FeatureFlags.is_active(state.flags, FLAG_NAME)
 
 
-## Opens the panel on `unit`. False when the flag is off, there is no run, or no unit.
+## Opens the panel on `unit`, beside the board rect its widget occupies and never over it. False
+## when the flag is off, there is no run, or no unit.
 func open_for(
 	unit: Unit,
 	allies: Array[Unit],
 	enemies: Array[Unit],
-	portraits: Dictionary[Unit, Texture2D]
+	portraits: Dictionary[Unit, Texture2D],
+	anchor: Rect2 = Rect2()
 ) -> bool:
 	var state: GameState = _state()
 	if unit == null or popup == null or not is_active(state):
 		return false
 	_clear_chain()
-	popup.open_for(unit, allies, enemies, portraits, state, _intents())
+	popup.open_for(unit, allies, enemies, portraits, state, _intents(), anchor)
 	return true
 
 
@@ -123,12 +129,13 @@ func open_for(
 func refresh(
 	allies: Array[Unit],
 	enemies: Array[Unit],
-	portraits: Dictionary[Unit, Texture2D]
+	portraits: Dictionary[Unit, Texture2D],
+	anchor: Rect2 = Rect2()
 ) -> void:
 	if popup == null or not popup.is_open():
 		return
 	var state: GameState = _state()
-	popup.refresh(allies, enemies, portraits, state, _intents())
+	popup.refresh(allies, enemies, portraits, state, _intents(), anchor)
 
 
 ## Closes the panel and its cards. True when there was one to close, so the scene can spend
@@ -174,7 +181,7 @@ func sync_rows(
 ) -> void:
 	if popup == null or not popup.is_open():
 		return
-	refresh(allies, enemies, _portraits_of(units))
+	refresh(allies, enemies, _portraits_of(units), _inspected_rect())
 	_sync_inspected(units)
 
 
@@ -228,9 +235,16 @@ func _open_deferred(
 ) -> void:
 	if uui == null or not is_instance_valid(uui):
 		return
-	if not open_for(uui.unit, allies, enemies, portraits):
+	if not open_for(uui.unit, allies, enemies, portraits, AllyKitHitTest.body_rect(uui)):
 		return
 	_mark_inspected(uui)
+
+
+# INSPECTED: the widget the frame is reading, so a refresh keeps the frame beside it.
+func _inspected_rect() -> Rect2:
+	if _inspected == null or not is_instance_valid(_inspected):
+		return Rect2()
+	return AllyKitHitTest.body_rect(_inspected)
 
 
 func _mark_inspected(uui: UnitUI) -> void:
@@ -320,12 +334,14 @@ func _open_keyword_card(id: String, depth: int, anchor: Rect2) -> void:
 	if _chain.size() > depth:
 		_chain.resize(depth)
 	_chain.append(card)
-	keyword_stack.set_interactive(true)
-	keyword_stack.show_keywords(_chain, anchor, not popup.docked_right())
+	# PEEK: a hovered card ignores the pointer; crossing into it must not yank it away.
+	keyword_stack.set_interactive(_chain_pinned)
+	keyword_stack.show_keywords(_chain, anchor, popup.docked_right())
 
 
 func _clear_chain() -> void:
 	_chain.clear()
+	_chain_pinned = false
 	if keyword_stack != null:
 		keyword_stack.set_interactive(false)
 		keyword_stack.hide_keywords()
@@ -343,11 +359,28 @@ func _on_popup_selection_changed() -> void:
 
 
 func _on_keyword_clicked(keyword_id: String, anchor: Rect2) -> void:
+	_chain_pinned = true
 	_open_keyword_card(keyword_id, 0, anchor)
+
+
+# HOVER: a term under the pointer peeks its card; the click is what keeps it there.
+func _on_keyword_hover_started(keyword_id: String, anchor: Rect2) -> void:
+	if _chain_pinned:
+		return
+	_open_keyword_card(keyword_id, 0, anchor)
+
+
+func _on_keyword_hover_ended(keyword_id: String) -> void:
+	if _chain_pinned or _chain.is_empty():
+		return
+	if str(_chain[0].get("id", "")) != keyword_id:
+		return
+	_clear_chain()
 
 
 func _on_stack_keyword_clicked(keyword_id: String, depth: int) -> void:
 	if popup == null:
 		return
+	_chain_pinned = true
 	_open_keyword_card(keyword_id, depth + 1, popup.panel_edge_rect())
 #endregion

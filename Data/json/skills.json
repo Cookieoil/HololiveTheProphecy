@@ -543,7 +543,7 @@
 		"base_categories": ["buff"],
 		"description": "Give a card in hand +[Value / 2 + 1] Value. Your next skill this turn gains +2 Value.",
 		"merged_categories": ["buff"],
-		"merged_description": "Merged (Instead): Give 2 cards in hand +[Value / 2 + 2] Value. Your next skill this turn gains +[Value / 2 + 2] Value.",
+		"merged_description": "Merged (Instead): Give 2 cards in hand and your next skill +[Value / 2 + 2] Value.",
 		"merged_mode": "or",
 		"condition_threshold": 0,
 		"effects": [

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/AllyKitTest.gd` — `class_name AllyKitTest` extends `GdUnitTestSuite`
 
-`351` lines · [back to the map](../../CODEBASE_MAP.md)
+`361` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Tests for the MOBA-style pure-skill rework of all ally kits. Covers: shield-slam, hand-scaling, value-positive buff, self-shield cleave, and the corrected Skill…
 
@@ -21,14 +21,15 @@ Public API:
 - L171-180 `test_formatter_replaces_div_add_token_with_clean_number() -> void`
 - L182-191 `test_formatter_replaces_multiply_token_with_clean_number() -> void`
 - L195-204 `test_formatter_places_rule_at_end_of_sentence() -> void` — Style A: the resolved number stays glued to "damage" and the rule sits at the end of the sentence. This is the exact sentence the player reads.
-- L208-232 `test_build_healer_1_shows_shield_slam_preview() -> void`
-- L234-258 `test_build_buff_2_shows_value_positive_preview() -> void`
-- L260-283 `test_build_striker_2_shows_shield_category() -> void`
-- L288-303 `test_unit_kit_lists_one_entry_per_filled_slot() -> void`
-- L306-314 `test_unit_kit_ultimate_carries_no_bonus_block() -> void`
-- L317-327 `test_unit_kit_splits_a_merged_rule_out_of_the_base_prose() -> void`
-- L330-343 `test_unit_kit_reads_an_enemy_threshold_bonus() -> void`
-- L346-348 `test_unit_kit_of_a_skill_less_or_absent_unit_is_empty() -> void`
+- L206-214 `test_formatter_inks_the_rule_it_places() -> void`
+- L218-242 `test_build_healer_1_shows_shield_slam_preview() -> void`
+- L244-268 `test_build_buff_2_shows_value_positive_preview() -> void`
+- L270-293 `test_build_striker_2_shows_shield_category() -> void`
+- L298-313 `test_unit_kit_lists_one_entry_per_filled_slot() -> void`
+- L316-324 `test_unit_kit_ultimate_carries_no_bonus_block() -> void`
+- L327-337 `test_unit_kit_splits_a_merged_rule_out_of_the_base_prose() -> void`
+- L340-353 `test_unit_kit_reads_an_enemy_threshold_bonus() -> void`
+- L356-358 `test_unit_kit_of_a_skill_less_or_absent_unit_is_empty() -> void`
 
 Private:
 - L8-9 `_make_enemy_skill`

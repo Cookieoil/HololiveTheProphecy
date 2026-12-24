@@ -1,153 +1,165 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/UnitInspectorPanel.gd` — `class_name UnitInspectorPanel` extends `Control`
 
-`786` lines · [back to the map](../../../CODEBASE_MAP.md)
+`896` lines · [back to the map](../../../CODEBASE_MAP.md)
 
-> The docked unit frame: one panel, one fixed anchor, every skill of the kit on screen. A frame rather than a page. The portrait, the HP bar, the shield pill and…
+> The unit frame: one panel beside the unit it reads, every skill of the kit on screen. A frame rather than a page. The face, the HP rail, the Shield count and th…
 
 Sections: Signals · Constants · Private Variables · Lifecycle Methods · Public Methods · Private Methods · Signal Handlers
+- L871 `class DirectionalBeak extends ` (members are not indexed)
 
 Signals:
 - L19 `closed` — The frame closed itself (its close button).
 - L21 `keyword_clicked(keyword_id: String, detail_rect: Rect2)` — A linked term inside a skill card was clicked; the rect is in canvas space.
-- L23 `selection_changed` — The inspected unit changed, so a card docked beside the frame is stale.
+- L23 `keyword_hover_started(keyword_id: String, detail_rect: Rect2)` — The pointer landed on a linked term, so its card can be peeked without a click.
+- L25 `keyword_hover_ended(keyword_id: String)` — The pointer left that term.
+- L27 `selection_changed` — The inspected unit changed, so a card docked beside the frame is stale.
 
 Constants:
-- L27 `SLOT_SKILL_1: String = "skill_1"`
-- L28 `SLOT_SKILL_2: String = "skill_2"`
-- L29 `SLOT_ULTIMATE: String = "ultimate"`
-- L31 `PANEL_WIDTH: float = 392.0`
-- L32 `PANEL_MAX_HEIGHT: float = 480.0`
-- L33 `PANEL_MIN_HEIGHT: float = 240.0`
-- L35 `TOP_BAR_CLEARANCE: float = 76.0` — The top bar is 64 px tall (BattleScene.tscn), plus the same 12 px the frame keeps off an edge.
-- L37 `HAND_BAR_CLEARANCE: float = 207.0` — The hand strip is 195 px tall, plus the 12 px screen margin under it.
-- L38 `SCREEN_MARGIN: float = 12.0`
-- L40 `FRAME_INSET: float` — The panel's own border and padding, added on top of the blocks it carries.
-- L44 `RAIL_CLEARANCE: float = 88.0` — The Moxie orb rail sits on the screen edge and its ally orbs are clickable (the free Ultimate), so the frame stops short of it: inspecting a unit never disables…
-- L45 `ROW_SEPARATION: int = 8`
-- L46 `SECTION_SEPARATION: int = 10`
-- L47 `FADE_TIME: float = 0.12`
-- L49 `PORTRAIT_SIZE: float = 44.0`
-- L50 `FACTION_RULE_WIDTH: float = 4.0`
-- L51 `STATUS_ICON_SIZE: float = 16.0`
-- L52 `TITLE_FONT_SIZE: int = 15`
-- L53 `BODY_FONT_SIZE: int = 13`
-- L54 `MUTED_FONT_SIZE: int = 12`
-- L56 `BODY_COLOR: Color = Color(0.80, 0.85, 0.93)`
-- L57 `BODY_COLOR_CONTRAST: Color = Color(1.0, 1.0, 1.0)`
-- L59 `KEY_TITLE: String = "ui.unit_inspector.title"`
-- L60 `SOURCE_TITLE: String = "UNIT"`
-- L61 `KEY_ULTIMATE: String = "ui.unit_inspector.slot.ultimate"`
-- L62 `SOURCE_ULTIMATE: String = "Ultimate"`
-- L63 `KEY_BONUS_THRESHOLD: String = "ui.unit_inspector.bonus.threshold"`
-- L64 `SOURCE_BONUS_THRESHOLD: String = "Roll %d+"`
-- L65 `KEY_THIS_TURN: String = "ui.unit_inspector.this_turn"`
-- L66 `SOURCE_THIS_TURN: String = "This turn"`
-- L67 `KEY_ALLIES: String = "ui.inventory.scope.allies"`
-- L68 `SOURCE_ALLIES: String = "Allies"`
-- L69 `KEY_ENEMIES: String = "ui.inventory.scope.enemies"`
-- L70 `SOURCE_ENEMIES: String = "Enemies"`
-- L71 `KEY_CLOSE: String = "ui.inventory.close"`
-- L72 `SOURCE_CLOSE: String = "Close"`
-- L73 `KEY_SKILL_HEADER: String = "ui.skill.header"`
-- L74 `SOURCE_SKILL_HEADER: String = "Skill %d (%s)"`
-- L75 `KEY_ODD: String = "ui.skill.parity.odd"`
-- L76 `SOURCE_ODD: String = "Odd"`
-- L77 `KEY_EVEN: String = "ui.skill.parity.even"`
-- L78 `SOURCE_EVEN: String = "Even"`
-- L79 `KEY_MERGED: String = "ui.skill.merge.merged"`
-- L80 `SOURCE_MERGED: String = "Merged"`
-- L81 `KEY_NO_SKILL: String = "ui.skill.no_description"`
-- L82 `SOURCE_NO_SKILL: String = "No description."`
+- L31 `SLOT_SKILL_1: String = "skill_1"`
+- L32 `SLOT_SKILL_2: String = "skill_2"`
+- L33 `SLOT_ULTIMATE: String = "ultimate"`
+- L35 `PANEL_WIDTH: float = 368.0`
+- L36 `PANEL_MAX_HEIGHT: float = 480.0`
+- L37 `PANEL_MIN_HEIGHT: float = 96.0`
+- L39 `TOP_BAR_CLEARANCE: float = 76.0` — The top bar is 64 px tall (BattleScene.tscn), plus the same 12 px the frame keeps off an edge.
+- L41 `HAND_BAR_CLEARANCE: float = 207.0` — The hand strip is 195 px tall, plus the 12 px screen margin under it.
+- L42 `SCREEN_MARGIN: float = 12.0`
+- L44 `FRAME_INSET: float` — The panel's own border and padding, added on top of the blocks it carries.
+- L48 `RAIL_CLEARANCE: float = 88.0` — The Moxie orb rail sits on the screen edge and its ally orbs are clickable (the free Ultimate), so the frame stops short of it: inspecting a unit never disables…
+- L51 `ANCHOR_GAP: float = 16.0` — Space between the unit's face and the frame. Wider than the beak, so the beak still lands in the gap rather than on the unit it points at.
+- L52 `BEAK_WIDTH: float = 9.0`
+- L53 `BEAK_HALF_HEIGHT: float = 9.0`
+- L55 `BEAK_CORNER_MARGIN: float = 16.0` — The beak tip never reaches the frame's rounded corners.
+- L56 `ROW_SEPARATION: int = 8`
+- L57 `SECTION_SEPARATION: int = 10`
+- L58 `FADE_TIME: float = 0.12`
+- L60 `PORTRAIT_SIZE: float = 56.0`
+- L61 `STATUS_ICON_SIZE: float = 16.0`
+- L62 `TITLE_FONT_SIZE: int = 16`
+- L63 `MUTED_FONT_SIZE: int = 12`
+- L65 `BODY_COLOR: Color = Color(0.86, 0.90, 0.97)`
+- L66 `BODY_COLOR_CONTRAST: Color = Color(1.0, 1.0, 1.0)`
+- L68 `KEY_TITLE: String = "ui.unit_inspector.title"`
+- L69 `SOURCE_TITLE: String = "UNIT"`
+- L70 `KEY_ULTIMATE: String = "ui.unit_inspector.slot.ultimate"`
+- L71 `SOURCE_ULTIMATE: String = "Ultimate"`
+- L72 `KEY_SLOT_SKILL: String = "ui.unit_inspector.slot.skill"`
+- L73 `SOURCE_SLOT_SKILL: String = "Skill %d"`
+- L75 `KEY_ULT_PILL: String = "ui.unit_inspector.pill.ult"` — The Ultimate's slot badge, the third pill in the same rhythm as the hand's ODD and EVEN.
+- L76 `SOURCE_ULT_PILL: String = "ULT"`
+- L77 `KEY_THIS_TURN: String = "ui.unit_inspector.this_turn"`
+- L78 `SOURCE_THIS_TURN: String = "This turn"`
+- L79 `KEY_READY: String = "ui.unit_inspector.ready"`
+- L80 `SOURCE_READY: String = "Ready"`
+- L81 `KEY_CLOSE: String = "ui.inventory.close"`
+- L82 `SOURCE_CLOSE: String = "Close"`
+- L83 `KEY_MERGED: String = "ui.skill.merge.merged"`
+- L84 `SOURCE_MERGED: String = "Merged"`
+- L85 `KEY_NO_SKILL: String = "ui.skill.no_description"`
+- L86 `SOURCE_NO_SKILL: String = "No description."`
 
 State:
-- L87 `_panel: PanelContainer`
-- L88 `_column: VBoxContainer`
-- L89 `_faction_rule: ColorRect`
-- L90 `_portrait_frame: PanelContainer`
-- L91 `_portrait: TextureRect`
-- L92 `_name_label: Label`
-- L93 `_side_label: Label`
-- L94 `_close_button: Button`
-- L95 `_vitals: UnitInspectorVitals`
-- L96 `_statuses_row: HFlowContainer`
-- L97 `_skills_box: VBoxContainer`
-- L99 `_card_catalog: CardIconCatalog`
-- L100 `_status_catalog: StatusIconCatalog`
-- L101 `_tooltip_catalog: TooltipIconCatalog`
-- L103 `_allies: Array[Unit] = []`
-- L104 `_enemies: Array[Unit] = []`
-- L105 `_portraits: Dictionary[Unit, Texture2D] = {}`
-- L106 `_state: GameState`
-- L107 `_intents: Array[EnemyIntent] = []`
-- L108 `_kit: Array[Dictionary] = []`
-- L109 `_slot_bodies: Dictionary[String, String] = {}`
-- L110 `_slot_bonuses: Dictionary[String, String] = {}`
-- L111 `_card_texts: Array[RichTextLabel] = []`
-- L113 `_selected: Unit`
-- L114 `_fade_tween: Tween`
-- L115 `_fitting: bool = false`
+- L91 `_panel: PanelContainer`
+- L92 `_column: VBoxContainer`
+- L93 `_top_accent: Panel`
+- L94 `_beak: DirectionalBeak`
+- L95 `_portrait_frame: PanelContainer`
+- L96 `_portrait: TextureRect`
+- L97 `_name_label: Label`
+- L98 `_close_button: Button`
+- L99 `_vitals: UnitInspectorVitals`
+- L100 `_statuses_margin: MarginContainer`
+- L101 `_statuses_row: HFlowContainer`
+- L102 `_skills_box: VBoxContainer`
+- L104 `_card_catalog: CardIconCatalog`
+- L105 `_status_catalog: StatusIconCatalog`
+- L106 `_tooltip_catalog: TooltipIconCatalog`
+- L108 `_allies: Array[Unit] = []`
+- L109 `_enemies: Array[Unit] = []`
+- L110 `_portraits: Dictionary[Unit, Texture2D] = {}`
+- L111 `_state: GameState`
+- L112 `_intents: Array[EnemyIntent] = []`
+- L113 `_kit: Array[Dictionary] = []`
+- L114 `_slot_bodies: Dictionary[String, String] = {}`
+- L115 `_slot_bonuses: Dictionary[String, String] = {}`
+- L116 `_card_texts: Array[RichTextLabel] = []`
+- L118 `_selected: Unit`
+- L119 `_anchor_rect: Rect2 = Rect2()`
+- L120 `_placed_right: bool = true`
+- L121 `_fade_tween: Tween`
+- L122 `_fitting: bool = false`
 
 Public API:
-- L139-146 `set_catalogs(card_catalog: CardIconCatalog, status_catalog: StatusIconCatalog, tooltip_catalog: TooltipIconCatalog) -> void` — Hands the panel the three catalogs its badges and inline icons resolve through.
-- L150-173 `open_for(target: Unit, allies: Array[Unit], enemies: Array[Unit], portraits: Dictionary[Unit, Texture2D], state: GameState, intents: Array[EnemyIntent]) -> void` — Opens on `target` at the one anchor the frame ever uses.
-- L178-196 `refresh(allies: Array[Unit], enemies: Array[Unit], portraits: Dictionary[Unit, Texture2D], state: GameState, intents: Array[EnemyIntent]) -> void` — Redraws every block from the latest board. A unit that died closes the frame rather than switching itself to a neighbour, so the board's own highlight is never…
-- L200-205 `close_panel() -> void` — Hides the frame and tells its owner, so whatever opened it can catch up.
-- L209-210 `is_open() -> bool` — True while the frame is on screen.
-- L214-215 `docked_right() -> bool` — The frame is anchored right and never moves, so a docked card always opens on its left.
-- L219-220 `selected_unit() -> Unit` — The unit whose readouts and kit are on screen.
-- L224-225 `intent_slot() -> String` — The slot a rolled intent names this turn, or "" for an ally or an unresolved enemy.
-- L229-230 `frame_rect() -> Rect2` — The frame's own rect in canvas space: the one region a click belongs to the frame.
-- L234-239 `panel_edge_rect() -> Rect2` — The frame widened to its own edge, so a card docked beside it clears the border.
-- L243-244 `rendered_slots() -> PackedStringArray` — The skill slots the frame is showing, in the shipped kit order.
-- L248-249 `skill_body(slot: String) -> String` — The prose one rendered card carries, so a proof can read what a player reads.
-- L253-254 `skill_bonus(slot: String) -> String` — The bonus line one rendered card carries, already stripped of its own label.
-- L258-259 `shield_visible() -> bool` — True while the shield pill is on screen, which is only worth a pill above zero.
-- L263-264 `statuses_visible() -> bool` — True while the frame is listing at least one status.
-- L268-276 `refresh_accessibility() -> void` — Repaints the chrome and the prose from the accessibility profile.
+- L146-153 `set_catalogs(card_catalog: CardIconCatalog, status_catalog: StatusIconCatalog, tooltip_catalog: TooltipIconCatalog) -> void` — Hands the panel the three catalogs its badges and inline icons resolve through.
+- L158-183 `open_for(target: Unit, allies: Array[Unit], enemies: Array[Unit], portraits: Dictionary[Unit, Texture2D], state: GameState, intents: Array[EnemyIntent], anchor_rect: Rect2 = Rect2()) -> void` — Opens on `target`, beside the rect the board reports for it and never over it. An empty anchor falls back to the docked right edge, which is what a resize or a…
+- L188-208 `refresh(allies: Array[Unit], enemies: Array[Unit], portraits: Dictionary[Unit, Texture2D], state: GameState, intents: Array[EnemyIntent], anchor_rect: Rect2 = Rect2()) -> void` — Redraws every block from the latest board. A unit that died closes the frame rather than switching itself to a neighbour, so the board's own highlight is never…
+- L212-217 `close_panel() -> void` — Hides the frame and tells its owner, so whatever opened it can catch up.
+- L221-222 `is_open() -> bool` — True while the frame is on screen.
+- L227-228 `docked_right() -> bool` — True while the frame sits right of the unit it reads, so a card chained off the frame knows which side is free. An unanchored frame reports the docked right edg…
+- L232-233 `selected_unit() -> Unit` — The unit whose readouts and kit are on screen.
+- L237-238 `intent_slot() -> String` — The slot a rolled intent names this turn, or "" for an ally or an unresolved enemy.
+- L242-243 `frame_rect() -> Rect2` — The frame's own rect in canvas space: the one region a click belongs to the frame.
+- L247-252 `panel_edge_rect() -> Rect2` — The frame widened to its own edge, so a card docked beside it clears the border.
+- L256-257 `rendered_slots() -> PackedStringArray` — The skill slots the frame is showing, in the shipped kit order.
+- L261-262 `skill_body(slot: String) -> String` — The prose one rendered card carries, so a proof can read what a player reads.
+- L266-267 `skill_bonus(slot: String) -> String` — The bonus line one rendered card carries, already stripped of its own label.
+- L271-272 `shield_visible() -> bool` — True while the shield pill is on screen, which is only worth a pill above zero.
+- L276-277 `statuses_visible() -> bool` — True while the frame is listing at least one status.
+- L281-290 `refresh_accessibility() -> void` — Repaints the chrome and the prose from the accessibility profile.
 
 Private:
-- L120-125 `_init`
-- L128-133 `_ready`
-- L281-295 `_build_layout`
-- L298-355 `_build_header`
-- L358-365 `_build_statuses`
-- L368-375 `_build_skills`
-- L378-383 `_render_all`
-- L386-396 `_render_header`
-- L399-409 `_render_statuses`
-- L412-442 `_make_status_chip`
-- L445-458 `_render_skills`
-- L462-528 `_make_skill_card`
-- L531-543 `_make_body`
-- L546-554 `_card_body`
-- L557-561 `_intended_body`
-- L564-570 `_card_subtitle`
-- L573-582 `_card_bonus`
-- L585-593 `_bonus_line`
-- L597-611 `_intent_slot`
-- L614-618 `_intent_for`
-- L621-626 `_skill_header`
-- L629-636 `_bonus_label`
-- L639-645 `_strip_prefix`
-- L648-651 `_status_title`
-- L654-657 `_name_of`
-- L661-674 `_unbracketed`
-- L677-680 `_linked`
-- L683-685 `_keywords_active`
-- L688-689 `_body_color`
-- L692-693 `_detail_labels`
-- L696-699 `_plain`
-- L702-703 `_ink`
-- L706-721 `_fit_to_viewport`
-- L725-742 `_desired_height`
-- L745-754 `_animate_in`
-- L757-760 `_kill_fade_tween`
-- L763-764 `_copy`
-- L767-774 `_to_int`
-- L779-783 `_on_detail_meta_clicked`
+- L127-132 `_init`
+- L135-140 `_ready`
+- L295-320 `_build_layout`
+- L323-376 `_build_header`
+- L379-393 `_build_statuses`
+- L396-402 `_build_skills`
+- L405-410 `_render_all`
+- L413-421 `_render_header`
+- L424-436 `_render_statuses`
+- L439-469 `_make_status_chip`
+- L472-489 `_render_skills`
+- L492-529 `_make_skill_row`
+- L533-540 `_parity_tag`
+- L543-546 `_slot_ink`
+- L549-552 `_ultimate_ready`
+- L555-563 `_card_body`
+- L566-569 `_intent_data`
+- L572-573 `_intended_body`
+- L576-577 `_card_subtitle`
+- L580-592 `_card_bonus`
+- L595-603 `_bonus_line`
+- L607-621 `_intent_slot`
+- L624-628 `_intent_for`
+- L631-636 `_skill_header`
+- L639-640 `_bonus_label`
+- L643-649 `_strip_prefix`
+- L652-655 `_status_title`
+- L658-661 `_name_of`
+- L665-678 `_unbracketed`
+- L681-684 `_linked`
+- L687-689 `_keywords_active`
+- L692-693 `_body_color`
+- L697-702 `_keyword_anchor`
+- L705-708 `_plain`
+- L711-712 `_ink`
+- L715-732 `_fit_to_viewport`
+- L735-739 `_frame_width`
+- L743-762 `_placement`
+- L766-769 `_side_x`
+- L772-773 `_covers_anchor`
+- L776-780 `_place_accent`
+- L783-800 `_place_beak`
+- L804-814 `_desired_height`
+- L817-826 `_animate_in`
+- L829-832 `_kill_fade_tween`
+- L835-836 `_copy`
+- L839-846 `_to_int`
+- L851-855 `_on_detail_meta_clicked`
+- L858-865 `_on_detail_meta_hover`
 
-Uses: AccessibilityProfile, CardIconCatalog, EnemyIntent, FeatureFlags, GameState, KeywordGlossary, SkillPreviewFormatter, StatusIconCatalog, TooltipIconCatalog, TranslationLoader, Unit, UnitInspectorChrome, UnitInspectorVitals, UnitStatusStrip, UnitUI
-Used by: GDTest/UnitInspectorPlaytestTest.gd, Scenes/BattleScene/UnitInspectorBinding.gd
+Uses: AccessibilityProfile, CardFace, CardIconCatalog, EnemyIntent, FeatureFlags, GameState, KeywordGlossary, KitProseFormatter, SkillPreviewFormatter, StatusIconCatalog, TooltipIconCatalog, TranslationLoader, Unit, UnitInspectorChrome, UnitInspectorSkillRow, UnitInspectorVitals, UnitStatusStrip, UnitUI
+Used by: GDTest/UnitInspectorPlaytestTest.gd, GDTest/UnitInspectorStyleTest.gd, Scenes/BattleScene/UnitInspectorBinding.gd, Tools/SnapshotRunner.gd
 Loads: —
 

@@ -7,6 +7,17 @@ extends GdUnitTestSuite
 ## every check here runs headless with no scene, no board and no icon art.
 
 #region Helpers
+const GLOOM_INK: Color = Color(0.75, 0.52, 0.98)
+const TRUE_DAMAGE_INK: Color = Color(0.86, 0.32, 0.96)
+
+
+# SHAPE: the only form a linked term takes - a url, then bold inside the term's own ink.
+func _term(id: String, shown: String, accent: Color) -> String:
+	return "[url=kw:%s][color=#%s][b]%s[/b][/color][/url]" % [
+		id, accent.to_html(false), shown.replace(" ", KeywordGlossary.NBSP)
+	]
+
+
 func _block(action: EffectBlock.Action, status_id: String = "") -> EffectBlock:
 	var block: EffectBlock = EffectBlock.new()
 	block.action_type = action
@@ -306,14 +317,31 @@ func _assert_drawable(cards: Array[Dictionary]) -> void:
 ## one card on demand instead of listing them all.
 func test_linkify_wraps_the_terms_the_prose_names() -> void:
 	assert_str(KeywordGlossary.linkify("Inflict 2 Gloom.")).is_equal(
-		"Inflict 2 [url=kw:gloom]Gloom[/url]."
+		"Inflict 2 %s." % _term("gloom", "Gloom", GLOOM_INK)
 	)
 	assert_str(KeywordGlossary.linkify("Deal 4 true damage.")).is_equal(
-		"Deal 4 [url=kw:true_damage]true damage[/url]."
+		"Deal 4 %s." % _term("true_damage", "true damage", TRUE_DAMAGE_INK)
 	)
 	assert_str(KeywordGlossary.linkify("Glooms linger.")).is_equal(
-		"[url=kw:gloom]Glooms[/url] linger."
+		"%s linger." % _term("gloom", "Glooms", GLOOM_INK)
 	)
+
+
+## A linked term is set as a keyword - bold, in its own ink - instead of a bare web hyperlink,
+## so the prose still reads as a sentence that names game terms.
+func test_linkify_styles_a_term_instead_of_underlining_a_link() -> void:
+	var linked: String = KeywordGlossary.linkify("Deal true damage.")
+	assert_bool(linked.contains("[b]true\u00a0damage[/b]")).is_true()
+	assert_bool(linked.contains("[color=#%s]" % TRUE_DAMAGE_INK.to_html(false))).is_true()
+	assert_bool(linked.contains("[u]")).is_false()
+
+
+## A two-word term is glued with a no-break space, so a wrap can never cut `True Damage` in half
+## and leave the player reading half a keyword.
+func test_linkify_never_lets_a_two_word_term_wrap() -> void:
+	var linked: String = KeywordGlossary.linkify("Deal 4 true damage.")
+	assert_str(linked).contains(KeywordGlossary.NBSP)
+	assert_bool(linked.contains("true damage")).is_false()
 
 
 func test_linkify_never_links_a_word_that_only_contains_a_term() -> void:
@@ -322,15 +350,18 @@ func test_linkify_never_links_a_word_that_only_contains_a_term() -> void:
 	)
 
 
+## A term the catalog already coloured keeps the ink it was given: the link goes around the
+## colour, and only the bold is added, so a status never wears two accents at once.
 func test_linkify_wraps_a_coloured_term_without_breaking_it() -> void:
 	var linked: String = KeywordGlossary.linkify("[color=#C084FC]Gloom[/color]")
-	assert_str(linked).is_equal("[color=#C084FC][url=kw:gloom]Gloom[/url][/color]")
+	assert_str(linked).is_equal("[color=#C084FC][url=kw:gloom][b]Gloom[/b][/url][/color]")
 
 
 func test_linkify_never_rewrites_an_image_payload() -> void:
 	var text: String = "[img=16x16,valign=center]res://Gloom.svg[/img] Gloom"
 	assert_str(KeywordGlossary.linkify(text)).is_equal(
-		"[img=16x16,valign=center]res://Gloom.svg[/img] [url=kw:gloom]Gloom[/url]"
+		"[img=16x16,valign=center]res://Gloom.svg[/img] %s"
+			% _term("gloom", "Gloom", GLOOM_INK)
 	)
 
 

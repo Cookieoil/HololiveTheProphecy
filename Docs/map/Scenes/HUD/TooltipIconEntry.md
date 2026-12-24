@@ -32,6 +32,6 @@ Private:
 - L119-127 `_style_keyword`
 
 Uses: —
-Used by: GDTest/TooltipIconCatalogTest.gd, Scenes/HUD/KeywordTooltipStack.gd, Scenes/HUD/TooltipIconCatalog.gd, Skills/KeywordGlossary.gd
+Used by: GDTest/TooltipIconCatalogTest.gd, Scenes/HUD/KeywordTooltipStack.gd, Scenes/HUD/TooltipIconCatalog.gd, Scenes/HUD/UnitInspectorChrome.gd, Skills/KeywordGlossary.gd
 Loads: —
 

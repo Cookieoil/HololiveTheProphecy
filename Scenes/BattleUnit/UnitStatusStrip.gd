@@ -17,6 +17,8 @@ const ZONE_ENEMY_HEIGHT: float = 30.0
 ## Square size of one status badge. The grid has 4 columns, so four badges fit inside the
 ## 114px strip without resizing the UnitUI.
 const BADGE_SIZE: float = 24.0
+## Square, like every other HUD surface: the badge strip was the last rounded edge on the board.
+const BADGE_RADIUS: int = 0
 ## Inset that keeps the icon art away from the badge frame.
 const ICON_INSET: float = 3.0
 ## Counter label styling (bottom-right corner, outlined white).
@@ -168,6 +170,17 @@ static func count_text(status_id: String, count: int) -> String:
 	return TranslationLoader.translate_key("ui.status.count_stacks", "×%d") % count
 
 
+## The count a chip prints beside the status name: the round count with no parenthetical, so
+## `Regeneration · 3` stays a badge instead of a sentence. The full phrasing lives in the
+## chip's own tooltip, which is where a player goes to ask what the 3 means.
+static func chip_count_text(status_id: String, count: int) -> String:
+	if count <= 0:
+		return ""
+	if count_mode_of(status_id) == Unit.COUNT_MODE_DURATION:
+		return TranslationLoader.translate_key("ui.status.count_short", "· %d") % count
+	return TranslationLoader.translate_key("ui.status.count_stacks", "×%d") % count
+
+
 ## The count mode `Unit.STATUS_DEFS` declares for `status_id`, defaulting to stacks for an id
 ## the table does not know yet.
 static func count_mode_of(status_id: String) -> String:
@@ -206,10 +219,7 @@ func _create_badge(tex: Texture2D, count: int, is_debuff: bool, status_id: Strin
 	bg.border_width_right = 1
 	bg.border_width_bottom = 1
 	bg.border_color = DEBUFF_FRAME_COLOR if is_debuff else BUFF_FRAME_COLOR
-	bg.corner_radius_top_left = 4
-	bg.corner_radius_top_right = 4
-	bg.corner_radius_bottom_left = 4
-	bg.corner_radius_bottom_right = 4
+	bg.set_corner_radius_all(BADGE_RADIUS)
 	box.add_theme_stylebox_override("panel", bg)
 
 	var icon_rect := TextureRect.new()
