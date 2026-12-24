@@ -20,7 +20,7 @@
     "GDTest/EnemyTurnOverlapTest.gd": 7,
     "GDTest/EnemyUltAuraTest.gd": 11,
     "Managers/GameManager.gd": 12,
-    "Scenes/BattleScene/BattleScene.gd": 9,
+    "Scenes/BattleScene/BattleScene.gd": 8,
     "Scenes/HUD/DebugMenuPopup.gd": 33,
     "Skills/EffectBlock.gd": 41
   },

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/EndTurnButton.gd` — `class_name EndTurnButton` extends `Button`
 
-`227` lines · [back to the map](../../../CODEBASE_MAP.md)
+`217` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The turn's own control: a slim bar in the bottom right corner the hand leaves free. It says the word the top bar's icon-only button could not, so the one action…
 
@@ -42,26 +42,25 @@ Public API:
 - L85-87 `set_interactive(enabled: bool) -> void` — Opens or closes the press without leaving the glow lit. The scene sets this wherever it used to write `disabled`, so the two can never disagree.
 - L92-104 `appear() -> void` — Fades the plate in. A no-op once it is on screen, so re-entering the player phase after an action does not blink the button it already draws.
 - L108-119 `disappear() -> void` — Fades the plate out and hides it, so the enemy phase has no button left to press.
-- L124-126 `refresh_text() -> void` — Redraws the text in this locale's words. The plate is a scene node rather than a rebuilt widget, so a language change has to reach it where it stands.
-- L130-131 `is_ready_lit() -> bool` — Whether the plate is lighting the end of the turn as the only move left.
-- L135-136 `actions_left() -> int` — The action count the plate is currently reading, mirrored from the top bar.
-- L141-143 `refresh_accessibility() -> void` — Repaints the motion this plate owns from the accessibility profile: a reduced-motion player gets a still glow. The options window calls it right after it applie…
+- L124-125 `refresh_text() -> void` — Redraws the text in this locale's words. The plate is a scene node rather than a rebuilt widget, so a language change has to reach it where it stands.
+- L129-130 `is_ready_lit() -> bool` — Whether the plate is lighting the end of the turn as the only move left.
+- L134-135 `actions_left() -> int` — The action count the plate is currently reading, mirrored from the top bar.
+- L140-142 `refresh_accessibility() -> void` — Repaints the motion this plate owns from the accessibility profile: a reduced-motion player gets a still glow. The options window calls it right after it applie…
 
 Private:
 - L57-65 `_ready`
 - L68-70 `_notification`
-- L147-148 `_get_tooltip`
-- L153-154 `_refresh_ready`
-- L157-163 `_apply_ready`
-- L166-174 `_apply_style`
-- L177-187 `_box`
-- L190-197 `_fill`
-- L200-205 `_edge`
-- L209-214 `_fit_to_text`
-- L217-220 `_kill_fade`
-- L224-225 `_on_faded_out`
+- L146-147 `_get_tooltip`
+- L152-153 `_refresh_ready`
+- L156-162 `_apply_ready`
+- L165-173 `_apply_style`
+- L176-186 `_box`
+- L189-196 `_fill`
+- L199-204 `_edge`
+- L207-210 `_kill_fade`
+- L214-215 `_on_faded_out`
 
 Uses: AccessibilityProfile, DebugMenuPopup, HotkeysTabView, OutlineGlow, SettingsRowChrome, TranslationLoader
-Used by: GDTest/EndTurnButtonTest.gd, Scenes/BattleScene/BattleScene.gd
+Used by: GDTest/ConvertButtonTest.gd, GDTest/EndTurnButtonTest.gd, Scenes/BattleScene/BattleScene.gd
 Loads: —
 

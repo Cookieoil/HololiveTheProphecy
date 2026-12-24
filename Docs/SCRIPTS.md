@@ -3,7 +3,7 @@
 
 [back to the codebase map](CODEBASE_MAP.md)
 
-## Game scripts at a glance (191)
+## Game scripts at a glance (192)
 
 | Script | class_name | lines | role |
 | --- | --- | --- | --- |
@@ -79,7 +79,7 @@
 | [`Managers/TelemetryUploader.gd`](map/Managers/TelemetryUploader.md) | `TelemetryUploader` | 657 | Drains the telemetry outbox to the metric server, in the bac… |
 | [`Scenes/BattleScene/BattleControllerInput.gd`](map/Scenes/BattleScene/BattleControllerInput.md) | `BattleControllerInput` | 519 | Turns a gamepad press into a battle decision, and keeps the… |
 | [`Scenes/BattleScene/BattleHotkeyController.gd`](map/Scenes/BattleScene/BattleHotkeyController.md) | `BattleHotkeyController` | 328 | Turns a key press into a battle decision, and keeps the keyb… |
-| [`Scenes/BattleScene/BattleScene.gd`](map/Scenes/BattleScene/BattleScene.md) | `BattleScene` | 900 | extends GameUI, 2 signal(s), 18 export(s), 67 function(s) |
+| [`Scenes/BattleScene/BattleScene.gd`](map/Scenes/BattleScene/BattleScene.md) | `BattleScene` | 899 | extends GameUI, 2 signal(s), 18 export(s), 67 function(s) |
 | [`Scenes/BattleScene/BattleStage.gd`](map/Scenes/BattleScene/BattleStage.md) | `BattleStage` | 666 | The multi-plane backdrop behind the battle: a far sky, the t… |
 | [`Scenes/BattleScene/CinematicChrome.gd`](map/Scenes/BattleScene/CinematicChrome.md) | `CinematicChrome` | 90 | The scene's combat chrome - the top bar, the card hand, the… |
 | [`Scenes/BattleScene/ConsentGateBinding.gd`](map/Scenes/BattleScene/ConsentGateBinding.md) | `ConsentGateBinding` | 88 | The launch-time telemetry disclosure, and the outbox uploade… |
@@ -89,7 +89,7 @@
 | [`Scenes/BattleScene/DisplayWindowBackend.gd`](map/Scenes/BattleScene/DisplayWindowBackend.md) | `DisplayWindowBackend` | 236 | Every window call one display change makes, in the one order… |
 | [`Scenes/BattleScene/GeneralOptionBinding.gd`](map/Scenes/BattleScene/GeneralOptionBinding.md) | `GeneralOptionBinding` | 225 | Owns the General page of the options window: the LanguageSet… |
 | [`Scenes/BattleScene/HudIntroFade.gd`](map/Scenes/BattleScene/HudIntroFade.md) | `HudIntroFade` | 110 | The battle chrome arriving with the run instead of blinking… |
-| [`Scenes/BattleScene/InventoryBinding.gd`](map/Scenes/BattleScene/InventoryBinding.md) | `InventoryBinding` | 228 | Opens the shared inventory from a top-bar icon button. The b… |
+| [`Scenes/BattleScene/InventoryBinding.gd`](map/Scenes/BattleScene/InventoryBinding.md) | `InventoryBinding` | 229 | Opens the shared inventory from a top-bar icon button. The b… |
 | [`Scenes/BattleScene/PauseMenuBinding.gd`](map/Scenes/BattleScene/PauseMenuBinding.md) | `PauseMenuBinding` | 140 | The pause menu behind the top bar's Settings icon and the Es… |
 | [`Scenes/BattleScene/PileViewerBinding.gd`](map/Scenes/BattleScene/PileViewerBinding.md) | `PileViewerBinding` | 281 | Opens the Deck / Discard pile viewer from the two top-bar st… |
 | [`Scenes/BattleScene/RunSaveBinding.gd`](map/Scenes/BattleScene/RunSaveBinding.md) | `RunSaveBinding` | 160 | Offers a stored run at launch, and keeps the run checkpoint… |
@@ -119,9 +119,10 @@
 | [`Scenes/HUD/CanvasDropdown.gd`](map/Scenes/HUD/CanvasDropdown.md) | `CanvasDropdown` | 374 | A drop-down that draws its list on the board's own canvas in… |
 | [`Scenes/HUD/ColorblindOverlay.gd`](map/Scenes/HUD/ColorblindOverlay.md) | `ColorblindOverlay` | 70 | Full-screen colour-blind correction, drawn above every other… |
 | [`Scenes/HUD/ControllerTabView.gd`](map/Scenes/HUD/ControllerTabView.md) | `ControllerTabView` | 440 | The Controller page of the options window: the on/off switch… |
+| [`Scenes/HUD/ConvertButton.gd`](map/Scenes/HUD/ConvertButton.md) | `ConvertButton` | 199 | The turn's second leaf control: one action traded for one me… |
 | [`Scenes/HUD/DebugMenuPopup.gd`](map/Scenes/HUD/DebugMenuPopup.md) | `DebugMenuPopup` | 809 | Tester-only tool palette for the battle scene. Every button… |
 | [`Scenes/HUD/DisplayRevertDialog.gd`](map/Scenes/HUD/DisplayRevertDialog.md) | `DisplayRevertDialog` | 293 | Confirms a display-mode change before keeping it. Fullscreen… |
-| [`Scenes/HUD/EndTurnButton.gd`](map/Scenes/HUD/EndTurnButton.md) | `EndTurnButton` | 227 | The turn's own control: a slim bar in the bottom right corne… |
+| [`Scenes/HUD/EndTurnButton.gd`](map/Scenes/HUD/EndTurnButton.md) | `EndTurnButton` | 217 | The turn's own control: a slim bar in the bottom right corne… |
 | [`Scenes/HUD/GeneralTabView.gd`](map/Scenes/HUD/GeneralTabView.md) | `GeneralTabView` | 283 | The General page of the options window: interface language a… |
 | [`Scenes/HUD/GraphicsTabView.gd`](map/Scenes/HUD/GraphicsTabView.md) | `GraphicsTabView` | 402 | The Graphics page of the options window: fullscreen, monitor… |
 | [`Scenes/HUD/HotkeysTabView.gd`](map/Scenes/HUD/HotkeysTabView.md) | `HotkeysTabView` | 524 | The Hotkeys page of the options window: one keycap per actio… |
@@ -199,7 +200,7 @@
 | [`Tools/validate_gameData.gd`](map/Tools/validate_gameData.md) | `GameDataValidatorRunner` | 363 | Headless, offline validator for the whole game-data pipeline… |
 | [`Tools/xlsx_reader.gd`](map/Tools/xlsx_reader.md) | `XlsxReader` | 172 | Reads an .xlsx workbook (a zip of XML parts) into { sheet_na… |
 
-## Tests at a glance (119)
+## Tests at a glance (120)
 
 | Script | class_name | lines | role |
 | --- | --- | --- | --- |
@@ -227,6 +228,7 @@
 | [`GDTest/ColorUtilsTest.gd`](map/GDTest/ColorUtilsTest.md) | `ColorUtilsTest` | 23 | Locks the colour helper down as a `class_name` static utilit… |
 | [`GDTest/ColorblindOverlayTest.gd`](map/GDTest/ColorblindOverlayTest.md) | `ColorblindOverlayTest` | 71 | Locks the full-screen correction layer's off/on contract: th… |
 | [`GDTest/ControllerSettingsTest.gd`](map/GDTest/ControllerSettingsTest.md) | `ControllerSettingsTest` | 191 | Locks the gamepad-bindings model (Core/Input/ControllerSetti… |
+| [`GDTest/ConvertButtonTest.gd`](map/GDTest/ConvertButtonTest.md) | `ConvertButtonTest` | 398 | Locks the Convert plate (`Scenes/HUD/ConvertButton.gd`): the… |
 | [`GDTest/DataLoaderTest.gd`](map/GDTest/DataLoaderTest.md) | `DataLoaderTest` | 237 | Locks how DataLoader turns config.json into the runtime conf… |
 | [`GDTest/DebugCommandRunnerTest.gd`](map/GDTest/DebugCommandRunnerTest.md) | `DebugCommandRunnerTest` | 148 | Locks the seams of Managers/DebugCommandRunner.gd that the t… |
 | [`GDTest/DebugFlagsTest.gd`](map/GDTest/DebugFlagsTest.md) | `DebugFlagsTest` | 82 | Locks the debug palette's Flags tab (Scenes/HUD/DebugMenuPop… |
@@ -259,7 +261,7 @@
 | [`GDTest/HotkeySettingsTest.gd`](map/GDTest/HotkeySettingsTest.md) | `HotkeySettingsTest` | 286 | Locks the keyboard-bindings model (Core/Input/HotkeySettings… |
 | [`GDTest/HudIntroFadeTest.gd`](map/GDTest/HudIntroFadeTest.md) | `HudIntroFadeTest` | 107 | Locks the opening fade (Scenes/BattleScene/HudIntroFade.gd):… |
 | [`GDTest/HudTooltipOverlayPlaytestTest.gd`](map/GDTest/HudTooltipOverlayPlaytestTest.md) | `HudTooltipOverlayPlaytestTest` | 354 | Locks where a hovered top-bar widget's tooltip is drawn, thr… |
-| [`GDTest/HudTooltipTest.gd`](map/GDTest/HudTooltipTest.md) | `HudTooltipTest` | 810 | Locks the top-bar hover tooltips (HudTooltip) and the slab t… |
+| [`GDTest/HudTooltipTest.gd`](map/GDTest/HudTooltipTest.md) | `HudTooltipTest` | 811 | Locks the top-bar hover tooltips (HudTooltip) and the slab t… |
 | [`GDTest/ImpactPolicyTest.gd`](map/GDTest/ImpactPolicyTest.md) | `ImpactPolicyTest` | 116 | Locks what a landed hit is worth to the camera (Core/Stage/I… |
 | [`GDTest/InventoryDragPlaytestTest.gd`](map/GDTest/InventoryDragPlaytestTest.md) | `InventoryDragPlaytestTest` | 317 | Locks the bag's drag gestures through real input: a piece li… |
 | [`GDTest/InventoryGuardPlaytestTest.gd`](map/GDTest/InventoryGuardPlaytestTest.md) | `InventoryGuardPlaytestTest` | 873 | Locks the bag window's guard rails through real input: a loc… |

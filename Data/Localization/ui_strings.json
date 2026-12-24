@@ -6,6 +6,7 @@
 		"ui.battle.defeat": "DEFEAT",
 		"ui.battle.play_again": "PLAY AGAIN",
 		"ui.battle.end_turn": "End Turn",
+		"ui.battle.convert": "Convert",
 		"ui.options.title": "≡ SETTINGS",
 		"ui.options.tab.general": "General",
 		"ui.options.tab.graphics": "Graphics",

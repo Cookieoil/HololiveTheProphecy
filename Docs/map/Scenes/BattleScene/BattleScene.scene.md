@@ -38,7 +38,6 @@ Root script: `Scenes/BattleScene/BattleScene.gd`
               - Icon `TextureRect`
               - Value `Label`
           - RightGroup `HBoxContainer`
-            - ConvertButton `Button` — script `Scenes/HUD/HudTooltip.gd`
             - SettingsButton `Button` — script `Scenes/HUD/HudTooltip.gd`
     - MessageLog `RichTextLabel`
     - HandBar `PanelContainer` — script `Scenes/Cards/HandBar.gd`
@@ -49,8 +48,9 @@ Root script: `Scenes/BattleScene/BattleScene.gd`
             - CardsTitle `Label`
             - RightLine `ColorRect`
           - CardsRow `HBoxContainer`
-    - EndTurnAnchor `Control`
+    - EndTurnAnchor `VBoxContainer`
       - EndTurnButton `Button` — script `Scenes/HUD/EndTurnButton.gd`
+      - ConvertButton `Button` — script `Scenes/HUD/ConvertButton.gd`
   - DebugLayer `CanvasLayer`
     - DebugButton `Button` — script `Scenes/HUD/HudTooltip.gd`
   - HudTooltipLayer `CanvasLayer`
