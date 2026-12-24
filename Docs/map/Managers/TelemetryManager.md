@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Managers/TelemetryManager.gd` — `class_name TelemetryManager` extends `RefCounted`
 
-`843` lines · [back to the map](../../CODEBASE_MAP.md)
+`845` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Records every decision a player makes, for game design and balancing. It is a passive observer: GameManager (or a test) calls the `begin_*` / `record_*` hooks a…
 
@@ -80,47 +80,47 @@ Public API:
 - L315-318 `note_merge_result(result: Card) -> void` — Remembers a merge result so the decision can name the card it produced.
 - L322-348 `end_decision(action: Dictionary, state: GameState) -> void` — Closes the decision window and writes the event.
 - L354-358 `begin_instant_merge(state: GameState, intents: Array[EnemyIntent]) -> void` — Opens the decision window for a merge the player made while another action was still playing (an ally's skill or ultimate). It keeps its own context, so the dec…
-- L363-382 `end_instant_merge(action: Dictionary, result: Card) -> void` — Writes the merge decision `begin_instant_merge` opened. The effects the merge sets off stay in the outcome of the action that was playing, because they are that…
-- L409-419 `note_pick_target(candidates: Array[Unit], count: int, picked: Array[Unit], thinking_ms: int) -> void` — Records a target prompt inside a skill: every candidate and what was picked.
-- L423-433 `note_pick_card(candidates: Array[Card], count: int, picked: Array[Card], thinking_ms: int) -> void` — Records a card prompt inside a skill: every candidate and what was picked.
-- L438-448 `begin_enemy_action(enemy: Unit, skill: SkillData, intent: EnemyIntent) -> void` — Opens the window in which one enemy resolves its skill, so the damage it deals can be attributed to that enemy and that skill (see `_on_damage_dealt`).
-- L451-452 `end_enemy_action() -> void`
-- L457-460 `begin_status_tick(status_id: String) -> void` — Opens the window in which one status ticks, so a death it causes is attributed to that status instead of being recorded as an unknown source.
-- L463-464 `end_status_tick() -> void`
-- L470-502 `record_draft_decision(category: String, offered_ids: Array[String], picked_id: String, state: GameState) -> void` — Records an explicit reward / draft choice (card reward, ally recruit, skill upgrade). Documents the offer so pick rate works for future progression, even though…
+- L364-384 `end_instant_merge(action: Dictionary, result: Card) -> void` — Writes the merge decision `begin_instant_merge` opened. The effects the merge sets off stay in the outcome of the action that was playing, because they are that…
+- L411-421 `note_pick_target(candidates: Array[Unit], count: int, picked: Array[Unit], thinking_ms: int) -> void` — Records a target prompt inside a skill: every candidate and what was picked.
+- L425-435 `note_pick_card(candidates: Array[Card], count: int, picked: Array[Card], thinking_ms: int) -> void` — Records a card prompt inside a skill: every candidate and what was picked.
+- L440-450 `begin_enemy_action(enemy: Unit, skill: SkillData, intent: EnemyIntent) -> void` — Opens the window in which one enemy resolves its skill, so the damage it deals can be attributed to that enemy and that skill (see `_on_damage_dealt`).
+- L453-454 `end_enemy_action() -> void`
+- L459-462 `begin_status_tick(status_id: String) -> void` — Opens the window in which one status ticks, so a death it causes is attributed to that status instead of being recorded as an unknown source.
+- L465-466 `end_status_tick() -> void`
+- L472-504 `record_draft_decision(category: String, offered_ids: Array[String], picked_id: String, state: GameState) -> void` — Records an explicit reward / draft choice (card reward, ally recruit, skill upgrade). Documents the offer so pick rate works for future progression, even though…
 
 Private:
 - L92-104 `_init`
 - L193-197 `_killed_by`
-- L385-405 `_note_turn_action`
-- L506-520 `_emit`
-- L524-537 `_context_snapshot`
-- L540-563 `_new_outcome`
-- L566-568 `_accumulate`
-- L571-577 `_append_damage_event`
-- L580-595 `_decision_type`
-- L598-618 `_chosen`
-- L621-633 `_connect_bus`
-- L636-657 `_disconnect_bus`
-- L660-664 `_ally_lineup`
-- L667-672 `_living_enemy_ids`
-- L675-689 `_load_or_create_player_id`
-- L692-693 `_project_version`
-- L696-712 `_load_and_bump_run_number`
-- L715-716 `_run_count_path`
-- L720-721 `_upload_endpoint`
-- L724-726 `_current_balance_hash`
-- L729-730 `_int`
-- L734-759 `_on_damage_dealt`
-- L762-767 `_on_shield_gained`
-- L770-775 `_on_shield_reduced`
-- L778-779 `_on_unit_healed`
-- L782-790 `_on_unit_died`
-- L793-810 `_death_cause`
-- L813-814 `_on_card_drawn`
-- L817-818 `_on_card_discarded`
-- L821-835 `_on_card_value_changed`
-- L838-839 `_on_wave_started`
+- L387-407 `_note_turn_action`
+- L508-522 `_emit`
+- L526-539 `_context_snapshot`
+- L542-565 `_new_outcome`
+- L568-570 `_accumulate`
+- L573-579 `_append_damage_event`
+- L582-597 `_decision_type`
+- L600-620 `_chosen`
+- L623-635 `_connect_bus`
+- L638-659 `_disconnect_bus`
+- L662-666 `_ally_lineup`
+- L669-674 `_living_enemy_ids`
+- L677-691 `_load_or_create_player_id`
+- L694-695 `_project_version`
+- L698-714 `_load_and_bump_run_number`
+- L717-718 `_run_count_path`
+- L722-723 `_upload_endpoint`
+- L726-728 `_current_balance_hash`
+- L731-732 `_int`
+- L736-761 `_on_damage_dealt`
+- L764-769 `_on_shield_gained`
+- L772-777 `_on_shield_reduced`
+- L780-781 `_on_unit_healed`
+- L784-792 `_on_unit_died`
+- L795-812 `_death_cause`
+- L815-816 `_on_card_drawn`
+- L819-820 `_on_card_discarded`
+- L823-837 `_on_card_value_changed`
+- L840-841 `_on_wave_started`
 
 Uses: Card, DataLoader, EnemyIntent, GameDatabase, GameState, HttpBatchSink, JsonlFileSink, SkillData, TelemetryConsent, TelemetryDecision, TelemetrySchema, TelemetrySink, TelemetryUploader, Unit
 Used by: GDTest/HookPipelineTest.gd, GDTest/SkillContextFactoryTest.gd, GDTest/TelemetryConsentTest.gd, GDTest/TelemetryTest.gd, GDTest/TurnLoopTest.gd, Managers/GameManager.gd, Managers/SkillContextFactory.gd

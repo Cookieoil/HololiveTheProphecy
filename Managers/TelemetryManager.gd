@@ -359,7 +359,8 @@ func begin_instant_merge(state: GameState, intents: Array[EnemyIntent]) -> void:
 
 
 ## Writes the merge decision `begin_instant_merge` opened. The effects the merge sets off stay in the
-## outcome of the action that was playing, because they are that action's consequence.
+## outcome of the action that was playing, because they are that action's consequence. A merge that
+## did not apply is still recorded, and counts against the turn no more than `_note_turn_action` does.
 func end_instant_merge(action: Dictionary, result: Card) -> void:
 	if not enabled or _instant_ctx.is_empty():
 		return
@@ -375,7 +376,8 @@ func end_instant_merge(action: Dictionary, result: Card) -> void:
 		"sub_prompts": [],
 		"outcome": _new_outcome(),
 	})
-	_turn_outcome["merges_made"] = _int(_turn_outcome.get("merges_made", 0)) + 1
+	if result != null:
+		_turn_outcome["merges_made"] = _int(_turn_outcome.get("merges_made", 0)) + 1
 	_decision_counter += 1
 	total_decisions += 1
 	_instant_ctx = {}

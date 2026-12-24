@@ -352,6 +352,35 @@ func test_a_merge_during_playback_records_its_own_decision_and_leaves_the_play_a
 	assert_int(_events_of(sink, "decision").size()).is_equal(2)
 
 
+## A merge the cast window refuses is written down like any other decision, and counts against the
+## turn exactly as little as one the decision window refuses: not at all.
+func test_an_instant_merge_that_did_not_apply_does_not_count_against_the_turn() -> void:
+	var sink: MemorySink = MemorySink.new()
+	var consent_path: String = "%s/consent_instant_refused.json" % _temp_dir
+	var player_path: String = "%s/player_instant_refused.txt" % _temp_dir
+	TelemetryConsent.new(consent_path).decide(true)
+	var recorder: TelemetryManager = TelemetryManager.new(consent_path, _temp_dir, player_path, sink)
+
+	var state: GameState = GameState.new()
+	state.turn_number = 1
+	state.merges_left = 2
+	recorder.start_run(state)
+	recorder.record_turn_started(state, [], 6)
+	recorder.begin_instant_merge(state, [])
+	recorder.end_instant_merge({"type": "merge"}, null)
+	recorder.record_turn_ended(state)
+
+	var merge_event: Dictionary = _first_decision(sink, TelemetryManager.DECISION_MERGE)
+	assert_bool(merge_event.is_empty()).is_false()
+	var chosen: Dictionary = merge_event.get("chosen", {})
+	assert_bool(chosen.get("applied", true)).is_false()
+
+	var turn: Dictionary = _turn_ended(sink, 1)
+	assert_bool(turn.is_empty()).is_false()
+	var outcome: Dictionary = turn.get("outcome", {})
+	assert_int(outcome.get("merges_made", -1)).is_equal(0)
+
+
 func test_a_play_decision_carries_its_alternatives_and_outcome() -> void:
 	var sink: MemorySink = MemorySink.new()
 	var ui: ScriptedUI = ScriptedUI.new()
