@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/UnitInspectorPlaytestTest.gd` — `class_name UnitInspectorPlaytestTest` extends `GdUnitTestSuite`
 
-`599` lines · [back to the map](../../CODEBASE_MAP.md)
+`632` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the player's own route into the unit inspector: mount the shipped scene, then click a live unit with real pointer input and read the docked panel back. No…
 
@@ -26,26 +26,27 @@ State:
 Public API:
 - L35-37 `before_test() -> void`
 - L40-47 `after_test() -> void`
-- L138-158 `test_a_click_on_an_ally_opens_the_whole_kit() -> void` — A click on an ally opens the frame on that ally with every skill of its kit already readable, beside the unit and never over it, sitting under the top bar and o…
-- L164-186 `test_the_frame_opens_beside_the_unit_and_never_over_it() -> void` — The frame follows the unit instead of a fixed dock: the squad sits on the right, so its frame opens on the left, the wave sits on the left, so its frame opens o…
-- L191-205 `test_a_board_click_switches_the_unit_and_moves_the_gold_ring() -> void` — A click on another unit switches the frame in place and moves the board's gold ring with it, so three identical allies never leave the numbers ambiguous.
-- L209-217 `test_switching_units_does_not_fade_the_frame_again() -> void` — Switching units repaints in place: the frame does not fade itself back in on every click.
-- L222-236 `test_every_skill_is_readable_at_once() -> void` — An ally's kit reads in one pass: every slot's prose is on screen at once, so the surface never hides two of three skills behind a tab and leaves its bottom half…
-- L241-256 `test_the_intended_skill_is_tagged_with_its_resolved_value() -> void` — The enemy's rolled skill is the card the frame marks this turn, and it names its resolved value instead of printing a token the player has to compute.
-- L261-273 `test_a_bonus_line_never_repeats_its_own_label() -> void` — A bonus line names its own rule once: the card strips the label the source text already opens with, so a player never reads "Merged" stacked directly over "Merg…
-- L279-301 `test_a_linked_term_opens_its_card_beside_the_term() -> void` — A linked term docks its card on the far side of the frame and level with the line it explains: the definition never lands on the face the frame is describing, a…
-- L306-317 `test_the_ultimate_row_wears_its_own_badge() -> void` — The third slot wears a badge in the same rhythm as the hand's ODD and EVEN, so the Ultimate is not the one row a player has to pick out by reading.
-- L322-338 `test_the_rails_name_themselves() -> void` — A beginner reads which rail is which from the frame itself: both are named, and each one explains itself on hover instead of relying on its colour alone.
-- L343-366 `test_the_header_is_one_grid() -> void` — The frame is one grid: both captions start on the name's left edge, both rails begin and end on one column each, and the numbers end where the close glyph does.
-- L371-383 `test_the_frame_ends_on_its_last_line() -> void` — The frame ends on its last line instead of on a dead strip: the gap under the Ultimate is the frame's own padding, the same one it leaves above the unit's name.
-- L387-408 `test_escape_and_a_blank_click_close_it_without_playing_a_card() -> void` — Escape and a click on the dimmed backdrop both close it, and neither spends an action.
-- L412-417 `test_a_target_prompt_leaves_the_panel_closed() -> void` — A board waiting for a skill target keeps the click: no panel may cover the units it names.
-- L421-434 `test_the_flag_off_route_keeps_the_callout_and_leaves_enemies_inert() -> void` — With the flag off the shipped ally-kit callout is the route, and an enemy click is inert.
-- L438-461 `test_the_shield_and_status_readouts_only_exist_when_they_carry_something() -> void` — The shield pill only exists above zero, and a status only draws a chip when there is one: a readout of nothing is the "No statuses" clutter this frame was rebui…
-- L466-479 `test_a_dismiss_click_never_presses_end_turn() -> void` — A dismiss click is spent on the frame: it never presses End Turn behind it, and no action is paid for closing a panel.
-- L484-498 `test_a_widget_freed_before_the_deferred_open_leaves_nothing_open() -> void` — A widget freed between the click and the deferred open leaves nothing open and no ring behind: a wave that clears in that same frame is the case this invariant…
-- L504-529 `test_a_click_above_the_face_closes_the_frame() -> void` — The frame closes from anywhere that is not the unit's face: the health rail, the badge strip and the empty column above the art belong to the board, so a click…
-- L534-560 `test_a_hovered_term_peeks_its_card_and_a_click_pins_it() -> void` — Pointing at a linked term peeks its card without a click, and the click is what keeps it: a moved pointer drops a peek, while a pinned card stays for reading an…
+- L148-168 `test_a_click_on_an_ally_opens_the_whole_kit() -> void` — A click on an ally opens the frame on that ally with every skill of its kit already readable, beside the unit and never over it, sitting under the top bar and o…
+- L173-191 `test_the_hand_cursor_stops_at_the_face() -> void` — The hand marks what a click means, so it stops where the face stops: the badge strip, the HP row and the empty column above them keep the arrow, because a click…
+- L197-219 `test_the_frame_opens_beside_the_unit_and_never_over_it() -> void` — The frame follows the unit instead of a fixed dock: the squad sits on the right, so its frame opens on the left, the wave sits on the left, so its frame opens o…
+- L224-238 `test_a_board_click_switches_the_unit_and_moves_the_gold_ring() -> void` — A click on another unit switches the frame in place and moves the board's gold ring with it, so three identical allies never leave the numbers ambiguous.
+- L242-250 `test_switching_units_does_not_fade_the_frame_again() -> void` — Switching units repaints in place: the frame does not fade itself back in on every click.
+- L255-269 `test_every_skill_is_readable_at_once() -> void` — An ally's kit reads in one pass: every slot's prose is on screen at once, so the surface never hides two of three skills behind a tab and leaves its bottom half…
+- L274-289 `test_the_intended_skill_is_tagged_with_its_resolved_value() -> void` — The enemy's rolled skill is the card the frame marks this turn, and it names its resolved value instead of printing a token the player has to compute.
+- L294-306 `test_a_bonus_line_never_repeats_its_own_label() -> void` — A bonus line names its own rule once: the card strips the label the source text already opens with, so a player never reads "Merged" stacked directly over "Merg…
+- L312-334 `test_a_linked_term_opens_its_card_beside_the_term() -> void` — A linked term docks its card on the far side of the frame and level with the line it explains: the definition never lands on the face the frame is describing, a…
+- L339-350 `test_the_ultimate_row_wears_its_own_badge() -> void` — The third slot wears a badge in the same rhythm as the hand's ODD and EVEN, so the Ultimate is not the one row a player has to pick out by reading.
+- L355-371 `test_the_rails_name_themselves() -> void` — A beginner reads which rail is which from the frame itself: both are named, and each one explains itself on hover instead of relying on its colour alone.
+- L376-399 `test_the_header_is_one_grid() -> void` — The frame is one grid: both captions start on the name's left edge, both rails begin and end on one column each, and the numbers end where the close glyph does.
+- L404-416 `test_the_frame_ends_on_its_last_line() -> void` — The frame ends on its last line instead of on a dead strip: the gap under the Ultimate is the frame's own padding, the same one it leaves above the unit's name.
+- L420-441 `test_escape_and_a_blank_click_close_it_without_playing_a_card() -> void` — Escape and a click on the dimmed backdrop both close it, and neither spends an action.
+- L445-450 `test_a_target_prompt_leaves_the_panel_closed() -> void` — A board waiting for a skill target keeps the click: no panel may cover the units it names.
+- L454-467 `test_the_flag_off_route_keeps_the_callout_and_leaves_enemies_inert() -> void` — With the flag off the shipped ally-kit callout is the route, and an enemy click is inert.
+- L471-494 `test_the_shield_and_status_readouts_only_exist_when_they_carry_something() -> void` — The shield pill only exists above zero, and a status only draws a chip when there is one: a readout of nothing is the "No statuses" clutter this frame was rebui…
+- L499-512 `test_a_dismiss_click_never_presses_end_turn() -> void` — A dismiss click is spent on the frame: it never presses End Turn behind it, and no action is paid for closing a panel.
+- L517-531 `test_a_widget_freed_before_the_deferred_open_leaves_nothing_open() -> void` — A widget freed between the click and the deferred open leaves nothing open and no ring behind: a wave that clears in that same frame is the case this invariant…
+- L537-562 `test_a_click_above_the_face_closes_the_frame() -> void` — The frame closes from anywhere that is not the unit's face: the health rail, the badge strip and the empty column above the art belong to the board, so a click…
+- L567-593 `test_a_hovered_term_peeks_its_card_and_a_click_pins_it() -> void` — Pointing at a linked term peeks its card without a click, and the click is what keeps it: a moved pointer drops a peek, while a pinned card stays for reading an…
 
 Private:
 - L50-58 `_remove_tree`
@@ -58,12 +59,13 @@ Private:
 - L117-118 `_living_ally`
 - L121-122 `_living_enemy`
 - L125-133 `_click_unit`
-- L563-564 `_allies`
-- L567-568 `_enemies`
-- L571-577 `_units`
-- L580-583 `_unit_rect`
-- L586-591 `_horizontal_gap`
-- L596-597 `_copy`
+- L137-143 `_off_face_point`
+- L596-597 `_allies`
+- L600-601 `_enemies`
+- L604-610 `_units`
+- L613-616 `_unit_rect`
+- L619-624 `_horizontal_gap`
+- L629-630 `_copy`
 
 Uses: AccessibilityProfile, AllyKitHitTest, BattleScene, BattleSpeedProfile, CardFace, GameState, KeywordTooltipStack, SkillTooltipPopup, TelemetryConsent, TranslationLoader, UiInteractionDriver, Unit, UnitInspectorBinding, UnitInspectorChrome, UnitInspectorPanel, UnitInspectorVitals, UnitUI
 Used by: —

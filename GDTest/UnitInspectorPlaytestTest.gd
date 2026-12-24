@@ -132,6 +132,16 @@ func _click_unit(unit: Unit) -> void:
 	_driver.click_at(point)
 	await _frames(SETTLE_FRAMES)
 
+
+# A point inside the unit's own widget but off its face: the strip the sprite hangs under.
+func _off_face_point(uui: UnitUI) -> Vector2:
+	var face: Rect2 = AllyKitHitTest.hit_rect(uui)
+	var widget: Rect2 = uui.get_global_rect()
+	var above: Vector2 = Vector2(face.get_center().x, face.position.y - 6.0)
+	if widget.has_point(above) and not face.has_point(above):
+		return above
+	return Vector2(widget.get_center().x, widget.position.y + 3.0)
+
 ## A click on an ally opens the frame on that ally with every skill of its kit already readable,
 ## beside the unit and never over it, sitting under the top bar and over the hand strip so
 ## neither is ever covered.
@@ -156,6 +166,29 @@ func test_a_click_on_an_ally_opens_the_whole_kit() -> void:
 		UnitInspectorPanel.ANCHOR_GAP + 2.0
 	)
 	assert_int(scene.game_manager.state.actions_left).is_greater(0)
+
+
+## The hand marks what a click means, so it stops where the face stops: the badge strip, the HP
+## row and the empty column above them keep the arrow, because a click there closes the frame.
+func test_the_hand_cursor_stops_at_the_face() -> void:
+	await _open(true)
+	var ally: Unit = _living_ally()
+	var uui: UnitUI = _scene.battle_overlay.unit_ui_for(ally)
+	assert_object(uui).is_not_null()
+	if uui == null:
+		return
+	var face: Rect2 = AllyKitHitTest.hit_rect(uui)
+	_driver.move_to(face.get_center())
+	await _frames(2)
+	assert_int(int(uui.mouse_default_cursor_shape)).is_equal(
+		int(Control.CURSOR_POINTING_HAND)
+	)
+	var off: Vector2 = _off_face_point(uui)
+	assert_bool(uui.get_global_rect().has_point(off)).is_true()
+	assert_bool(face.has_point(off)).is_false()
+	_driver.move_to(off)
+	await _frames(2)
+	assert_int(int(uui.mouse_default_cursor_shape)).is_equal(int(Control.CURSOR_ARROW))
 
 
 ## The frame follows the unit instead of a fixed dock: the squad sits on the right, so its frame

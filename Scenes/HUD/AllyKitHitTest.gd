@@ -56,6 +56,17 @@ static func hit_rect(uui: UnitUI) -> Rect2:
 	return body_rect(uui)
 
 
+## The cursor the pointer has to show at `local_point` inside `uui`: the hand over the face a
+## click means, the arrow over the badge strip, the HP row and the empty column the widget also
+## spans - a pointer that promised a click there closes the frame instead of opening it.
+static func cursor_shape(uui: UnitUI, local_point: Vector2) -> Control.CursorShape:
+	if uui == null or not is_instance_valid(uui) or uui.unit == null or uui.unit.is_dead:
+		return Control.CURSOR_ARROW
+	var global_point: Vector2 = uui.get_global_transform_with_canvas() * local_point
+	return Control.CURSOR_POINTING_HAND if hit_rect(uui).has_point(global_point) \
+		else Control.CURSOR_ARROW
+
+
 ## The rect the player actually sees: the unit's oval body, or the whole widget before it is
 ## laid out. A frame docked beside a unit anchors to this, so a wide intent label above the face
 ## never counts as part of the unit's own footprint. Wider than `hit_rect`, which is the click

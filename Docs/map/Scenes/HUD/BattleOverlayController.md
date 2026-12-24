@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/BattleOverlayController.gd` — `class_name BattleOverlayController` extends `Node`
 
-`898` lines · [back to the map](../../../CODEBASE_MAP.md)
+`896` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Builds E1–E3 on the left, A1–A3 on the right, manages the tooltip layer, and safely bridges UnitUI hover & wave transitions without freed-instance errors.
 
@@ -55,8 +55,8 @@ Public API:
 - L371-372 `get_inspection() -> TooltipInspectionState` — The callout's own state: what is open, what is pinned, and where the pointer report left the words.
 - L377-384 `refresh_accessibility() -> void` — Repaints every widget this controller mounts from the accessibility profile, so a contrast or motion switch in the options window reaches the board behind it, n…
 - L393-404 `show_ally_ultimate_callout(index: int) -> bool` — Shows the ally Ultimate callout for the unit at `index`, anchored on its orb, and returns true once it was shown. Tooling/test seam: the real path is a hover. T…
-- L890-891 `dismiss_tooltip() -> void` — Hides the open callout. Tooling and the keyboard routes call this rather than reaching into the popup, so the inspection state can never be left behind by a pan…
-- L895-896 `unit_ui_for(unit: Unit) -> UnitUI` — The live widget drawing `unit`, or null when the unit is off the board.
+- L888-889 `dismiss_tooltip() -> void` — Hides the open callout. Tooling and the keyboard routes call this rather than reaching into the popup, so the inspection state can never be left behind by a pan…
+- L893-894 `unit_ui_for(unit: Unit) -> UnitUI` — The live widget drawing `unit`, or null when the unit is off the board.
 
 Private:
 - L50-59 `_ready`
@@ -99,26 +99,26 @@ Private:
 - L653-666 `_animation_frame`
 - L669-682 `_sprite_texture`
 - L685-688 `_rect_texture`
-- L691-704 `_bind_unit_ui`
-- L706-712 `_get_state`
-- L715-726 `_find_intent_for_enemy`
-- L729-737 `_on_unit_card_hover_started`
-- L740-744 `_on_unit_card_hover_ended`
-- L747-755 `_open_ally_kit`
-- L758-766 `_open_ally_kit_at`
-- L769-776 `_on_unit_intent_hover_started`
-- L779-780 `_on_unit_intent_hover_ended`
-- L783-794 `_on_orb_hover_started`
-- L797-801 `_on_orb_hover_ended`
-- L804-807 `_on_orb_activated`
-- L810-813 `_on_ultimate_cast`
-- L816-826 `_on_game_over`
-- L829-843 `_begin_inspection`
-- L846-858 `_open_keyword_card`
-- L861-863 `_on_keyword_hover_started`
-- L866-867 `_on_keyword_hover_ended`
-- L870-873 `_on_keyword_clicked`
-- L876-884 `_dismiss_inspection`
+- L691-702 `_bind_unit_ui`
+- L704-710 `_get_state`
+- L713-724 `_find_intent_for_enemy`
+- L727-735 `_on_unit_card_hover_started`
+- L738-742 `_on_unit_card_hover_ended`
+- L745-753 `_open_ally_kit`
+- L756-764 `_open_ally_kit_at`
+- L767-774 `_on_unit_intent_hover_started`
+- L777-778 `_on_unit_intent_hover_ended`
+- L781-792 `_on_orb_hover_started`
+- L795-799 `_on_orb_hover_ended`
+- L802-805 `_on_orb_activated`
+- L808-811 `_on_ultimate_cast`
+- L814-824 `_on_game_over`
+- L827-841 `_begin_inspection`
+- L844-856 `_open_keyword_card`
+- L859-861 `_on_keyword_hover_started`
+- L864-865 `_on_keyword_hover_ended`
+- L868-871 `_on_keyword_clicked`
+- L874-882 `_dismiss_inspection`
 
 Uses: AccessibilityProfile, AllyKitHitTest, Card, CardIconCatalog, EnemyIntent, GameManager, GameState, InventoryBinding, KeywordGlossary, KeywordTooltipStack, MoxieOrbUI, PileViewerBinding, SkillPreviewFormatter, SkillTooltipPopup, StatusIconCatalog, TooltipIconCatalog, TooltipInspectionState, Unit, UnitInspectorBinding, UnitUI
 Used by: GDTest/BattleOverlayControllerTest.gd, Scenes/BattleScene/BattleScene.gd

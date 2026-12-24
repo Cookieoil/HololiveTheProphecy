@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleUnit/UnitUI.gd` — `class_name UnitUI` extends `PanelContainer`
 
-`898` lines · [back to the map](../../../CODEBASE_MAP.md)
+`901` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > extends PanelContainer, 6 signal(s), 13 export(s), 60 function(s)
 
@@ -26,8 +26,8 @@ Constants:
 - L22 `INTENT_OUTLINE_SIZE: int = 3`
 - L23 `INTENT_OUTLINE_SIZE_CONTRAST: int = 4`
 - L24 `INTENT_OUTLINE_COLOR: Color = Color(0.0, 0.0, 0.0, 0.92)`
-- L675 `SHOW_SKILL_PREVIEW_STRIP: bool = false` — Legacy skill-category preview rows in the same section (kept off).
-- L677 `SHOW_STATUS_ICONS: bool = UnitStatusStrip.SHOW_STATUS_ICONS` — The badge strip's own switch, mirrored so the layout can ask without reaching into it.
+- L678 `SHOW_SKILL_PREVIEW_STRIP: bool = false` — Legacy skill-category preview rows in the same section (kept off).
+- L680 `SHOW_STATUS_ICONS: bool = UnitStatusStrip.SHOW_STATUS_ICONS` — The badge strip's own switch, mirrored so the layout can ask without reaching into it.
 
 Exports:
 - L26 `icon_catalog: CardIconCatalog`
@@ -98,11 +98,11 @@ Public API:
 - L359-361 `set_target_highlight(highlight: bool) -> void`
 - L364-366 `set_orb_linked_highlight(highlight: bool) -> void`
 - L371-373 `set_inspected_highlight(highlight: bool) -> void` — The docked unit frame is reading this unit: the board marks it in gold, so three identical enemies never leave the frame's numbers ambiguous.
-- L501-510 `play_skill_animation(skill_index: int, rank: int = 0, lead: float = 1.0) -> void` — skill_index: 1 for odd, 2 for even. rank: 0 normal, 1 merged/condition met, 2 double merged. lead: fraction of the skill animation to wait for before returning.…
-- L512-521 `play_ultimate_animation() -> void`
-- L538-540 `play_character_animation(anim_name: StringName) -> void`
-- L614-633 `play_intro(extra_delay: float = 0.0) -> void` — Hides HUD + intent, then fades them in once the born animation ends. Called automatically by setup(). Call again with extra_delay to stagger units.
-- L681-682 `set_manual_statuses(statuses: Array[Dictionary]) -> void` — Overrides the unit's own statuses, for tests and tooling. An empty array hands the strip back to the unit.
+- L504-513 `play_skill_animation(skill_index: int, rank: int = 0, lead: float = 1.0) -> void` — skill_index: 1 for odd, 2 for even. rank: 0 normal, 1 merged/condition met, 2 double merged. lead: fraction of the skill animation to wait for before returning.…
+- L515-524 `play_ultimate_animation() -> void`
+- L541-543 `play_character_animation(anim_name: StringName) -> void`
+- L617-636 `play_intro(extra_delay: float = 0.0) -> void` — Hides HUD + intent, then fades them in once the born animation ends. Called automatically by setup(). Call again with extra_delay to stagger units.
+- L684-685 `set_manual_statuses(statuses: Array[Dictionary]) -> void` — Overrides the unit's own statuses, for tests and tooling. An empty array hands the strip back to the unit.
 
 Private:
 - L116-153 `_ready`
@@ -117,42 +117,42 @@ Private:
 - L392-393 `_enemy_holds_full_gauge`
 - L396-400 `_on_unit_moxie_changed`
 - L402-421 `_update_glow_visibility`
-- L428-431 `_gui_input`
-- L434-459 `_can_drop_data`
-- L462-468 `_drop_data`
-- L471-473 `_notification`
-- L476-488 `_reset_preview`
-- L524-535 `_play_skill_animation_for_card`
-- L547-551 `_is_skill_anim`
-- L554-557 `_on_sprite_action_started`
-- L560-563 `_on_sprite_action_finished`
-- L566-572 `_get_hud_nodes`
-- L575-576 `_update_hud_visibility`
-- L579-605 `_set_hud_hidden`
-- L636-649 `_finish_intro`
-- L652-655 `_cancel_intro`
-- L658-661 `_kill_intro_tween`
-- L664-668 `_get_intro_duration`
-- L685-686 `_on_unit_statuses_changed`
-- L692-724 `_refresh_display`
-- L727-728 `_draw_health_bar`
-- L731-737 `_build_combat_text_layer`
-- L740-744 `_bar_delays`
-- L747-748 `_bar_canvas_size`
-- L751-756 `_on_death_visual_started`
-- L759-765 `_on_unit_damaged`
-- L766-777 `_get_effective_hit_flash_delay`
-- L780-783 `_get_effective_status_delay`
-- L786-795 `_get_effective_death_delay`
-- L802-819 `_render_skill_preview_icons`
-- L822-825 `_normalize_unit_key`
-- L828-838 `_load_unit_texture`
-- L841-847 `_apply_spine_portrait`
-- L850-866 `_find_first_tres`
-- L869-888 `_apply_sample_texture`
-- L891-895 `_ignore_mouse_recursively`
+- L428-434 `_gui_input`
+- L437-462 `_can_drop_data`
+- L465-471 `_drop_data`
+- L474-476 `_notification`
+- L479-491 `_reset_preview`
+- L527-538 `_play_skill_animation_for_card`
+- L550-554 `_is_skill_anim`
+- L557-560 `_on_sprite_action_started`
+- L563-566 `_on_sprite_action_finished`
+- L569-575 `_get_hud_nodes`
+- L578-579 `_update_hud_visibility`
+- L582-608 `_set_hud_hidden`
+- L639-652 `_finish_intro`
+- L655-658 `_cancel_intro`
+- L661-664 `_kill_intro_tween`
+- L667-671 `_get_intro_duration`
+- L688-689 `_on_unit_statuses_changed`
+- L695-727 `_refresh_display`
+- L730-731 `_draw_health_bar`
+- L734-740 `_build_combat_text_layer`
+- L743-747 `_bar_delays`
+- L750-751 `_bar_canvas_size`
+- L754-759 `_on_death_visual_started`
+- L762-768 `_on_unit_damaged`
+- L769-780 `_get_effective_hit_flash_delay`
+- L783-786 `_get_effective_status_delay`
+- L789-798 `_get_effective_death_delay`
+- L805-822 `_render_skill_preview_icons`
+- L825-828 `_normalize_unit_key`
+- L831-841 `_load_unit_texture`
+- L844-850 `_apply_spine_portrait`
+- L853-869 `_find_first_tres`
+- L872-891 `_apply_sample_texture`
+- L894-898 `_ignore_mouse_recursively`
 
-Uses: AccessibilityProfile, Card, CardDrag, CardIconCatalog, FloatingCombatText, OutlineGlow, SkillData, SpinePortrait, StatusIconCatalog, Unit, UnitHealthBar, UnitHpReadout, UnitStatusStrip
+Uses: AccessibilityProfile, AllyKitHitTest, Card, CardDrag, CardIconCatalog, FloatingCombatText, OutlineGlow, SkillData, SpinePortrait, StatusIconCatalog, Unit, UnitHealthBar, UnitHpReadout, UnitStatusStrip
 Used by: GDTest/AccessibilityPlaytestTest.gd, GDTest/AccessibilityProfileCoverageTest.gd, GDTest/AllyKitHitTestTest.gd, GDTest/BattleStagePlaytestTest.gd, GDTest/EnemyUltAuraTest.gd, GDTest/TooltipInspectionPlaytestTest.gd, GDTest/UnitHealthBarTest.gd, GDTest/UnitHudPlaytestTest.gd, GDTest/UnitHudReadabilityTest.gd, GDTest/UnitInspectorPlaytestTest.gd, Scenes/BattleScene/BattleControllerInput.gd, Scenes/BattleScene/BattleHotkeyController.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/BattleStage.gd, Scenes/BattleScene/StageBinding.gd, Scenes/BattleScene/UnitInspectorBinding.gd, Scenes/HUD/AllyKitHitTest.gd, Scenes/HUD/BattleOverlayController.gd, Scenes/HUD/UnitInspectorChrome.gd, Scenes/HUD/UnitInspectorPanel.gd, Tools/SnapshotRunner.gd, Tools/UiInteractionDriver.gd
 Loads: res://Scenes/BattleScene/Assets/icon.svg, res://Scenes/BattleUnit/Spine/, res://Scenes/Textures/sampleUnits/
 
