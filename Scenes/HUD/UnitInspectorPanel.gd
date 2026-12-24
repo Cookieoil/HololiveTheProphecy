@@ -74,8 +74,6 @@ const SOURCE_SLOT_SKILL: String = "Skill %d"
 ## The Ultimate's slot badge, the third pill in the same rhythm as the hand's ODD and EVEN.
 const KEY_ULT_PILL: String = "ui.unit_inspector.pill.ult"
 const SOURCE_ULT_PILL: String = "ULT"
-const KEY_BONUS_THRESHOLD: String = "ui.unit_inspector.bonus.threshold"
-const SOURCE_BONUS_THRESHOLD: String = "Roll %d+"
 const KEY_THIS_TURN: String = "ui.unit_inspector.this_turn"
 const SOURCE_THIS_TURN: String = "This turn"
 const KEY_READY: String = "ui.unit_inspector.ready"
@@ -584,18 +582,21 @@ func _card_bonus(entry: Dictionary, intended: bool) -> String:
 		var parts: PackedStringArray = _intended_body().split("\n\n", false)
 		if parts.size() < 2:
 			return ""
-		return _bonus_line(entry, _plain(parts[1]))
+		var resolved: String = _strip_prefix(_plain(parts[1]))
+		return _bonus_line(
+			entry, KitProseFormatter.humanize(resolved, SkillPreviewFormatter.MERGED_INK), true
+		)
 	var bonus_body: String = str(entry.get("bonus_body", "")).strip_edges()
 	if bonus_body.is_empty():
 		return ""
-	return _bonus_line(entry, _plain(bonus_body))
+	return _bonus_line(entry, bonus_body, true)
 
 
-func _bonus_line(entry: Dictionary, bonus: String) -> String:
+func _bonus_line(entry: Dictionary, bonus: String, pre_stripped: bool = false) -> String:
 	if bonus.is_empty():
 		return ""
-	var stripped: String = _strip_prefix(bonus)
-	if stripped == bonus:
+	var stripped: String = bonus if pre_stripped else _strip_prefix(bonus)
+	if not pre_stripped and stripped == bonus:
 		return "[b]%s[/b]" % _linked(bonus)
 	return "[b][color=%s]%s[/color][/b]  ·  %s" % [
 		_ink(UnitInspectorChrome.SECTION_COLOR), _bonus_label(entry), _linked(stripped)
@@ -636,13 +637,7 @@ func _skill_header(slot: String) -> String:
 
 
 func _bonus_label(entry: Dictionary) -> String:
-	if str(entry.get("bonus_kind", "")) == "threshold":
-		var template: String = _copy(KEY_BONUS_THRESHOLD, SOURCE_BONUS_THRESHOLD)
-		var threshold: int = _to_int(entry.get("bonus_threshold", 0))
-		if template.contains("%d"):
-			return template % threshold
-		return "%s %d+" % [template, threshold]
-	return _copy(KEY_MERGED, SOURCE_MERGED)
+	return str(entry.get("bonus_label", _copy(KEY_MERGED, SOURCE_MERGED)))
 
 
 func _strip_prefix(text: String) -> String:

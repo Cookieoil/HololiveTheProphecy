@@ -189,8 +189,8 @@ msgstr ""
 #: Data/json/skills.json
 msgctxt "skill.buff_2.merged_desc"
 msgid ""
-"Merged (Instead): Give 2 cards in hand +[Value / 2 + 2] Value. Your next ski"
-"ll this turn gains +[Value / 2 + 2] Value."
+"Merged (Instead): Give 2 cards in hand and your next skill +[Value / 2 + 2] "
+"Value."
 msgstr ""
 
 #. Skill 'buff_2' name shown on the card and tooltip.
@@ -1209,6 +1209,12 @@ msgstr ""
 #: Data/Localization/ui_strings.json
 msgctxt "ui.skill.merge.merged"
 msgid "Merged"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.skill.merge.merged_instead"
+msgid "Merged (Instead)"
 msgstr ""
 
 #. Interface label.

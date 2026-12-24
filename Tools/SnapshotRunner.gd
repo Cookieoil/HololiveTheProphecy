@@ -381,6 +381,11 @@ func _capture_unit_inspector(scene: BattleScene) -> void:
 	_shot("15_unit_inspector_ally.png")
 	inspector.close_if_open()
 	await _settle()
+	var scaling: UnitUI = _scaling_kit_ally(allies)
+	if scaling != null and await _open_inspector(scene, inspector, scaling):
+		_shot("15b_unit_inspector_ally_scaling.png")
+		inspector.close_if_open()
+		await _settle()
 	allies[0].unit.apply_status(Unit.STATUS_REGENERATION, 3)
 	allies[0].unit.apply_status("gloom", 2)
 	if await _open_inspector(scene, inspector, allies[0]):
@@ -394,6 +399,15 @@ func _capture_unit_inspector(scene: BattleScene) -> void:
 	_shot("16_unit_inspector_enemy.png")
 	inspector.close_if_open()
 	await _settle()
+
+
+func _scaling_kit_ally(allies: Array[UnitUI]) -> UnitUI:
+	for ally: UnitUI in allies:
+		if ally.unit == null or ally.unit.data == null or ally.unit.data.skill_1 == null:
+			continue
+		if ally.unit.data.skill_1.description.contains("Highest Card"):
+			return ally
+	return null
 
 
 # SHOT: the glossary card level with the term it explains, never over the face it describes.

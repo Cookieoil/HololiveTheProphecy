@@ -29,6 +29,7 @@
 		"ui.display_change.title": "DISPLAY CHANGE",
 		"ui.skill.merge.none": "Unmerged",
 		"ui.skill.merge.merged": "Merged",
+		"ui.skill.merge.merged_instead": "Merged (Instead)",
 		"ui.skill.merge.double": "Double Merged (0 Act)",
 		"ui.skill.subtitle": "%s  •  %d Value",
 		"ui.skill.subtitle_bonus": "%s  •  %d (%d%+d) Value",

@@ -11,6 +11,15 @@ const MUTED_ICON_SIZE: int = 14
 ## Staged flag that bounds the chained keyword cards (Core/FeatureFlags.gd). Off for a
 ## run means the callout shows exactly the prose it shipped with.
 const KEYWORD_FLAG: String = "chained_keyword_tooltips"
+## Softer gold for the dimmed bonus line: subordinate to the base prose, still scannable.
+const MERGED_INK: String = "#C9B06B"
+const KEY_MERGED: String = "ui.skill.merge.merged"
+const SOURCE_MERGED: String = "Merged"
+## A `MergedMode.OR` copy replaces the base prose, and the badge has to say so.
+const KEY_MERGED_INSTEAD: String = "ui.skill.merge.merged_instead"
+const SOURCE_MERGED_INSTEAD: String = "Merged (Instead)"
+const KEY_BONUS_THRESHOLD: String = "ui.unit_inspector.bonus.threshold"
+const SOURCE_BONUS_THRESHOLD: String = "Roll %d+"
 
 ## Returns structured data for the Sketch-2 callout when dragging a Card onto an Ally.
 static func build_card_on_ally_data(
@@ -150,12 +159,14 @@ static func build_unit_kit(
 static func _unit_kit_entry(
 	slot: String, skill: SkillData, state: GameState, catalog: TooltipIconCatalog
 ) -> Dictionary:
-	var bonus_body: String = _readable(
-		_localized(skill, "merged_desc", skill.merged_description), catalog, MUTED_ICON_SIZE
-	)
+	var merged: String = _localized(skill, "merged_desc", skill.merged_description)
 	var bonus_kind: String = ""
-	if not bonus_body.is_empty():
-		bonus_kind = "threshold" if skill.condition_threshold > 0 else "merged"
+	var bonus_body: String = ""
+	if not merged.strip_edges().is_empty():
+		bonus_kind = "threshold" if skill.condition_threshold > 0 else _bonus_kind_of(skill)
+		bonus_body = _readable(
+			KitProseFormatter.strip_bonus_label(merged), catalog, MUTED_ICON_SIZE, MERGED_INK
+		)
 	var keywords: Array[Dictionary] = _keywords(skill, false, state, catalog)
 	_absorb_keywords(keywords, _keywords(skill, true, state, catalog))
 	return {
@@ -163,10 +174,26 @@ static func _unit_kit_entry(
 		"categories": skill.get_active_categories(false),
 		"base_body": _readable(_localized(skill, "desc", skill.description), catalog, 0),
 		"bonus_kind": bonus_kind,
+		"bonus_label": _bonus_label_of(skill) if not bonus_kind.is_empty() else "",
 		"bonus_threshold": skill.condition_threshold,
 		"bonus_body": bonus_body,
 		"keywords": keywords,
 	}
+
+
+static func _bonus_kind_of(skill: SkillData) -> String:
+	return "merged_instead" if skill.merged_mode == SkillData.MergedMode.OR else "merged"
+
+
+static func _bonus_label_of(skill: SkillData) -> String:
+	if skill.condition_threshold > 0:
+		var template: String = TranslationLoader.translate_key(KEY_BONUS_THRESHOLD, SOURCE_BONUS_THRESHOLD)
+		if template.contains("%d"):
+			return template % skill.condition_threshold
+		return "%s %d+" % [template, skill.condition_threshold]
+	if _bonus_kind_of(skill) == "merged_instead":
+		return TranslationLoader.translate_key(KEY_MERGED_INSTEAD, SOURCE_MERGED_INSTEAD)
+	return TranslationLoader.translate_key(KEY_MERGED, SOURCE_MERGED)
 
 
 ## Returns structured data when hovering an Enemy's Dice IntentLabel.
@@ -518,26 +545,16 @@ static func _kit_block(skill: SkillData, slot: int, catalog: TooltipIconCatalog)
 	return "\n".join(lines)
 
 
-static func _readable(text: String, catalog: TooltipIconCatalog, icon_size: int) -> String:
+static func _readable(
+	text: String, catalog: TooltipIconCatalog, icon_size: int, num_ink: String = COL_NUM
+) -> String:
 	var trimmed: String = text.strip_edges()
 	if trimmed.is_empty():
 		return ""
-	var result: String = _unresolved_value_tokens(trimmed)
+	var result: String = KitProseFormatter.humanize(trimmed, num_ink)
 	if catalog != null:
 		result = catalog.format_description(result, icon_size)
 	return result
-
-
-static func _unresolved_value_tokens(text: String) -> String:
-	var bracket_rx := RegEx.new()
-	bracket_rx.compile("\\[\\s*([Vv]alue[^\\]]*?)\\s*\\]")
-	var result: String = text
-	for m: RegExMatch in bracket_rx.search_all(text):
-		var phrase: String = m.get_string(1).strip_edges()
-		result = result.replace(m.get_string(0), "[color=%s]%s[/color]" % [COL_NUM, phrase])
-	var phrase_rx := RegEx.new()
-	phrase_rx.compile("(?i)\\{value\\}")
-	return phrase_rx.sub(result, "[color=%s]Value[/color]" % COL_NUM, true)
 
 
 static func _absorb_keywords(into: Array[Dictionary], more: Array[Dictionary]) -> void:
