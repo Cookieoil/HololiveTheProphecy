@@ -228,7 +228,7 @@
 | [`GDTest/ColorUtilsTest.gd`](map/GDTest/ColorUtilsTest.md) | `ColorUtilsTest` | 23 | Locks the colour helper down as a `class_name` static utilit… |
 | [`GDTest/ColorblindOverlayTest.gd`](map/GDTest/ColorblindOverlayTest.md) | `ColorblindOverlayTest` | 71 | Locks the full-screen correction layer's off/on contract: th… |
 | [`GDTest/ControllerSettingsTest.gd`](map/GDTest/ControllerSettingsTest.md) | `ControllerSettingsTest` | 191 | Locks the gamepad-bindings model (Core/Input/ControllerSetti… |
-| [`GDTest/ConvertButtonTest.gd`](map/GDTest/ConvertButtonTest.md) | `ConvertButtonTest` | 398 | Locks the Convert plate (`Scenes/HUD/ConvertButton.gd`): the… |
+| [`GDTest/ConvertButtonTest.gd`](map/GDTest/ConvertButtonTest.md) | `ConvertButtonTest` | 411 | Locks the Convert plate (`Scenes/HUD/ConvertButton.gd`): the… |
 | [`GDTest/DataLoaderTest.gd`](map/GDTest/DataLoaderTest.md) | `DataLoaderTest` | 237 | Locks how DataLoader turns config.json into the runtime conf… |
 | [`GDTest/DebugCommandRunnerTest.gd`](map/GDTest/DebugCommandRunnerTest.md) | `DebugCommandRunnerTest` | 148 | Locks the seams of Managers/DebugCommandRunner.gd that the t… |
 | [`GDTest/DebugFlagsTest.gd`](map/GDTest/DebugFlagsTest.md) | `DebugFlagsTest` | 82 | Locks the debug palette's Flags tab (Scenes/HUD/DebugMenuPop… |

@@ -1039,7 +1039,7 @@ FOLLOW_SUPPORT_SELF	const	Core/Stage/CameraChoreography.gd:36-36	: StringName = 
 FONT_SIZE	const	Scenes/BattleUnit/FloatingCombatText.gd:21-21	: int = 16
 FONT_SIZE	const	Scenes/BattleUnit/UnitHpReadout.gd:12-12	: int = 12
 FONT_SIZE	const	Scenes/HUD/BattleResultPrompt.gd:17-17	: int = 15
-FONT_SIZE	const	Scenes/HUD/ConvertButton.gd:23-23	: int = 14
+FONT_SIZE	const	Scenes/HUD/ConvertButton.gd:24-24	: int = 16
 FONT_SIZE	const	Scenes/HUD/EndTurnButton.gd:19-19	: int = 16
 FOOTER_BUTTON_SIZE	const	Scenes/HUD/SettingsPopup.gd:83-83	: Vector2 = Vector2(110.0, 30.0)
 FORCED_FLAGS	const	Tools/PlaytestRunner.gd:53-53	: Dictionary = {}
@@ -1867,12 +1867,12 @@ PADDING	const	Scenes/HUD/PileViewerPopup.gd:42-42	: int = 14
 PADDING	const	Scenes/HUD/SettingsPopup.gd:77-77	: int = 12
 PADDING	const	Scenes/HUD/UnitInspectorChrome.gd:16-16	: int = 16
 PAD_X	const	Scenes/HUD/BattleResultPrompt.gd:22-22	: int = 34
-PAD_X	const	Scenes/HUD/ConvertButton.gd:25-25	: int = 12
+PAD_X	const	Scenes/HUD/ConvertButton.gd:25-25	: int = 14
 PAD_X	const	Scenes/HUD/EndTurnButton.gd:21-21	: int = 14
 PAD_X	const	Scenes/HUD/KeywordTooltipStack.gd:42-42	: int = 10
 PAD_X	const	Scenes/HUD/SkillTooltipPopup.gd:14-14	: int = 14
 PAD_Y	const	Scenes/HUD/BattleResultPrompt.gd:23-23	: int = 13
-PAD_Y	const	Scenes/HUD/ConvertButton.gd:26-26	: int = 6
+PAD_Y	const	Scenes/HUD/ConvertButton.gd:26-26	: int = 8
 PAD_Y	const	Scenes/HUD/EndTurnButton.gd:22-22	: int = 8
 PAD_Y	const	Scenes/HUD/KeywordTooltipStack.gd:43-43	: int = 8
 PAD_Y	const	Scenes/HUD/SkillTooltipPopup.gd:15-15	: int = 11
@@ -10229,7 +10229,7 @@ test_hover_scales_the_card_without_warping_it	func	GDTest/CardDrawAnimationTest.
 test_hovering_a_stat_lifts_it_and_the_open_pile_keeps_it_lifted	func	GDTest/PileViewerPlaytestTest.gd:185-220	() -> void
 test_hovering_an_item_fills_the_inspector	func	GDTest/InventoryPlaytestTest.gd:335-352	() -> void
 test_hovering_the_gap_between_cells_keeps_the_landing_cell_lit	func	GDTest/InventoryDragPlaytestTest.gd:117-140	() -> void
-test_hovering_the_plate_opens_its_tooltip_on_the_board	func	GDTest/ConvertButtonTest.gd:319-335	() -> void
+test_hovering_the_plate_opens_its_tooltip_on_the_board	func	GDTest/ConvertButtonTest.gd:332-348	() -> void
 test_hovering_the_plate_opens_its_tooltip_on_the_board	func	GDTest/EndTurnButtonTest.gd:322-336	() -> void
 test_http_batch_sink_promotes_only_after_close	func	GDTest/TelemetryTest.gd:587-607	() -> void
 test_hunk_start_line_reads_the_new_file_side	func	GDTest/DiffReviewTest.gd:126-129	() -> void
@@ -10365,7 +10365,7 @@ test_popup_fills_and_centres_on_a_canvas_layer	func	GDTest/TelemetryConsentTest.
 test_popup_shows_the_required_wording_and_button_order	func	GDTest/TelemetryConsentTest.gd:155-171	() -> void
 test_precedence_override_then_kill_switch_then_rollout	func	GDTest/FeatureFlagsTest.gd:77-86	() -> void
 test_pressing_the_plate_hands_the_turn_over_and_takes_it_off_screen	func	GDTest/EndTurnButtonTest.gd:341-353	() -> void
-test_pressing_the_plate_spends_one_action_for_one_merge	func	GDTest/ConvertButtonTest.gd:340-357	() -> void
+test_pressing_the_plate_spends_one_action_for_one_merge	func	GDTest/ConvertButtonTest.gd:353-370	() -> void
 test_priority_breaks_a_tie_inside_one_layer	func	GDTest/HookPipelineTest.gd:254-261	() -> void
 test_project_theme_reaches_the_tooltip_panel	func	GDTest/HudTooltipTest.gd:254-264	() -> void
 test_quick_cast_is_per_slot_and_every_listed_action_has_one	func	GDTest/HotkeySettingsTest.gd:161-177	() -> void
@@ -10438,7 +10438,7 @@ test_slab_reuses_the_debug_menu_background	func	GDTest/HudTooltipTest.gd:205-234
 test_socketing_a_stone_takes_it_out_of_the_tray	func	GDTest/ItemSocketTest.gd:267-276	() -> void
 test_spawned_merged_card_evaporates_instead_of_poisoning_the_deck	func	GDTest/DebugMenuTest.gd:458-466	() -> void
 test_spawning_ignores_the_hand_cap	func	GDTest/DebugMenuTest.gd:427-435	() -> void
-test_spending_the_last_action_turns_the_plate_off	func	GDTest/ConvertButtonTest.gd:362-376	() -> void
+test_spending_the_last_action_turns_the_plate_off	func	GDTest/ConvertButtonTest.gd:375-389	() -> void
 test_sprint_media_fields_survive_a_round_trip	func	GDTest/KanbanPluginTest.gd:90-107	() -> void
 test_status_tools_apply_and_clear	func	GDTest/DebugMenuTest.gd:677-688	() -> void
 test_statuses_clear_when_a_unit_dies	func	GDTest/StatusCatalogTest.gd:51-57	() -> void
@@ -10632,20 +10632,20 @@ test_the_pile_viewer_gates_the_board_like_the_bag_does	func	GDTest/InventoryModa
 test_the_pinned_tags_are_the_colour_utils_palette	func	GDTest/EffectBlockMessageTest.gd:54-57	() -> void
 test_the_placeholder_art_holds_its_rest_pose_during_the_beat	func	GDTest/SpinePortraitFallbackTest.gd:206-219	() -> void
 test_the_plan_carries_the_monitor_it_resolved_against	func	GDTest/DisplayModePlanTest.gd:252-257	() -> void
-test_the_plate_fades_in_and_out_with_the_turn	func	GDTest/ConvertButtonTest.gd:247-259	() -> void
+test_the_plate_fades_in_and_out_with_the_turn	func	GDTest/ConvertButtonTest.gd:251-263	() -> void
 test_the_plate_fades_out_and_comes_back_with_the_next_turn	func	GDTest/EndTurnButtonTest.gd:227-243	() -> void
-test_the_plate_keeps_the_engine_tooltip_out	func	GDTest/ConvertButtonTest.gd:208-219	() -> void
+test_the_plate_keeps_the_engine_tooltip_out	func	GDTest/ConvertButtonTest.gd:212-223	() -> void
 test_the_plate_keeps_the_engine_tooltip_out	func	GDTest/EndTurnButtonTest.gd:190-201	() -> void
-test_the_plate_leaves_with_the_turn_and_returns_with_the_next	func	GDTest/ConvertButtonTest.gd:381-396	() -> void
+test_the_plate_leaves_with_the_turn_and_returns_with_the_next	func	GDTest/ConvertButtonTest.gd:394-409	() -> void
 test_the_plate_lights_only_when_no_actions_are_left_and_a_press_is_allowed	func	GDTest/EndTurnButtonTest.gd:207-222	() -> void
-test_the_plate_needs_an_action_left_and_an_open_turn	func	GDTest/ConvertButtonTest.gd:225-242	() -> void
+test_the_plate_needs_an_action_left_and_an_open_turn	func	GDTest/ConvertButtonTest.gd:229-246	() -> void
 test_the_plate_reads_the_turns_action_count	func	GDTest/EndTurnButtonTest.gd:312-317	() -> void
 test_the_plate_sits_at_the_bottom_right_of_the_hand	func	GDTest/EndTurnButtonTest.gd:269-307	() -> void
-test_the_plate_sits_under_the_end_turn_plate_at_the_bottom_right_of_the_hand	func	GDTest/ConvertButtonTest.gd:267-314	() -> void
+test_the_plate_sits_under_the_end_turn_plate_at_the_bottom_right_of_the_hand	func	GDTest/ConvertButtonTest.gd:271-327	() -> void
 test_the_plate_takes_its_word_from_the_locale_catalog	func	GDTest/EndTurnButtonTest.gd:257-261	() -> void
-test_the_plate_wears_the_end_turn_chrome_in_a_calmer_voice	func	GDTest/ConvertButtonTest.gd:153-185	() -> void
+test_the_plate_wears_the_end_turn_chrome	func	GDTest/ConvertButtonTest.gd:153-189	() -> void
 test_the_plate_wears_the_hud_square_chrome	func	GDTest/EndTurnButtonTest.gd:143-166	() -> void
-test_the_plate_wraps_its_own_word	func	GDTest/ConvertButtonTest.gd:190-203	() -> void
+test_the_plate_wraps_its_own_word	func	GDTest/ConvertButtonTest.gd:194-207	() -> void
 test_the_plate_wraps_its_own_word	func	GDTest/EndTurnButtonTest.gd:171-185	() -> void
 test_the_player_picks_a_language_from_the_list	func	GDTest/GeneralTabPlaytestTest.gd:86-132	() -> void
 test_the_pointer_feed_reports_the_words_and_the_move_off_them	func	GDTest/TooltipInspectionPlaytestTest.gd:377-402	() -> void

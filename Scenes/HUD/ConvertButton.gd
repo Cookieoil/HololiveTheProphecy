@@ -4,11 +4,11 @@ extends Button
 ## End Turn plate so both leaves of a turn sit in the hand's free corner instead of splitting
 ## the top bar from the board.
 ##
-## It wears the End Turn plate's square HUD chrome in a calmer voice: the same keycap fill, the
-## interface's accent tone on the hover ink instead of the warning amber, and a smaller type -
-## spending an action is the routine move, while ending the turn hands the board over. The two
-## read as one cluster of turn leaves and never as one button: a gap separates them and only the
-## End Turn plate lights a readiness glow.
+## It is the End Turn plate's twin: the same keycap fill, the same type and padding, and one
+## width for both, because the stack they sit in is sized by its widest word. Only the hover ink
+## tells them apart - the interface's accent tone here, the warning amber on the press that hands
+## the board over - and only the End Turn plate lights a readiness glow. The two read as one
+## cluster of turn leaves and never as one button: a gap separates them.
 ##
 ## The contract is EndTurnButton's. The scene calls `appear()` when the board is handed to the
 ## player, `disappear()` when the turn is spent, and `set_actions_left()` on every state change.
@@ -20,10 +20,10 @@ extends Button
 ## Locale key and English source the plate draws (Data/Localization/ui_strings.json).
 const TEXT_KEY: String = "ui.battle.convert"
 const TEXT_SOURCE: String = "Convert"
-const FONT_SIZE: int = 14
-## Padding around the word: the plate is the text it draws and nothing else.
-const PAD_X: int = 12
-const PAD_Y: int = 6
+## The End Turn plate's own type and padding, so the pair stands one height and one width.
+const FONT_SIZE: int = 16
+const PAD_X: int = 14
+const PAD_Y: int = 8
 ## The square corners and edge the rest of the HUD wears, two pixels like the plate above it.
 const CORNER_RADIUS: int = 0
 const BORDER_WIDTH: int = 2

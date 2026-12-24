@@ -10,9 +10,9 @@ Sections: Constants · Private Variables · Lifecycle Methods · Public Methods 
 Constants:
 - L21 `TEXT_KEY: String = "ui.battle.convert"` — Locale key and English source the plate draws (Data/Localization/ui_strings.json).
 - L22 `TEXT_SOURCE: String = "Convert"`
-- L23 `FONT_SIZE: int = 14`
-- L25 `PAD_X: int = 12` — Padding around the word: the plate is the text it draws and nothing else.
-- L26 `PAD_Y: int = 6`
+- L24 `FONT_SIZE: int = 16` — The End Turn plate's own type and padding, so the pair stands one height and one width.
+- L25 `PAD_X: int = 14`
+- L26 `PAD_Y: int = 8`
 - L28 `CORNER_RADIUS: int = 0` — The square corners and edge the rest of the HUD wears, two pixels like the plate above it.
 - L29 `BORDER_WIDTH: int = 2`
 - L31 `FADE_IN_TIME: float = 0.24` — The two half-beats of a turn, on the End Turn plate's own timing so the pair moves as one.

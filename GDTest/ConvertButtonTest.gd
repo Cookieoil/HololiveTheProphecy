@@ -147,10 +147,10 @@ func _texts(slab: Node) -> Array[String]:
 #endregion
 
 #region The plate's own chrome
-## The plate is the End Turn plate's sibling, not a second button: the same keycap surface and the
-## same square corners, told apart by a smaller type and the accent hover ink instead of the
-## warning tone that belongs to the press which hands the turn over.
-func test_the_plate_wears_the_end_turn_chrome_in_a_calmer_voice() -> void:
+## The plate is the End Turn plate's twin, not a second button: the same keycap surface, the same
+## square corners, type and padding, told apart only by the accent hover ink instead of the warning
+## tone that belongs to the press which hands the turn over.
+func test_the_plate_wears_the_end_turn_chrome() -> void:
 	var plate: ConvertButton = _make_plate()
 	assert_str(plate.text).is_equal(ConvertButton.TEXT_SOURCE)
 
@@ -182,7 +182,11 @@ func test_the_plate_wears_the_end_turn_chrome_in_a_calmer_voice() -> void:
 	assert_bool(plate.get_theme_color("font_hover_color").is_equal_approx(
 		HudTooltip.TITLE_COLOR)).is_true()
 	assert_int(plate.get_theme_font_size("font_size")).is_equal(ConvertButton.FONT_SIZE)
-	assert_int(ConvertButton.FONT_SIZE).is_less(EndTurnButton.FONT_SIZE)
+	assert_int(ConvertButton.FONT_SIZE).is_equal(EndTurnButton.FONT_SIZE)
+	assert_int(ConvertButton.PAD_X).is_equal(EndTurnButton.PAD_X)
+	assert_int(ConvertButton.PAD_Y).is_equal(EndTurnButton.PAD_Y)
+	assert_int(ConvertButton.BORDER_WIDTH).is_equal(EndTurnButton.BORDER_WIDTH)
+	assert_int(ConvertButton.CORNER_RADIUS).is_equal(EndTurnButton.CORNER_RADIUS)
 
 
 ## The bar is its own word and padding, never a fixed frame: it is exactly its content minimum,
@@ -261,9 +265,9 @@ func test_the_plate_fades_in_and_out_with_the_turn() -> void:
 
 #region The plate where a player now finds it
 ## The relocation itself: the bar no longer carries the button, and the plate hangs under the End
-## Turn plate in the hand's free corner. The pair shares one right edge, a gap wide enough that a
-## reach for Convert cannot land on End Turn separates them, and neither card nor Moxie rail is
-## under the new plate.
+## Turn plate in the hand's free corner. The pair stands one size on one pair of edges - the stack
+## is as wide as its widest word, so both plates fill it - with a gap wide enough that a reach for
+## Convert cannot land on End Turn between them, and neither card nor Moxie rail is under them.
 func test_the_plate_sits_under_the_end_turn_plate_at_the_bottom_right_of_the_hand() -> void:
 	var scene: BattleScene = await _open()
 	assert_object(scene.get_node_or_null(OLD_BAR_PATH)).is_null()
@@ -291,6 +295,15 @@ func test_the_plate_sits_under_the_end_turn_plate_at_the_bottom_right_of_the_han
 	).is_less_equal(MAX_GAP)
 	assert_float(absf(rect.end.x - above_rect.end.x)).override_failure_message(
 		"the plates do not share a right edge: %s vs %s" % [str(rect), str(above_rect)]
+	).is_less(1.0)
+	assert_float(absf(rect.position.x - above_rect.position.x)).override_failure_message(
+		"the plates do not share a left edge: %s vs %s" % [str(rect), str(above_rect)]
+	).is_less(1.0)
+	assert_float(absf(rect.size.x - above_rect.size.x)).override_failure_message(
+		"the plates are not one width: %s vs %s" % [str(rect), str(above_rect)]
+	).is_less(1.0)
+	assert_float(absf(rect.size.y - above_rect.size.y)).override_failure_message(
+		"the plates are not one height: %s vs %s" % [str(rect), str(above_rect)]
 	).is_less(1.0)
 	assert_bool(view.encloses(rect)).is_true()
 	assert_float(view.size.x - rect.end.x).is_less(RIGHT_MARGIN_MAX)
