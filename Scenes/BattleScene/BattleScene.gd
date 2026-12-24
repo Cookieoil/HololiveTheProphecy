@@ -233,18 +233,20 @@ func play_unit_skill(unit: Unit, skill_index: int, rank: int = 0, lead: float = 
 	if unit_ui == null:
 		push_warning("BattleScene.play_unit_skill(): no UnitUI found for %s" % unit)
 		return
-	hand_bar.set_merge_input_enabled(unit != null and unit.is_ally)
+	hand_bar.set_merge_input_enabled(game_manager != null and game_manager.can_merge_during_playback())
 	stage_binding.play_skill_cue(unit_ui, targets, skill, is_merged, skill_index, rank)
 	await unit_ui.play_skill_animation(skill_index, rank, lead)
+	hand_bar.set_merge_input_enabled(false)
 
 
 func play_unit_ultimate(unit: Unit, targets: Array[Unit] = [], skill: SkillData = null) -> void:
 	var uui := _get_unit_ui(unit)  # existing Unit -> UnitUI lookup
 	if uui == null:
 		return
-	hand_bar.set_merge_input_enabled(unit != null and unit.is_ally)
+	hand_bar.set_merge_input_enabled(game_manager != null and game_manager.can_merge_during_playback())
 	stage_binding.play_skill_ultimate(uui, targets, skill)
 	await uui.play_ultimate_animation()
+	hand_bar.set_merge_input_enabled(false)
 
 func show_message(msg: String) -> void:
 	log_label.text = "[center]%s[/center]" % msg
@@ -340,10 +342,6 @@ func _apply_intent_to(u_ui: UnitUI) -> void:
 func get_player_action(state: GameState) -> Dictionary:
 	await hud_intro.wait_finished()
 	await stage_binding.release_and_wait()
-	var buffered: Dictionary = hand_bar.take_pending_merge(state)
-	if not buffered.is_empty() and not _give_up_pending:
-		hand_bar.set_merge_input_enabled(false)
-		return buffered
 	end_turn_button.set_actions_left(state.actions_left)
 	end_turn_button.set_interactive(true)
 	end_turn_button.appear()
@@ -436,7 +434,8 @@ func ask_pick_cards(cards: Array[Card], count: int) -> Array[Card]:
 
 func _on_merge_requested(card_a: Card, card_b: Card) -> void:
 	if not _awaiting_player_action:
-		hand_bar.buffer_merge(card_a, card_b)
+		if game_manager == null or not game_manager.try_merge_during_playback(card_a, card_b):
+			hand_bar.clear_merge_release()
 		return
 	action_decided.emit({
 		"type": "merge",

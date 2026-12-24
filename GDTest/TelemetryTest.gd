@@ -309,6 +309,49 @@ func test_the_run_records_the_flags_that_were_on() -> void:
 		assert_bool(flags.has("switched_off")).is_false()
 
 
+## A merge made while a play was still playing opens its own decision window: the merge lands as a
+## decision of its own, and the play that was on screen keeps the snapshot it opened with.
+func test_a_merge_during_playback_records_its_own_decision_and_leaves_the_play_alone() -> void:
+	var sink: MemorySink = MemorySink.new()
+	var consent_path: String = "%s/consent_instant.json" % _temp_dir
+	var player_path: String = "%s/player_instant.txt" % _temp_dir
+	TelemetryConsent.new(consent_path).decide(true)
+	var recorder: TelemetryManager = TelemetryManager.new(consent_path, _temp_dir, player_path, sink)
+
+	var state: GameState = GameState.new()
+	state.turn_number = 3
+	state.merges_left = 2
+	var hand: Array[Card] = [Card.new(2), Card.new(3)]
+	state.hand = hand
+	recorder.start_run(state)
+	recorder.begin_decision(state, [])
+	recorder.begin_instant_merge(state, [])
+	var card_a: Card = hand[0]
+	var card_b: Card = hand[1]
+	var merged: Card = state.try_merge(card_a, card_b)
+	assert_object(merged).is_not_null()
+	state.merges_left -= 1
+	recorder.end_instant_merge({"type": "merge", "card_a": card_a, "card_b": card_b}, merged)
+	recorder.end_decision({"type": "play"}, state)
+
+	var merge_event: Dictionary = _first_decision(sink, TelemetryManager.DECISION_MERGE)
+	assert_bool(merge_event.is_empty()).is_false()
+	var merge_chosen: Dictionary = merge_event.get("chosen", {})
+	assert_bool(merge_chosen.get("applied", false)).is_true()
+	var merge_ctx: Dictionary = merge_event.get("context", {})
+	assert_int(merge_ctx.get("merges_left", -1)).is_equal(2)
+	var result: Dictionary = merge_chosen.get("result", {})
+	assert_int(result.get("effective_value", 0)).is_equal(5)
+
+	var play_event: Dictionary = _first_decision(sink, TelemetryManager.DECISION_PLAY)
+	assert_bool(play_event.is_empty()).is_false()
+	var play_ctx: Dictionary = play_event.get("context", {})
+	assert_int(play_ctx.get("merges_left", -1)).is_equal(2)
+	var play_hand: Array = play_ctx.get("hand", [])
+	assert_int(play_hand.size()).is_equal(2)
+	assert_int(_events_of(sink, "decision").size()).is_equal(2)
+
+
 func test_a_play_decision_carries_its_alternatives_and_outcome() -> void:
 	var sink: MemorySink = MemorySink.new()
 	var ui: ScriptedUI = ScriptedUI.new()

@@ -1,9 +1,9 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/MergeDuringSkillPlaytestTest.gd` — `class_name MergeDuringSkillPlaytestTest` extends `GdUnitTestSuite`
 
-`234` lines · [back to the map](../../CODEBASE_MAP.md)
+`230` lines · [back to the map](../../CODEBASE_MAP.md)
 
-> A merge the player drops while an ally's skill is playing has to reach the turn loop instead of vanishing: the hand holds it and the loop runs it the moment the…
+> A merge the player drops while an ally's skill or ultimate is playing has to happen on the spot, not be refused into the void and not wait for the board to come…
 
 Constants:
 - L10 `SCENE_PATH: String`
@@ -23,21 +23,21 @@ State:
 Public API:
 - L28-30 `before_test() -> void`
 - L33-38 `after_test() -> void`
-- L44-82 `test_a_merge_dropped_while_an_ally_casts_runs_when_the_hand_returns() -> void` — The hand used to accept a merge and then drop it on the floor: the target lit its glow and the `action_decided` the drop fired had no coroutine parked on it whi…
-- L87-123 `test_a_merge_dropped_during_a_target_prompt_is_refused() -> void` — The queue must never answer a prompt on the player's behalf: while a skill is asking which unit it lands on, a card dropped on another card is refused and the c…
+- L44-79 `test_a_merge_dropped_while_an_ally_casts_runs_while_the_cast_still_plays() -> void` — The cast has already resolved every effect it will ever apply, so the hand is free while the animation plays: a merge dropped there runs on the frame the card i…
+- L84-119 `test_a_merge_dropped_during_a_target_prompt_is_refused() -> void` — The queue must never answer a prompt on the player's behalf: while a skill is asking which unit it lands on, a card dropped on another card is refused and the c…
 
 Private:
-- L126-143 `_open`
-- L146-150 `_dismiss_consent`
-- L153-159 `_remove_tree`
-- L162-164 `_frames`
-- L167-172 `_wait_until_awaiting`
-- L175-180 `_wait_for_target_prompt`
-- L183-193 `_answer_the_target_prompt`
-- L196-202 `_click_living_enemies`
-- L205-210 `_orb_for`
-- L213-221 `_mergeable_pair`
-- L224-232 `_card_ui_for`
+- L122-139 `_open`
+- L142-146 `_dismiss_consent`
+- L149-155 `_remove_tree`
+- L158-160 `_frames`
+- L163-168 `_wait_until_awaiting`
+- L171-176 `_wait_for_target_prompt`
+- L179-189 `_answer_the_target_prompt`
+- L192-198 `_click_living_enemies`
+- L201-206 `_orb_for`
+- L209-217 `_mergeable_pair`
+- L220-228 `_card_ui_for`
 
 Uses: AccessibilityProfile, BattleScene, BattleSpeedProfile, Card, CardUI, GameState, MoxieOrbUI, TelemetryConsent, UiInteractionDriver, Unit
 Used by: —

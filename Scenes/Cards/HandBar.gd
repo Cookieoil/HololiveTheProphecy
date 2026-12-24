@@ -39,7 +39,6 @@ var _release_card: Card
 var _release_centre: Vector2 = Vector2.ZERO
 var _has_merge_release: bool = false
 var _merge_input_enabled: bool = true
-var _pending_merge: Dictionary = {}
 
 var _deal_slot: int = 0
 var _deal_slot_queued: bool = false
@@ -189,50 +188,11 @@ func note_merge_release(card: Card, global_centre: Vector2) -> void:
 
 
 ## Whether a merge drop is accepted right now: during the player's own decision, and while an
-## ally's skill is playing, where the merge waits for the hand the skill hands back. Closing it
-## drops the queue but keeps the release point, because the merge it already emitted folds from
-## that point once the turn loop runs it.
+## ally's skill is playing, where the merge runs the moment it is dropped. Closing it keeps the
+## release point, because the merge it already emitted folds from that point once the turn loop
+## runs it.
 func set_merge_input_enabled(enabled: bool) -> void:
-	if _merge_input_enabled == enabled:
-		return
 	_merge_input_enabled = enabled
-	if not enabled:
-		_pending_merge = {}
-
-
-## Queues a merge the player dropped while an ally's skill was playing, so the turn loop runs
-## it as soon as the skill hands the board back. False when a merge is already queued or the
-## pair cannot merge, and a refused drop forgets where the card was released.
-func buffer_merge(card_a: Card, card_b: Card) -> bool:
-	if not _pending_merge.is_empty():
-		return false
-	if not can_merge(card_a, card_b):
-		clear_merge_release()
-		return false
-	_pending_merge = {"type": "merge", "card_a": card_a, "card_b": card_b}
-	return true
-
-
-## The queued merge, when the hand still holds both cards and a merge is left. Its drop point is
-## dropped with it: the card has been back in its slot for the whole cast, so the fold starts
-## from the hand instead of snapping out to where it was let go of. Empty when nothing was
-## queued, or when the cast took one of the cards.
-func take_pending_merge(state: GameState) -> Dictionary:
-	if _pending_merge.is_empty():
-		return {}
-	var queued: Dictionary = _pending_merge
-	_pending_merge = {}
-	clear_merge_release()
-	var card_a: Card = queued.get("card_a")
-	var card_b: Card = queued.get("card_b")
-	if state == null or state.merges_left <= 0 or not state.can_merge_pair(card_a, card_b):
-		return {}
-	return queued
-
-
-## Whether a merge the player dropped during a skill is still waiting for the hand back.
-func has_pending_merge() -> bool:
-	return not _pending_merge.is_empty()
 
 
 ## Forgets the point a card was released at, so a merge the loop never ran cannot start a
@@ -397,7 +357,7 @@ func _live_card_uis() -> Array[CardUI]:
 
 
 func can_merge(card_a: Card, card_b: Card) -> bool:
-	if not _merge_input_enabled or not _pending_merge.is_empty():
+	if not _merge_input_enabled:
 		return false
 	if card_a == null or card_b == null or card_a == card_b:
 		return false

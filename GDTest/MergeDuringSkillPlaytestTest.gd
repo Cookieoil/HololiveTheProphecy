@@ -1,7 +1,7 @@
 class_name MergeDuringSkillPlaytestTest
 extends GdUnitTestSuite
-## A merge the player drops while an ally's skill is playing has to reach the turn loop instead of
-## vanishing: the hand holds it and the loop runs it the moment the board is handed back.
+## A merge the player drops while an ally's skill or ultimate is playing has to happen on the spot,
+## not be refused into the void and not wait for the board to come back.
 ##
 ## Both cases mount the shipped scene and drive the pointer through Tools/UiInteractionDriver.gd.
 ## The ally's Ultimate orb is clicked to open the cast, so the merge is the one drag under test;
@@ -38,10 +38,10 @@ func after_test() -> void:
 	_remove_tree(DISPLAY_DIR)
 
 
-## The hand used to accept a merge and then drop it on the floor: the target lit its glow and the
-## `action_decided` the drop fired had no coroutine parked on it while the ally's cast played. The
-## drop now waits on the hand, and the turn loop runs it the moment the cast hands the board back.
-func test_a_merge_dropped_while_an_ally_casts_runs_when_the_hand_returns() -> void:
+## The cast has already resolved every effect it will ever apply, so the hand is free while the
+## animation plays: a merge dropped there runs on the frame the card is let go of, and the turn
+## loop is not asked for anything when the board comes back.
+func test_a_merge_dropped_while_an_ally_casts_runs_while_the_cast_still_plays() -> void:
 	var scene: BattleScene = await _open()
 	var state: GameState = scene.game_manager.state
 	var caster: Unit = state.allies[0]
@@ -64,18 +64,15 @@ func test_a_merge_dropped_while_an_ally_casts_runs_when_the_hand_returns() -> vo
 	assert_object(source).is_not_null()
 	assert_object(target).is_not_null()
 	var merges_before: int = state.merges_left
+	var hand_before: int = state.hand.size()
 
 	var merge_report: Dictionary = _driver.drag_control_to(source, target)
 	assert_bool(UiInteractionDriver.report_ok(merge_report)).is_true()
 	assert_bool(scene.is_awaiting_player_action()).is_false()
-	assert_bool(scene.hand_bar.has_pending_merge()).is_true()
-
-	var second_report: Dictionary = _driver.drag_control_to(source, target)
-	assert_bool(UiInteractionDriver.report_ok(second_report)).is_true()
-	assert_bool(scene.hand_bar.has_pending_merge()).is_true()
-	assert_int(state.merges_left).is_equal(merges_before)
-	await _frames(SETTLE_FRAMES)
-	assert_float(source.modulate.a).is_greater(0.99)
+	assert_int(state.merges_left).is_equal(merges_before - 1)
+	assert_int(state.hand.size()).is_equal(hand_before - 1)
+	assert_bool(state.hand.has(pair[0])).is_false()
+	assert_bool(state.hand.has(pair[1])).is_false()
 
 	var parked: bool = await _wait_until_awaiting()
 	assert_bool(parked).is_true()
@@ -113,7 +110,6 @@ func test_a_merge_dropped_during_a_target_prompt_is_refused() -> void:
 	assert_bool(UiInteractionDriver.report_ok(merge_report)).is_true()
 	assert_int(picked.size()).is_equal(1)
 	await _frames(SETTLE_FRAMES)
-	assert_bool(scene.hand_bar.has_pending_merge()).is_false()
 	assert_int(state.merges_left).is_equal(merges_before)
 	assert_float(source.modulate.a).is_greater(0.99)
 

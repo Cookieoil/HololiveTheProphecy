@@ -80,6 +80,8 @@ var _decision_start_ms: int = 0
 var _action_received_ms: int = 0
 var _decision_counter: int = 0
 var _merge_result: Dictionary = {}
+var _instant_ctx: Dictionary = {}
+var _instant_offered: Dictionary = {}
 var _active_enemy: Dictionary = {}
 var _active_status: String = ""
 var _ally_deaths: Array = []
@@ -297,19 +299,7 @@ func begin_decision(state: GameState, intents: Array[EnemyIntent]) -> void:
 	_active_enemy = {} # the player phase never has an enemy mid-skill
 	_decision_start_ms = Time.get_ticks_msec()
 	_action_received_ms = _decision_start_ms
-	_decision_ctx = {
-		"turn_number": state.turn_number,
-		"wave_index": state.current_wave,
-		"actions_left": state.actions_left,
-		"merges_left": state.merges_left,
-		"next_skill_bonus": state.next_skill_bonus,
-		"deck_count": state.deck.size(),
-		"discard_count": state.discard.size(),
-		"hand": TelemetrySchema.cards_snapshot(state.hand),
-		"board": TelemetrySchema.board_snapshot(state),
-		"intents": TelemetrySchema.intents_snapshot(intents),
-		"metrics": TelemetrySchema.battlefield_metrics(state, intents),
-	}
+	_decision_ctx = _context_snapshot(state, _intents)
 	_decision_offered = TelemetryDecision.offered(state, _intents)
 
 
@@ -356,6 +346,40 @@ func end_decision(action: Dictionary, state: GameState) -> void:
 	_decision_sub = []
 	_merge_result = {}
 	_decision_outcome = _new_outcome()
+
+
+## Opens the decision window for a merge the player made while another action was still playing (an
+## ally's skill or ultimate). It keeps its own context, so the decision for the action being watched
+## keeps the snapshot it opened with.
+func begin_instant_merge(state: GameState, intents: Array[EnemyIntent]) -> void:
+	if not enabled:
+		return
+	_instant_ctx = _context_snapshot(state, intents)
+	_instant_offered = TelemetryDecision.offered(state, intents)
+
+
+## Writes the merge decision `begin_instant_merge` opened. The effects the merge sets off stay in the
+## outcome of the action that was playing, because they are that action's consequence.
+func end_instant_merge(action: Dictionary, result: Card) -> void:
+	if not enabled or _instant_ctx.is_empty():
+		return
+	_emit("decision", {
+		"decision_type": DECISION_MERGE,
+		"decision_index": _decision_counter,
+		"turn_number": _int(_instant_ctx.get("turn_number", 0)),
+		"wave_index": _int(_instant_ctx.get("wave_index", 0)),
+		"thinking_time_ms": 0,
+		"context": _instant_ctx,
+		"offered": _instant_offered,
+		"chosen": TelemetryDecision.chosen_merge(action, TelemetrySchema.card_snapshot(result)),
+		"sub_prompts": [],
+		"outcome": _new_outcome(),
+	})
+	_turn_outcome["merges_made"] = _int(_turn_outcome.get("merges_made", 0)) + 1
+	_decision_counter += 1
+	total_decisions += 1
+	_instant_ctx = {}
+	_instant_offered = {}
 
 
 func _note_turn_action(decision_type: String, chosen: Dictionary) -> void:
@@ -494,6 +518,23 @@ func _emit(event_type: String, payload: Dictionary) -> void:
 	for key: Variant in payload:
 		event[key] = payload[key]
 	sink.write_event(event)
+
+
+# The board, both piles, the hand and the intents, in the shape every `decision` event carries.
+func _context_snapshot(state: GameState, intents: Array[EnemyIntent]) -> Dictionary:
+	return {
+		"turn_number": state.turn_number,
+		"wave_index": state.current_wave,
+		"actions_left": state.actions_left,
+		"merges_left": state.merges_left,
+		"next_skill_bonus": state.next_skill_bonus,
+		"deck_count": state.deck.size(),
+		"discard_count": state.discard.size(),
+		"hand": TelemetrySchema.cards_snapshot(state.hand),
+		"board": TelemetrySchema.board_snapshot(state),
+		"intents": TelemetrySchema.intents_snapshot(intents),
+		"metrics": TelemetrySchema.battlefield_metrics(state, intents),
+	}
 
 
 func _new_outcome() -> Dictionary:
