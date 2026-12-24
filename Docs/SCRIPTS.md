@@ -163,7 +163,7 @@
 | [`Scenes/HUD/UnitInspectorVitals.gd`](map/Scenes/HUD/UnitInspectorVitals.md) | `UnitInspectorVitals` | 302 | The HP / Shield / Moxie block of the unit frame. One slim HP… |
 | [`Skills/EffectBlock.gd`](map/Skills/EffectBlock.md) | `EffectBlock` | 647 | The universal data skill effect component Use configureble r… |
 | [`Skills/KeywordGlossary.gd`](map/Skills/KeywordGlossary.md) | `KeywordGlossary` | 461 | The keyword cards a skill callout chains into. One table nam… |
-| [`Skills/KitProseFormatter.gd`](map/Skills/KitProseFormatter.md) | `KitProseFormatter` | 194 | Rewrites an authored skill description into the prose a kit… |
+| [`Skills/KitProseFormatter.gd`](map/Skills/KitProseFormatter.md) | `KitProseFormatter` | 191 | Rewrites an authored skill description into the prose a kit… |
 | [`Skills/SkillContext.gd`](map/Skills/SkillContext.md) | `SkillContext` | 80 | Runtime context passed to every EffectBlock.execute(). Three… |
 | [`Skills/SkillData.gd`](map/Skills/SkillData.md) | `SkillData` | 72 | Defines one skill slot (Skill 1 or Skill 2) on a unit Holds… |
 | [`Skills/SkillEffect.gd`](map/Skills/SkillEffect.md) | `SkillEffect` | 17 | Abstract base for all skill effect components. Subclasses ov… |
@@ -276,7 +276,7 @@
 | [`GDTest/KanbanPluginTest.gd`](map/GDTest/KanbanPluginTest.md) | `KanbanPluginTest` | 387 | Locks the vendored Kanban board's schema and the scripts thi… |
 | [`GDTest/KeywordGlossaryTest.gd`](map/GDTest/KeywordGlossaryTest.md) | `KeywordGlossaryTest` | 402 | Locks the chained keyword extraction down: the cards a skill… |
 | [`GDTest/KeywordInspectionTest.gd`](map/GDTest/KeywordInspectionTest.md) | `KeywordInspectionTest` | 212 | Locks the two surfaces a player points at, driven by real po… |
-| [`GDTest/KitProseFormatterTest.gd`](map/GDTest/KitProseFormatterTest.md) | `KitProseFormatterTest` | 217 | Tests for the kit-panel prose: human math glyphs, a grouped… |
+| [`GDTest/KitProseFormatterTest.gd`](map/GDTest/KitProseFormatterTest.md) | `KitProseFormatterTest` | 227 | Tests for the kit-panel prose: human math glyphs, a grouped… |
 | [`GDTest/LanguageSettingsTest.gd`](map/GDTest/LanguageSettingsTest.md) | `LanguageSettingsTest` | 149 | Locks the language record: the ten shipped locales, the samp… |
 | [`GDTest/MessageLogTest.gd`](map/GDTest/MessageLogTest.md) | `MessageLogTest` | 48 | Locks the battle message log: the game authors it in BBCode… |
 | [`GDTest/OneWayDoorReviewTest.gd`](map/GDTest/OneWayDoorReviewTest.md) | `OneWayDoorReviewTest` | 186 | Fixture tests for the reversibility axis of Tools/review_dif… |

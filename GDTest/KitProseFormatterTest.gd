@@ -66,6 +66,13 @@ func test_highest_card_formula_keeps_its_core_and_moves_the_rule_to_the_sentence
 	assert_str(_plain(out)).is_equal("Deal Value damage to an enemy (+½ highest card in hand).")
 
 
+func test_the_scaling_rate_wears_the_same_ink_as_the_number() -> void:
+	var out: String = KitProseFormatter.humanize(
+		"Deal [Value + Highest Card in Hand / 2] damage to an enemy.", NUM_INK
+	)
+	assert_str(out).contains("[color=%s](+½ highest card in hand)[/color]" % NUM_INK)
+
+
 func test_a_flat_highest_card_bonus_states_its_rate() -> void:
 	var out: String = KitProseFormatter.humanize(
 		"Draw 2 cards. Deal [8 + Highest Card in Hand] True Damage to an enemy.", NUM_INK
@@ -190,6 +197,9 @@ func test_the_shipped_buff_skill_1_reads_as_one_core_number_and_its_rate() -> vo
 	var kit: Array[Dictionary] = _buff_kit()
 	assert_str(_plain(str(kit[0].get("base_body", "")))).is_equal(
 		"Deal Value damage to an enemy (+½ highest card in hand)."
+	)
+	assert_str(str(kit[0].get("base_body", ""))).contains(
+		"[color=%s](+½ highest card in hand)[/color]" % NUM_INK
 	)
 	assert_str(_plain(str(kit[0].get("bonus_body", "")))).is_equal(
 		"First, break 2× Value Shield on that enemy."

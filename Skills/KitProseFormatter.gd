@@ -5,13 +5,12 @@ extends RefCounted
 ## A kit row is scanned, not studied, so `[Value / 2 + 1]` becomes `+(½ Value + 1)` before
 ## the panel sees it: an operator expression is grouped, an operator is a human glyph
 ## (`½`, `×`, `−`) instead of code syntax, a scaling formula keeps only its core number and
-## states its rule as a muted hint at the end of the sentence, and a signed delta takes the
-## number ink so every magnitude on the panel reads at one weight. `Data/json/skills.json`
-## stays the single place the rule itself is authored.
+## states its rate in brackets at the end of the sentence, and a rate or a signed delta takes
+## the same number ink as `Value` so every magnitude reads at one weight.
+## `Data/json/skills.json` stays the single place the rule itself is authored.
 
 #region Constants
-## The hint ink a scaling rule wears, matching the card-drag callout's own muted clause.
-const COL_HINT: String = "#9CA3AF"
+## Human math glyphs stand in for the authored operator, so a rate reads and not parses.
 const HINT_HIGHEST_CARD: String = "highest card in hand"
 const FRACTIONS: Dictionary = {"2": "½", "3": "⅓", "4": "¼"}
 const TIMES: String = "×"
@@ -57,12 +56,14 @@ static func _place_scaling_hints(text: String, num_ink: String) -> String:
 		var divisor: String = m.get_string(2)
 		var hint: String = "(+%s)" % HINT_HIGHEST_CARD if divisor.is_empty() \
 			else "(+%s %s)" % [_fraction(divisor), HINT_HIGHEST_CARD]
-		result = _place_before_sentence_end(result, m.get_string(0), _ink(core, num_ink), hint)
+		result = _place_before_sentence_end(
+			result, m.get_string(0), _ink(core, num_ink), _ink(hint, num_ink)
+		)
 	return result
 
 
 static func _place_before_sentence_end(
-	text: String, token: String, replacement: String, hint: String
+	text: String, token: String, replacement: String, hint_bb: String
 ) -> String:
 	var idx: int = text.find(token)
 	if idx < 0:
@@ -71,8 +72,8 @@ static func _place_before_sentence_end(
 	var head: String = text.substr(0, idx) + replacement
 	var cut: int = _sentence_end(after)
 	if cut < 0:
-		return "%s %s" % [head + after, _ink_hint(hint)]
-	return "%s %s%s" % [head + after.substr(0, cut), _ink_hint(hint), after.substr(cut)]
+		return "%s %s" % [head + after, hint_bb]
+	return "%s %s%s" % [head + after.substr(0, cut), hint_bb, after.substr(cut)]
 
 
 static func _group_formulas(text: String, num_ink: String) -> String:
@@ -186,8 +187,4 @@ static func _collapse(text: String) -> String:
 
 static func _ink(text: String, num_ink: String) -> String:
 	return "[color=%s]%s[/color]" % [num_ink, text]
-
-
-static func _ink_hint(hint: String) -> String:
-	return "[color=%s]%s[/color]" % [COL_HINT, hint]
 #endregion
