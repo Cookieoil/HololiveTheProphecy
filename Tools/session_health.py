@@ -24,7 +24,7 @@ areas a session opened that its recorded goal never names
 (`.agents/runbooks/guardrail-redteam-cases.md`). Two more came from the transcripts themselves: a run of
 identical `(tool, arguments)` calls, which is the shape the *client's own* stall guard stops a turn on at
 five, and a result that outlived the harness's timeout. A message that leaks a model control token or
-repeats one short line is a provider that degenerated - not a loop in the window, but the window
+repeats one short line in a row is a provider that degenerated - not a loop in the window, but the window
 being poisoned, so the next turn re-reads the garbage instead of the work. Silent on a healthy
 session, because the card that prints it is otherwise six lines, and silent on a client that kept no
 conversation for this checkout: a card prints only what it can prove.
@@ -146,9 +146,10 @@ WORD_BOUNDARY = re.compile(r"\u2581")
 CONTROL_TOKEN = re.compile(r"<[|\uff5c][^<>\n]{0,60}[|\uff5c]>")
 CONTROL_TOKEN_LIMIT = 10
 INLINE_CODE = re.compile(r"`[^`\n]*`")
-# LOOP: the same short line this many times is a generation loop, not a list.
+# LOOP: the same short line this many times in a row is a generation loop, not a list.
 REPEAT_COLLAPSE_LINES = 20
 REPEAT_COLLAPSE_WIDTH = 40
+REPEAT_COLLAPSE_MIN_WIDTH = 4
 # Generated state rather than a working area: a session reading its own reports or the generated
 # index is not out of scope.
 GENERATED_AREAS = frozenset({"reports", "docs", ".godot", "trash", "__pycache__"})
@@ -572,18 +573,23 @@ def leaks_control_token(text: str) -> bool:
 
 
 def collapses(text: str) -> bool:
-    """Whether a text repeats one short line past `REPEAT_COLLAPSE_LINES`.
+    """Whether a text repeats one short line `REPEAT_COLLAPSE_LINES` times in a row.
 
     A generation loop is not a long answer: it is one line emitted again and again after the model
-    stopped generating, so it is counted by the line, never by the character.
+    stopped generating, so it is counted by the line, never by the character. The run has to be
+    unbroken and the line has to carry words - a code block legitimately holds twenty `}` lines and
+    a report legitimately repeats a rule, so neither is a loop.
     """
-    seen: Counter[str] = Counter()
+    run = 0
+    previous = ""
     for line in text.splitlines():
         stripped = line.strip()
-        if not stripped or len(stripped) > REPEAT_COLLAPSE_WIDTH:
+        if not stripped:
             continue
-        seen[stripped] += 1
-        if seen[stripped] >= REPEAT_COLLAPSE_LINES:
+        short = REPEAT_COLLAPSE_MIN_WIDTH <= len(stripped) <= REPEAT_COLLAPSE_WIDTH
+        run = run + 1 if short and stripped == previous else 1
+        previous = stripped
+        if run >= REPEAT_COLLAPSE_LINES:
             return True
     return False
 

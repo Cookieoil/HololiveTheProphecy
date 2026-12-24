@@ -723,6 +723,15 @@ check("a message that leaks a tokenizer marker is named as a degenerated provide
 looped = session_health.measure([text_message("\u8bf7\u56de\u590d\u3002\n" * 30)])
 check("...and so is one that repeats a short line past the collapse limit",
       looped.degenerate == 1, str(looped.degenerate))
+spaced = session_health.measure([text_message("\u8bf7\u56de\u590d\u3002\n\n" * 25)])
+check("...even when the loop spaces its repeats with a blank line",
+      spaced.degenerate == 1, str(spaced.degenerate))
+interleaved = session_health.measure([text_message("\n".join(["done", "next"] * 20))])
+check("...while a short line repeated between others is not a loop",
+      interleaved.degenerate == 0, str(interleaved.degenerate))
+braces = session_health.measure([text_message("\n".join("    }" for _ in range(25)))])
+check("...and neither is a code block of closing braces",
+      braces.degenerate == 0, str(braces.degenerate))
 quoted_token = session_health.measure([
     text_message("the model leaked a `<|\uff5cbegin\uff5c>` token mid-turn")
 ])
