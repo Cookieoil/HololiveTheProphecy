@@ -39,7 +39,7 @@ import sys
 # The trees a hit cannot be acted on: third-party, generated, retired, and the machinery of the
 # checkout itself. Kept in step with `find_refs.py` so the two search tools agree on what is source.
 SKIPPED_DIRECTORIES = frozenset(
-    {".git", ".godot", ".venv", "addons", "Docs", "node_modules", "reports", "Trash"}
+    {".git", ".godot", ".venv", "addons", "Docs", "node_modules", "Playground", "reports", "Trash"}
 )
 # A hit inside a texture, a font or an archive is not text a caller can read, and decoding one is
 # how a search tool spends its time on the biggest files in the tree.

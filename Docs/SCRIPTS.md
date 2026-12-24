@@ -187,12 +187,12 @@
 | [`Tools/TriageParser.gd`](map/Tools/TriageParser.md) | `TriageParser` | 465 | Pure task-intake layer behind Tools/triage.gd: "forward pres… |
 | [`Tools/UiInteractionDriver.gd`](map/Tools/UiInteractionDriver.md) | `UiInteractionDriver` | 544 | Drives a live UI with real pointer and keyboard events and r… |
 | [`Tools/ValidationReporter.gd`](map/Tools/ValidationReporter.md) | `ValidationReporter` | 225 | GitHub Actions reporting for the game-data validator: workfl… |
-| [`Tools/check_navigation.gd`](map/Tools/check_navigation.md) | — | 758 | Test harness for the generated navigation set in Docs/. Two… |
-| [`Tools/check_scripts.gd`](map/Tools/check_scripts.md) | — | 99 | Headless compile gate: loads every project GDScript outside… |
+| [`Tools/check_navigation.gd`](map/Tools/check_navigation.md) | — | 759 | Test harness for the generated navigation set in Docs/. Two… |
+| [`Tools/check_scripts.gd`](map/Tools/check_scripts.md) | — | 100 | Headless compile gate: loads every project GDScript outside… |
 | [`Tools/check_spine_runtime.gd`](map/Tools/check_spine_runtime.md) | — | 137 | Headless link and compatibility gate for the spine-godot GDE… |
 | [`Tools/dataBuilder.gd`](map/Tools/dataBuilder.md) | `DataBuilder` | 809 | Converts the bulk-entry workbook (res://Data/xlsx/game_data.… |
 | [`Tools/export_xlsx_to_json.gd`](map/Tools/export_xlsx_to_json.md) | — | 35 | Headless Excel -> JSON exporter for the game data pipeline.… |
-| [`Tools/gen_code_index.gd`](map/Tools/gen_code_index.md) | — | 873 | Headless symbol-index generator for this repository. Parses… |
+| [`Tools/gen_code_index.gd`](map/Tools/gen_code_index.md) | — | 874 | Headless symbol-index generator for this repository. Parses… |
 | [`Tools/gen_ui_theme.gd`](map/Tools/gen_ui_theme.md) | — | 140 | Writes `res://Scenes/HUD/UiTheme.tres`: the project theme, w… |
 | [`Tools/review_diff.gd`](map/Tools/review_diff.md) | — | 148 | Second-pass reviewer for a branch: summarises the diff and f… |
 | [`Tools/simulate_runs.gd`](map/Tools/simulate_runs.md) | — | 224 | Replays a run seed headlessly, or sweeps a range of seeds, a… |

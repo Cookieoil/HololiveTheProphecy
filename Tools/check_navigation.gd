@@ -39,6 +39,7 @@ const EXCLUDED_DIRS: PackedStringArray = [
 	"res://reports/",
 	"res://Trash/",
 	"res://bin/",
+	"res://Playground/",
 ]
 const KINDS: PackedStringArray = ["class", "enum", "signal", "const", "var", "export", "onready", "func"]
 ## The column-0 declarations the oracle recognises, as `[prefix, kind]`. A table rather

@@ -38,6 +38,12 @@ __pycache__/
 # gdUnit4 test reports: regenerated on every test run, never commit them
 reports/
 
+# The local animation playground. Scratch prototypes for comparing several ideas side by
+# side before one is promoted into `Scenes/`: every gate, linter and the generated `Docs/`
+# index skips the tree, so iterating in it costs no verification churn and `git add .` can
+# never carry it. Only the promoted change is committed. Delete the folder to clean up.
+/Playground/
+
 # Task reference images and clips attached on the Kanban board. Local authoring media:
 # never committed (the tree stays light) and guarded by a .gdignore so the editor does
 # not import it and the export plugin never ships it.

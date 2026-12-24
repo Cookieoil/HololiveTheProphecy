@@ -124,7 +124,7 @@ if ($Changed -and $Files.Count -eq 0) {
             ForEach-Object { ([string]$_).Trim() } |
             # WHY: the lint never lints these trees (whole-tree run skips them), so naming one in a
             # scoped run exits 1 - an addon edit made the one-edit loop red with nothing to fix.
-            Where-Object { $_ -notmatch '^(addons|Trash|reports|Docs|\.godot|bin)/' } |
+            Where-Object { $_ -notmatch '^(addons|Trash|reports|Docs|\.godot|bin|Playground)/' } |
             Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } |
             Select-Object -Unique)
         if ($changedFiles.Count -gt 0) {
