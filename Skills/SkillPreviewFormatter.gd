@@ -491,7 +491,7 @@ static func _place_clause_hint(text: String, token: String, number_bb: String, h
 		return text
 	var before: String = text.substr(0, idx)
 	var after: String = text.substr(idx + token.length())
-	var hint_bb: String = " [color=%s]%s[/color]" % [COL_MUTED, hint]
+	var hint_bb: String = " [color=%s]%s[/color]" % [COL_NUM, hint]
 	var dot_idx: int = after.find(".")
 	var nl_idx: int = after.find("\n")
 	var cut: int = -1

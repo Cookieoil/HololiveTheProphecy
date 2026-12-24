@@ -202,6 +202,16 @@ func test_formatter_places_rule_at_end_of_sentence() -> void:
 	var result: String = SkillPreviewFormatter._substitute_tokens(description, 4, state, [], ally, catalog, 0)
 	var plain: String = result.replace("[color=#FFD966]", "").replace("[color=#9CA3AF]", "").replace("[/color]", "")
 	assert_str(plain).is_equal("Deal 7 damage to an enemy (+half of highest card in hand).")
+
+func test_formatter_inks_the_rule_it_places() -> void:
+	var catalog: TooltipIconCatalog = TooltipIconCatalog.new()
+	var state: GameState = GameState.new()
+	state.hand = [Card.new(3), Card.new(7), Card.new(2)]
+	var ally: Unit = _make_ally(null, null, null, 0)
+	var description: String = "Deal [Value + Highest Card in Hand / 2] damage to an enemy."
+
+	var result: String = SkillPreviewFormatter._substitute_tokens(description, 4, state, [], ally, catalog, 0)
+	assert_str(result).contains("[color=#FFD966](+half of highest card in hand)[/color]")
 #endregion
 
 #region SkillPreviewFormatter: build_card_on_ally_data with new kits

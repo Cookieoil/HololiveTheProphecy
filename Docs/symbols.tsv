@@ -9901,9 +9901,9 @@ test_both_readouts_claim_one_right_slot	func	GDTest/UnitInspectorStyleTest.gd:12
 test_both_sides_release_the_ultimate_lock_at_the_turn_start	func	GDTest/TurnLoopTest.gd:440-457	() -> void
 test_bucketing_is_deterministic_and_in_range	func	GDTest/FeatureFlagsTest.gd:62-66	() -> void
 test_buff_hand_raises_every_card_and_announces_it	func	GDTest/DebugMenuTest.gd:506-521	() -> void
-test_build_buff_2_shows_value_positive_preview	func	GDTest/AllyKitTest.gd:234-258	() -> void
-test_build_healer_1_shows_shield_slam_preview	func	GDTest/AllyKitTest.gd:208-232	() -> void
-test_build_striker_2_shows_shield_category	func	GDTest/AllyKitTest.gd:260-283	() -> void
+test_build_buff_2_shows_value_positive_preview	func	GDTest/AllyKitTest.gd:244-268	() -> void
+test_build_healer_1_shows_shield_slam_preview	func	GDTest/AllyKitTest.gd:218-242	() -> void
+test_build_striker_2_shows_shield_category	func	GDTest/AllyKitTest.gd:270-293	() -> void
 test_button_lookup_ignores_a_release	func	GDTest/ControllerSettingsTest.gd:121-128	() -> void
 test_cached_targeting_without_a_producer_is_a_warning	func	GDTest/GameDataValidatorTest.gd:409-412	() -> void
 test_cancelling_a_hold_restores_the_lifted_item_to_the_grid	func	GDTest/InventoryDragPlaytestTest.gd:202-228	() -> void
@@ -10068,6 +10068,7 @@ test_fixed_seed_reproduces_the_dealt_hand	func	GDTest/UiSnapshotTest.gd:56-65	()
 test_flat_runs_before_multipliers_and_a_cap_runs_last	func	GDTest/HookPipelineTest.gd:199-206	() -> void
 test_formatter_highest_card_token_excludes_dragged_card	func	GDTest/AllyKitTest.gd:159-169	() -> void
 test_formatter_highest_card_token_teaches_the_rate_at_zero	func	GDTest/AllyKitTest.gd:149-157	() -> void
+test_formatter_inks_the_rule_it_places	func	GDTest/AllyKitTest.gd:206-214	() -> void
 test_formatter_places_rule_at_end_of_sentence	func	GDTest/AllyKitTest.gd:195-204	() -> void
 test_formatter_replaces_div_add_token_with_clean_number	func	GDTest/AllyKitTest.gd:171-180	() -> void
 test_formatter_replaces_highest_card_token_with_clean_number	func	GDTest/AllyKitTest.gd:137-147	() -> void
@@ -10683,11 +10684,11 @@ test_unbinding_keeps_the_slot_without_a_key	func	GDTest/HotkeySettingsTest.gd:11
 test_unconstrained_fills_the_window	func	GDTest/DisplayModePlanTest.gd:70-74	() -> void
 test_unconstrained_fills_the_window	func	GDTest/DisplayOptionBindingTest.gd:339-345	() -> void
 test_undecided_by_default_and_needs_prompt	func	GDTest/TelemetryConsentTest.gd:81-86	() -> void
-test_unit_kit_lists_one_entry_per_filled_slot	func	GDTest/AllyKitTest.gd:288-303	() -> void
-test_unit_kit_of_a_skill_less_or_absent_unit_is_empty	func	GDTest/AllyKitTest.gd:346-348	() -> void
-test_unit_kit_reads_an_enemy_threshold_bonus	func	GDTest/AllyKitTest.gd:330-343	() -> void
-test_unit_kit_splits_a_merged_rule_out_of_the_base_prose	func	GDTest/AllyKitTest.gd:317-327	() -> void
-test_unit_kit_ultimate_carries_no_bonus_block	func	GDTest/AllyKitTest.gd:306-314	() -> void
+test_unit_kit_lists_one_entry_per_filled_slot	func	GDTest/AllyKitTest.gd:298-313	() -> void
+test_unit_kit_of_a_skill_less_or_absent_unit_is_empty	func	GDTest/AllyKitTest.gd:356-358	() -> void
+test_unit_kit_reads_an_enemy_threshold_bonus	func	GDTest/AllyKitTest.gd:340-353	() -> void
+test_unit_kit_splits_a_merged_rule_out_of_the_base_prose	func	GDTest/AllyKitTest.gd:327-337	() -> void
+test_unit_kit_ultimate_carries_no_bonus_block	func	GDTest/AllyKitTest.gd:316-324	() -> void
 test_unit_tool_carries_the_selected_target	func	GDTest/DebugMenuTest.gd:234-256	() -> void
 test_unit_tool_without_a_target_does_nothing	func	GDTest/DebugMenuTest.gd:259-271	() -> void
 test_units_carry_stable_ids	func	GDTest/TelemetryFoundationTest.gd:11-16	() -> void
