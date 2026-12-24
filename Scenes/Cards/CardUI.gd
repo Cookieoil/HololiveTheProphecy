@@ -9,6 +9,12 @@ extends PanelContainer
 ## genuine 3D while the layout slot, hit box and hand ordering stay perfectly
 ## flat. A card that is resting in hand is never warped.
 
+#region Signals
+## A deal that was in flight has seated: the card is flat, in its slot and
+## visible. HandBar answers by nudging the cards either side of it.
+signal draw_landed(card: Card)
+#endregion
+
 const DRAG_PREVIEW_SIZE: Vector2 = Vector2(100, 145)
 const DRAG_PREVIEW_SCALE: float = 1.04
 const DRAG_SOURCE_ALPHA: float = 0.0 # Hide the source card
@@ -35,10 +41,11 @@ const RENDER_SUPERSAMPLE: float = 2.0
 #endregion
 
 #region Draw animation
-## A drawn card is dealt in from beyond the right edge of the hand and flips
-## from back to front in mid-air, landing straight in its slot: it never stops
-## in the middle of the screen first.
+## A drawn card is dealt in from beyond the right edge of the hand, hangs above
+## its slot as it turns from back to front, then tucks into place: it never
+## stops in the middle of the screen first.
 const DRAW_FLIGHT_TIME: float = CardAnimator.DRAW_FLIGHT_TIME
+const DRAW_REVEAL_FLIGHT_TIME: float = CardAnimator.DRAW_REVEAL_FLIGHT_TIME
 const DRAW_START_YAW: float = CardAnimator.DRAW_START_YAW
 const DRAW_START_PITCH: float = CardAnimator.DRAW_START_PITCH
 const DRAW_START_BANK: float = CardAnimator.DRAW_START_BANK
@@ -125,7 +132,8 @@ func _ready() -> void:
 	_animator.bind(
 		self, bounds, _visual_root, _rig.material, value_label, icon_row, _glow,
 		_rig.set_multiplier, _refresh_glow, _restore_hover_if_wanted,
-		_stop_hover_for_animation, _make_visual_copy, func() -> bool: return _is_consumed
+		_stop_hover_for_animation, _make_visual_copy, func() -> bool: return _is_consumed,
+		func() -> void: draw_landed.emit(card)
 	)
 
 	CardFace.set_passthrough(_visual_root)
@@ -363,12 +371,23 @@ func play_draw_animation(start_offset: Vector2, delay: float = 0.0, stagger_inde
 	_animator.play_draw(start_offset, delay, stagger_index)
 
 
+## A neighbouring card just landed beside this one: this card answers with a
+## short shove and roll and settles back (see CardAnimator.nudge).
+func nudge(direction: float) -> void:
+	_animator.nudge(direction)
+
+
+func is_nudging() -> bool:
+	return _animator.is_nudging()
+
+
 func _finish_draw_immediate() -> void:
 	_animator.finish_draw_immediate()
 
 
 func _stop_pose_tweens() -> void:
 	_animator.stop_draw_tween()
+	_animator.stop_nudge()
 	_animator.kill_hover_tween()
 
 
@@ -383,8 +402,8 @@ func _restore_hover_if_wanted() -> void:
 		_animate_hover(true)
 
 
-func _apply_draw_pose(t: float, start_offset: Vector2, arc: float) -> void:
-	_animator.apply_draw_pose(t, start_offset, arc)
+func _apply_draw_pose(t: float, start_offset: Vector2, arc: float, drama: float = 0.0) -> void:
+	_animator.apply_draw_pose(t, start_offset, arc, drama)
 
 
 static func _settle(x: float) -> float:

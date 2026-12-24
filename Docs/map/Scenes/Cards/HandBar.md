@@ -1,11 +1,11 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/Cards/HandBar.gd` — `class_name HandBar` extends `PanelContainer`
 
-`399` lines · [back to the map](../../../CODEBASE_MAP.md)
+`418` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Bottom-edge hand of cards. View-only: it animates, GameManager validates.
 
-Sections: Deal choreography · Lifecycle · Public API (called by GraphicalGameUI) · EventBus handlers
+Sections: Deal choreography · Lifecycle · Public API (called by GraphicalGameUI) · Card signal handlers · EventBus handlers
 
 Signals:
 - L5 `merge_requested(card_a: Card, card_b: Card)`
@@ -52,7 +52,7 @@ Public API:
 - L200-203 `clear_merge_release() -> void` — Forgets the point a card was released at, so a merge the loop never ran cannot start a later one from the wrong place.
 - L211-257 `play_merge(card_a: Card, card_b: Card, merged_card: Card, new_hand: Array[Card]) -> void` — Merges two cards where the player left them: the dragged card drifts into the one it was dropped on, they fold to a single edge, and the merged card opens back…
 - L262-265 `remove_card(card: Card) -> void` — A card left the hand: it drops out of the row at once and the cards around it glide into the gap it left.
-- L359-367 `can_merge(card_a: Card, card_b: Card) -> bool`
+- L360-368 `can_merge(card_a: Card, card_b: Card) -> bool`
 
 Private:
 - L53-59 `_ready`
@@ -62,16 +62,17 @@ Private:
 - L279-283 `_snapshot_slots`
 - L286-291 `_glide_to_new_slots`
 - L294-305 `_apply_glide`
-- L308-327 `_spawn_card`
-- L330-336 `_next_deal_slot`
-- L339-341 `_reset_deal_slots`
-- L344-347 `_deck_offset`
-- L350-356 `_live_card_uis`
-- L370-373 `_get_game_state`
-- L376-381 `_find_card_ui`
-- L387-388 `_on_event_card_played`
-- L391-392 `_on_event_card_drawn`
-- L395-396 `_on_event_card_discarded`
+- L308-328 `_spawn_card`
+- L331-337 `_next_deal_slot`
+- L340-342 `_reset_deal_slots`
+- L345-348 `_deck_offset`
+- L351-357 `_live_card_uis`
+- L371-374 `_get_game_state`
+- L377-382 `_find_card_ui`
+- L388-400 `_on_card_draw_landed`
+- L406-407 `_on_event_card_played`
+- L410-411 `_on_event_card_drawn`
+- L414-415 `_on_event_card_discarded`
 
 Uses: AccessibilityProfile, BattleSpeedProfile, Card, CardUI, ForgePlate, GameState, Unit
 Used by: GDTest/CardDrawAnimationTest.gd, GDTest/CardMergeAnimationTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/Cards/CardDrag.gd, Scenes/Cards/CardUI.gd

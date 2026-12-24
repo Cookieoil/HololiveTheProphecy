@@ -29,6 +29,15 @@ const MUSIC_FULL_DB: float = 0.0
 ## shipped code would break the replay promise GDTest/DeterminismTest.gd audits.
 ## One generator, seeded once, keeps a cue's variant sequence reproducible too.
 const AUDIO_RNG_SEED: int = 20260101
+## A deal arrives as one burst of `card_drawn` signals. The riffle spaces the
+## plays by the deal's own stagger and lifts each one a little, so five cards
+## sound like a deck being riffled instead of one sample stacked five times.
+## SYNC: HandBar.DEAL_STAGGER, so the sound ticks with the deal it accompanies.
+const RIFFLE_STAGGER_SEC: float = 0.068
+const RIFFLE_PITCH_STEP: float = 0.035
+const RIFFLE_MAX_STEPS: int = 6
+## Draws further apart than this are separate draws, not one riffle.
+const RIFFLE_WINDOW_MS: int = 160
 #endregion
 
 #region Public Variables
@@ -54,6 +63,8 @@ var _voice_cursor: int = 0
 var _voice_owner: Dictionary = {}
 var _active_by_cue: Dictionary = {}
 var _last_played: Dictionary = {}
+var _riffle_count: int = 0
+var _riffle_last_ms: int = -1_000_000
 var _app_focused: bool = true
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 #endregion
@@ -118,8 +129,10 @@ func apply_settings() -> void:
 
 
 ## Plays one authored moment. A moment with no cue, a cue inside its cooldown, or
-## a cue already at its polyphony cap is a silent no-op.
-func play_cue(id: StringName) -> void:
+## a cue already at its polyphony cap is a silent no-op. `pitch_scale` rides on
+## top of the cue's own pitch range, for a caller that is stepping a run of
+## sounds on purpose (the card riffle below).
+func play_cue(id: StringName, pitch_scale: float = 1.0) -> void:
 	var cue: AudioCue = bank.cue_for(id)
 	if cue == null or not _may_play(id, cue):
 		return
@@ -132,7 +145,7 @@ func play_cue(id: StringName) -> void:
 	_claim_voice(player, id)
 	player.stream = stream
 	player.volume_db = cue.volume_db
-	player.pitch_scale = cue.pick_pitch(_rng)
+	player.pitch_scale = cue.pick_pitch(_rng) * pitch_scale
 	_last_played[id] = Time.get_ticks_msec()
 	player.play()
 
@@ -243,6 +256,27 @@ func _may_play(id: StringName, cue: AudioCue) -> bool:
 	return _cooldown_elapsed(id, cue) and _voice_available(id, cue)
 
 
+func _riffle_step() -> int:
+	var now: int = Time.get_ticks_msec()
+	var step: int = 0
+	if now - _riffle_last_ms <= RIFFLE_WINDOW_MS:
+		step = mini(_riffle_count + 1, RIFFLE_MAX_STEPS)
+	_riffle_count = step
+	_riffle_last_ms = now
+	return step
+
+
+func _schedule_cue(id: StringName, delay_sec: float, pitch_scale: float) -> void:
+	if bank.cue_for(id) == null:
+		return
+	if delay_sec <= 0.0 or not is_inside_tree():
+		play_cue(id, pitch_scale)
+		return
+	var timer: Tween = create_tween()
+	timer.tween_interval(delay_sec)
+	timer.tween_callback(play_cue.bind(id, pitch_scale))
+
+
 func _cooldown_elapsed(id: StringName, cue: AudioCue) -> bool:
 	if cue.min_interval_sec <= 0.0:
 		return true
@@ -325,7 +359,15 @@ func _on_card_played(_card: Card, _ally: Unit) -> void:
 
 
 func _on_card_drawn(_card: Card) -> void:
-	play_cue(SoundBank.CARD_DRAW)
+	var step: int = _riffle_step()
+	if step <= 0:
+		play_cue(SoundBank.CARD_DRAW)
+		return
+	_schedule_cue(
+		SoundBank.CARD_DRAW,
+		BattleSpeedProfile.scale_delay(RIFFLE_STAGGER_SEC * float(step)),
+		1.0 + RIFFLE_PITCH_STEP * float(step)
+	)
 
 
 func _on_card_discarded(_card: Card) -> void:

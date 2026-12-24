@@ -75,6 +75,24 @@ func _make_cue(interval: float = 0.0, polyphony: int = 3) -> AudioCue:
 	return cue
 
 
+# WHY: a real sample outlasts the riffle verdict, so the test never races its ending.
+func _make_riffle_cue() -> AudioCue:
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = 44100
+	wav.stereo = false
+	var bytes := PackedByteArray()
+	bytes.resize(44100 * 2 * 4)
+	wav.data = bytes
+	var cue := AudioCue.new()
+	var streams: Array[AudioStream] = [wav]
+	cue.streams = streams
+	cue.bus = &"SFX"
+	cue.min_interval_sec = 0.0
+	cue.max_polyphony = 8
+	return cue
+
+
 func _make_manager() -> AudioManager:
 	var manager: AudioManager = AudioManager.new()
 	manager.configure_storage_path(_settings_path)
@@ -296,6 +314,38 @@ func test_a_cue_never_exceeds_its_polyphony_cap() -> void:
 	manager.play_cue(CUE_ID)
 	manager.play_cue(CUE_ID)
 	assert_int(manager._active_count(CUE_ID)).is_equal(2)
+
+
+## A deal arrives as one burst of draws. The first plays at once, the rest are
+## spaced by the deal's own stagger and each steps the pitch up, so a full hand
+## sounds like a deck being riffled rather than one sample stacked.
+func test_a_burst_of_draws_riffles_apart_and_steps_the_pitch() -> void:
+	var manager: AudioManager = _make_manager()
+	var bank := SoundBank.new()
+	bank.cues = {SoundBank.CARD_DRAW: _make_riffle_cue()}
+	manager.configure_bank(bank)
+
+	for i: int in 3:
+		manager._on_card_drawn(null)
+	assert_int(manager._active_count(SoundBank.CARD_DRAW)).is_equal(1)
+
+	await await_millis(400)
+	var stepped: Array[float] = []
+	for player: AudioStreamPlayer in manager._sfx_pool:
+		if player.pitch_scale > 1.0:
+			stepped.append(player.pitch_scale)
+	stepped.sort()
+	assert_int(stepped.size()).is_equal(2)
+	assert_float(stepped[1]).is_greater(stepped[0])
+
+
+func test_the_riffle_pitch_stops_climbing_after_a_full_hand() -> void:
+	var manager: AudioManager = _make_manager()
+	assert_int(manager._riffle_step()).is_equal(0)
+	assert_int(manager._riffle_step()).is_equal(1)
+	for i: int in 10:
+		manager._riffle_step()
+	assert_int(manager._riffle_step()).is_equal(AudioManager.RIFFLE_MAX_STEPS)
 
 
 func test_a_finished_voice_frees_its_slot() -> void:

@@ -11,18 +11,57 @@ const CARD_SIZE: Vector2 = Vector2(100, 145)
 const RENDER_SUPERSAMPLE: float = 2.0
 
 const DRAW_FLIGHT_TIME: float = 0.42
-const DRAW_ROTATION_DELAY: float = 0.22
+## A lone draw is the turn's whole reward, so it flies slower and hangs higher
+## than the cards of a batch, which cascade past each other.
+const DRAW_REVEAL_FLIGHT_TIME: float = 0.58
+## Beat 1 ends when the card crests its apex above the slot, beat 2 when the
+## reveal is over and the tuck into the hand begins. Three beats with their own
+## easing are what reads as an animated draw instead of one glide.
+const DRAW_PULL_END: float = 0.30
+const DRAW_APEX_END: float = 0.66
+## How far above its slot a card hangs while it turns over.
+const DRAW_APEX_LIFT: float = 22.0
+const DRAW_REVEAL_LIFT: float = 8.0
+## How much of the tuck the card has drifted through by the end of the reveal,
+## so the hang is a slow float instead of a freeze.
+const DRAW_HANG_DRIFT: float = 0.16
+## Sideways bow of the tuck, so the card seats along a curve instead of dropping.
+const DRAW_SEAT_SWING: float = 5.0
 const DRAW_START_YAW: float = 168.0
+const DRAW_HOLD_YAW: float = 150.0
 const DRAW_START_PITCH: float = 20.0
 const DRAW_MID_PITCH: float = -7.0
 const DRAW_START_BANK: float = 15.0
+## Counter-roll the card answers its own landing with.
+const DRAW_SEAT_BANK: float = 4.0
 const DRAW_START_SCALE: float = 0.74
-const DRAW_POP_SCALE: float = 0.035
+const DRAW_APEX_GAIN: float = 0.05
+const DRAW_REVEAL_GAIN: float = 0.08
+## The card stretches along its travel while it is fast and squashes as it seats.
+const DRAW_STRETCH: float = 0.06
+const DRAW_LANDING_SQUASH: float = 0.045
+## Pitch flutter of the cardstock after it comes to rest.
+const DRAW_LANDING_FLUTTER: float = 5.0
 const DRAW_FADE_IN: float = 0.12
 const DRAW_ARC_BASE: float = 78.0
 const DRAW_ARC_STEP: float = 10.0
 const DRAW_ARC_SWING: float = 0.34
+## How steeply the drama falls off along a deal: the first card gets the full
+## hero reveal, the cards behind it tuck in tighter so a full hand still lands
+## inside the beat the player is waiting on.
+const DRAW_DRAMA_FALLOFF: float = 0.3
 const DRAW_Z_BASE: int = 30
+## SYNC: FakeCard3D.gdshader's `glint_strength` default; only a reveal adds to it.
+const GLINT_BASE: float = 0.55
+## The lacquer sheen swells while the face turns toward the viewer and is gone
+## once the card is flat, so the reveal catches the light.
+const GLINT_FLIP_FLASH: float = 0.8
+const GLINT_FLIP_CENTER: float = 116.0
+const GLINT_FLIP_WIDTH: float = 32.0
+## A neighbour answers a card landing beside it with a short shove and roll.
+const NUDGE_TIME: float = 0.2
+const NUDGE_PUSH: float = 3.0
+const NUDGE_BANK: float = 3.0
 const SETTLE_FREQUENCY: float = 7.0
 const SETTLE_DAMPING: float = 6.5
 
@@ -84,8 +123,10 @@ var _stop_hover: Callable
 var _make_visual_copy: Callable
 var _is_consumed: Callable
 
+var _on_draw_landed: Callable
 var _draw_tween: Tween
 var _hover_tween: Tween
+var _nudge_tween: Tween
 var _is_drawing: bool = false
 var _is_merging: bool = false
 var _merge_tween: Tween
@@ -97,7 +138,8 @@ var _brand_tween: Tween
 ## `CardUI._ready()`, after the fake-3D rig exists. The callables are how the
 ## animator asks the card to resize its offscreen surface, refresh its glow,
 ## restore a hover the cursor still wants, stop a hover, copy its face for a drag
-## preview / forge plate, and report whether it has been consumed.
+## preview / forge plate, report whether it has been consumed, and announce that
+## a deal has landed.
 func bind(
 	host: Control,
 	bounds: Control,
@@ -111,7 +153,8 @@ func bind(
 	restore_hover_if_wanted: Callable,
 	stop_hover: Callable,
 	make_visual_copy: Callable,
-	is_consumed: Callable
+	is_consumed: Callable,
+	on_draw_landed: Callable
 ) -> void:
 	_host = host
 	_bounds = bounds
@@ -126,6 +169,7 @@ func bind(
 	_stop_hover = stop_hover
 	_make_visual_copy = make_visual_copy
 	_is_consumed = is_consumed
+	_on_draw_landed = on_draw_landed
 
 
 ## True while the deal flight owns the card transform.
@@ -179,6 +223,7 @@ func animate_hover(active: bool) -> void:
 func reset_hover_immediate() -> void:
 	_host.z_index = 0
 	kill_hover_tween()
+	stop_nudge()
 	if not is_instance_valid(_visual_root):
 		return
 	_visual_root.scale = Vector2.ONE
@@ -233,12 +278,13 @@ static func card_back_logo_texture() -> Texture2D:
 
 
 ## Deals the card in from `start_offset` (viewport space), flipping it from back to
-## front in mid-air so it lands straight in its slot. `delay` and `stagger_index`
-## stagger a multi-card deal, and the stagger also widens the flight arc so a hand
-## does not fly in as one slab.
+## front above its slot so it lands straight in its place. `delay` and
+## `stagger_index` stagger a multi-card deal, the stagger also widens the flight
+## arc, and the place in the deal decides how much of the hero reveal it gets.
 func play_draw(start_offset: Vector2, delay: float = 0.0, stagger_index: int = 0) -> void:
 	if _consumed() or not is_instance_valid(_visual_root):
 		return
+	stop_nudge()
 	stop_draw_tween()
 	_stop_hover.call(false)
 	_is_drawing = true
@@ -246,8 +292,10 @@ func play_draw(start_offset: Vector2, delay: float = 0.0, stagger_index: int = 0
 	_host.z_index = DRAW_Z_BASE + stagger_index
 	_set_surface_scale.call(RENDER_SUPERSAMPLE)
 
+	var drama: float = drama_for(stagger_index)
 	var arc: float = -(DRAW_ARC_BASE + DRAW_ARC_STEP * float(stagger_index))
-	apply_draw_pose(0.0, start_offset, arc)
+	var flight: float = flight_time_for(stagger_index)
+	apply_draw_pose(0.0, start_offset, arc, drama)
 
 	_draw_tween = _host.create_tween()
 	_draw_tween.set_trans(Tween.TRANS_LINEAR)
@@ -255,7 +303,8 @@ func play_draw(start_offset: Vector2, delay: float = 0.0, stagger_index: int = 0
 	if wait > 0.0:
 		_draw_tween.tween_interval(wait)
 	_draw_tween.tween_method(
-		apply_draw_pose.bind(start_offset, arc), 0.0, 1.0, AccessibilityProfile.motion_duration(DRAW_FLIGHT_TIME)
+		apply_draw_pose.bind(start_offset, arc, drama), 0.0, 1.0,
+		AccessibilityProfile.motion_duration(flight)
 	)
 	_draw_tween.tween_callback(_finish_draw)
 
@@ -278,22 +327,89 @@ func stop_draw_tween() -> void:
 	_draw_tween = null
 
 
-## One frame of the deal: the card travels a quadratic Bezier from `start_offset`
-## into its slot while it flips from `DRAW_START_YAW` to flat, banks back to level
-## and fades in over the first `DRAW_FADE_IN` of the flight.
-func apply_draw_pose(t: float, start_offset: Vector2, arc: float) -> void:
-	var travel: float = ease_out_quart(t)
-	var s: float = settle(clampf((t - DRAW_ROTATION_DELAY) / (1.0 - DRAW_ROTATION_DELAY), 0.0, 1.0))
-	var control := Vector2(start_offset.x * DRAW_ARC_SWING, arc)
-	_visual_root.position = quadratic_bezier(start_offset, control, Vector2.ZERO, travel)
+## How much of the hero reveal a card gets, by its place in the deal: the first
+## card is the one the player reads, the rest cascade in behind it.
+static func drama_for(stagger_index: int) -> float:
+	return clampf(1.0 - DRAW_DRAMA_FALLOFF * float(stagger_index), 0.0, 1.0)
 
-	var yaw: float = lerpf(DRAW_START_YAW, 0.0, s)
-	var pitch: float = lerpf(DRAW_START_PITCH, 0.0, s) + DRAW_MID_PITCH * sin(PI * t)
+
+## The flight time of a card at this place in the deal, before the accessibility
+## and battle-speed scales shorten it.
+static func flight_time_for(stagger_index: int) -> float:
+	return lerpf(DRAW_FLIGHT_TIME, DRAW_REVEAL_FLIGHT_TIME, drama_for(stagger_index))
+
+
+## A card landed beside this one: the hand answers with a short shove away from
+## the impact and a roll that settles back. A deal or a merge owns the transform
+## while it plays, so a nudge is refused until the card is flat again.
+func nudge(direction: float) -> void:
+	if is_drawing() or is_merging() or _consumed() or AccessibilityProfile.reduced_motion:
+		return
+	stop_nudge()
+	var side: float = signf(direction)
+	if is_zero_approx(side):
+		side = 1.0
+	_nudge_tween = _host.create_tween()
+	_nudge_tween.set_trans(Tween.TRANS_LINEAR)
+	_nudge_tween.tween_method(
+		_apply_nudge.bind(side), 0.0, 1.0, AccessibilityProfile.motion_duration(NUDGE_TIME)
+	)
+	_nudge_tween.tween_callback(stop_nudge)
+
+
+## True while a landing nudge owns the card's offset.
+func is_nudging() -> bool:
+	return _nudge_tween != null and _nudge_tween.is_valid()
+
+
+## Kills a nudge in flight and puts the card back on its slot.
+func stop_nudge() -> void:
+	if _nudge_tween != null and _nudge_tween.is_valid():
+		_nudge_tween.kill()
+	_nudge_tween = null
+	if is_instance_valid(_visual_root):
+		_visual_root.position.x = 0.0
+		_visual_root.rotation = 0.0
+
+
+## One frame of the deal, in three beats: the card whips out of the deck toward
+## an apex above its slot (pull), turns over while it hangs there and catches the
+## light (reveal), then tucks into the hand with an overshoot, a squash and a
+## counter-roll (seat). `drama` is 1 for a lone draw and falls off along a batch;
+## it lifts the apex and slows the flight so the featured card can be read.
+func apply_draw_pose(t: float, start_offset: Vector2, arc: float, drama: float = 0.0) -> void:
+	var clamped: float = clampf(t, 0.0, 1.0)
+	var pull: float = _beat(clamped, 0.0, DRAW_PULL_END)
+	var reveal: float = _beat(clamped, DRAW_PULL_END, DRAW_APEX_END)
+	var seat: float = _beat(clamped, DRAW_APEX_END, 1.0)
+	var apex_gain: float = DRAW_APEX_GAIN + DRAW_REVEAL_GAIN * drama
+
+	var apex := Vector2(0.0, -(DRAW_APEX_LIFT + DRAW_REVEAL_LIFT * drama))
+	var whip_control := Vector2(start_offset.x * DRAW_ARC_SWING, arc)
+	var seat_control := Vector2(-DRAW_SEAT_SWING, 0.0)
+	var to_apex: Vector2 = quadratic_bezier(start_offset, whip_control, apex, ease_out_cubic(pull))
+	var tuck: float = lerpf(DRAW_HANG_DRIFT * smoothstep(0.0, 1.0, reveal), 1.0, settle(seat))
+	var from_apex: Vector2 = quadratic_bezier(apex, seat_control, Vector2.ZERO, tuck)
+	_visual_root.position = from_apex if clamped >= DRAW_PULL_END else to_apex
+
+	var flip: float = settle(reveal)
+	var yaw: float = lerpf(lerpf(DRAW_START_YAW, DRAW_HOLD_YAW, ease_out_cubic(pull)), 0.0, flip)
+	var pitch: float = lerpf(DRAW_START_PITCH, 0.0, flip) + DRAW_MID_PITCH * sin(PI * reveal)
+	pitch += DRAW_LANDING_FLUTTER * _landing_squash(seat)
 	set_tilt(yaw, pitch)
+	_set_glint(GLINT_BASE + GLINT_FLIP_FLASH * _flip_glint(yaw))
 
-	_visual_root.rotation = deg_to_rad(lerpf(DRAW_START_BANK, 0.0, ease_out_cubic(t)))
-	_visual_root.scale = Vector2.ONE * (lerpf(DRAW_START_SCALE, 1.0, s) + DRAW_POP_SCALE * sin(PI * t))
-	_host.modulate.a = clampf(t / DRAW_FADE_IN, 0.0, 1.0)
+	var roll: float = DRAW_START_BANK * (1.0 - ease_out_cubic(pull))
+	roll -= DRAW_SEAT_BANK * _landing_squash(seat)
+	_visual_root.rotation = deg_to_rad(roll)
+
+	var stretched: float = DRAW_STRETCH * (1.0 - ease_out_cubic(pull))
+	var squash: float = DRAW_LANDING_SQUASH * _landing_squash(seat)
+	var base: float = lerpf(DRAW_START_SCALE, 1.0 + apex_gain, ease_out_cubic(pull))
+	if clamped >= DRAW_PULL_END:
+		base = lerpf(1.0 + apex_gain, 1.0, settle(seat))
+	_visual_root.scale = Vector2(base + stretched - squash * 0.5, base - stretched * 0.5 - squash)
+	_host.modulate.a = clampf(clamped / DRAW_FADE_IN, 0.0, 1.0)
 
 
 ## Puts the card back on the layout grid: flat, opaque, at 1:1 surface resolution
@@ -302,6 +418,7 @@ func apply_flat_pose() -> void:
 	_host.modulate.a = 1.0
 	_host.z_index = 0
 	_set_surface_scale.call(1.0)
+	_set_glint(GLINT_BASE)
 	if not is_instance_valid(_visual_root):
 		return
 	_visual_root.position = Vector2.ZERO
@@ -384,6 +501,7 @@ func kill_merge_tween() -> void:
 ## Drops any deal or merge still in flight, so a card that is leaving the hand is
 ## never left invisible by a forge that was cancelled mid-burn.
 func cancel_on_consume() -> void:
+	stop_nudge()
 	stop_draw_tween()
 	_is_drawing = false
 	finish_merge_immediate()
@@ -473,6 +591,22 @@ static func ease_out_quart(x: float) -> float:
 static func quadratic_bezier(a: Vector2, control: Vector2, b: Vector2, t: float) -> Vector2:
 	var inverse: float = 1.0 - t
 	return inverse * inverse * a + 2.0 * inverse * t * control + t * t * b
+
+
+static func _beat(t: float, from: float, to: float) -> float:
+	return clampf((t - from) / maxf(to - from, 0.0001), 0.0, 1.0)
+
+
+# SYNC: squash, seat roll and pitch flutter all ride this one envelope.
+static func _landing_squash(seat: float) -> float:
+	if seat <= 0.0 or seat >= 1.0:
+		return 0.0
+	return sin(PI * seat) * (1.0 - seat)
+
+
+static func _flip_glint(yaw: float) -> float:
+	var distance: float = (absf(yaw) - GLINT_FLIP_CENTER) / GLINT_FLIP_WIDTH
+	return exp(-distance * distance)
 #endregion
 
 #region Private Methods
@@ -486,7 +620,21 @@ func _finish_draw() -> void:
 	_is_drawing = false
 	apply_flat_pose()
 	_refresh_glow.call()
+	_on_draw_landed.call()
 	_restore_hover_if_wanted.call()
+
+
+func _apply_nudge(w: float, side: float) -> void:
+	if not is_instance_valid(_visual_root):
+		return
+	var strength: float = sin(PI * w) * (1.0 - w)
+	_visual_root.position.x = side * NUDGE_PUSH * strength
+	_visual_root.rotation = deg_to_rad(side * NUDGE_BANK * strength)
+
+
+func _set_glint(strength: float) -> void:
+	if _card_material != null:
+		_card_material.set_shader_parameter("glint_strength", clampf(strength, 0.0, 2.0))
 
 
 func _finish_merge() -> void:
