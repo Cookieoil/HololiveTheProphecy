@@ -295,7 +295,8 @@ func _apply_glide(before: Dictionary[CardUI, Vector2]) -> void:
 	for ui: CardUI in before:
 		if not is_instance_valid(ui) or ui.is_consumed():
 			continue
-		if ui.is_merging():
+		# SLIDE: a card still being dealt is already flying to that new slot.
+		if ui.is_merging() or ui.is_drawing():
 			continue
 		var target: Vector2 = ui.position
 		var from: Vector2 = before[ui]
@@ -309,7 +310,6 @@ func _spawn_card(card: Card, animate: bool) -> CardUI:
 	var ui: CardUI = CARD_SCENE.instantiate()
 	cards_row.add_child(ui)
 	ui.setup(card, self)
-	ui.draw_landed.connect(_on_card_draw_landed)
 
 	ui.custom_minimum_size = Vector2(CARD_WIDTH, CARD_HEIGHT)
 
@@ -380,24 +380,6 @@ func _find_card_ui(card: Card) -> CardUI:
 		if ui != null and not ui.is_queued_for_deletion() and not ui.is_consumed() and ui.card == card:
 			return ui
 	return null
-
-#endregion
-
-#region Card signal handlers
-
-func _on_card_draw_landed(card: Card) -> void:
-	var row: Array[CardUI] = _live_card_uis()
-	var landed: int = -1
-	for index: int in row.size():
-		if row[index].card == card:
-			landed = index
-			break
-	if landed < 0:
-		return
-	if landed > 0:
-		row[landed - 1].nudge(-1.0)
-	if landed + 1 < row.size():
-		row[landed + 1].nudge(1.0)
 
 #endregion
 

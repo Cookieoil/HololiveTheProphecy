@@ -1,11 +1,11 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/Cards/HandBar.gd` — `class_name HandBar` extends `PanelContainer`
 
-`418` lines · [back to the map](../../../CODEBASE_MAP.md)
+`400` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Bottom-edge hand of cards. View-only: it animates, GameManager validates.
 
-Sections: Deal choreography · Lifecycle · Public API (called by GraphicalGameUI) · Card signal handlers · EventBus handlers
+Sections: Deal choreography · Lifecycle · Public API (called by GraphicalGameUI) · EventBus handlers
 
 Signals:
 - L5 `merge_requested(card_a: Card, card_b: Card)`
@@ -61,18 +61,17 @@ Private:
 - L268-276 `_consume_card`
 - L279-283 `_snapshot_slots`
 - L286-291 `_glide_to_new_slots`
-- L294-305 `_apply_glide`
-- L308-328 `_spawn_card`
+- L294-306 `_apply_glide`
+- L309-328 `_spawn_card`
 - L331-337 `_next_deal_slot`
 - L340-342 `_reset_deal_slots`
 - L345-348 `_deck_offset`
 - L351-357 `_live_card_uis`
 - L371-374 `_get_game_state`
 - L377-382 `_find_card_ui`
-- L388-400 `_on_card_draw_landed`
-- L406-407 `_on_event_card_played`
-- L410-411 `_on_event_card_drawn`
-- L414-415 `_on_event_card_discarded`
+- L388-389 `_on_event_card_played`
+- L392-393 `_on_event_card_drawn`
+- L396-397 `_on_event_card_discarded`
 
 Uses: AccessibilityProfile, BattleSpeedProfile, Card, CardUI, ForgePlate, GameState, Unit
 Used by: GDTest/CardDrawAnimationTest.gd, GDTest/CardMergeAnimationTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/Cards/CardDrag.gd, Scenes/Cards/CardUI.gd

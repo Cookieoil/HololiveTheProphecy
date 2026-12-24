@@ -8,7 +8,7 @@ extends GdUnitTestSuite
 ##   - a lone draw gets the deeper arc and a card of a batch less of it
 ##   - the hand reconciles incrementally, so a deal in flight is never torn down
 ##     by the refresh BattleScene fires after every action
-##   - a landing shoves the cards either side along the row without tilting them
+##   - a card that has seated never moves again, whatever lands beside it
 ##   - a card resting in hand is never warped, so its size and the spacing of the
 ##     hand stay exactly as laid out
 
@@ -316,7 +316,8 @@ func test_survivors_glide_instead_of_snapping_into_place() -> void:
 	var third: Card = Card.new(5)
 	bar.set_hand([first, second, third])
 
-	await await_millis(60)
+	# INV: the survivors have to be resting, because a card still being dealt owns its path.
+	await await_millis(FLIGHT_SETTLE_MILLIS)
 	var last_ui: CardUI = _row(bar)[2]
 	var start_x: float = last_ui.position.x
 
@@ -564,42 +565,60 @@ func test_the_card_never_deforms_or_settles_after_it_lands() -> void:
 	assert_float(absf(_tilt(ui, "y_rot"))).is_less(0.001)
 
 
-## HandBar times the neighbouring nudge off this signal, so a deal that finishes
-## has to say so exactly once.
-func test_a_landed_card_announces_it() -> void:
-	var ui: CardUI = _make_card_ui(Card.new(5))
-	var landed: Array[Card] = []
-	ui.draw_landed.connect(func(card: Card) -> void: landed.append(card))
-
-	ui.play_draw_animation(Vector2(740.0, 42.0), 0.0, 0)
-	await await_millis(FLIGHT_SETTLE_MILLIS)
-
-	assert_int(landed.size()).is_equal(1)
-	assert_object(landed[0]).is_same(ui.card)
-
-
-## The hand answers a card landing in it: the neighbour takes a short shove along the
-## row, then settles back onto its slot without ever tilting.
-func test_a_landing_shoves_the_neighbouring_cards_along_the_row() -> void:
+## The complaint this covers: a landed card "still moved slightly despite being in
+## place". Every finished deal used to shove the cards either side of it along the row,
+## so in a batch the card that had just seated was twitched a pixel and a half by the
+## next one landing beside it - and a lone draw twitched the card already in hand.
+## A card that has seated is finished moving, whatever lands next to it.
+func test_a_card_that_has_seated_never_moves_again() -> void:
 	var bar: HandBar = _make_hand_bar()
-	bar.set_hand([Card.new(2), Card.new(3)])
+	bar.set_hand([Card.new(2)])
+	bar.add_card(Card.new(3))
+	bar.add_card(Card.new(4))
+	bar.add_card(Card.new(5))
 	await await_millis(FLIGHT_SETTLE_MILLIS)
-	var neighbour: CardUI = _row(bar)[1]
+	var row: Array[CardUI] = _row(bar)
+	assert_int(row.size()).is_equal(4)
+	for ui: CardUI in row:
+		assert_bool(ui.is_drawing()).is_false()
 
-	bar.add_card(Card.new(6))
-	var landing: CardUI = _row(bar)[2]
-	var shoved: bool = false
-	for i: int in 240:
+	var slots: Array[Vector2] = []
+	for ui: CardUI in row:
+		slots.append(ui.position)
+	var worst: float = 0.0
+	for frame: int in 40:
 		await get_tree().process_frame
-		if landing.is_drawing():
-			continue
-		if neighbour.is_nudging() and absf(neighbour._visual_root.position.x) > 0.05:
-			shoved = true
-			assert_float(neighbour._visual_root.rotation).is_equal_approx(0.0, 0.0001)
-			break
-	assert_bool(shoved).is_true()
+		for index: int in row.size():
+			worst = maxf(worst, row[index].position.distance_to(slots[index]))
+			worst = maxf(worst, row[index]._visual_root.position.length())
+	assert_float(worst).override_failure_message(
+		"a seated card moved %.3f px afterwards" % worst
+	).is_less(0.01)
 
-	await await_millis(400)
-	assert_float(absf(neighbour._visual_root.position.x)).is_less(0.01)
-	assert_float(absf(neighbour._visual_root.rotation)).is_less(0.0001)
+
+## The other half of the same complaint: the row re-centres as cards arrive, and that
+## new slot used to be tweened under a card that was still flying in, so the flight was
+## dragged sideways under the card as it turned. A dealt card takes its layout slot on
+## the frame it is added now, and only its flight offset moves until it seats.
+func test_a_dealt_card_takes_its_slot_instead_of_being_slid_into_it() -> void:
+	var bar: HandBar = _make_hand_bar()
+	bar.add_card(Card.new(2))
+	bar.add_card(Card.new(3))
+	bar.add_card(Card.new(4))
+	await _frames(2)
+
+	var row: Array[CardUI] = _row(bar)
+	assert_int(row.size()).is_equal(3)
+	assert_bool(row[2].is_drawing()).is_true()
+	var slots: Array[Vector2] = []
+	for ui: CardUI in row:
+		slots.append(ui.position)
+	var worst: float = 0.0
+	for frame: int in 20:
+		await get_tree().process_frame
+		for index: int in row.size():
+			worst = maxf(worst, row[index].position.distance_to(slots[index]))
+	assert_float(worst).override_failure_message(
+		"a dealt card was slid %.3f px out from under its own flight" % worst
+	).is_less(0.01)
 

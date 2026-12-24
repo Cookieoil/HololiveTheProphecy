@@ -38,9 +38,10 @@ uniform float edge_softness : hint_range(0.0, 3.0) = 1.0;
 // Paint the procedural card back while the printed side faces away.
 uniform bool draw_back = true;
 
-// Strength of the metallic sheen that sweeps the surface as the card tilts.
-// A dead flat card gets none, so the resting card stays exactly as designed.
-uniform float glint_strength : hint_range(0.0, 2.0) = 0.55;
+// Strength of the metallic sheen that sweeps the surface as the card tilts, peaking
+// where the band crosses the middle of the face rather than at the edge-on pose the
+// band is off the card at. A dead flat card gets none, so it stays as designed.
+uniform float glint_strength : hint_range(0.0, 2.0) = 0.24;
 
 // Card back palette.
 uniform vec4 back_deep : source_color = vec4(0.035, 0.042, 0.105, 1.0);
@@ -234,13 +235,19 @@ void fragment() {
 	vec2 quad_uv = p / quad_size + 0.5;
 	vec2 card_uv = p / card_size + 0.5;
 
-	// Metallic sheen. normal_local.xy is 0 while the card is flat, so the
-	// resting card is untouched and the highlight only appears while tilting.
-	vec2 tilt = normal_local.xy;
+	// Metallic sheen: one diagonal band of specular light that crosses the whole
+	// face per turn. `facing` is 1 flat and 0 edge on, so the band rides it in from
+	// beyond the bottom-left corner and out past the top-right one - the old sweep
+	// was measured off the tilt itself, which peaks edge on, so the light could only
+	// ever be caught in a corner before the same tilt that carried it faded it out.
+	// The amplitude now holds through the crossing and only lets go once the band has
+	// left the card, and a dead flat card still gets none of it.
+	float facing = clamp(abs(normal_local.z), 0.0, 1.0);
 	float band = card_uv.x * 0.58 + (1.0 - card_uv.y) * 0.42;
-	float tilt_sweep = 0.5 + tilt.x * 1.25 + tilt.y * 0.60;
-	float falloff = (band - tilt_sweep) * 3.4;
-	float glint = exp(-falloff * falloff) * glint_strength * clamp(length(tilt) * 1.7, 0.0, 1.0);
+	float sheen_pos = mix(-0.15, 1.25, facing);
+	float falloff = (band - sheen_pos) * 3.2;
+	float lit = smoothstep(0.0, 0.06, facing) * (1.0 - smoothstep(0.86, 1.0, facing));
+	float glint = exp(-falloff * falloff) * glint_strength * lit;
 
 	vec4 out_color;
 	if (normal_local.z > 0.0) {

@@ -37,10 +37,6 @@ const DRAW_FADE_IN: float = 0.08
 ## arc, the cards behind it tuck in tighter so a full hand still lands on beat.
 const DRAW_DRAMA_FALLOFF: float = 0.3
 const DRAW_Z_BASE: int = 30
-## A neighbour answers a landing beside it with a short shove along the row and
-## settles back onto its slot.
-const NUDGE_TIME: float = 0.11
-const NUDGE_PUSH: float = 1.5
 
 const FORGE_PLATE_A: String = "ForgePlateA"
 const FORGE_PLATE_B: String = "ForgePlateB"
@@ -104,10 +100,8 @@ var _stop_hover: Callable
 var _make_visual_copy: Callable
 var _is_consumed: Callable
 
-var _on_draw_landed: Callable
 var _draw_tween: Tween
 var _hover_tween: Tween
-var _nudge_tween: Tween
 var _is_drawing: bool = false
 var _is_merging: bool = false
 var _merge_tween: Tween
@@ -119,8 +113,7 @@ var _brand_tween: Tween
 ## `CardUI._ready()`, after the fake-3D rig exists. The callables are how the
 ## animator asks the card to resize its offscreen surface, refresh its glow,
 ## restore a hover the cursor still wants, stop a hover, copy its face for a drag
-## preview / forge plate, report whether it has been consumed, and announce that
-## a deal has landed.
+## preview / forge plate, and report whether it has been consumed.
 func bind(
 	host: Control,
 	bounds: Control,
@@ -134,8 +127,7 @@ func bind(
 	restore_hover_if_wanted: Callable,
 	stop_hover: Callable,
 	make_visual_copy: Callable,
-	is_consumed: Callable,
-	on_draw_landed: Callable
+	is_consumed: Callable
 ) -> void:
 	_host = host
 	_bounds = bounds
@@ -150,7 +142,6 @@ func bind(
 	_stop_hover = stop_hover
 	_make_visual_copy = make_visual_copy
 	_is_consumed = is_consumed
-	_on_draw_landed = on_draw_landed
 
 
 ## True while the deal flight owns the card transform.
@@ -204,7 +195,6 @@ func animate_hover(active: bool) -> void:
 func reset_hover_immediate() -> void:
 	_host.z_index = 0
 	kill_hover_tween()
-	stop_nudge()
 	if not is_instance_valid(_visual_root):
 		return
 	_visual_root.scale = Vector2.ONE
@@ -265,7 +255,6 @@ static func card_back_logo_texture() -> Texture2D:
 func play_draw(start_offset: Vector2, delay: float = 0.0, stagger_index: int = 0) -> void:
 	if _consumed() or not is_instance_valid(_visual_root):
 		return
-	stop_nudge()
 	stop_draw_tween()
 	_stop_hover.call(false)
 	_is_drawing = true
@@ -320,40 +309,6 @@ static func drama_for(stagger_index: int) -> float:
 ## and battle-speed scales shorten it.
 static func flight_time_for(stagger_index: int) -> float:
 	return lerpf(DRAW_FLIGHT_TIME, DRAW_REVEAL_FLIGHT_TIME, drama_for(stagger_index))
-
-
-## A card landed beside this one: the hand answers with a short shove away from
-## the impact along the row and settles back. It never tilts, so a deal cannot
-## bowl the hand over. A deal or a merge owns the transform while it plays, so a
-## nudge is refused until the card is flat again.
-func nudge(direction: float) -> void:
-	if is_drawing() or is_merging() or _consumed() or AccessibilityProfile.reduced_motion:
-		return
-	stop_nudge()
-	var side: float = signf(direction)
-	if is_zero_approx(side):
-		side = 1.0
-	_nudge_tween = _host.create_tween()
-	_nudge_tween.set_trans(Tween.TRANS_LINEAR)
-	_nudge_tween.tween_method(
-		_apply_nudge.bind(side), 0.0, 1.0, AccessibilityProfile.motion_duration(NUDGE_TIME)
-	)
-	_nudge_tween.tween_callback(stop_nudge)
-
-
-## True while a landing nudge owns the card's offset.
-func is_nudging() -> bool:
-	return _nudge_tween != null and _nudge_tween.is_valid()
-
-
-## Kills a nudge in flight and puts the card back on its slot.
-func stop_nudge() -> void:
-	if _nudge_tween != null and _nudge_tween.is_valid():
-		_nudge_tween.kill()
-	_nudge_tween = null
-	if is_instance_valid(_visual_root):
-		_visual_root.position.x = 0.0
-		_visual_root.rotation = 0.0
 
 
 ## One frame of the deal: the card cuts in on a single low arc, holds its back to
@@ -466,7 +421,6 @@ func kill_merge_tween() -> void:
 ## Drops any deal or merge still in flight, so a card that is leaving the hand is
 ## never left invisible by a forge that was cancelled mid-burn.
 func cancel_on_consume() -> void:
-	stop_nudge()
 	stop_draw_tween()
 	_is_drawing = false
 	finish_merge_immediate()
@@ -571,15 +525,7 @@ func _finish_draw() -> void:
 	_is_drawing = false
 	apply_flat_pose()
 	_refresh_glow.call()
-	_on_draw_landed.call()
 	_restore_hover_if_wanted.call()
-
-
-func _apply_nudge(w: float, side: float) -> void:
-	if not is_instance_valid(_visual_root):
-		return
-	var strength: float = sin(PI * w) * (1.0 - w)
-	_visual_root.position.x = side * NUDGE_PUSH * strength
 
 
 func _finish_merge() -> void:
