@@ -38,6 +38,7 @@ var _keyboard_card: Card
 var _release_card: Card
 var _release_centre: Vector2 = Vector2.ZERO
 var _has_merge_release: bool = false
+var _merge_input_enabled: bool = true
 
 var _deal_slot: int = 0
 var _deal_slot_queued: bool = false
@@ -184,6 +185,22 @@ func note_merge_release(card: Card, global_centre: Vector2) -> void:
 	_release_card = card
 	_release_centre = global_centre
 	_has_merge_release = true
+
+
+## Whether a merge drop is accepted right now: during the player's own decision, and while an
+## ally's skill is playing, where the merge runs the moment it is dropped. Closing it keeps the
+## release point, because the merge it already emitted folds from that point once the turn loop
+## runs it.
+func set_merge_input_enabled(enabled: bool) -> void:
+	_merge_input_enabled = enabled
+
+
+## Forgets the point a card was released at, so a merge the loop never ran cannot start a
+## later one from the wrong place.
+func clear_merge_release() -> void:
+	_release_card = null
+	_release_centre = Vector2.ZERO
+	_has_merge_release = false
 
 
 ## Merges two cards where the player left them: the dragged card drifts into the one it was
@@ -340,6 +357,8 @@ func _live_card_uis() -> Array[CardUI]:
 
 
 func can_merge(card_a: Card, card_b: Card) -> bool:
+	if not _merge_input_enabled:
+		return false
 	if card_a == null or card_b == null or card_a == card_b:
 		return false
 	var st := _get_game_state()

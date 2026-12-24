@@ -215,6 +215,7 @@ func show_battle_result(victory: bool) -> void:
 	end_turn_button.set_interactive(false)
 	end_turn_button.disappear()
 	convert_button.disabled = true
+	hand_bar.set_merge_input_enabled(false)
 	battle_overlay.set_player_turn_interactive(false)
 	stage_binding.release_for_result()
 	if debug_menu != null and debug_menu.is_open():
@@ -232,16 +233,20 @@ func play_unit_skill(unit: Unit, skill_index: int, rank: int = 0, lead: float = 
 	if unit_ui == null:
 		push_warning("BattleScene.play_unit_skill(): no UnitUI found for %s" % unit)
 		return
+	hand_bar.set_merge_input_enabled(game_manager != null and game_manager.can_merge_during_playback())
 	stage_binding.play_skill_cue(unit_ui, targets, skill, is_merged, skill_index, rank)
 	await unit_ui.play_skill_animation(skill_index, rank, lead)
+	hand_bar.set_merge_input_enabled(false)
 
 
 func play_unit_ultimate(unit: Unit, targets: Array[Unit] = [], skill: SkillData = null) -> void:
 	var uui := _get_unit_ui(unit)  # existing Unit -> UnitUI lookup
 	if uui == null:
 		return
+	hand_bar.set_merge_input_enabled(game_manager != null and game_manager.can_merge_during_playback())
 	stage_binding.play_skill_ultimate(uui, targets, skill)
 	await uui.play_ultimate_animation()
+	hand_bar.set_merge_input_enabled(false)
 
 func show_message(msg: String) -> void:
 	log_label.text = "[center]%s[/center]" % msg
@@ -344,6 +349,7 @@ func get_player_action(state: GameState) -> Dictionary:
 
 	battle_overlay.set_player_turn_interactive(true)
 	_awaiting_player_action = true
+	hand_bar.set_merge_input_enabled(true)
 	_set_debug_interactive(true)
 	_refresh_debug_menu(state)
 
@@ -355,6 +361,7 @@ func get_player_action(state: GameState) -> Dictionary:
 	_give_up_pending = false
 
 	_awaiting_player_action = false
+	hand_bar.set_merge_input_enabled(false)
 	_set_debug_interactive(false)
 	battle_overlay.set_player_turn_interactive(false)
 	end_turn_button.set_interactive(false)
@@ -426,6 +433,10 @@ func ask_pick_cards(cards: Array[Card], count: int) -> Array[Card]:
 #region Helpers & Interaction Handlers
 
 func _on_merge_requested(card_a: Card, card_b: Card) -> void:
+	if not _awaiting_player_action:
+		if game_manager == null or not game_manager.try_merge_during_playback(card_a, card_b):
+			hand_bar.clear_merge_release()
+		return
 	action_decided.emit({
 		"type": "merge",
 		"card_a": card_a,

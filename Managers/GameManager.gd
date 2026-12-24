@@ -17,6 +17,7 @@ var _debug: DebugCommandRunner = DebugCommandRunner.new()
 ## attached one, so the turn loop writes nothing to disk unless a player is offered a resume.
 var checkpoints: RunCheckpoint = null
 var _deciding: bool = false
+var _can_merge_during_playback: bool = false
 
 #region Enums
 ## What a round step decided about what happens next. The loop reads one of these per step
@@ -372,6 +373,7 @@ func _handle_play(card: Card, ally: Unit) -> void:
 	elif card.is_merged:
 		rank = 1
 
+	_can_merge_during_playback = not state.all_enemies_dead()
 	await ui.play_unit_skill(
 		ally,
 		1 if card.is_odd() else 2,
@@ -381,6 +383,7 @@ func _handle_play(card: Card, ally: Unit) -> void:
 		ctx.camera_focus(),
 		ctx.is_merged
 	)
+	_can_merge_during_playback = false
 
 	if _is_final_wave_cleared():
 		return
@@ -419,7 +422,9 @@ func _handle_ally_ultimate(ally: Unit) -> void:
 	_run_hook(HookEvent.on_ultimate_cast(state, ult, ally))
 	state.next_skill_bonus += saved_bonus
 
+	_can_merge_during_playback = not state.all_enemies_dead()
 	await ui.play_unit_ultimate(ally, ctx.camera_focus(), ult)
+	_can_merge_during_playback = false
 	_refresh_enemy_intents()
 
 func _refresh_enemy_intents() -> void:
@@ -428,24 +433,65 @@ func _refresh_enemy_intents() -> void:
 	ui.show_enemy_intents(current_intents)
 	
 func _handle_merge(a: Card, b: Card) -> void:
+	var result: Card = _apply_merge(a, b)
+	if result != null:
+		telemetry.note_merge_result(result)
+
+
+## Whether a merge the player drops right now runs immediately instead of being refused. True only
+## while an ally's skill or ultimate is playing, which is the window `try_merge_during_playback`
+## serves; the scene reads it to decide whether the drop target may light up.
+func can_merge_during_playback() -> bool:
+	return _can_merge_during_playback
+
+
+## A merge the player dropped while an ally's skill or ultimate was playing. The cast has already
+## resolved every effect it will ever apply (what is left is the animation), so the merge runs now,
+## folding from where the card was let go of, instead of waiting for the board to be handed back.
+## A merged stone that clears the board closes the window, since there is nothing left to merge into.
+## @return false when no cast is playing or the pair cannot merge, so the caller can refuse the drop
+func try_merge_during_playback(card_a: Card, card_b: Card) -> bool:
+	if not _can_merge_during_playback:
+		return false
+	var refusal: String = _merge_refusal(card_a, card_b)
+	if refusal != "":
+		ui.show_message(refusal)
+		return false
+	var action: Dictionary = {"type": "merge", "card_a": card_a, "card_b": card_b}
+	telemetry.begin_instant_merge(state, current_intents)
+	var result: Card = _apply_merge(card_a, card_b)
+	telemetry.end_instant_merge(action, result)
+	if result == null:
+		return false
+	if state.all_enemies_dead():
+		_can_merge_during_playback = false
+	_refresh_enemy_intents()
+	return true
+
+
+func _merge_refusal(card_a: Card, card_b: Card) -> String:
 	if state.merges_left <= 0:
-		ui.show_message("No merges left this turn.")
-		return
-	var error: String = state.get_merge_error(a, b)
+		return "No merges left this turn."
+	var error: String = state.get_merge_error(card_a, card_b)
 	if error != "":
-		ui.show_message("Invalid merge: " + error)
-		return
-	
-	var result: Card = state.try_merge(a, b)
+		return "Invalid merge: " + error
+	return ""
+
+
+func _apply_merge(card_a: Card, card_b: Card) -> Card:
+	var refusal: String = _merge_refusal(card_a, card_b)
+	if refusal != "":
+		ui.show_message(refusal)
+		return null
+	var result: Card = state.try_merge(card_a, card_b)
 	if result == null:
 		ui.show_message("Invalid merge.")
-		return
-	telemetry.note_merge_result(result)
+		return null
 	state.merges_left -= 1
-	ui.on_cards_merged(a, b, result, state)
-	var result_str: String = ColorUtils.card_value(result.get_effective_value())
-	ui.show_message("Merged → %s" % result_str)
+	ui.on_cards_merged(card_a, card_b, result, state)
+	ui.show_message("Merged → %s" % ColorUtils.card_value(result.get_effective_value()))
 	_run_hook(HookEvent.on_card_merged(state, result))
+	return result
 
 
 func _handle_convert() -> void:
