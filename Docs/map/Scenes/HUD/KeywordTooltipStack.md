@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/KeywordTooltipStack.gd` — `class_name KeywordTooltipStack` extends `Control`
 
-`375` lines · [back to the map](../../../CODEBASE_MAP.md)
+`378` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The glossary cards chained beside an open skill callout. One card per inspected term, stacked in reading order: the term the pointer is on first, then the term…
 
@@ -31,50 +31,51 @@ Constants:
 - L57 `BODY_WIDTH: float` — The prose column, already inset by the stripe, so the card's own width is what it claims.
 - L58 `RIM_COLOR: Color = Color(1.0, 1.0, 1.0, 0.13)`
 - L59 `CARD_SHADOW: Color = Color(0.0, 0.0, 0.0, 0.42)`
-- L62 `DEBUFF_INK: Color = Color(0.75, 0.52, 0.98)` — A debuff's card frame is amethyst, a buff's emerald, so the two read as the badge strip beside the portrait does.
-- L63 `BUFF_INK: Color = Color(0.43, 0.91, 0.72)`
-- L64 `TITLE_COLOR: Color = Color(0.86, 0.92, 1.0)`
-- L65 `BODY_COLOR: Color = Color(0.80, 0.85, 0.93)`
-- L66 `TITLE_COLOR_CONTRAST: Color = Color(1.0, 1.0, 1.0)`
-- L67 `BODY_COLOR_CONTRAST: Color = Color(1.0, 1.0, 1.0)`
-- L70 `PANEL_COLOR: Color = Color(0.078, 0.072, 0.102, 0.97)` — The unit frame's plum-slate surface, so an open inspector and the card it opened share one material rather than two dialects of dark.
-- L71 `PANEL_COLOR_CONTRAST: Color = Color(0.05, 0.05, 0.07, 1.0)`
+- L62 `CARD_SHADOW_SIZE: int = 6` — A card's halo is a step under the frame's own, so a chained definition reads as a layer on the slab rather than a second slab beside it.
+- L65 `DEBUFF_INK: Color = Color(0.75, 0.52, 0.98)` — A debuff's card frame is amethyst, a buff's emerald, so the two read as the badge strip beside the portrait does.
+- L66 `BUFF_INK: Color = Color(0.43, 0.91, 0.72)`
+- L67 `TITLE_COLOR: Color = Color(0.86, 0.92, 1.0)`
+- L68 `BODY_COLOR: Color = Color(0.80, 0.85, 0.93)`
+- L69 `TITLE_COLOR_CONTRAST: Color = Color(1.0, 1.0, 1.0)`
+- L70 `BODY_COLOR_CONTRAST: Color = Color(1.0, 1.0, 1.0)`
+- L73 `PANEL_COLOR: Color = Color(0.078, 0.072, 0.102, 0.97)` — The unit frame's plum-slate surface, so an open inspector and the card it opened share one material rather than two dialects of dark.
+- L74 `PANEL_COLOR_CONTRAST: Color = Color(0.05, 0.05, 0.07, 1.0)`
 
 State:
-- L76 `icon_catalog: TooltipIconCatalog` — Resolves a card's glyph. Optional: a stack with no catalog still draws its text.
-- L80 `_column: VBoxContainer`
-- L81 `_fade_tween: Tween`
-- L82 `_card_count: int = 0`
-- L83 `_interactive: bool = false`
-- L84 `_shown_ids: PackedStringArray = PackedStringArray()`
+- L79 `icon_catalog: TooltipIconCatalog` — Resolves a card's glyph. Optional: a stack with no catalog still draws its text.
+- L83 `_column: VBoxContainer`
+- L84 `_fade_tween: Tween`
+- L85 `_card_count: int = 0`
+- L86 `_interactive: bool = false`
+- L87 `_shown_ids: PackedStringArray = PackedStringArray()`
 
 Public API:
-- L109-133 `show_keywords(cards: Array, callout_rect: Rect2, callout_on_right: bool) -> int` — Draws one card per entry of `cards`, docked beside `callout_rect`. belongs on its far side
-- L137-140 `hide_keywords() -> void` — Takes the stack off screen and frees its cards, so the next hover starts clean.
-- L144-145 `is_open() -> bool` — Whether the stack is on screen right now.
-- L149-150 `card_count() -> int` — How many cards the open stack is showing.
-- L154-155 `showing_ids() -> PackedStringArray` — The term ids the open stack is showing, in reading order.
-- L160-167 `set_interactive(enabled: bool) -> void` — Lets the cards take the pointer so a term inside a definition can be hovered or tapped. Off while the stack is hidden, and off for the whole of a card drag.
-- L172-173 `get_stack_rect() -> Rect2` — The rect the open stack covers, so a pointer test can ask whether the callout's card is under the hand without reaching into the node tree.
+- L112-136 `show_keywords(cards: Array, callout_rect: Rect2, callout_on_right: bool) -> int` — Draws one card per entry of `cards`, docked beside `callout_rect`. belongs on its far side
+- L140-143 `hide_keywords() -> void` — Takes the stack off screen and frees its cards, so the next hover starts clean.
+- L147-148 `is_open() -> bool` — Whether the stack is on screen right now.
+- L152-153 `card_count() -> int` — How many cards the open stack is showing.
+- L157-158 `showing_ids() -> PackedStringArray` — The term ids the open stack is showing, in reading order.
+- L163-170 `set_interactive(enabled: bool) -> void` — Lets the cards take the pointer so a term inside a definition can be hovered or tapped. Off while the stack is hidden, and off for the whole of a card drag.
+- L175-176 `get_stack_rect() -> Rect2` — The rect the open stack covers, so a pointer test can ask whether the callout's card is under the hand without reaching into the node tree.
 
 Private:
-- L89-98 `_init`
-- L178-190 `_build_card`
-- L194-209 `_card_style`
-- L212-237 `_build_title_row`
-- L240-263 `_build_body`
-- L266-271 `_accent_of`
-- L274-279 `_flag_of`
-- L282-290 `_int_of`
-- L293-296 `_body_of`
-- L299-303 `_icon_texture`
-- L307-323 `_place`
-- L326-336 `_open`
-- L339-346 `_clear_cards`
-- L349-352 `_kill_tween`
-- L355-359 `_on_meta_hover_started`
-- L362-366 `_on_meta_hover_ended`
-- L369-373 `_on_meta_clicked`
+- L92-101 `_init`
+- L181-193 `_build_card`
+- L197-212 `_card_style`
+- L215-240 `_build_title_row`
+- L243-266 `_build_body`
+- L269-274 `_accent_of`
+- L277-282 `_flag_of`
+- L285-293 `_int_of`
+- L296-299 `_body_of`
+- L302-306 `_icon_texture`
+- L310-326 `_place`
+- L329-339 `_open`
+- L342-349 `_clear_cards`
+- L352-355 `_kill_tween`
+- L358-362 `_on_meta_hover_started`
+- L365-369 `_on_meta_hover_ended`
+- L372-376 `_on_meta_clicked`
 
 Uses: AccessibilityProfile, KeywordGlossary, TooltipIconCatalog, TooltipIconEntry
 Used by: GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/HudTooltipTest.gd, GDTest/KeywordInspectionTest.gd, GDTest/TooltipInspectionPlaytestTest.gd, GDTest/UnitInspectorPlaytestTest.gd, GDTest/UnitInspectorStyleTest.gd, Scenes/BattleScene/UnitInspectorBinding.gd, Scenes/HUD/BattleOverlayController.gd

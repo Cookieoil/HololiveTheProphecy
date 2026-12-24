@@ -35,6 +35,10 @@ const ROW_PAD_BOTTOM: float = 8.0
 const PANEL_BG: Color = Color(0.078, 0.072, 0.102, 0.97)
 const PANEL_RIM: Color = Color(1.0, 1.0, 1.0, 0.13)
 const PANEL_SHADOW: Color = Color(0.0, 0.0, 0.0, 0.42)
+## Blur and lift of the frame's drop shadow: a halo wide enough to lift the slab off the town,
+## narrow enough that it stays an edge instead of a fog around the frame.
+const SHADOW_SIZE: int = 7
+const SHADOW_LIFT: float = 2.0
 const TITLE_COLOR: Color = Color(0.96, 0.97, 1.0)
 const SECTION_COLOR: Color = Color(0.66, 0.74, 0.88)
 const READOUT_COLOR: Color = Color(0.86, 0.90, 0.97)
@@ -72,8 +76,8 @@ static func panel_box() -> StyleBoxFlat:
 	box.set_border_width_all(BORDER_WIDTH)
 	box.set_corner_radius_all(CORNER_RADIUS)
 	box.shadow_color = PANEL_SHADOW
-	box.shadow_size = 10
-	box.shadow_offset = Vector2(0.0, 3.0)
+	box.shadow_size = SHADOW_SIZE
+	box.shadow_offset = Vector2(0.0, SHADOW_LIFT)
 	box.content_margin_left = float(PADDING)
 	box.content_margin_right = float(PADDING)
 	box.content_margin_top = float(PADDING)

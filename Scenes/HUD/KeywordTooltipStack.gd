@@ -57,6 +57,9 @@ const STRIPE_GAP: int = 3
 const BODY_WIDTH: float = CARD_WIDTH - float(PAD_X * 2 + STRIPE_WIDTH + STRIPE_GAP)
 const RIM_COLOR: Color = Color(1.0, 1.0, 1.0, 0.13)
 const CARD_SHADOW: Color = Color(0.0, 0.0, 0.0, 0.42)
+## A card's halo is a step under the frame's own, so a chained definition reads as a layer on the
+## slab rather than a second slab beside it.
+const CARD_SHADOW_SIZE: int = 6
 ## A debuff's card frame is amethyst, a buff's emerald, so the two read as the badge strip
 ## beside the portrait does.
 const DEBUFF_INK: Color = Color(0.75, 0.52, 0.98)
@@ -200,8 +203,8 @@ func _card_style(card: Dictionary) -> StyleBoxFlat:
 	box.border_color = RIM_COLOR if high_contrast else Color(accent.r, accent.g, accent.b, 0.85)
 	box.set_corner_radius_all(CARD_RADIUS)
 	box.shadow_color = CARD_SHADOW
-	box.shadow_size = 8
-	box.shadow_offset = Vector2(0.0, 2.0)
+	box.shadow_size = CARD_SHADOW_SIZE
+	box.shadow_offset = Vector2(0.0, 1.0)
 	box.content_margin_left = float(PAD_X + STRIPE_WIDTH + STRIPE_GAP)
 	box.content_margin_right = float(PAD_X)
 	box.content_margin_top = float(PAD_Y)
