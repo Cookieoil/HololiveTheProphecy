@@ -79,8 +79,8 @@ func test_a_merge_dropped_while_an_ally_casts_runs_while_the_cast_still_plays() 
 	assert_int(state.merges_left).is_equal(merges_before - 1)
 
 
-## The queue must never answer a prompt on the player's behalf: while a skill is asking which unit
-## it lands on, a card dropped on another card is refused and the card returns to the hand.
+## The merge window must never answer a prompt on the player's behalf: while a skill is asking which
+## unit it lands on, a card dropped on another card is refused and the card returns to the hand.
 func test_a_merge_dropped_during_a_target_prompt_is_refused() -> void:
 	var scene: BattleScene = await _open()
 	var state: GameState = scene.game_manager.state
