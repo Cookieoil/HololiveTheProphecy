@@ -29,6 +29,10 @@ const CORNER_RADIUS: float = 6.0
 ## it is drawn into.
 const DENSITY_MIN: float = 0.5
 const DENSITY_MAX: float = 4.0
+## The hand-space band value and the gleam value that mean "no light at all": a built card
+## starts dry, and the deal is the only thing that ever lights it.
+const RESTING_SWEEP: float = -3.0
+const RESTING_SHEEN: float = -1.0
 const SHADER: Shader = preload("res://Shaders/FakeCard3D.gdshader")
 #endregion
 
@@ -61,6 +65,9 @@ func build(host: Control, face: Control, draw_back: bool = true) -> void:
 	material.set_shader_parameter("draw_back", draw_back)
 	material.set_shader_parameter("x_rot", 0.0)
 	material.set_shader_parameter("y_rot", 0.0)
+	# LIGHT: a card that was never dealt sits with the sweep off the hand and no gleam.
+	material.set_shader_parameter("sweep_center", RESTING_SWEEP)
+	material.set_shader_parameter("sheen_progress", RESTING_SHEEN)
 
 	surface = SubViewport.new()
 	surface.name = "CardSurface"

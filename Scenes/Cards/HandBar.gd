@@ -42,6 +42,9 @@ var _merge_input_enabled: bool = true
 
 var _deal_slot: int = 0
 var _deal_slot_queued: bool = false
+# BATCH: this frame's dealt cards, so one burst of draws lights the row as one band.
+var _deal_batch: Array[CardUI] = []
+var _deal_batch_queued: bool = false
 
 var _row_laid_out: bool = false
 
@@ -325,7 +328,25 @@ func _spawn_card(card: Card, animate: bool) -> CardUI:
 
 	var slot: int = _next_deal_slot()
 	ui.play_draw_animation(_deck_offset(slot), DEAL_STAGGER * float(slot), slot)
+	_track_deal(ui)
 	return ui
+
+
+# BATCH: the deal's true size is only known once this frame's draws have all arrived.
+func _track_deal(ui: CardUI) -> void:
+	_deal_batch.append(ui)
+	if not _deal_batch_queued:
+		_deal_batch_queued = true
+		_flush_deal_batch.call_deferred()
+
+
+func _flush_deal_batch() -> void:
+	_deal_batch_queued = false
+	var batch_total: int = _deal_batch.size()
+	for ui: CardUI in _deal_batch:
+		if is_instance_valid(ui) and not ui.is_consumed():
+			ui.retarget_draw_batch(batch_total)
+	_deal_batch.clear()
 
 
 func _next_deal_slot() -> int:

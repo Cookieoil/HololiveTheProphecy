@@ -37,14 +37,13 @@ const RENDER_SUPERSAMPLE: float = 2.0
 #region Draw animation
 ## A drawn card is dealt in from beyond the right edge of the hand, hangs above
 ## its slot as it turns from back to front, then tucks into place: it never
-## stops in the middle of the screen first.
-const DRAW_FLIGHT_TIME: float = CardAnimator.DRAW_FLIGHT_TIME
-const DRAW_REVEAL_FLIGHT_TIME: float = CardAnimator.DRAW_REVEAL_FLIGHT_TIME
-const DRAW_START_YAW: float = CardAnimator.DRAW_START_YAW
-const DRAW_START_PITCH: float = CardAnimator.DRAW_START_PITCH
-const DRAW_START_BANK: float = CardAnimator.DRAW_START_BANK
-const DRAW_START_SCALE: float = CardAnimator.DRAW_START_SCALE
-const DRAW_ARC_BASE: float = CardAnimator.DRAW_ARC_BASE
+## stops in the middle of the screen first. The numbers live in `CardDrawMotion`.
+const DRAW_FLIGHT_TIME: float = CardDrawMotion.FLIGHT_TIME
+const DRAW_REVEAL_FLIGHT_TIME: float = CardDrawMotion.REVEAL_FLIGHT_TIME
+const DRAW_START_YAW: float = CardDrawMotion.START_YAW
+const DRAW_START_PITCH: float = CardDrawMotion.START_PITCH
+const DRAW_START_BANK: float = CardDrawMotion.START_BANK
+const DRAW_START_SCALE: float = CardDrawMotion.START_SCALE
 #endregion
 
 #region Merge animation
@@ -360,8 +359,19 @@ func is_drawing() -> bool:
 	return _animator.is_drawing()
 
 
-func play_draw_animation(start_offset: Vector2, delay: float = 0.0, stagger_index: int = 0) -> void:
-	_animator.play_draw(start_offset, delay, stagger_index)
+## Deals this card in from `start_offset`, after `delay` seconds, as card `stagger_index` of a
+## deal `batch_total` cards wide. The light band spans that many, so a burst of draws lights
+## the row as one roll instead of one stripe per card; 0 means "at least up to this card".
+func play_draw_animation(
+	start_offset: Vector2, delay: float = 0.0, stagger_index: int = 0, batch_total: int = 0
+) -> void:
+	_animator.play_draw(start_offset, delay, stagger_index, batch_total)
+
+
+## Re-spans the deal's light for a batch that grew after this card started, so a burst of
+## draws lights the row as one band instead of one per card.
+func retarget_draw_batch(batch_total: int) -> void:
+	_animator.retarget_draw_batch(batch_total)
 
 
 func _finish_draw_immediate() -> void:
@@ -384,8 +394,8 @@ func _restore_hover_if_wanted() -> void:
 		_animate_hover(true)
 
 
-func _apply_draw_pose(t: float, start_offset: Vector2, arc: float, drama: float = 0.0) -> void:
-	_animator.apply_draw_pose(t, start_offset, arc, drama)
+func _apply_draw_pose(t: float, start_offset: Vector2, stagger_index: int = 0) -> void:
+	_animator.apply_draw_pose(t, start_offset, stagger_index)
 
 
 static func _settle(x: float) -> float:

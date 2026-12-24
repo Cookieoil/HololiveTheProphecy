@@ -23,6 +23,15 @@ render_mode unshaded;
 // plane, so flipping past 90 degrees never seams, pops or z-fights. The middle
 // of that back is the `back_logo` image, of any size, shape or format, which
 // the shader fits and blends itself.
+//
+// Two lights, kept apart on purpose:
+//   * the deal's light - a hand-space whip band (`sweep_*`) plus a key-light lobe that
+//     catches the card as its pose turns (`spec_*`, `fresnel_*`), screened in by luminance
+//     so warm highlights lift the art instead of washing dark ink to grey;
+//   * the merge's gleam - one stripe wiped by `sheen_progress`, still added straight on
+//     top, so a merge unfolds exactly as it did before the deal learned to light itself.
+// With `sweep_center` off the hand, `y_rot`/`x_rot` flat and `sheen_progress` negative,
+// every light term is zero and the shader returns the texture untouched.
 
 // Field of view measured across the card width. Lower = stronger perspective.
 uniform float fov : hint_range(10.0, 170.0) = 20.0;
@@ -38,13 +47,13 @@ uniform float edge_softness : hint_range(0.0, 3.0) = 1.0;
 // Paint the procedural card back while the printed side faces away.
 uniform bool draw_back = true;
 
-// Gloss ribbon wiped across the card as it is dealt. `sheen_progress` walks one
-// narrow stripe along the diagonal: 0 enters past the bottom-left corner, 1 leaves
-// past the top-right one, and a negative value means no gleam at all - the state a
-// card at rest is left in. The stripe is deliberately narrow, because a wide wash
-// hides the art underneath and reads as a flash rather than as a gloss passing over
-// it, and `sheen_trail` hangs a thinner streak behind it: the pair together is what
-// makes the sweep read as lacquer instead of as a bright bar.
+// The merge's gleam ribbon: `sheen_progress` walks one narrow stripe along the diagonal
+// while a forged card unfolds. 0 enters past the bottom-left corner, 1 leaves past the
+// top-right one, and a negative value means no gleam at all - the state a card at rest is
+// left in. The stripe is deliberately narrow, because a wide wash hides the art underneath
+// and reads as a flash rather than as a gloss passing over it, and `sheen_trail` hangs a
+// thinner streak behind it: the pair together is what makes the sweep read as lacquer
+// instead of as a bright bar.
 uniform float sheen_progress : hint_range(-1.0, 2.0) = -1.0;
 uniform float sheen_strength : hint_range(0.0, 2.0) = 0.45;
 uniform float sheen_width : hint_range(0.005, 0.3) = 0.055;
@@ -53,6 +62,36 @@ uniform float sheen_trail_strength : hint_range(0.0, 2.0) = 0.5;
 // Share of the card's width in the ribbon's diagonal: 0.5 is a true 45 degrees.
 uniform float sheen_angle : hint_range(0.0, 1.0) = 0.58;
 uniform vec4 sheen_color : source_color = vec4(1.0, 0.98, 0.93, 1.0);
+
+// Hand-space light sweep. `hand_u` runs 0..1 across the row of a deal, so every card of
+// the batch evaluates the same moving band and the row reads as one roll of light instead
+// of one stripe per card. -3 (and anything past ~2) is off the hand: no sweep at all.
+uniform float hand_u_start = 0.0;
+uniform float hand_u_end = 1.0;
+uniform float sweep_center = -3.0;
+uniform float sweep_width : hint_range(0.02, 0.8) = 0.185;
+// How many band widths the trailing afterglow reaches behind the band centre.
+uniform float sweep_tail_scale : hint_range(0.0, 6.0) = 2.7;
+uniform float sweep_strength : hint_range(0.0, 2.0) = 0.3;
+uniform float sweep_wobble : hint_range(0.0, 0.2) = 0.02;
+// Diagonal lean in hand units across the card height: 0 is upright, positive leans the
+// top of the band ahead of the bottom.
+uniform float sweep_slant = 0.0;
+uniform float sweep_phase = 0.0;
+
+// Pose-coupled key light. Direction toward the light in camera space (camera looks down
+// +Z, so negative z is in front of the card and negative y is up).
+uniform vec3 key_light_dir = vec3(-0.75, -0.34, -0.42);
+uniform float spec_strength : hint_range(0.0, 2.0) = 0.3;
+uniform float spec_shininess : hint_range(1.0, 64.0) = 4.0;
+// How far the card's domed normal leans at its edge; spreads the glint into a wipe.
+uniform float spec_dome : hint_range(0.0, 2.0) = 0.5;
+// Tilt from flat (0..1) at which the glint is fully on; keeps a resting card glint-free.
+uniform float spec_flat_cutoff : hint_range(0.001, 0.5) = 0.14;
+// Grazing-angle rim catch as the card turns edge on; zero when it faces the camera.
+uniform float fresnel_strength : hint_range(0.0, 1.0) = 0.16;
+// How much the cardstock grain modulates the highlights.
+uniform float grain_strength : hint_range(0.0, 1.0) = 0.1;
 
 // Card back palette.
 uniform vec4 back_deep : source_color = vec4(0.035, 0.042, 0.105, 1.0);
@@ -120,6 +159,82 @@ float gloss_ribbon(float d, float width) {
 	return 1.0 - smoothstep(0.55, 1.0, abs(d) / max(width, 0.0005));
 }
 
+float hash12(vec2 p) {
+	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z);
+}
+
+// Smooth value noise for organic cardstock mottling (no periodic weave to go plaid).
+float value_noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float a = hash12(i);
+	float b = hash12(i + vec2(1.0, 0.0));
+	float c = hash12(i + vec2(0.0, 1.0));
+	float d = hash12(i + vec2(1.0, 1.0));
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+// Cardstock fibre: two octaves of soft value noise, low contrast, 0..1. Kept well below
+// screen Nyquist so it reads as paper tooth under the light instead of static.
+float card_grain(vec2 px) {
+	float soft = value_noise(px * 0.12) * 0.65
+		+ value_noise(px * 0.33 + vec2(19.0, 7.0)) * 0.35;
+	return clamp(soft, 0.0, 1.0);
+}
+
+// Slightly domed normal: the face leans with the pixel offset, so a turning normal wipes
+// the highlight across the art instead of flashing the flat plane all at once.
+// `side` is +1 for the printed face (normal -Z) and -1 for the painted back (+Z).
+vec3 card_normal(vec2 card_uv, float side) {
+	vec2 off = (card_uv - 0.5) * 2.0;
+	return normalize(vec3(off.x * spec_dome, off.y * spec_dome, -side));
+}
+
+// Blinn half-vector catch against the key light, gated off near flat so a resting card
+// carries no constant glint.
+float specular_catch(vec3 n_local, vec3 view_local, vec3 light_local, vec3 plane_normal) {
+	vec3 h = normalize(light_local + view_local);
+	float ndh = max(dot(n_local, h), 0.0);
+	float lobe = pow(ndh, max(spec_shininess, 1.0));
+	float tilt = 1.0 - clamp(abs(plane_normal.z), 0.0, 1.0);
+	float gate = smoothstep(0.0, max(spec_flat_cutoff, 0.0001), tilt);
+	return lobe * spec_strength * gate;
+}
+
+// Grazing-angle rim catch: zero facing the camera, brightest near edge on.
+float fresnel_rim(vec3 n_local, vec3 view_local) {
+	float ndv = clamp(dot(n_local, view_local), 0.0, 1.0);
+	return pow(1.0 - ndv, 4.0) * fresnel_strength;
+}
+
+// One soft light roll in hand space: a smooth bell with no leading edge, a broader
+// trailing afterglow and two low-frequency sways. Both read `hand_u`, so the roll stays
+// continuous across card seams and reads as a single lamp passing over the row.
+float sweep_ribbon(float hand_u, vec2 card_uv) {
+	float sway = sin(hand_u * 9.0 + card_uv.y * 2.0 + sweep_phase) * sweep_wobble
+		+ sin(hand_u * 19.0 - card_uv.y * 1.3 + sweep_phase * 1.7) * sweep_wobble * 0.45;
+	float d = hand_u - sweep_center + (card_uv.y - 0.5) * sweep_slant + sway;
+	float w = max(sweep_width, 0.001);
+	float sigma = d >= 0.0 ? w : w * max(sweep_tail_scale, 0.001);
+	return exp(-(d * d) / max(2.0 * sigma * sigma, 0.000001));
+}
+
+// Screen-blended gleam: lifts the art's own colour and warm paper tone instead of laying
+// a flat white veil over dark ink. Bright trim catches slightly harder; the hottest core
+// warms a little toward the light tint without clipping. Zero is the identity, which is
+// what keeps a resting card pixel-identical to its texture.
+vec3 apply_gleam(vec3 rgb, float gleam) {
+	float luma = dot(rgb, vec3(0.299, 0.587, 0.114));
+	float ink = mix(0.55, 1.0, smoothstep(0.10, 0.85, luma));
+	float lift = clamp(gleam * 0.28 * ink, 0.0, 0.80);
+	vec3 screened = 1.0 - (1.0 - rgb) * (1.0 - sheen_color.rgb * lift);
+	float hot = smoothstep(0.55, 1.10, gleam);
+	return mix(screened, sheen_color.rgb, clamp(hot * 0.12, 0.0, 0.20));
+}
+
 // The gleam this pixel catches, 0 when the card is at rest. One crisp stripe with a
 // thin companion trailing behind it, both riding `sheen_progress` along the card's
 // diagonal, so the sweep has a start the eye can see, a body that crosses the face,
@@ -142,7 +257,7 @@ float card_sheen(vec2 card_uv) {
 // is. The image is contained inside that box - letterboxed rather than squashed
 // - whatever shape it arrives in, and it is blended by its own alpha, so any
 // resolution and any format lands as an emblem instead of a pasted rectangle.
-vec4 card_back_logo(vec2 card_uv, float gleam) {
+vec4 card_back_logo(vec2 card_uv, float light, float merge_gleam) {
 	float box = max(back_logo_size, 0.0);
 	if (box <= 0.0) {
 		return vec4(0.0);
@@ -176,13 +291,13 @@ vec4 card_back_logo(vec2 card_uv, float gleam) {
 
 	// The same lacquer sheen the rest of the back wears, so the emblem reads as
 	// varnished onto the card rather than floating above it.
-	vec3 rgb = tex.rgb + sheen_color.rgb * (gleam * 0.8);
+	vec3 rgb = apply_gleam(tex.rgb, light * 0.55) + sheen_color.rgb * (merge_gleam * 0.8);
 	return vec4(rgb, alpha * back_logo_strength);
 }
 
 // Ornate lacquered back, drawn directly on the warped plane.
 // `p` is the card-local pixel offset, `card_uv` the matching 0..1 coordinate.
-vec4 card_back_color(vec2 p, vec2 card_uv, float gleam) {
+vec4 card_back_color(vec2 p, vec2 card_uv, float light, float merge_gleam) {
 	float sd = sd_rounded_box(p, card_size * 0.5 - vec2(0.5), corner_radius);
 	float aa = max(fwidth(sd), 0.6) * edge_softness;
 	float body = 1.0 - smoothstep(-aa, aa, sd);
@@ -212,7 +327,7 @@ vec4 card_back_color(vec2 p, vec2 card_uv, float gleam) {
 	// prophecy star when there is not, so a back without an emblem is never a
 	// blank hole.
 	if (draw_logo) {
-		vec4 logo = card_back_logo(card_uv, gleam);
+		vec4 logo = card_back_logo(card_uv, light, merge_gleam);
 		col = mix(col, logo.rgb, logo.a);
 	} else {
 		// Eight-point prophecy star in the middle.
@@ -237,8 +352,10 @@ vec4 card_back_color(vec2 p, vec2 card_uv, float gleam) {
 	// Edge vignette, so the back reads as a glossy curved object.
 	col *= mix(0.60, 1.0, 1.0 - smoothstep(0.20, 0.50, radial));
 
-	// Lacquer gleam from the same sweep the printed side wears.
-	col += sheen_color.rgb * gleam * 1.20;
+	// The deal's light is screened in (it lifts the art's own colour), while the merge's
+	// gleam is still added straight on top: two different events, two different looks.
+	col = apply_gleam(col, light * 0.9);
+	col += sheen_color.rgb * merge_gleam * 1.20;
 
 	return vec4(col, body);
 }
@@ -270,18 +387,33 @@ void fragment() {
 	vec2 quad_uv = p / quad_size + 0.5;
 	vec2 card_uv = p / card_size + 0.5;
 
-	// The gleam is the card's own material, not a product of its pose: it is wiped
-	// by `sheen_progress` alone, so a card standing still in the hand never wears
-	// one and the same stripe crosses the back, the face and the emblem alike.
-	float gleam = card_sheen(card_uv);
+	vec3 light_local = normalize(inv_rot * key_light_dir);
+	vec3 view_local = normalize(-v_ray);
+	float hand_u = mix(hand_u_start, hand_u_end, card_uv.x);
+	float sweep = sweep_ribbon(hand_u, card_uv);
+	float grain = card_grain(p);
+	float grain_mod = 1.0 + grain_strength * (grain - 0.5) * 2.0;
+
+	// The merge's stripe comes from the card's own material alone, so a card standing still
+	// in the hand never wears one; the deal's band and glint are what a turning card adds.
+	float merge_gleam = card_sheen(card_uv);
 
 	vec4 out_color;
 	if (normal_local.z > 0.0) {
+		vec3 n_face = card_normal(card_uv, 1.0);
+		float spec = specular_catch(n_face, view_local, light_local, normal_local);
+		float rim = fresnel_rim(n_face, view_local);
+		float light = max((sweep * sweep_strength + spec + rim) * grain_mod, 0.0);
 		// Printed side: the composited card, perspective-warped.
 		out_color = texture(TEXTURE, quad_uv);
-		out_color.rgb += sheen_color.rgb * (gleam * out_color.a);
+		out_color.rgb = apply_gleam(out_color.rgb, light);
+		out_color.rgb += sheen_color.rgb * (merge_gleam * out_color.a);
 	} else if (draw_back) {
-		out_color = card_back_color(p, card_uv, gleam);
+		vec3 n_back = card_normal(card_uv, -1.0);
+		float spec = specular_catch(n_back, view_local, light_local, normal_local);
+		float rim = fresnel_rim(n_back, view_local);
+		float light = max((sweep * sweep_strength + spec + rim) * grain_mod, 0.0);
+		out_color = card_back_color(p, card_uv, light, merge_gleam);
 		if (out_color.a <= 0.001) {
 			discard;
 		}
