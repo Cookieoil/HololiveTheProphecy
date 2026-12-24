@@ -215,6 +215,7 @@ func show_battle_result(victory: bool) -> void:
 	end_turn_button.set_interactive(false)
 	end_turn_button.disappear()
 	convert_button.disabled = true
+	hand_bar.set_merge_input_enabled(false)
 	battle_overlay.set_player_turn_interactive(false)
 	stage_binding.release_for_result()
 	if debug_menu != null and debug_menu.is_open():
@@ -232,6 +233,7 @@ func play_unit_skill(unit: Unit, skill_index: int, rank: int = 0, lead: float = 
 	if unit_ui == null:
 		push_warning("BattleScene.play_unit_skill(): no UnitUI found for %s" % unit)
 		return
+	hand_bar.set_merge_input_enabled(unit != null and unit.is_ally)
 	stage_binding.play_skill_cue(unit_ui, targets, skill, is_merged, skill_index, rank)
 	await unit_ui.play_skill_animation(skill_index, rank, lead)
 
@@ -240,6 +242,7 @@ func play_unit_ultimate(unit: Unit, targets: Array[Unit] = [], skill: SkillData 
 	var uui := _get_unit_ui(unit)  # existing Unit -> UnitUI lookup
 	if uui == null:
 		return
+	hand_bar.set_merge_input_enabled(unit != null and unit.is_ally)
 	stage_binding.play_skill_ultimate(uui, targets, skill)
 	await uui.play_ultimate_animation()
 
@@ -337,6 +340,7 @@ func _apply_intent_to(u_ui: UnitUI) -> void:
 func get_player_action(state: GameState) -> Dictionary:
 	await hud_intro.wait_finished()
 	await stage_binding.release_and_wait()
+	var buffered: Dictionary = hand_bar.take_pending_merge(state)
 	end_turn_button.set_actions_left(state.actions_left)
 	end_turn_button.set_interactive(true)
 	end_turn_button.appear()
@@ -344,17 +348,21 @@ func get_player_action(state: GameState) -> Dictionary:
 
 	battle_overlay.set_player_turn_interactive(true)
 	_awaiting_player_action = true
+	hand_bar.set_merge_input_enabled(true)
 	_set_debug_interactive(true)
 	_refresh_debug_menu(state)
 
 	var action: Dictionary
 	if _give_up_pending:
 		action = {"type": "give_up"}
+	elif not buffered.is_empty():
+		action = buffered
 	else:
 		action = await action_decided
 	_give_up_pending = false
 
 	_awaiting_player_action = false
+	hand_bar.set_merge_input_enabled(false)
 	_set_debug_interactive(false)
 	battle_overlay.set_player_turn_interactive(false)
 	end_turn_button.set_interactive(false)
@@ -426,6 +434,9 @@ func ask_pick_cards(cards: Array[Card], count: int) -> Array[Card]:
 #region Helpers & Interaction Handlers
 
 func _on_merge_requested(card_a: Card, card_b: Card) -> void:
+	if not _awaiting_player_action:
+		hand_bar.buffer_merge(card_a, card_b)
+		return
 	action_decided.emit({
 		"type": "merge",
 		"card_a": card_a,
