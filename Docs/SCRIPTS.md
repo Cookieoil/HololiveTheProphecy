@@ -218,7 +218,7 @@
 | [`GDTest/BattleStagePlaytestTest.gd`](map/GDTest/BattleStagePlaytestTest.md) | `BattleStagePlaytestTest` | 763 | Locks the two things the multi-plane backdrop must never cos… |
 | [`GDTest/CameraChoreographyTest.gd`](map/GDTest/CameraChoreographyTest.md) | `CameraChoreographyTest` | 358 | Locks the camera grammar (Core/Stage/CameraChoreography.gd):… |
 | [`GDTest/CanvasDropdownPlaytestTest.gd`](map/GDTest/CanvasDropdownPlaytestTest.md) | `CanvasDropdownPlaytestTest` | 211 | Locks the drop-down that is drawn on the board instead of in… |
-| [`GDTest/CardDrawAnimationTest.gd`](map/GDTest/CardDrawAnimationTest.md) | `CardDrawAnimationTest` | 648 | Locks in the fake-3D card draw: - every CardUI owns its own… |
+| [`GDTest/CardDrawAnimationTest.gd`](map/GDTest/CardDrawAnimationTest.md) | `CardDrawAnimationTest` | 654 | Locks in the fake-3D card draw: - every CardUI owns its own… |
 | [`GDTest/CardFlashPolicyTest.gd`](map/GDTest/CardFlashPolicyTest.md) | `CardFlashPolicyTest` | 105 | Locks in *who caused it* when the game reveals hand cards it… |
 | [`GDTest/CardMergeAnimationTest.gd`](map/GDTest/CardMergeAnimationTest.md) | `CardMergeAnimationTest` | 646 | Locks in the merge: the card the player was carrying is pick… |
 | [`GDTest/CardTest.gd`](map/GDTest/CardTest.md) | `CardTest` | 24 | This is the GDUnit test for Card class |

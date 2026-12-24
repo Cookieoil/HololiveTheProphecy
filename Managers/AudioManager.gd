@@ -36,9 +36,9 @@ const AUDIO_RNG_SEED: int = 20260101
 const RIFFLE_STAGGER_SEC: float = 0.075
 const RIFFLE_PITCH_STEP: float = 0.035
 const RIFFLE_MAX_STEPS: int = 6
-## Draws further apart than this are separate draws, not one riffle. It has to clear
-## a full deal: `RIFFLE_MAX_STEPS` cards at the stagger above, plus the flight that
-## follows the last one.
+## Draws further apart than this are separate riffles. It is the gap between two
+## draws, not the deal's length, so it only has to outlast the widest one inside a
+## deal - the stagger above, plus a frame or two of slack.
 const RIFFLE_WINDOW_MS: int = 400
 #endregion
 

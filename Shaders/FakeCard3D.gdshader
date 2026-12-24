@@ -129,7 +129,8 @@ float card_sheen(vec2 card_uv) {
 		return 0.0;
 	}
 	float diagonal = card_uv.x * sheen_angle + (1.0 - card_uv.y) * (1.0 - sheen_angle);
-	float centre = mix(-0.10, 1.10, sheen_progress);
+	// EXIT: the far end carries the trail too, or it sits on the corner at 1 and snaps off.
+	float centre = mix(-0.10, 1.0 + sheen_trail + sheen_width, sheen_progress);
 	float main_band = gloss_ribbon(diagonal - centre, sheen_width);
 	float trail_band = gloss_ribbon(diagonal - centre + sheen_trail, sheen_width * 0.42);
 	return min((main_band + trail_band * sheen_trail_strength) * sheen_strength, 1.0);

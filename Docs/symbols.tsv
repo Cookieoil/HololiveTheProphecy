@@ -9314,7 +9314,7 @@ test_a_card_claims_only_the_bar_it_was_handed_to	func	GDTest/CardMergeAnimationT
 test_a_card_leaves_while_the_callout_stays	func	GDTest/TooltipInspectionStateTest.gd:92-101	() -> void
 test_a_card_prompt_offers_the_filtered_hand_and_returns_the_answer	func	GDTest/SkillContextFactoryTest.gd:185-200	() -> void
 test_a_card_that_costs_an_action_is_not_offered_with_no_actions_left	func	GDTest/TelemetryDecisionTest.gd:115-122	() -> void
-test_a_card_that_has_seated_never_moves_again	func	GDTest/CardDrawAnimationTest.gd:596-619	() -> void
+test_a_card_that_has_seated_never_moves_again	func	GDTest/CardDrawAnimationTest.gd:602-625	() -> void
 test_a_card_that_is_not_interactive_never_announces_a_term	func	GDTest/KeywordInspectionTest.gd:137-145	() -> void
 test_a_card_under_the_hand_keeps_its_term	func	GDTest/TooltipInspectionStateTest.gd:104-112	() -> void
 test_a_card_value_and_a_die_never_resolve_to_zero	func	GDTest/HookPipelineTest.gd:216-220	() -> void
@@ -9374,7 +9374,7 @@ test_a_damage_record_after_death_is_ignored	func	GDTest/UnitHealthBarTest.gd:302
 test_a_dead_unit_empties_its_moxie_gauge	func	GDTest/BattleEndTest.gd:140-148	() -> void
 test_a_dead_unit_still_owning_its_rect_is_not_under_the_point	func	GDTest/AllyKitHitTestTest.gd:113-117	() -> void
 test_a_deadzone_from_a_hand_edited_file_is_clamped	func	GDTest/ControllerSettingsTest.gd:184-190	() -> void
-test_a_dealt_card_takes_its_slot_instead_of_being_slid_into_it	func	GDTest/CardDrawAnimationTest.gd:626-646	() -> void
+test_a_dealt_card_takes_its_slot_instead_of_being_slid_into_it	func	GDTest/CardDrawAnimationTest.gd:632-652	() -> void
 test_a_debug_build_keeps_the_tools_available	func	GDTest/DebugMenuTest.gd:768-769	() -> void
 test_a_debug_command_taints_the_run	func	GDTest/TelemetryTest.gd:471-485	() -> void
 test_a_debug_spawn_does_not_move_the_enemy_intent_stream	func	GDTest/RunRngTest.gd:143-149	() -> void
@@ -10512,7 +10512,7 @@ test_the_canvas_mode_maps_onto_the_engines_own_value	func	GDTest/DisplayModePlan
 test_the_card_face_follows_the_density_the_canvas_is_drawn_at	func	GDTest/CardDrawAnimationTest.gd:243-263	() -> void
 test_the_card_face_lands_inside_the_surface_it_is_composited_into	func	GDTest/CardDrawAnimationTest.gd:348-365	() -> void
 test_the_card_footprint_matches_its_layout_slot	func	GDTest/CardDrawAnimationTest.gd:334-339	() -> void
-test_the_card_never_deforms_or_settles_after_it_lands	func	GDTest/CardDrawAnimationTest.gd:571-588	() -> void
+test_the_card_never_deforms_or_settles_after_it_lands	func	GDTest/CardDrawAnimationTest.gd:577-594	() -> void
 test_the_card_survives_the_walk_from_the_word_into_the_card	func	GDTest/TooltipInspectionStateTest.gd:171-191	() -> void
 test_the_card_value_is_untouched_with_the_flag_off	func	GDTest/HookPipelineTest.gd:452-463	() -> void
 test_the_cards_fold_over_and_the_merged_card_unfolds_out_of_the_same_pose	func	GDTest/CardMergeAnimationTest.gd:264-308	() -> void
@@ -10537,7 +10537,7 @@ test_the_damage_trail_separates_from_the_trough_and_the_enemy_fill	func	GDTest/U
 test_the_db_curve_is_perceptual_and_finite	func	GDTest/AudioSystemTest.gd:150-154	() -> void
 test_the_deal_flight_and_the_row_slide_are_near_instant_for_a_reduced_motion_player	func	GDTest/AccessibilityProfileCoverageTest.gd:72-96	() -> void
 test_the_deal_pose_lights_nothing_of_its_own	func	GDTest/CardDrawAnimationTest.gd:452-465	() -> void
-test_the_deal_wipes_one_gloss_across_the_face	func	GDTest/CardDrawAnimationTest.gd:471-492	() -> void
+test_the_deal_wipes_one_gloss_across_the_face	func	GDTest/CardDrawAnimationTest.gd:472-498	() -> void
 test_the_death_visual_waits_for_the_sprite_delay	func	GDTest/UnitHealthBarTest.gd:283-298	() -> void
 test_the_debug_preview_raises_the_defeat_cutscene	func	GDTest/BattleEndTest.gd:427-437	() -> void
 test_the_debug_preview_raises_the_victory_cutscene	func	GDTest/BattleEndTest.gd:413-424	() -> void
@@ -10582,7 +10582,7 @@ test_the_flags_tab_lists_a_toggle_per_staged_flag	func	GDTest/DebugFlagsTest.gd:
 test_the_foreground_draws_over_the_board_and_under_the_hud	func	GDTest/BattleStagePlaytestTest.gd:235-241	() -> void
 test_the_frame_ends_on_its_last_line	func	GDTest/UnitInspectorPlaytestTest.gd:404-416	() -> void
 test_the_frame_opens_beside_the_unit_and_never_over_it	func	GDTest/UnitInspectorPlaytestTest.gd:197-219	() -> void
-test_the_frame_the_deal_lands_on_does_not_jump	func	GDTest/CardDrawAnimationTest.gd:521-544	() -> void
+test_the_frame_the_deal_lands_on_does_not_jump	func	GDTest/CardDrawAnimationTest.gd:527-550	() -> void
 test_the_gamepad_does_not_fire_while_the_bag_is_open	func	GDTest/InventoryModalPlaytestTest.gd:118-140	() -> void
 test_the_games_own_controller_settings_keeps_its_global_name	func	GDTest/VendoredPluginsSmokeTest.gd:65-72	() -> void
 test_the_gauge_only_lands_on_a_shipped_stop	func	GDTest/GameplaySettingsTest.gd:43-56	() -> void
@@ -10616,7 +10616,7 @@ test_the_keycap_tooltip_names_the_action_its_key_and_its_cast_mode	func	GDTest/H
 test_the_keyword_stack_builds_one_card_per_entry	func	GDTest/HudTooltipTest.gd:580-614	() -> void
 test_the_keyword_stack_closes_when_there_is_nothing_to_say	func	GDTest/HudTooltipTest.gd:663-667	() -> void
 test_the_keyword_stack_never_takes_the_pointer_it_was_opened_by	func	GDTest/HudTooltipTest.gd:621-646	() -> void
-test_the_last_flight_frame_is_already_the_card_at_rest	func	GDTest/CardDrawAnimationTest.gd:499-514	() -> void
+test_the_last_flight_frame_is_already_the_card_at_rest	func	GDTest/CardDrawAnimationTest.gd:505-520	() -> void
 test_the_last_wave_of_the_run_is_the_final_wave	func	GDTest/BattleEndTest.gd:204-210	() -> void
 test_the_later_argument_wins	func	GDTest/PlaytestFlagsTest.gd:36-41	() -> void
 test_the_launch_drain_promotes_the_crash_orphan_once_the_player_answers	func	GDTest/TelemetryUploaderTest.gd:745-762	() -> void
@@ -10801,7 +10801,7 @@ test_the_trace_records_what_every_event_landed_on	func	GDTest/UiInteractionTest.
 test_the_tray_header_does_not_park_the_piece_in_hand	func	GDTest/InventoryGuardPlaytestTest.gd:495-514	() -> void
 test_the_tray_switches_between_items_and_stones	func	GDTest/InventoryWindowPlaytestTest.gd:497-530	() -> void
 test_the_turn_cleanup_after_a_restore_unpacks_what_was_played	func	GDTest/RunSaveSerializerTest.gd:336-352	() -> void
-test_the_turn_never_reverses_and_arrives_slow	func	GDTest/CardDrawAnimationTest.gd:551-565	() -> void
+test_the_turn_never_reverses_and_arrives_slow	func	GDTest/CardDrawAnimationTest.gd:557-571	() -> void
 test_the_two_cards_are_drawn_detached_from_the_hand_layout	func	GDTest/CardMergeAnimationTest.gd:545-551	() -> void
 test_the_two_cards_are_mounted_where_they_were_and_the_layout_never_moves	func	GDTest/CardMergeAnimationTest.gd:144-176	() -> void
 test_the_two_cards_are_never_hidden_before_the_merged_card	func	GDTest/CardMergeAnimationTest.gd:497-525	() -> void

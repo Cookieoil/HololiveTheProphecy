@@ -467,12 +467,14 @@ func test_the_deal_pose_lights_nothing_of_its_own() -> void:
 
 ## The complaint this covers: the sheen was a wide wash tied to the tilt, so it flashed
 ## the whole face for a few frames. The deal wipes one narrow stripe across the face now:
-## the progress only ever advances, and the card is left at rest with no gleam at all.
+## the progress only ever advances, it reaches the far edge, and the card is left at rest
+## with no gleam at all.
 func test_the_deal_wipes_one_gloss_across_the_face() -> void:
 	var ui: CardUI = _make_card_ui(Card.new(4))
 	ui.play_draw_animation(Vector2(740.0, 42.0), 0.0, 0)
 
 	var wiped: bool = false
+	var peak: float = CardAnimator.SHEEN_OFF
 	var previous: float = CardAnimator.SHEEN_OFF
 	for frame: int in 240:
 		await get_tree().process_frame
@@ -480,6 +482,7 @@ func test_the_deal_wipes_one_gloss_across_the_face() -> void:
 		if progress >= 0.0:
 			wiped = true
 			assert_float(progress).is_greater_equal(previous - 0.0001)
+			peak = maxf(peak, progress)
 		previous = progress
 		if not ui.is_drawing():
 			break
@@ -487,6 +490,9 @@ func test_the_deal_wipes_one_gloss_across_the_face() -> void:
 	assert_bool(wiped).override_failure_message(
 		"the deal never wiped a gloss across the face"
 	).is_true()
+	assert_float(peak).override_failure_message(
+		"the gloss stopped short of the far edge"
+	).is_greater_equal(0.9)
 	assert_float(_tilt(ui, "sheen_progress")).is_equal_approx(
 		CardAnimator.SHEEN_OFF, 0.0001
 	)
