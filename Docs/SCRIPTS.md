@@ -159,7 +159,7 @@
 | [`Scenes/HUD/TooltipInspectionState.gd`](map/Scenes/HUD/TooltipInspectionState.md) | `TooltipInspectionState` | 258 | What an open skill callout is doing, and when it belongs off… |
 | [`Scenes/HUD/UnitInspectorChrome.gd`](map/Scenes/HUD/UnitInspectorChrome.md) | `UnitInspectorChrome` | 231 | The flat chrome the unit frame draws: the square panel, its… |
 | [`Scenes/HUD/UnitInspectorPanel.gd`](map/Scenes/HUD/UnitInspectorPanel.md) | `UnitInspectorPanel` | 896 | The unit frame: one panel beside the unit it reads, every sk… |
-| [`Scenes/HUD/UnitInspectorSkillRow.gd`](map/Scenes/HUD/UnitInspectorSkillRow.md) | `UnitInspectorSkillRow` | 124 | One skill of the kit as a hairline-separated row rather than… |
+| [`Scenes/HUD/UnitInspectorSkillRow.gd`](map/Scenes/HUD/UnitInspectorSkillRow.md) | `UnitInspectorSkillRow` | 128 | One skill of the kit as a hairline-separated row rather than… |
 | [`Scenes/HUD/UnitInspectorVitals.gd`](map/Scenes/HUD/UnitInspectorVitals.md) | `UnitInspectorVitals` | 302 | The HP / Shield / Moxie block of the unit frame. One slim HP… |
 | [`Skills/EffectBlock.gd`](map/Skills/EffectBlock.md) | `EffectBlock` | 647 | The universal data skill effect component Use configureble r… |
 | [`Skills/KeywordGlossary.gd`](map/Skills/KeywordGlossary.md) | `KeywordGlossary` | 461 | The keyword cards a skill callout chains into. One table nam… |

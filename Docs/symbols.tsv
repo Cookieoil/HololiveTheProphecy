@@ -5545,7 +5545,7 @@ _pick_sample_target	func	Skills/SkillPreviewFormatter.gd:509-513	static (caster:
 _pick_selectable	var	Scenes/Cards/CardUI.gd:84-84	: bool = false
 _picture_offset	func	Core/Stage/BattleCameraRig.gd:560-561	() -> Vector2
 _pile_signature	func	GDTest/RunSaveSerializerTest.gd:134-142	(cards: Array[Card]) -> String
-_pill	func	Scenes/HUD/UnitInspectorSkillRow.gd:97-107	(text: String, pill_name: String, label_name: String, ink: Color) -> PanelContainer
+_pill	func	Scenes/HUD/UnitInspectorSkillRow.gd:101-111	(text: String, pill_name: String, label_name: String, ink: Color) -> PanelContainer
 _pin_inspection	func	Scenes/HUD/BattleOverlayController.gd:205-209	() -> void
 _pinned_frame_state	var	Scenes/BattleUnit/UnitHealthBar.gd:162-162	: FrameState = FrameState.NORMAL
 _pip_box	func	Scenes/HUD/InventoryGridCanvas.gd:429-436	(item_id: String, primary: bool, pip_size: float) -> StyleBoxFlat
@@ -5991,7 +5991,7 @@ _review	func	GDTest/DiffReviewCommentTest.gd:33-34	(fixture: String, strict: boo
 _review	func	GDTest/DiffReviewTest.gd:30-31	(fixture: String, strict: bool = false) -> Dictionary
 _review	func	GDTest/OneWayDoorReviewTest.gd:10-11	(fixture: String) -> Dictionary
 _reviewable_lines	func	Tools/DiffReviewParser.gd:758-765	static (files: Array[Dictionary]) -> int
-_rich	func	Scenes/HUD/UnitInspectorSkillRow.gd:110-123	(font_size: int, color: Color) -> RichTextLabel
+_rich	func	Scenes/HUD/UnitInspectorSkillRow.gd:114-127	(font_size: int, color: Color) -> RichTextLabel
 _rich_text_font	func	GDTest/UiFontCoverageTest.gd:32-33	(theme: Theme, item: StringName) -> Font
 _ride	func	Core/Inventory/StoneEffect.gd:353-367	static (compiled: CompiledItemEffect, host: ItemDefinition, stone: ItemDefinition, slot: int, block: Dictionary) -> void
 _rig	var	Scenes/Cards/CardUI.gd:98-98	: CardSurfaceRig
@@ -6948,10 +6948,10 @@ actions_value_label	onready	Scenes/BattleScene/BattleScene.gd:59-59	: Label
 active	func	Scenes/BattleScene/ControllerOptionBinding.gd:54-60	() -> bool
 active_section	func	Scenes/HUD/InventorySidebar.gd:110-111	() -> int
 active_tab	func	Scenes/HUD/InventoryStashView.gd:169-170	() -> int
-add_badge	func	Scenes/HUD/UnitInspectorSkillRow.gd:64-65	(text: String, pill_name: String, label_name: String, ink: Color) -> void
+add_badge	func	Scenes/HUD/UnitInspectorSkillRow.gd:65-66	(text: String, pill_name: String, label_name: String, ink: Color) -> void
 add_band	func	Scenes/HUD/InventoryChrome.gd:148-165	static (page: VBoxContainer, band_name: String, text: String) -> HBoxContainer
-add_body	func	Scenes/HUD/UnitInspectorSkillRow.gd:77-83	(bbcode: String, width: float, color: Color) -> void
-add_bonus	func	Scenes/HUD/UnitInspectorSkillRow.gd:86-92	(bbcode: String, width: float) -> void
+add_body	func	Scenes/HUD/UnitInspectorSkillRow.gd:80-86	(bbcode: String, width: float, color: Color) -> void
+add_bonus	func	Scenes/HUD/UnitInspectorSkillRow.gd:90-96	(bbcode: String, width: float) -> void
 add_card	func	Scenes/Cards/HandBar.gd:170-176	(card: Card) -> void
 add_flat	func	Core/Hooks/ModifierQuery.gd:72-76	(source_id: String, amount: int) -> void
 add_item	func	Scenes/HUD/CanvasDropdown.gd:122-128	(label: String) -> void
@@ -6961,8 +6961,8 @@ add_parity	func	Scenes/HUD/UnitInspectorSkillRow.gd:51-52	(text: String, ink: Co
 add_row	func	Scenes/HUD/SettingsRowChrome.gd:85-99	static (page: VBoxContainer, caption: String, tooltip: String) -> HBoxContainer
 add_section	func	Scenes/HUD/HudOptionsChrome.gd:78-93	static (page: VBoxContainer, title: String) -> Label
 add_section	func	Scenes/HUD/SettingsRowChrome.gd:76-77	static (page: VBoxContainer, title: String) -> Label
-add_subtitle	func	Scenes/HUD/UnitInspectorSkillRow.gd:68-74	(text: String) -> void
-add_title	func	Scenes/HUD/UnitInspectorSkillRow.gd:55-60	(text: String, ink: Color) -> void
+add_subtitle	func	Scenes/HUD/UnitInspectorSkillRow.gd:70-76	(text: String) -> void
+add_title	func	Scenes/HUD/UnitInspectorSkillRow.gd:56-61	(text: String, ink: Color) -> void
 advance	func	Core/Stage/BattleCameraRig.gd:150-159	(delta: float) -> void
 advance	func	Scenes/HUD/DisplayRevertDialog.gd:137-143	(delta: float) -> void
 advance_id_counter_past	func	Core/Card.gd:25-26	static (highest_id: int) -> void

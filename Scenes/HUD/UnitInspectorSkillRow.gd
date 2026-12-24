@@ -52,6 +52,7 @@ func add_parity(text: String, ink: Color) -> void:
 	_title_row.add_child(_pill(text, "ParityPill", "Parity", ink))
 
 
+## The slot title, in the frame's title ink; it takes whatever width the row has left.
 func add_title(text: String, ink: Color) -> void:
 	var title: Label = UnitInspectorChrome.label(TITLE_FONT_SIZE, ink)
 	title.name = "Title"
@@ -65,6 +66,7 @@ func add_badge(text: String, pill_name: String, label_name: String, ink: Color) 
 	_title_row.add_child(_pill(text, pill_name, label_name, ink))
 
 
+## A quiet line under the title, for the skills whose kit names a condition to meet.
 func add_subtitle(text: String) -> void:
 	if text.is_empty():
 		return
@@ -74,6 +76,7 @@ func add_subtitle(text: String) -> void:
 	_column.add_child(sub)
 
 
+## The skill's prose, in the column under the title and at the frame's reading width.
 func add_body(bbcode: String, width: float, color: Color) -> void:
 	body = _rich(BODY_FONT_SIZE, color)
 	body.name = "Body"
@@ -83,6 +86,7 @@ func add_body(bbcode: String, width: float, color: Color) -> void:
 	texts.append(body)
 
 
+## The authored bonus line under the prose, in the muted ink so it never outranks it.
 func add_bonus(bbcode: String, width: float) -> void:
 	bonus = _rich(MUTED_FONT_SIZE, UnitInspectorChrome.MUTED_COLOR)
 	bonus.name = "Bonus"
