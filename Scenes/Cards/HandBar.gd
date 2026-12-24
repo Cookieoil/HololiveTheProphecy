@@ -19,7 +19,7 @@ const AUTO_FLASH_HOLD: float = 0.55
 #region Deal choreography
 ## Seconds between two cards of the same deal, so a full opening hand fans out in
 ## well under a second instead of arriving as one block.
-const DEAL_STAGGER: float = 0.068
+const DEAL_STAGGER: float = 0.052
 ## Deck origin as an offset from the card's own slot: beyond the right edge of
 ## the hand, so every drawn card is dealt in from off-screen straight to its
 ## place instead of drifting in through the middle of the screen.

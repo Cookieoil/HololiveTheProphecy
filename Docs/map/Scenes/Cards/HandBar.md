@@ -20,7 +20,7 @@ Constants:
 - L14 `CARD_WIDTH: float = 100.0`
 - L15 `CARD_HEIGHT: float = 145.0`
 - L17 `AUTO_FLASH_HOLD: float = 0.55` — How long auto-selected cards stay lit before the flash fades out.
-- L22 `DEAL_STAGGER: float = 0.068` — Seconds between two cards of the same deal, so a full opening hand fans out in well under a second instead of arriving as one block.
+- L22 `DEAL_STAGGER: float = 0.052` — Seconds between two cards of the same deal, so a full opening hand fans out in well under a second instead of arriving as one block.
 - L26 `DECK_DROP: float = 42.0` — Deck origin as an offset from the card's own slot: beyond the right edge of the hand, so every drawn card is dealt in from off-screen straight to its place inst…
 - L29 `DECK_STACK_STEP: Vector2 = Vector2(16.0, 8.0)` — Alternating deck position, so a multi-card deal looks like it comes off a small pile rather than a single point.
 

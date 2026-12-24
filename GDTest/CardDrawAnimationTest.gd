@@ -3,12 +3,12 @@ extends GdUnitTestSuite
 ## Locks in the fake-3D card draw:
 ##   - every CardUI owns its own warp material, so tilting one card can never
 ##     tilt the rest of the hand
-##   - a dealt card leaves the deck showing its back, hangs above its slot while
-##     it turns over and catches the light, then tucks in and lands flat
-##   - a lone draw gets the full hero reveal and a card of a batch less of it
-##   - the hand reconciles incrementally, so a deal that is still in flight is
-##     never torn down by the refresh BattleScene fires after every action
-##   - a landing nudges the cards either side of it
+##   - a dealt card slices in on one arc, turns face up before it seats, catches
+##     a blade of light and locks flat without deforming
+##   - a lone draw gets the deeper arc and a card of a batch less of it
+##   - the hand reconciles incrementally, so a deal in flight is never torn down
+##     by the refresh BattleScene fires after every action
+##   - a landing shoves the cards either side along the row without tilting them
 ##   - a card resting in hand is never warped, so its size and the spacing of the
 ##     hand stay exactly as laid out
 
@@ -18,21 +18,22 @@ const CARD_UI_SCENE_PATH: String = "res://Scenes/Cards/CardUI.tscn"
 const WINDOW_SIZE: Vector2i = Vector2i(1280, 720)
 ## Comfortably longer than CardUI.DRAW_REVEAL_FLIGHT_TIME plus the largest deal
 ## stagger.
-const FLIGHT_SETTLE_MILLIS: int = 1100
+const FLIGHT_SETTLE_MILLIS: int = 800
 ## The deal's canonical sample points, pinned as literals so a change to the pose math
 ## shows up here instead of in a screenshot. Per row: `t`, the position the card is at
-## when it started from (700, -40), the bank in radians, the scale on each axis, the
-## host's alpha, the warp yaw, the warp pitch and the sheen asked of the warp.
+## when it started from (700, -40), the bank in radians, the scale on each axis (equal,
+## because the card never deforms), the host's alpha, the warp yaw, the warp pitch, the
+## sheen, the edge-on flare and the two numbers of the face blade.
 const DRAW_POSE_SAMPLES: Array = [
-	[0.00, Vector2(700.000000, -40.000000), 0.261799, 0.800000, 0.710000, 0.000000, 168.000000, 20.000000, 0.607053],
-	[0.15, Vector2(63.000000, -34.531250), 0.032725, 1.018750, 1.007500, 1.000000, 152.250000, 20.000000, 0.771705],
-	[0.30, Vector2(0.000000, -22.000000), 0.000000, 1.050000, 1.050000, 1.000000, 150.000000, 20.000000, 0.808709],
-	[0.45, Vector2(-0.565629, -19.431541), 0.000000, 1.050000, 1.050000, 1.000000, -7.674901, -7.784801, 0.550008],
-	[0.60, Vector2(-1.262003, -15.964335), 0.000000, 1.050000, 1.050000, 1.000000, 0.330972, -3.455870, 0.550002],
-	[0.66, Vector2(-1.344000, -15.523200), 0.000000, 1.050000, 1.050000, 1.000000, 0.307595, 0.041013, 0.550002],
-	[0.80, Vector2(0.438808, -0.039007), -0.039499, 0.984764, 0.972033, 1.000000, 0.307595, 2.869912, 0.550002],
-	[0.94, Vector2(-0.016215, -0.000058), -0.006486, 0.998006, 0.995916, 1.000000, 0.307595, 0.505512, 0.550002],
-	[1.00, Vector2(-0.017196, -0.000065), 0.000000, 1.000103, 1.000103, 1.000000, 0.307595, 0.041013, 0.550002],
+	[0.00, Vector2(700.000000, -40.000000), 0.209440, 0.860000, 0.860000, 0.000000, 174.000000, -14.000000, 0.550000, 0.000000, -0.350000, 0.000000],
+	[0.12, Vector2(345.848015, -39.351708), 0.200651, 0.916043, 0.916043, 1.000000, 166.698612, -13.412532, 0.550000, 0.000000, -0.350000, 0.000000],
+	[0.26, Vector2(145.242576, -25.431193), 0.177964, 0.958019, 0.958019, 1.000000, 147.850559, -11.896022, 0.550000, 0.000028, -0.350000, 0.000000],
+	[0.40, Vector2(55.976417, -12.403446), 0.145368, 0.981856, 0.981856, 1.000000, 120.770133, -9.717137, 0.550000, 0.045742, -0.350000, 0.000000],
+	[0.53, Vector2(19.861737, -4.922476), 0.107505, 0.993168, 0.993168, 1.000000, 89.314008, -7.186185, 0.550000, 0.848766, -0.350000, 0.000000],
+	[0.66, Vector2(5.293440, -1.378360), 0.063049, 0.998129, 0.998129, 1.000000, 52.380312, -4.214508, 0.550000, 0.010775, 0.054762, 0.374095],
+	[0.80, Vector2(0.627988, -0.166236), 0.008362, 0.999776, 0.999776, 1.000000, 6.946773, -0.558936, 0.550000, 0.000000, 0.621429, 0.536210],
+	[0.90, Vector2(0.039203, -0.010399), 0.000000, 0.999986, 0.999986, 1.000000, -2.500000, -0.000000, 0.550000, 0.000000, 1.026190, 0.309826],
+	[1.00, Vector2(0.000000, 0.000000), 0.000000, 1.000000, 1.000000, 1.000000, -0.000000, -0.000000, 0.550000, 0.000000, 1.350000, 0.000000],
 ]
 
 #region Private Variables
@@ -101,6 +102,11 @@ func _tilt(ui: CardUI, param: StringName) -> float:
 
 func _glint(ui: CardUI) -> float:
 	return _tilt(ui, &"glint_strength")
+
+
+# The light uniforms the deal drives itself, read through the same material as the tilts.
+func _light(ui: CardUI, param: String) -> float:
+	return _tilt(ui, StringName(param))
 
 
 func _assert_face_fits_the_surface(face: Control, rig: CardSurfaceRig) -> void:
@@ -388,10 +394,10 @@ func test_hover_scales_the_card_without_warping_it() -> void:
 	assert_float(_tilt(ui, "x_rot")).is_equal_approx(0.0, 0.001)
 
 
-## Locks the exact draw-flight pose math at the canonical sample points: the card leaves
-## the deck showing its back, whips to the apex above its slot, turns over there with a
-## follow-through past flat, catches the light as the face arrives, seats with a squash
-## and a counter-roll, and lands flat and opaque.
+## Locks the exact draw-flight pose math at the canonical sample points: the card slices
+## in on one arc showing its back, turns face up while it seats, catches the bevel flare
+## on the way through edge on and then one blade of light across the face, and lands flat,
+## opaque and at the scale it started on.
 func test_draw_pose_math_matches_pinned_samples() -> void:
 	var ui: CardUI = _make_card_ui(Card.new(4))
 	var start: Vector2 = Vector2(700.0, -40.0)
@@ -407,6 +413,9 @@ func test_draw_pose_math_matches_pinned_samples() -> void:
 		var yaw: float = sample[6]
 		var pitch: float = sample[7]
 		var glint: float = sample[8]
+		var flare: float = sample[9]
+		var blade_at: float = sample[10]
+		var blade_power: float = sample[11]
 
 		ui._apply_draw_pose(t, start, arc)
 		assert_vector(ui._visual_root.position).is_equal_approx(position, Vector2(0.01, 0.01))
@@ -417,6 +426,9 @@ func test_draw_pose_math_matches_pinned_samples() -> void:
 		assert_float(_tilt(ui, "y_rot")).is_equal_approx(yaw, 0.05)
 		assert_float(_tilt(ui, "x_rot")).is_equal_approx(pitch, 0.05)
 		assert_float(_glint(ui)).is_equal_approx(glint, 0.01)
+		assert_float(_light(ui, "edge_flare")).is_equal_approx(flare, 0.001)
+		assert_float(_light(ui, "sweep_progress")).is_equal_approx(blade_at, 0.001)
+		assert_float(_light(ui, "sweep_intensity")).is_equal_approx(blade_power, 0.001)
 
 	var first_yaw: float = DRAW_POSE_SAMPLES[0][6]
 	var last_yaw: float = DRAW_POSE_SAMPLES[DRAW_POSE_SAMPLES.size() - 1][6]
@@ -426,8 +438,8 @@ func test_draw_pose_math_matches_pinned_samples() -> void:
 	assert_float(CardUI._settle(1.0)).is_greater(0.99)
 
 
-## A lone draw is the turn's reward, so it flies slower and hangs higher than a
-## card that is only one of a batch cascading into the hand.
+## A lone draw is the turn's reward, so it flies longer, cuts a deeper arc and sits a
+## hair larger at the crest than a card that is only one of a batch.
 func test_a_lone_draw_gets_more_drama_than_a_card_of_a_batch() -> void:
 	assert_float(CardAnimator.drama_for(0)).is_equal_approx(1.0, 0.0001)
 	assert_float(CardAnimator.drama_for(1)).is_less(1.0)
@@ -441,50 +453,73 @@ func test_a_lone_draw_gets_more_drama_than_a_card_of_a_batch() -> void:
 
 	var ui: CardUI = _make_card_ui(Card.new(4))
 	var start: Vector2 = Vector2(700.0, -40.0)
-	var arc: float = -CardUI.DRAW_ARC_BASE
-	ui._apply_draw_pose(CardAnimator.DRAW_PULL_END, start, arc, 1.0)
-	var hero_lift: float = -ui._visual_root.position.y
-	ui._apply_draw_pose(CardAnimator.DRAW_PULL_END, start, arc, 0.0)
-	var batch_lift: float = -ui._visual_root.position.y
-	assert_float(hero_lift).is_greater(batch_lift)
+	var batch_arc: float = -CardUI.DRAW_ARC_BASE
+	var hero_arc: float = batch_arc - CardAnimator.DRAW_HERO_ARC_LIFT
+
+	ui._apply_draw_pose(0.40, start, hero_arc, 1.0)
+	var hero_height: float = ui._visual_root.position.y
+	var hero_crest: float = ui._visual_root.scale.x
+	ui._apply_draw_pose(0.40, start, batch_arc, 0.0)
+	assert_float(hero_height).is_less(ui._visual_root.position.y)
+	assert_float(hero_crest).is_greater(ui._visual_root.scale.x)
 
 
-## The card is readable at the apex instead of creeping straight into place, and the
-## sheen swells while the face turns toward the viewer.
-func test_the_card_hangs_above_its_slot_and_catches_the_light() -> void:
+## The light lands on the printed side: the bevel flare only exists while the card is
+## passing edge on, and the blade sweeps the face once it is turned.
+func test_the_card_catches_a_flare_edge_on_and_a_blade_of_light_when_face_up() -> void:
 	var ui: CardUI = _make_card_ui(Card.new(4))
 	var start: Vector2 = Vector2(700.0, -40.0)
 	var arc: float = -CardUI.DRAW_ARC_BASE
 
-	ui._apply_draw_pose(CardAnimator.DRAW_PULL_END, start, arc)
-	assert_float(ui._visual_root.position.y).is_equal_approx(
-		-CardAnimator.DRAW_APEX_LIFT, 0.01
-	)
+	ui._apply_draw_pose(0.0, start, arc)
+	assert_float(_light(ui, "edge_flare")).is_equal_approx(0.0, 0.001)
+	assert_float(_light(ui, "sweep_intensity")).is_equal_approx(0.0, 0.001)
 	assert_float(absf(_tilt(ui, "y_rot"))).is_greater(90.0)
-	assert_float(_tilt(ui, "x_rot")).is_equal_approx(CardAnimator.DRAW_START_PITCH, 0.01)
 
-	var peak: float = 0.0
+	var peak_flare: float = 0.0
+	var peak_blade: float = 0.0
+	var blade_on_the_face: bool = false
 	for step: int in 101:
 		ui._apply_draw_pose(float(step) / 100.0, start, arc)
-		peak = maxf(peak, _glint(ui))
-	assert_float(peak).is_greater(CardAnimator.GLINT_BASE + 0.5)
+		peak_flare = maxf(peak_flare, _light(ui, "edge_flare"))
+		var blade: float = _light(ui, "sweep_intensity")
+		peak_blade = maxf(peak_blade, blade)
+		if blade > 0.3 and _tilt(ui, "y_rot") < 90.0:
+			blade_on_the_face = true
+	assert_float(peak_flare).is_greater(CardAnimator.EDGE_FLARE_MAX * 0.95)
+	assert_float(peak_blade).is_greater(CardAnimator.SWEEP_MAX * 0.9)
+	assert_bool(blade_on_the_face).is_true()
 
 	ui._animator.apply_flat_pose()
+	assert_float(_light(ui, "edge_flare")).is_equal_approx(0.0, 0.001)
+	assert_float(_light(ui, "sweep_intensity")).is_equal_approx(0.0, 0.001)
+	assert_float(_light(ui, "sweep_progress")).is_equal_approx(0.0, 0.001)
 	assert_float(_glint(ui)).is_equal_approx(CardAnimator.GLINT_BASE, 0.001)
 
 
-## Seating is an impact, not a fade: the card squashes on its long axis and rolls
-## the other way from the bank it flew in on.
-func test_the_card_squashes_and_counter_rolls_as_it_seats() -> void:
+## The card is rigid cardstock: it never stretches along its travel and never squashes on
+## impact, and the seat is a single detent that leans past flat before it holds.
+func test_the_card_keeps_its_shape_and_locks_with_a_detent() -> void:
 	var ui: CardUI = _make_card_ui(Card.new(4))
 	var start: Vector2 = Vector2(700.0, -40.0)
 	var arc: float = -CardUI.DRAW_ARC_BASE
 
-	ui._apply_draw_pose(0.80, start, arc)
+	for step: int in 51:
+		ui._apply_draw_pose(float(step) / 50.0, start, arc)
+		assert_float(ui._visual_root.scale.x).is_equal_approx(
+			ui._visual_root.scale.y, 0.0001
+		)
 
-	assert_float(ui._visual_root.scale.y).is_less(ui._visual_root.scale.x)
-	assert_float(ui._visual_root.rotation).is_less(0.0)
-	assert_float(_tilt(ui, "x_rot")).is_greater(0.0)
+	ui._apply_draw_pose(0.90, start, arc)
+	assert_float(_tilt(ui, "y_rot")).is_equal_approx(
+		CardAnimator.DRAW_DETENT_OVERSHOOT, 0.001
+	)
+	assert_float(ui._visual_root.rotation).is_equal_approx(0.0, 0.001)
+
+	ui._apply_draw_pose(1.0, start, arc)
+	assert_float(absf(_tilt(ui, "y_rot"))).is_less(0.01)
+	assert_float(ui._visual_root.rotation).is_equal_approx(0.0, 0.001)
+	assert_float(_light(ui, "edge_flare")).is_equal_approx(0.0, 0.001)
 
 
 ## HandBar times the neighbouring nudge off this signal, so a deal that finishes
@@ -501,9 +536,9 @@ func test_a_landed_card_announces_it() -> void:
 	assert_object(landed[0]).is_same(ui.card)
 
 
-## The hand answers a card landing in it: the neighbour takes a short shove and
-## roll, then settles back onto its slot.
-func test_a_landing_nudges_the_neighbouring_cards() -> void:
+## The hand answers a card landing in it: the neighbour takes a short shove along the
+## row, then settles back onto its slot without ever tilting.
+func test_a_landing_shoves_the_neighbouring_cards_along_the_row() -> void:
 	var bar: HandBar = _make_hand_bar()
 	bar.set_hand([Card.new(2), Card.new(3)])
 	await await_millis(FLIGHT_SETTLE_MILLIS)
@@ -511,17 +546,18 @@ func test_a_landing_nudges_the_neighbouring_cards() -> void:
 
 	bar.add_card(Card.new(6))
 	var landing: CardUI = _row(bar)[2]
-	var nudged: bool = false
+	var shoved: bool = false
 	for i: int in 240:
 		await get_tree().process_frame
 		if landing.is_drawing():
 			continue
-		if neighbour.is_nudging() and absf(neighbour._visual_root.rotation) > 0.001:
-			nudged = true
+		if neighbour.is_nudging() and absf(neighbour._visual_root.position.x) > 0.05:
+			shoved = true
+			assert_float(neighbour._visual_root.rotation).is_equal_approx(0.0, 0.0001)
 			break
-	assert_bool(nudged).is_true()
+	assert_bool(shoved).is_true()
 
 	await await_millis(400)
-	assert_float(absf(neighbour._visual_root.rotation)).is_less(0.001)
 	assert_float(absf(neighbour._visual_root.position.x)).is_less(0.01)
+	assert_float(absf(neighbour._visual_root.rotation)).is_less(0.0001)
 
