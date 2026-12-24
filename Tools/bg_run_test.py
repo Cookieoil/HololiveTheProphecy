@@ -378,6 +378,11 @@ code, out = run("-Root", str(root), "-Run", "pwsh -File Tools/stub.ps1")
 check("-Run says which spelling it wanted when handed a shell command line",
       code == 2 and "-Run takes a script path" in out, out)
 
+# WHY: a hand-typed gh poll stopped the turn on #198 and again on #222.
+code, out = run("-Root", str(root), "-Run", "gh pr checks 222")
+check("...and names the detached PR wait when handed a gh command line",
+      code == 2 and "Tools/wait_pr_checks.ps1" in out, out)
+
 # A wait that outlives the caller's 30 s budget is the one poll shape with no output at all: the call
 # is killed before the report. The cap is therefore applied before the deadline is computed and
 # announced, which is what a caller can observe - a job that ends early reads the same either way, so
