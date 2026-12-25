@@ -1,4 +1,4 @@
--- Executes migrations 001-027 against a real PostgreSQL and asserts what the views
+-- Executes migrations 001-028 against a real PostgreSQL and asserts what the views
 -- answer, so "the SQL was read" becomes "the SQL was run".
 --
 -- Why this file exists: the hosted views and Tools/analyze_telemetry.py are two
