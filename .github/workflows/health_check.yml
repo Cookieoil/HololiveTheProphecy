@@ -121,6 +121,7 @@ jobs:
       # twenty-minute error message, so it is worth four lines to name it. Everything outside
       # the authority is dropped first, so a `@` in the query string cannot trip it.
       - name: Validate the connection string
+        id: validate_url
         if: steps.config.outputs.configured == 'true'
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
@@ -196,9 +197,17 @@ jobs:
       # `EXPECT_LIVE_TRAFFIC` is validated here rather than left to the cast: a typo in a GitHub
       # variable would otherwise surface as a PostgreSQL `22P02` halfway through the poll, which
       # reads like a broken store instead of a broken setting.
+      #
+      # `always()` is what keeps this independent of the probe above, and it is not cosmetic: a
+      # Worker outage fails that step, and without it the store poll is skipped too - so a
+      # critical retention or storage verdict from the same minute is never reported, `health.log`
+      # does not exist for the counts, and the heartbeat below goes silent, which is
+      # indistinguishable from a dead cron to whatever watches the ping. A probe failure is
+      # already a red run; it must not also be a blindfold. `validate_url` is the one step the
+      # poll still waits for, because a malformed connection string is not a store verdict.
       - name: Poll the health checks
         id: poll
-        if: steps.config.outputs.configured == 'true'
+        if: always() && steps.config.outputs.configured == 'true' && steps.validate_url.outcome == 'success'
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           EXPECT_LIVE_TRAFFIC: ${{ vars.EXPECT_LIVE_TRAFFIC || secrets.EXPECT_LIVE_TRAFFIC }}
@@ -291,19 +300,23 @@ jobs:
           probe="${PROBE_OUTCOME:-unknown}"
           # The probe answers a question no count in health.log can: whether the *pipeline* works,
           # which on a pre-launch project (where `ingest_stalled` is off by policy) is the only one
-          # left. It is judged first for that reason - a dead Worker also stops the traffic the
-          # store-level checks read, so it is the cause on most days, not the symptom.
-          # Anything but a clean `success` with no counts means the poll never produced a
-          # verdict: `failure` is psql dying, and `skipped` is an upstream step (the connection
-          # string check) refusing before it ran. Both used to read as a healthy store.
-          if [ "${probe}" != "success" ]; then
-            subject="CRITICAL: the telemetry ingest probe did not pass (outcome: ${probe})"
-            subject="${subject} - the Worker, Edge Function or database path is down"
-          elif [ "${poll}" != "success" ] && [ "${critical}" = "0" ] && [ "${warning}" = "0" ]; then
-            subject="CRITICAL: the telemetry health poll did not run to a verdict (outcome: ${poll})"
-            subject="${subject} - the store may be unreachable, not healthy"
+          # left. It leads for that reason - a dead Worker also stops the traffic the store-level
+          # checks read, so it is the cause on most days, not the symptom - but only a `failure`
+          # says so: a *skipped* probe is the connection-string step refusing before anything ran,
+          # and the poll branch below names that case instead of blaming a pipeline nobody asked.
+          # The counts outrank a poll that never reached a verdict for the same reason a probe
+          # failure outranks the counts: `failure` is psql dying and `skipped` is an upstream step
+          # refusing, and both used to read as a healthy store.
+          if [ "${probe}" = "failure" ]; then
+            subject="CRITICAL: the telemetry ingest probe did not pass - the Worker, Edge Function or database path is down"
+            if [ "${critical}" != "0" ] || [ "${warning}" != "0" ]; then
+              subject="${subject} (store checks: ${critical} critical, ${warning} warning)"
+            fi
           elif [ "${critical}" != "0" ]; then
             subject="CRITICAL: ${critical} telemetry health check(s) firing"
+          elif [ "${poll}" != "success" ] && [ "${warning}" = "0" ]; then
+            subject="CRITICAL: the telemetry health poll did not run to a verdict (outcome: ${poll})"
+            subject="${subject} - the store may be unreachable, not healthy"
           elif [ "${warning}" != "0" ]; then
             subject="Warning: ${warning} telemetry health check(s) reporting"
           else
@@ -323,7 +336,7 @@ jobs:
           fi
           # A probe failure leaves nothing in health.log to quote, so the alert says where to look
           # instead of arriving as a bare subject line.
-          if [ "${probe}" != "success" ]; then
+          if [ "${probe}" = "failure" ]; then
             findings="the 'Probe the ingest path' step in this run names the HTTP code and what it means. ${findings}"
           fi
           message="${subject}"$'\n'"${RUN_URL}"$'\n\n'"${findings}"
