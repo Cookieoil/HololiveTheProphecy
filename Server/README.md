@@ -463,8 +463,13 @@ outrun that: the hourly schedule raises the daily ceiling 24-fold without raisin
 bound the WAL safety rests on. Because a migration applies once, enabling `pg_cron` *after* `013`
 has run does not re-apply it — `028_ensure_telemetry_retention_is_scheduled.sql` exists for exactly
 that case, so the next deploy re-establishes the hourly job and the health poll goes quiet on its
-own. A project that cannot deploy (or a job somebody paused by hand) can still be healed in the SQL
-editor with the same statement:
+own. That migration schedules by name and never touches `cron.job` directly, because pg_cron grants
+`select` on that table and nothing else — a deploy role that is not the job's owner gets
+`permission denied for table job` (42501) from a `delete`, which is how `013`/`016`'s clearing step
+would fail on a project whose extension was enabled late. If the deploy role turns out to lack
+`insert` too, `028` prints that in its notice instead of failing the chain, and the job is created
+once from the Dashboard's **Integrations → Cron** page (hourly, running
+`select public.prune_telemetry_data()`), or in the SQL editor with the same statement:
 
 ```sql
 select cron.schedule('telemetry-retention', '0 * * * *',

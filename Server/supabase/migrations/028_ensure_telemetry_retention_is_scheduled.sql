@@ -9,12 +9,21 @@
 --
 -- This migration closes that loop the way the rest of the chain works: one more idempotent
 -- statement that re-applies the schedule, so the next deploy heals a project that enabled pg_cron
--- late instead of leaving a red health poll nobody can silence from the repository. Re-running it
--- is harmless - the job is cleared by name first, exactly as 013/016 do, so no second sweep can
--- race the first over the same tables.
+-- late instead of leaving a red health poll nobody can silence from the repository.
 --
--- On a plain PostgreSQL (the migration test, a self-hosted deploy) it is the same no-op with the
--- same notice, so the chain still applies cleanly where there is no scheduler at all.
+-- It deliberately does NOT copy 013/016's `delete from cron.job` first step. pg_cron grants the
+-- world `select` on that table and nothing else (pg_cron.sql: `GRANT SELECT ON cron.job TO
+-- public`), so a deploy role that is not the job's owner - the hosted project's `postgres`, which
+-- is what `supabase db push` connects as - cannot delete from it: the statement fails with
+-- `permission denied for table job` (42501) and takes the whole chain down with it. 013/016 never
+-- showed that, because they ran on this project while pg_cron was still off and returned before
+-- touching the table. Scheduling by name is already idempotent (an existing job is left as it is),
+-- so the delete was only ever a convenience.
+--
+-- The one thing the deploy role may still lack is `insert`: where that is refused the notice says
+-- so instead of failing a migration over a job an operator can create once in the Dashboard's
+-- Jobs UI (Integrations -> Cron) - and the health check stays red until it exists, which is the
+-- honest reading of a store nobody sweeps.
 --
 -- Apply with: supabase db push   (or psql -f 028_ensure_telemetry_retention_is_scheduled.sql)
 
@@ -27,11 +36,18 @@ begin
         return;
     end if;
 
-    delete from cron.job where jobname = 'telemetry-retention';
+    if exists (select 1 from cron.job where jobname = 'telemetry-retention') then
+        raise notice 'telemetry retention is already scheduled: leaving the existing job as it is';
+        return;
+    end if;
 
-    v_job_id := cron.schedule('telemetry-retention', '0 * * * *',
-                              'select public.prune_telemetry_data();');
-
-    raise notice 'telemetry retention scheduled as cron job % (hourly at :00)', v_job_id;
+    begin
+        v_job_id := cron.schedule('telemetry-retention', '0 * * * *',
+                                  'select public.prune_telemetry_data();');
+        raise notice 'telemetry retention scheduled as cron job % (hourly at :00)', v_job_id;
+    exception
+        when insufficient_privilege then
+            raise notice 'the deploy role may not write cron.job (%) - create the telemetry-retention job once from the Dashboard Jobs UI (Integrations -> Cron) or the SQL editor, hourly at :00, running select public.prune_telemetry_data()', sqlerrm;
+    end;
 end
 $do$;
