@@ -421,8 +421,6 @@ func test_draw_pose_math_matches_pinned_samples() -> void:
 	var last_yaw: float = DRAW_POSE_SAMPLES[DRAW_POSE_SAMPLES.size() - 1][6]
 	assert_float(absf(first_yaw)).is_greater(90.0)
 	assert_float(absf(last_yaw)).is_less(1.0)
-	assert_float(CardUI._settle(0.0)).is_equal_approx(0.0, 0.0001)
-	assert_float(CardUI._settle(1.0)).is_greater(0.99)
 
 
 ## A lone draw is the turn's reward, so it flies longer and cuts a deeper arc than a card

@@ -96,6 +96,6 @@ Private:
 - L335-336 `_signed`
 
 Uses: —
-Used by: GDTest/CardDrawAnimationTest.gd, Scenes/Cards/CardAnimator.gd, Scenes/Cards/CardUI.gd
+Used by: GDTest/CardDrawAnimationTest.gd, Scenes/Cards/CardAnimator.gd, Scenes/Cards/CardMergeMotion.gd, Scenes/Cards/CardUI.gd
 Loads: —
 

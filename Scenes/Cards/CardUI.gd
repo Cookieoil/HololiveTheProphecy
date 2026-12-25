@@ -50,8 +50,7 @@ const DRAW_START_SCALE: float = CardDrawMotion.START_SCALE
 const FORGE_PLATE_A: String = CardAnimator.FORGE_PLATE_A
 const FORGE_PLATE_B: String = CardAnimator.FORGE_PLATE_B
 const MERGE_CONVERGE_TIME: float = CardAnimator.MERGE_CONVERGE_TIME
-const MERGE_FOLD_YAW: float = CardAnimator.MERGE_FOLD_YAW
-const MERGE_FADE_FROM_YAW: float = CardAnimator.MERGE_FADE_FROM_YAW
+const MERGE_REVEAL_TIME: float = CardAnimator.MERGE_REVEAL_TIME
 #endregion
 
 #region Card frame
@@ -397,10 +396,6 @@ func _restore_hover_if_wanted() -> void:
 
 func _apply_draw_pose(t: float, start_offset: Vector2, stagger_index: int = 0) -> void:
 	_animator.apply_draw_pose(t, start_offset, stagger_index)
-
-
-static func _settle(x: float) -> float:
-	return CardAnimator.settle(x)
 #endregion
 
 #region Merge animation
@@ -437,10 +432,6 @@ func _mount_merge_plate(plate: ForgePlate, start_centre: Vector2, plate_name: St
 
 func _pose_converge(u: float) -> void:
 	_animator.pose_converge(u)
-
-
-static func _fold_visibility(yaw: float) -> float:
-	return CardAnimator.fold_visibility(yaw)
 
 
 func _pose_reveal(u: float) -> void:
