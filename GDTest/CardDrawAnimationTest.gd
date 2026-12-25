@@ -8,6 +8,7 @@ extends GdUnitTestSuite
 ##     lands on is already at rest
 ##   - the deal's light is one hand-space band that snaps in, races the middle and brakes
 ##     out, and it keeps rolling after the card has seated instead of blocking the hand
+##   - a lone draw wears no band at all: a band sweeps a row, and one card is not a row
 ##   - a lone draw gets the longer flight and the deeper lift of a card of a batch
 ##   - the hand reconciles incrementally, so a deal in flight is never torn down
 ##     by the refresh BattleScene fires after every action
@@ -505,11 +506,48 @@ func test_the_deal_rolls_one_band_across_the_hand() -> void:
 	assert_float(_tilt(ui, "sweep_center")).is_equal_approx(CardDrawMotion.SWEEP_OFF, 0.0001)
 
 
+## The complaint this covers: a lone draw wore the same band squeezed onto a row one card
+## wide, which cut a hard diagonal blade across the card instead of reading as a light
+## passing over a hand. A band is a sweep across a row, so a deal of one card wears none.
+func test_the_band_needs_a_row_to_sweep() -> void:
+	assert_bool(CardDrawMotion.wears_band(0)).is_false()
+	assert_bool(CardDrawMotion.wears_band(1)).is_false()
+	assert_bool(CardDrawMotion.wears_band(2)).is_true()
+
+	for step: int in 101:
+		var frame: CardDrawMotion.Band = CardDrawMotion.band(
+			float(step) / 100.0, 0, 1, CardUI.CARD_SIZE.x
+		)
+		assert_float(frame.centre).is_equal_approx(CardDrawMotion.SWEEP_OFF, 0.0001)
+		assert_float(frame.strength).is_equal_approx(0.0, 0.0001)
+
+
+## The lone draw is the turn's whole reward and the deal a player sees most often, so it has
+## to arrive clean: the flip's own pose-coupled key light still catches the card, and no band
+## tween is ever started to roll across it.
+func test_a_lone_draw_wears_no_band() -> void:
+	var ui: CardUI = _make_card_ui(Card.new(4))
+	ui.play_draw_animation(Vector2(740.0, 42.0), 0.0, 0)
+
+	assert_bool(ui.is_drawing()).is_true()
+	assert_float(absf(_tilt(ui, "y_rot"))).is_greater(90.0)
+	assert_object(ui._animator._light_tween).is_null()
+	assert_float(_tilt(ui, "spec_strength")).is_equal_approx(
+		CardDrawMotion.SPEC_STRENGTH, 0.0001
+	)
+	for frame: int in 30:
+		await get_tree().process_frame
+		assert_float(_tilt(ui, "sweep_center")).is_equal_approx(
+			CardDrawMotion.SWEEP_OFF, 0.0001
+		)
+	assert_object(ui._animator._light_tween).is_null()
+
+
 ## The card is playable the moment its pose lands; the light is a second clock that keeps
 ## rolling across the seated row. Nothing about the band may hold the hand hostage.
 func test_the_band_keeps_rolling_after_the_card_has_seated() -> void:
 	var ui: CardUI = _make_card_ui(Card.new(4))
-	ui.play_draw_animation(Vector2(740.0, 42.0), 0.0, 0)
+	ui.play_draw_animation(Vector2(740.0, 42.0), 0.0, 0, 3)
 
 	var seated_at: int = -1
 	for frame: int in 120:
@@ -563,6 +601,52 @@ func test_a_burst_of_draws_learns_its_batch_size() -> void:
 	assert_float(_tilt(row[2], "hand_u_end")).is_equal_approx(1.0, 0.0001)
 
 
+## A turn that draws one card is the common case, and the hand bar deals it through the same
+## path as a burst: the card must arrive with no band, whether it opens a new hand or is
+## appended to one the player already holds.
+func test_a_lone_drawn_card_wears_no_band_in_the_hand() -> void:
+	var bar: HandBar = _make_hand_bar()
+	bar.set_hand([Card.new(2)])
+	await _frames(3)
+	var first: CardUI = _row(bar)[0]
+	assert_int(first._animator._light_batch).is_equal(1)
+	assert_object(first._animator._light_tween).is_null()
+	assert_float(_tilt(first, "sweep_center")).is_equal_approx(
+		CardDrawMotion.SWEEP_OFF, 0.0001
+	)
+
+	bar.add_card(Card.new(3))
+	await _frames(3)
+	var row: Array[CardUI] = _row(bar)
+	assert_int(row.size()).is_equal(2)
+	assert_int(row[1]._animator._light_batch).is_equal(1)
+	assert_object(row[1]._animator._light_tween).is_null()
+	assert_float(_tilt(row[1], "sweep_center")).is_equal_approx(
+		CardDrawMotion.SWEEP_OFF, 0.0001
+	)
+
+
+## A burst of draws is one deal, and the card that started first has to join it: the hand bar
+## only learns the batch size once the frame's draws have all landed, so the first card's band
+## starts from the entry instead of never running at all.
+func test_a_burst_promotes_its_first_card_into_the_band() -> void:
+	var bar: HandBar = _make_hand_bar()
+	bar.set_hand([Card.new(2)])
+	bar.add_card(Card.new(3))
+	bar.add_card(Card.new(4))
+
+	var row: Array[CardUI] = _row(bar)
+	assert_int(row.size()).is_equal(3)
+	await _frames(3)
+
+	for ui: CardUI in row:
+		assert_int(ui._animator._light_batch).is_equal(3)
+		assert_object(ui._animator._light_tween).is_not_null()
+		assert_float(_tilt(ui, "sweep_center")).override_failure_message(
+			"a card of the burst never joined its band"
+		).is_greater(CardDrawMotion.SWEEP_OFF + 0.5)
+
+
 ## The band is a second clock, and this is the part a player feels: the pointer reaches the
 ## card the instant its pose lands, with the light still crossing the row. Anything else
 ## makes the deal something to sit through before the hand can be used.
@@ -573,7 +657,7 @@ func test_the_pointer_reaches_the_card_the_moment_it_lands() -> void:
 	await _frames(2)
 	var driver: UiInteractionDriver = UiInteractionDriver.for_scene(ui)
 
-	ui.play_draw_animation(Vector2(740.0, 42.0), 0.0, 0)
+	ui.play_draw_animation(Vector2(740.0, 42.0), 0.0, 0, 3)
 	await _frames(6)
 	assert_bool(ui.is_drawing()).is_true()
 	assert_float(ui._visual_root.scale.x).override_failure_message(
@@ -600,7 +684,7 @@ func test_the_pointer_reaches_the_card_the_moment_it_lands() -> void:
 func test_reduce_flashes_deals_the_cards_without_the_band() -> void:
 	AccessibilityProfile.reduce_flashes = true
 	var ui: CardUI = _make_card_ui(Card.new(4))
-	ui.play_draw_animation(Vector2(740.0, 42.0), 0.0, 0)
+	ui.play_draw_animation(Vector2(740.0, 42.0), 0.0, 0, 3)
 
 	assert_bool(ui.is_drawing()).is_true()
 	assert_float(_tilt(ui, "sweep_center")).is_equal_approx(CardDrawMotion.SWEEP_OFF, 0.0001)

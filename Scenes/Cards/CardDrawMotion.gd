@@ -176,16 +176,27 @@ static func pose(stagger_index: int, u: float, start_offset: Vector2) -> Pose:
 	return frame
 
 
+## Whether a deal of `batch_total` cards wears the band at all. The band is a sweep across a
+## row: with one card there is no row to sweep, and the same uniforms squeezed onto it read
+## as a hard diagonal blade, so a lone draw keeps only the flip's pose-coupled key light.
+static func wears_band(batch_total: int) -> bool:
+	return batch_total > 1
+
+
 ## One frame of the band at batch progress `progress`, for the card at `index` of
 ## `batch_total`. Everything here is what the shader reads, so the light is a pure function
-## of the deal's clock rather than of a per-card timer.
+## of the deal's clock rather than of a per-card timer. A deal that wears no band (see
+## `wears_band`) samples the resting frame at every progress.
 static func band(progress: float, index: int, batch_total: int, card_width: float) -> Band:
 	var frame := Band.new()
+	frame.span = hand_span(index, batch_total, card_width)
+	if not wears_band(batch_total):
+		frame.strength = 0.0
+		return frame
 	var clamped: float = clampf(progress, 0.0, 1.0)
 	var local: float = clampf((clamped - BAND_BEGIN) / maxf(1.0 - BAND_BEGIN, 0.001), 0.0, 1.0)
 	var travel: float = travel_at(local)
 	var heat: float = clampf(rate_at(local) / BAND_RATE_REFERENCE, 0.0, 1.0)
-	frame.span = hand_span(index, batch_total, card_width)
 	frame.centre = lerpf(BAND_FROM, BAND_TO, travel)
 	frame.width = lerpf(BAND_WIDTH_SLOW, BAND_WIDTH_WHIP, heat)
 	frame.strength = lerpf(BAND_STRENGTH_SLOW, BAND_STRENGTH_WHIP, heat)

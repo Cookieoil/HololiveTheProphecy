@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/Cards/CardUI.gd` — `class_name CardUI` extends `PanelContainer`
 
-`702` lines · [back to the map](../../../CODEBASE_MAP.md)
+`703` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Visual representation of one Card in hand. Drag source (play / merge) and drop target (merge only). The card is rendered into an offscreen SubViewport and that…
 
@@ -81,13 +81,13 @@ Public API:
 - L253-254 `frame_style() -> StyleBoxFlat` — The frame this card is drawn with. The same one for every card: a merge is something a card has been through, not something that makes it a new object.
 - L327-342 `slide_to(target: Vector2, duration: float) -> void` — Glides this card's layout slot to `target` (row-local), so the hand closes up or opens smoothly when another card leaves or arrives instead of snapping.
 - L358-359 `is_drawing() -> bool`
-- L365-368 `play_draw_animation(start_offset: Vector2, delay: float = 0.0, stagger_index: int = 0, batch_total: int = 0) -> void` — Deals this card in from `start_offset`, after `delay` seconds, as card `stagger_index` of a deal `batch_total` cards wide. The light band spans that many, so a…
-- L373-374 `retarget_draw_batch(batch_total: int) -> void` — Re-spans the deal's light for a batch that grew after this card started, so a burst of draws lights the row as one band instead of one per card.
-- L407-408 `is_merging() -> bool`
-- L411-412 `centre() -> Vector2`
-- L415-416 `make_merge_plate() -> ForgePlate`
-- L419-426 `play_merge_animation(plate_a: ForgePlate, plate_b: ForgePlate, start_centre_a: Vector2, start_centre_b: Vector2, start_scale_a: float) -> void`
-- L459-462 `setup(p_card: Card, p_hand_bar: HandBar = null) -> void` — Binds this widget to its model and repaints the face from it.
+- L366-369 `play_draw_animation(start_offset: Vector2, delay: float = 0.0, stagger_index: int = 0, batch_total: int = 0) -> void` — Deals this card in from `start_offset`, after `delay` seconds, as card `stagger_index` of a deal `batch_total` cards wide. The light band spans that many, so a…
+- L374-375 `retarget_draw_batch(batch_total: int) -> void` — Re-spans the deal's light for a batch that grew after this card started, so a burst of draws lights the row as one band instead of one per card.
+- L408-409 `is_merging() -> bool`
+- L412-413 `centre() -> Vector2`
+- L416-417 `make_merge_plate() -> ForgePlate`
+- L420-427 `play_merge_animation(plate_a: ForgePlate, plate_b: ForgePlate, start_centre_a: Vector2, start_centre_b: Vector2, start_scale_a: float) -> void`
+- L460-463 `setup(p_card: Card, p_hand_bar: HandBar = null) -> void` — Binds this widget to its model and repaints the face from it.
 
 Private:
 - L108-141 `_ready`
@@ -104,31 +104,31 @@ Private:
 - L319-320 `_reset_hover_immediate`
 - L345-348 `_stop_slide`
 - L351-353 `_on_viewport_resized`
-- L377-378 `_finish_draw_immediate`
-- L381-383 `_stop_pose_tweens`
-- L386-389 `_stop_hover_for_animation`
-- L392-394 `_restore_hover_if_wanted`
-- L397-398 `_apply_draw_pose`
-- L401-402 `_settle`
-- L429-430 `_finish_merge_immediate`
-- L433-434 `_mount_merge_plate`
-- L437-438 `_pose_converge`
-- L441-442 `_fold_visibility`
-- L445-446 `_pose_reveal`
-- L449-450 `_clear_merge_plates`
-- L465-466 `_refresh`
-- L473-495 `_get_drag_data`
-- L498-510 `_make_drag_preview`
-- L512-533 `_make_visual_copy`
-- L538-558 `_notification`
-- L561-567 `_restore_if_unconsumed`
-- L570-580 `_cancel_return_animation`
-- L583-623 `_animate_return_to_hand`
-- L626-636 `_on_return_finished`
-- L641-660 `_can_drop_data`
-- L663-678 `_drop_data`
-- L681-684 `_resolve_hand_bar`
-- L689-700 `_on_card_value_changed`
+- L378-379 `_finish_draw_immediate`
+- L382-384 `_stop_pose_tweens`
+- L387-390 `_stop_hover_for_animation`
+- L393-395 `_restore_hover_if_wanted`
+- L398-399 `_apply_draw_pose`
+- L402-403 `_settle`
+- L430-431 `_finish_merge_immediate`
+- L434-435 `_mount_merge_plate`
+- L438-439 `_pose_converge`
+- L442-443 `_fold_visibility`
+- L446-447 `_pose_reveal`
+- L450-451 `_clear_merge_plates`
+- L466-467 `_refresh`
+- L474-496 `_get_drag_data`
+- L499-511 `_make_drag_preview`
+- L513-534 `_make_visual_copy`
+- L539-559 `_notification`
+- L562-568 `_restore_if_unconsumed`
+- L571-581 `_cancel_return_animation`
+- L584-624 `_animate_return_to_hand`
+- L627-637 `_on_return_finished`
+- L642-661 `_can_drop_data`
+- L664-679 `_drop_data`
+- L682-685 `_resolve_hand_bar`
+- L690-701 `_on_card_value_changed`
 
 Uses: AccessibilityProfile, Card, CardAnimator, CardDrag, CardDrawMotion, CardFace, CardIconCatalog, CardSurfaceRig, ForgePlate, GameState, HandBar, OutlineGlow
 Used by: GDTest/AccessibilityProfileCoverageTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/CardDrawAnimationTest.gd, GDTest/CardMergeAnimationTest.gd, GDTest/CardUITest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/MergeDuringSkillPlaytestTest.gd, GDTest/PileViewerPlaytestTest.gd, GDTest/TooltipInspectionPlaytestTest.gd, Scenes/Cards/HandBar.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd, Tools/UiInteractionDriver.gd

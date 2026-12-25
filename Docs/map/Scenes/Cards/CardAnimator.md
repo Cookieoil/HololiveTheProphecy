@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/Cards/CardAnimator.gd` — `class_name CardAnimator` extends `RefCounted`
 
-`674` lines · [back to the map](../../../CODEBASE_MAP.md)
+`687` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Owns the fake-3D deal flight and the two-card merge choreography for one `CardUI`. Extracted from `Scenes/Cards/CardUI.gd` so the card widget stays focused on l…
 
@@ -80,39 +80,40 @@ Public API:
 - L260-285 `play_draw(start_offset: Vector2, delay: float = 0.0, stagger_index: int = 0, batch_total: int = 0) -> void` — Deals the card in from `start_offset` (viewport space), flipping it from back to front above its slot so it lands straight in its place. `delay` and `stagger_in…
 - L291-299 `finish_draw_immediate() -> void` — Snaps a deal in flight to its resting pose, so a fast player can grab a card without waiting the animation out. The light goes with it: a grabbed card must not…
 - L303-306 `stop_draw_tween() -> void` — Kills the deal tween without touching the pose it left the card in.
-- L311-317 `start_draw_light(stagger_index: int, batch_total: int) -> void` — Runs the deal's light band from the top, for the whole batch. A second clock on purpose: the pose can land and the hand become playable while the band is still…
-- L323-327 `retarget_draw_batch(batch_total: int) -> void` — Re-spans the deal's light for a batch that grew after this card started. The band's position is a pure function of its progress, so restarting from where it is…
-- L332-347 `apply_draw_light(progress: float, batch_total: int) -> void` — One frame of the deal's light. `progress` is batch-normalised, so every card of the deal evaluates the same band and the row reads as one roll of light instead…
-- L351-356 `reset_draw_lighting() -> void` — Puts the deal's light back to rest: band off the hand and the glint at its idle values.
-- L360-363 `stop_draw_light() -> void` — Kills the deal's light tween where it is, for a card that is being consumed.
-- L369-377 `apply_draw_pose(t: float, start_offset: Vector2, stagger_index: int = 0) -> void` — One frame of the deal: the card cuts in on a low arch, holds its back to the viewer until it is most of the way home, crosses face-up with momentum still in han…
-- L382-392 `apply_flat_pose() -> void` — Puts the card back on the layout grid: flat, opaque, at 1:1 surface resolution and back in the ordinary draw order.
-- L397-400 `set_tilt(yaw: float, pitch: float) -> void` — Pushes a fake-3D orientation into the warp shader. Only the deal, the merge and a hover reset ever move it away from flat, so a resting card is never warped.
-- L405-407 `set_sheen(progress: float) -> void` — Pushes the gloss ribbon's position into the warp shader. 0 is the stripe entering past the bottom-left corner, 1 the moment it has left by the top-right one, an…
-- L413-454 `play_merge(plate_a: ForgePlate, plate_b: ForgePlate, start_centre_a: Vector2, start_centre_b: Vector2, start_scale_a: float) -> void` — Merges two cards into this one, starting from where the player let the carried card go. The two plates drift together and fold edge on, this card takes over fro…
-- L458-462 `finish_merge_immediate() -> void` — Ends a merge at once, leaving the card flat, visible and grabbable.
-- L467-470 `kill_merge_tween() -> void` — Kills the merge tween without ending the forge state, for teardown on `CardUI._exit_tree()`.
-- L475-480 `cancel_on_consume() -> void` — Drops any deal or merge still in flight, so a card that is leaving the hand is never left invisible by a forge that was cancelled mid-burn.
-- L486-492 `mount_merge_plate(plate: ForgePlate, start_centre: Vector2, plate_name: String) -> void` — Parents one of the two cards of a merge under the bounds and puts its centre at `start_centre` (viewport space). The plates are posed in viewport space, where t…
-- L497-502 `pose_converge(u: float) -> void` — One frame of the two cards drifting into each other: they travel flat, then bank and fold to edge on as they meet, fading out over the last stretch of the fold.
-- L507-517 `pose_reveal(u: float) -> void` — One frame of this card swinging open out of the fold: it continues the same fold back to flat while it returns to full strength and swells to its resting size.
-- L521-525 `clear_merge_plates() -> void` — Frees both plates of the merge, so nothing of it is left on a resting card.
-- L533-534 `static fold_visibility(yaw: float) -> float` — How much of a card folded to `yaw` should be drawn. A card near edge on has nothing left facing the viewer but its own pale border and its content squeezed into…
-- L539-541 `static settle(x: float) -> float` — A damped settle, so a merge's fold arrives with a small natural overshoot instead of a dead stop. `x` is the normalised progress, 0 to 1.
-- L545-547 `static ease_out_cubic(x: float) -> float` — Easing: quick to start, easing into the end.
-- L551-555 `static ease_in_out_cubic(x: float) -> float` — Easing: slow, fast, slow.
+- L312-319 `start_draw_light(stagger_index: int, batch_total: int) -> void` — Runs the deal's light band from the top, for the whole batch. A second clock on purpose: the pose can land and the hand become playable while the band is still…
+- L326-335 `retarget_draw_batch(batch_total: int) -> void` — Re-spans the deal's light for a batch that grew after this card started. The band's position is a pure function of its progress, so restarting from where it is…
+- L340-355 `apply_draw_light(progress: float, batch_total: int) -> void` — One frame of the deal's light. `progress` is batch-normalised, so every card of the deal evaluates the same band and the row reads as one roll of light instead…
+- L359-364 `reset_draw_lighting() -> void` — Puts the deal's light back to rest: band off the hand and the glint at its idle values.
+- L368-371 `stop_draw_light() -> void` — Kills the deal's light tween where it is, for a card that is being consumed.
+- L377-385 `apply_draw_pose(t: float, start_offset: Vector2, stagger_index: int = 0) -> void` — One frame of the deal: the card cuts in on a low arch, holds its back to the viewer until it is most of the way home, crosses face-up with momentum still in han…
+- L390-400 `apply_flat_pose() -> void` — Puts the card back on the layout grid: flat, opaque, at 1:1 surface resolution and back in the ordinary draw order.
+- L405-408 `set_tilt(yaw: float, pitch: float) -> void` — Pushes a fake-3D orientation into the warp shader. Only the deal, the merge and a hover reset ever move it away from flat, so a resting card is never warped.
+- L413-415 `set_sheen(progress: float) -> void` — Pushes the gloss ribbon's position into the warp shader. 0 is the stripe entering past the bottom-left corner, 1 the moment it has left by the top-right one, an…
+- L421-462 `play_merge(plate_a: ForgePlate, plate_b: ForgePlate, start_centre_a: Vector2, start_centre_b: Vector2, start_scale_a: float) -> void` — Merges two cards into this one, starting from where the player let the carried card go. The two plates drift together and fold edge on, this card takes over fro…
+- L466-470 `finish_merge_immediate() -> void` — Ends a merge at once, leaving the card flat, visible and grabbable.
+- L475-478 `kill_merge_tween() -> void` — Kills the merge tween without ending the forge state, for teardown on `CardUI._exit_tree()`.
+- L483-488 `cancel_on_consume() -> void` — Drops any deal or merge still in flight, so a card that is leaving the hand is never left invisible by a forge that was cancelled mid-burn.
+- L494-500 `mount_merge_plate(plate: ForgePlate, start_centre: Vector2, plate_name: String) -> void` — Parents one of the two cards of a merge under the bounds and puts its centre at `start_centre` (viewport space). The plates are posed in viewport space, where t…
+- L505-510 `pose_converge(u: float) -> void` — One frame of the two cards drifting into each other: they travel flat, then bank and fold to edge on as they meet, fading out over the last stretch of the fold.
+- L515-525 `pose_reveal(u: float) -> void` — One frame of this card swinging open out of the fold: it continues the same fold back to flat while it returns to full strength and swells to its resting size.
+- L529-533 `clear_merge_plates() -> void` — Frees both plates of the merge, so nothing of it is left on a resting card.
+- L541-542 `static fold_visibility(yaw: float) -> float` — How much of a card folded to `yaw` should be drawn. A card near edge on has nothing left facing the viewer but its own pale border and its content squeezed into…
+- L547-549 `static settle(x: float) -> float` — A damped settle, so a merge's fold arrives with a small natural overshoot instead of a dead stop. `x` is the normalised progress, 0 to 1.
+- L553-555 `static ease_out_cubic(x: float) -> float` — Easing: quick to start, easing into the end.
+- L559-563 `static ease_in_out_cubic(x: float) -> float` — Easing: slow, fast, slow.
 
 Private:
-- L562-577 `_run_draw_light`
-- L580-582 `_consumed`
-- L585-590 `_finish_draw`
-- L593-596 `_finish_merge`
-- L599-601 `_discard_merge_plate`
-- L604-619 `_pose_merge_plate`
-- L622-633 `_on_merge_folded`
-- L636-640 `_put_forge_plates_behind_card`
-- L643-660 `_start_brand_pop`
-- L663-672 `_end_forge_state`
+- L570-571 `_light_is_wanted`
+- L575-590 `_run_draw_light`
+- L593-595 `_consumed`
+- L598-603 `_finish_draw`
+- L606-609 `_finish_merge`
+- L612-614 `_discard_merge_plate`
+- L617-632 `_pose_merge_plate`
+- L635-646 `_on_merge_folded`
+- L649-653 `_put_forge_plates_behind_card`
+- L656-673 `_start_brand_pop`
+- L676-685 `_end_forge_state`
 
 Uses: AccessibilityProfile, CardDrawMotion, ForgePlate, OutlineGlow
 Used by: GDTest/CardDrawAnimationTest.gd, Scenes/Cards/CardUI.gd, Scenes/HUD/PileViewerPopup.gd

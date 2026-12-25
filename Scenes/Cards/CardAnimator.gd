@@ -307,11 +307,13 @@ func stop_draw_tween() -> void:
 
 
 ## Runs the deal's light band from the top, for the whole batch. A second clock on purpose:
-## the pose can land and the hand become playable while the band is still crossing.
+## the pose can land and the hand become playable while the band is still crossing. A lone
+## draw wears no band at all: only the flip's own pose-coupled key light.
 func start_draw_light(stagger_index: int, batch_total: int) -> void:
 	_draw_index = stagger_index
 	_light_batch = maxi(batch_total, stagger_index + 1)
-	if AccessibilityProfile.reduce_flashes:
+	if not _light_is_wanted():
+		stop_draw_light()
 		reset_draw_lighting()
 		return
 	_run_draw_light(0.0, _light_batch)
@@ -319,10 +321,16 @@ func start_draw_light(stagger_index: int, batch_total: int) -> void:
 
 ## Re-spans the deal's light for a batch that grew after this card started. The band's
 ## position is a pure function of its progress, so restarting from where it is keeps the
-## light continuous and only rescales the travel that is left.
+## light continuous and only rescales the travel that is left. A card that started alone
+## and turned out to be the first of a burst starts its band here, from the entry.
 func retarget_draw_batch(batch_total: int) -> void:
 	_light_batch = maxi(batch_total, _draw_index + 1)
+	if not _light_is_wanted():
+		stop_draw_light()
+		reset_draw_lighting()
+		return
 	if _light_tween == null or not _light_tween.is_valid():
+		_run_draw_light(0.0, _light_batch)
 		return
 	_run_draw_light(_light_progress, _light_batch)
 
@@ -558,6 +566,11 @@ static func ease_in_out_cubic(x: float) -> float:
 #endregion
 
 #region Private Methods
+# ROW: the band sweeps a row, so a deal of one card wears none; reduce_flashes drops it too.
+func _light_is_wanted() -> bool:
+	return not AccessibilityProfile.reduce_flashes and CardDrawMotion.wears_band(_light_batch)
+
+
 # PAUSE: restarted from `from_progress`, so a re-spanned deal never restarts the light.
 func _run_draw_light(from_progress: float, batch_total: int) -> void:
 	stop_draw_light()

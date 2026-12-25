@@ -290,7 +290,9 @@ func _capture_card_flight(scene: BattleScene) -> void:
 		_fail("the hand is empty, so there is nothing to deal")
 		return
 	for i: int in range(cards.size()):
-		cards[i].play_draw_animation(Vector2(700.0, -40.0), FLIGHT_STAGGER * float(i), i)
+		cards[i].play_draw_animation(
+			Vector2(700.0, -40.0), FLIGHT_STAGGER * float(i), i, cards.size()
+		)
 	await _wait_frames(FLIGHT_SETTLE_FRAMES)
 	_shot("08_card_flight.png")
 	await _settle()

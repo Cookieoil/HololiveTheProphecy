@@ -361,7 +361,8 @@ func is_drawing() -> bool:
 
 ## Deals this card in from `start_offset`, after `delay` seconds, as card `stagger_index` of a
 ## deal `batch_total` cards wide. The light band spans that many, so a burst of draws lights
-## the row as one roll instead of one stripe per card; 0 means "at least up to this card".
+## the row as one roll instead of one stripe per card; 0 means "at least up to this card". A
+## deal of one card wears no band at all, because a band is a sweep across a row.
 func play_draw_animation(
 	start_offset: Vector2, delay: float = 0.0, stagger_index: int = 0, batch_total: int = 0
 ) -> void:
