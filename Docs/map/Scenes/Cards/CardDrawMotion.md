@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/Cards/CardDrawMotion.gd` — `class_name CardDrawMotion` extends `RefCounted`
 
-`327` lines · [back to the map](../../../CODEBASE_MAP.md)
+`338` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The card deal's motion and its light, as pure functions of time - no nodes, no tweens. `CardAnimator` owns the tween plumbing and the material; this owns what t…
 
@@ -69,32 +69,33 @@ Public API:
 - L145-147 `static batch_duration(batch_total: int) -> float` — Seconds the whole deal runs: every card's start and flight, plus the light tail the band needs to leave the row.
 - L152-155 `static hand_span(index: int, batch_total: int, card_width: float) -> Vector2` — The span of the row a card wears, 0..1 across the cards of the deal. Neighbours abut, so a band evaluated in this space runs unbroken from one card to the next.
 - L159-176 `static pose(stagger_index: int, u: float, start_offset: Vector2) -> Pose` — One frame of the deal at flight progress `u`, for the card at `stagger_index`.
-- L182-195 `static band(progress: float, index: int, batch_total: int, card_width: float) -> Band` — One frame of the band at batch progress `progress`, for the card at `index` of `batch_total`. Everything here is what the shader reads, so the light is a pure f…
-- L200-204 `static travel_at(t: float) -> float` — Travel share of the band at local progress `t`; exact 0 on the way in and 1 on the way out, so the band always enters and leaves fully off the row.
-- L209-210 `static rate_at(t: float) -> float` — How fast the band is moving, in travel share per unit progress: what its width and its brightness breathe with.
+- L182-183 `static wears_band(batch_total: int) -> bool` — Whether a deal of `batch_total` cards wears the band at all. The band is a sweep across a row: with one card there is no row to sweep, and the same uniforms squ…
+- L190-206 `static band(progress: float, index: int, batch_total: int, card_width: float) -> Band` — One frame of the band at batch progress `progress`, for the card at `index` of `batch_total`. Everything here is what the shader reads, so the light is a pure f…
+- L211-215 `static travel_at(t: float) -> float` — Travel share of the band at local progress `t`; exact 0 on the way in and 1 on the way out, so the band always enters and leaves fully off the row.
+- L220-221 `static rate_at(t: float) -> float` — How fast the band is moving, in travel share per unit progress: what its width and its brightness breathe with.
 
 Private:
-- L216-220 `_yaw_at`
-- L223-227 `_pitch_at`
-- L230-234 `_bank_at`
-- L237-242 `_hermite`
-- L246-256 `_swing`
-- L260-264 `_glide`
-- L267-268 `_arc`
-- L272-277 `_pop`
-- L280-281 `_overshoot`
-- L284-285 `_flip_end`
-- L288-289 `_start_bank`
-- L292-293 `_start_scale`
-- L297-298 `_lift`
-- L301-302 `_slip`
-- L305-307 `_pop_gain`
-- L310-311 `_follow_gain`
-- L314-315 `_follow_peak`
-- L319-321 `_rand`
-- L324-325 `_signed`
+- L227-231 `_yaw_at`
+- L234-238 `_pitch_at`
+- L241-245 `_bank_at`
+- L248-253 `_hermite`
+- L257-267 `_swing`
+- L271-275 `_glide`
+- L278-279 `_arc`
+- L283-288 `_pop`
+- L291-292 `_overshoot`
+- L295-296 `_flip_end`
+- L299-300 `_start_bank`
+- L303-304 `_start_scale`
+- L308-309 `_lift`
+- L312-313 `_slip`
+- L316-318 `_pop_gain`
+- L321-322 `_follow_gain`
+- L325-326 `_follow_peak`
+- L330-332 `_rand`
+- L335-336 `_signed`
 
 Uses: —
-Used by: GDTest/CardDrawAnimationTest.gd, Scenes/Cards/CardAnimator.gd, Scenes/Cards/CardUI.gd
+Used by: GDTest/CardDrawAnimationTest.gd, Scenes/Cards/CardAnimator.gd, Scenes/Cards/CardMergeMotion.gd, Scenes/Cards/CardUI.gd
 Loads: —
 

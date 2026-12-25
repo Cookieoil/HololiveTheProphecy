@@ -19,21 +19,13 @@ const SHEEN_OFF: float = -1.0
 
 const FORGE_PLATE_A: String = "ForgePlateA"
 const FORGE_PLATE_B: String = "ForgePlateB"
-const MERGE_CONVERGE_TIME: float = 0.30
-const MERGE_REVEAL_TIME: float = 0.26
-const MERGE_FOLD_YAW: float = 88.0
-const MERGE_FOLD_PITCH: float = 12.0
-const MERGE_UNFOLD_PITCH: float = 10.0
-const MERGE_FADE_FROM_YAW: float = 70.0
-const MERGE_POP_SCALE: float = 0.10
+## SYNC: CardMergeMotion owns the merge's numbers; these only name them for the tween clock.
+const MERGE_CONVERGE_TIME: float = CardMergeMotion.CONVERGE_TIME
+const MERGE_REVEAL_TIME: float = CardMergeMotion.REVEAL_TIME
 const MERGE_BRAND_SCALE: float = 1.32
 const MERGE_BRAND_DELAY: float = 0.06
 const MERGE_BRAND_TIME: float = 0.16
 const MERGE_Z_INDEX: int = 45
-## Damping of the merge's fold. Wide enough that the two plates arrive with a
-## small natural overshoot instead of a dead stop.
-const SETTLE_FREQUENCY: float = 7.0
-const SETTLE_DAMPING: float = 6.5
 
 ## Hovering only scales and lifts the card: it is never warped, so its footprint -
 ## and therefore the size and spacing of the hand - stays exactly as laid out.
@@ -307,11 +299,13 @@ func stop_draw_tween() -> void:
 
 
 ## Runs the deal's light band from the top, for the whole batch. A second clock on purpose:
-## the pose can land and the hand become playable while the band is still crossing.
+## the pose can land and the hand become playable while the band is still crossing. A lone
+## draw wears no band at all: only the flip's own pose-coupled key light.
 func start_draw_light(stagger_index: int, batch_total: int) -> void:
 	_draw_index = stagger_index
 	_light_batch = maxi(batch_total, stagger_index + 1)
-	if AccessibilityProfile.reduce_flashes:
+	if not _light_is_wanted():
+		stop_draw_light()
 		reset_draw_lighting()
 		return
 	_run_draw_light(0.0, _light_batch)
@@ -319,10 +313,16 @@ func start_draw_light(stagger_index: int, batch_total: int) -> void:
 
 ## Re-spans the deal's light for a batch that grew after this card started. The band's
 ## position is a pure function of its progress, so restarting from where it is keeps the
-## light continuous and only rescales the travel that is left.
+## light continuous and only rescales the travel that is left. A card that started alone
+## and turned out to be the first of a burst starts its band here, from the entry.
 func retarget_draw_batch(batch_total: int) -> void:
 	_light_batch = maxi(batch_total, _draw_index + 1)
+	if not _light_is_wanted():
+		stop_draw_light()
+		reset_draw_lighting()
+		return
 	if _light_tween == null or not _light_tween.is_valid():
+		_run_draw_light(0.0, _light_batch)
 		return
 	_run_draw_light(_light_progress, _light_batch)
 
@@ -347,12 +347,14 @@ func apply_draw_light(progress: float, batch_total: int) -> void:
 	_card_material.set_shader_parameter("sweep_phase", band.phase)
 
 
-## Puts the deal's light back to rest: band off the hand and the glint at its idle values.
+## Puts the deal's light back to rest: band off the hand and the glint at its idle values. The
+## merge's band shares these uniforms, so this is also what hands a card back dry.
 func reset_draw_lighting() -> void:
 	_light_progress = 0.0
 	if _card_material == null:
 		return
 	_card_material.set_shader_parameter("sweep_center", CardDrawMotion.SWEEP_OFF)
+	_card_material.set_shader_parameter("sweep_strength", 0.0)
 	_card_material.set_shader_parameter("sweep_phase", 0.0)
 
 
@@ -425,6 +427,7 @@ func play_merge(
 	finish_draw_immediate()
 	stop_draw_tween()
 	_stop_hover.call(true)
+	reset_draw_lighting()
 
 	_is_merging = true
 	_visual_root.visible = false
@@ -492,29 +495,50 @@ func mount_merge_plate(plate: ForgePlate, start_centre: Vector2, plate_name: Str
 	plate.set_centre(start_centre)
 
 
-## One frame of the two cards drifting into each other: they travel flat, then bank
-## and fold to edge on as they meet, fading out over the last stretch of the fold.
+# SEAM: plates keep full strength to edge on, so the seam is a real edge, not a faded card.
+## One frame of the two cards drifting into each other: they travel flat, then bank and
+## fold to edge on as they meet.
 func pose_converge(u: float) -> void:
-	var eased: float = ease_in_out_cubic(u)
-	var fold: float = smoothstep(0.45, 1.0, u)
+	var travel: float = CardMergeMotion.converge_travel(u)
 	var target: Vector2 = centre()
-	_pose_merge_plate(merge_plate_a, merge_start_a, target, merge_start_scale_a, 1.0, eased, fold)
-	_pose_merge_plate(merge_plate_b, merge_start_b, target, 1.0, 1.0, eased, fold)
+	_pose_merge_plate(merge_plate_a, merge_start_a, target, merge_start_scale_a, 1.0, u, travel)
+	_pose_merge_plate(merge_plate_b, merge_start_b, target, 1.0, 1.0, u, travel)
 
 
-## One frame of this card swinging open out of the fold: it continues the same fold
-## back to flat while it returns to full strength and swells to its resting size.
+## One frame of this card turning out of the seam: it takes the fold's edge on the far winding and
+## turns through its printed side to flat, at full strength the whole way, so no frame of the
+## reveal shows a back.
 func pose_reveal(u: float) -> void:
-	var eased: float = ease_out_cubic(u)
-	var s: float = clampf(settle(u), 0.0, 1.0)
 	if not is_instance_valid(_visual_root):
 		return
-	var yaw: float = lerpf(MERGE_FOLD_YAW, 0.0, eased)
+	var clamped: float = clampf(u, 0.0, 1.0)
 	_visual_root.position = Vector2.ZERO
-	_visual_root.scale = Vector2.ONE * (1.0 + MERGE_POP_SCALE * (1.0 - s))
-	set_tilt(yaw, MERGE_UNFOLD_PITCH * sin(PI * eased))
-	set_sheen(u)
-	_host.modulate.a = fold_visibility(yaw)
+	_visual_root.rotation = 0.0
+	_visual_root.scale = Vector2.ONE * CardMergeMotion.stamp_scale(clamped)
+	set_tilt(CardMergeMotion.reveal_yaw(clamped), CardMergeMotion.reveal_pitch(clamped))
+	set_sheen(SHEEN_OFF)
+	_host.modulate.a = 1.0
+	apply_merge_light(clamped)
+
+
+## One frame of the merge's light: the deal's band, re-measured across the single card the merge
+## leaves. A reduced-flash player gets none of it and the card instead.
+func apply_merge_light(u: float) -> void:
+	if _card_material == null:
+		return
+	if AccessibilityProfile.reduce_flashes:
+		reset_draw_lighting()
+		return
+	var band: CardDrawMotion.Band = CardMergeMotion.band(u)
+	_card_material.set_shader_parameter("hand_u_start", band.span.x)
+	_card_material.set_shader_parameter("hand_u_end", band.span.y)
+	_card_material.set_shader_parameter("sweep_center", band.centre)
+	_card_material.set_shader_parameter("sweep_width", band.width)
+	_card_material.set_shader_parameter("sweep_strength", band.strength)
+	_card_material.set_shader_parameter("sweep_tail_scale", band.tail_scale)
+	_card_material.set_shader_parameter("sweep_wobble", band.wobble)
+	_card_material.set_shader_parameter("sweep_slant", band.slant)
+	_card_material.set_shader_parameter("sweep_phase", band.phase)
 
 
 ## Frees both plates of the merge, so nothing of it is left on a resting card.
@@ -525,39 +549,14 @@ func clear_merge_plates() -> void:
 	merge_plate_b = null
 
 
-## How much of a card folded to `yaw` should be drawn. A card near edge on has
-## nothing left facing the viewer but its own pale border and its content squeezed
-## into a few pixels, which reads as a thin bright line - so the last stretch of the
-## fold is faded instead of drawn. Both sides of the hand over use this same curve,
-## so the two cards and the card they become always agree at the fold.
-static func fold_visibility(yaw: float) -> float:
-	return 1.0 - smoothstep(MERGE_FADE_FROM_YAW, MERGE_FOLD_YAW, absf(yaw))
-
-
-## A damped settle, so a merge's fold arrives with a small natural overshoot
-## instead of a dead stop. `x` is the normalised progress, 0 to 1.
-static func settle(x: float) -> float:
-	var decay: float = exp(-SETTLE_DAMPING * x)
-	return 1.0 - decay * (cos(SETTLE_FREQUENCY * x) + (SETTLE_DAMPING / SETTLE_FREQUENCY) * sin(SETTLE_FREQUENCY * x))
-
-
-## Easing: quick to start, easing into the end.
-static func ease_out_cubic(x: float) -> float:
-	var inverse: float = 1.0 - x
-	return 1.0 - inverse * inverse * inverse
-
-
-## Easing: slow, fast, slow.
-static func ease_in_out_cubic(x: float) -> float:
-	if x < 0.5:
-		return 4.0 * x * x * x
-	var inverse: float = 1.0 - x
-	return 1.0 - 4.0 * inverse * inverse * inverse
-
-
 #endregion
 
 #region Private Methods
+# ROW: the band sweeps a row, so a deal of one card wears none; reduce_flashes drops it too.
+func _light_is_wanted() -> bool:
+	return not AccessibilityProfile.reduce_flashes and CardDrawMotion.wears_band(_light_batch)
+
+
 # PAUSE: restarted from `from_progress`, so a re-spanned deal never restarts the light.
 func _run_draw_light(from_progress: float, batch_total: int) -> void:
 	stop_draw_light()
@@ -607,27 +606,29 @@ func _pose_merge_plate(
 	to_centre: Vector2,
 	from_scale: float,
 	to_scale: float,
-	eased: float,
-	fold: float
+	u: float,
+	travel: float
 ) -> void:
 	if not is_instance_valid(plate):
 		return
-	plate.scale = Vector2.ONE * lerpf(from_scale, to_scale, eased)
-	plate.set_centre(from_centre.lerp(to_centre, eased))
-	var yaw: float = MERGE_FOLD_YAW * fold
-	plate.set_tilt(yaw, MERGE_FOLD_PITCH * sin(PI * fold))
-	plate.modulate.a = fold_visibility(yaw)
+	plate.scale = Vector2.ONE * lerpf(from_scale, to_scale, travel)
+	plate.set_centre(from_centre.lerp(to_centre, travel))
+	plate.set_tilt(CardMergeMotion.converge_yaw(u), CardMergeMotion.converge_pitch(u))
+	plate.modulate.a = 1.0
 
 
+# WINDING: the result takes the seam on the other winding, so it turns out front first.
 func _on_merge_folded() -> void:
 	clear_merge_plates()
 	if is_instance_valid(_visual_root):
 		_visual_root.position = Vector2.ZERO
-		_visual_root.scale = Vector2.ONE
+		_visual_root.rotation = 0.0
+		_visual_root.scale = Vector2.ONE * CardMergeMotion.stamp_scale(0.0)
 		_visual_root.visible = true
 	_set_surface_scale.call(RENDER_SUPERSAMPLE)
-	set_tilt(MERGE_FOLD_YAW, 0.0)
-	_host.modulate.a = fold_visibility(MERGE_FOLD_YAW)
+	set_tilt(-CardMergeMotion.SEAM_YAW, 0.0)
+	set_sheen(SHEEN_OFF)
+	_host.modulate.a = 1.0
 	if _glow != null:
 		_glow.set_active(true, OutlineGlow.Preset.ARCANE_GOLD)
 	_start_brand_pop()
@@ -669,5 +670,6 @@ func _end_forge_state() -> void:
 	if is_instance_valid(_visual_root):
 		_visual_root.visible = true
 	apply_flat_pose()
+	reset_draw_lighting()
 	_refresh_glow.call()
 #endregion

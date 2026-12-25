@@ -7,10 +7,10 @@ extends GdUnitTestSuite
 ##     and not from the slot it was dragged out of
 ##   - the two cards are never taken off screen before the merged card is on it
 ##     (they are children of the node that used to be dimmed to hide it)
-##   - the two cards fold over and the merged card takes over from that exact pose,
-##     angle and faintness, unfolding out of it into the card they became
-##   - the fold runs all the way to edge on, but its last stretch is faded rather
-##     than drawn, so it never ends in a thin bright line
+##   - the two cards fold all the way to edge on and keep their full strength as they go,
+##     and the merged card takes that edge over on its far winding, turning out through
+##     the printed side into the card they became
+##   - no frame shows a card's back: the pair folds 0 to 90 and the result opens -90 to 0
 ##   - the merged card is drawn in front of both, flat again and back on the
 ##     layout grid once it is over
 ##   - the survivors of the merge glide into the gap it left
@@ -40,16 +40,16 @@ const CARD_SCENE: PackedScene = preload("res://Scenes/Cards/CardUI.tscn")
 ## scale, its yaw, its pitch and its alpha.
 const CONVERGE_POSE_SAMPLES: Array = [
 	[0.0, 0.0, 1.040000, 0.000000, 0.000000, 1.000000],
-	[0.5, 0.5, 1.020000, 2.049587, 0.877258, 1.000000],
-	[0.85, 0.9865, 1.000540, 71.933884, 6.511499, 0.967852],
-	[1.0, 1.0, 1.000000, 88.000000, 0.000000, 0.000000],
+	[0.5, 0.5, 1.020000, 2.096168, 0.877258, 1.000000],
+	[0.85, 0.9865, 1.000540, 73.568745, 6.511499, 1.000000],
+	[1.0, 1.0, 1.000000, 90.000000, 0.000000, 1.000000],
 ]
 ## The reveal's canonical sample points, pinned as literals. Per row: `u`, the merged
 ## card's scale, its alpha, the warp yaw and the warp pitch.
 const REVEAL_POSE_SAMPLES: Array = [
-	[0.0, 1.100000, 0.000000, 88.000000, 0.000000],
-	[0.4, 1.000000, 1.000000, 19.008000, 6.276914],
-	[1.0, 1.000205, 1.000000, 0.000000, 0.000000],
+	[0.0, 0.860000, 1.000000, -90.000000, 0.000000],
+	[0.4, 1.142060, 1.000000, -32.400000, 9.510565],
+	[1.0, 1.000000, 1.000000, 0.000000, 0.000000],
 ]
 
 #region Private Variables
@@ -257,11 +257,10 @@ func test_a_merge_with_no_release_starts_from_the_cards_own_slot() -> void:
 	assert_float(plates[0].scale.x).is_equal_approx(1.0, 0.001)
 
 
-## The two cards fold over as they arrive, and the merged card takes over from
-## that exact pose - the same angle and the same faintness - and unfolds out of
-## it. The fold goes all the way to edge on; the last stretch of it is faded
-## rather than drawn, because a card near edge on is a thin bright line.
-func test_the_cards_fold_over_and_the_merged_card_unfolds_out_of_the_same_pose() -> void:
+## The two cards fold all the way to edge on at full strength, so the edge the merged card takes
+## over is a real edge; it takes that edge on the far winding and turns out of it through the
+## printed side, so no frame of the merge shows a back.
+func test_the_cards_fold_to_edge_on_and_the_merged_card_opens_from_the_far_face() -> void:
 	var bar: HandBar = _make_hand_bar()
 	var state: GameState = _ready_hand(bar, [2, 3, 5])
 	await await_millis(LAYOUT_SETTLE_MILLIS)
@@ -270,10 +269,10 @@ func test_the_cards_fold_over_and_the_merged_card_unfolds_out_of_the_same_pose()
 
 	var first_fold: float = -1.0
 	var deepest_fold: float = 0.0
-	var opaque_fold: float = 0.0
-	var last_plate_alpha: float = 1.0
-	var first_open_yaw: float = -1.0
+	var last_plate_alpha: float = 0.0
+	var first_open_yaw: float = 0.0
 	var became_visible: bool = false
+	var faced_back: int = 0
 	for _sample: int in 120:
 		await await_millis(8)
 		var plates: Array[ForgePlate] = _plates(merged_ui)
@@ -283,21 +282,26 @@ func test_the_cards_fold_over_and_the_merged_card_unfolds_out_of_the_same_pose()
 				first_fold = yaw
 			deepest_fold = maxf(deepest_fold, yaw)
 			last_plate_alpha = plates[0].modulate.a
-			if plates[0].modulate.a > 0.99:
-				opaque_fold = maxf(opaque_fold, yaw)
-		if merged_ui._visual_root.visible and not became_visible:
-			became_visible = true
-			first_open_yaw = _tilt(merged_ui, "y_rot")
+			if cos(deg_to_rad(yaw)) < -0.001:
+				faced_back += 1
+		if merged_ui._visual_root.visible:
+			if not became_visible:
+				became_visible = true
+				first_open_yaw = _tilt(merged_ui, "y_rot")
+			var facing: float = cos(deg_to_rad(_tilt(merged_ui, "y_rot"))) \
+				* cos(deg_to_rad(_tilt(merged_ui, "x_rot")))
+			if facing < -0.001:
+				faced_back += 1
 		if not merged_ui.is_merging():
 			break
 
 	assert_float(first_fold).is_less(5.0)
-	assert_float(deepest_fold).is_equal_approx(CardUI.MERGE_FOLD_YAW, 2.0)
-	assert_float(opaque_fold).is_less_equal(CardUI.MERGE_FADE_FROM_YAW + 2.0)
-	assert_float(last_plate_alpha).is_less(0.15)
+	assert_float(deepest_fold).is_equal_approx(CardMergeMotion.SEAM_YAW, 2.0)
+	assert_float(last_plate_alpha).is_greater(0.99)
 
 	assert_bool(became_visible).is_true()
-	assert_float(first_open_yaw).is_greater(40.0)
+	assert_float(first_open_yaw).is_less(-40.0)
+	assert_int(faced_back).is_equal(0)
 
 	await await_millis(MERGE_SETTLE_MILLIS)
 	assert_float(_tilt(merged_ui, "y_rot")).is_equal_approx(0.0, 0.01)
@@ -308,20 +312,18 @@ func test_the_cards_fold_over_and_the_merged_card_unfolds_out_of_the_same_pose()
 	assert_int(_plates(merged_ui).size()).is_equal(0)
 
 
-## A card at the fold angle must not be drawn at all. This curve is the whole
-## reason the fold can run all the way to edge on without ending in a thin bright
-## line, and both sides of the hand over read it, so this is what keeps them in
-## step: at the fold angle the two cards and the card they become are all equally
-## invisible.
-func test_a_card_at_the_fold_angle_is_not_drawn_at_all() -> void:
-	assert_float(CardUI._fold_visibility(0.0)).is_equal_approx(1.0, 0.001)
-	assert_float(CardUI._fold_visibility(CardUI.MERGE_FADE_FROM_YAW)).is_equal_approx(1.0, 0.001)
-	assert_float(CardUI._fold_visibility(CardUI.MERGE_FOLD_YAW)).is_equal_approx(0.0, 0.001)
-	var middle: float = (CardUI.MERGE_FADE_FROM_YAW + CardUI.MERGE_FOLD_YAW) * 0.5
-	var half_way: float = CardUI._fold_visibility(middle)
-	assert_float(half_way).is_greater(0.3)
-	assert_float(half_way).is_less(0.7)
-	assert_float(CardUI._fold_visibility(-middle)).is_equal_approx(half_way, 0.001)
+## The merge's promise in numbers: the pair folds between printed side out and edge on, the result
+## opens from the same edge back to printed side out, and neither ever turns past edge on - which
+## is exactly why the back never shows.
+func test_no_frame_of_the_merge_turns_a_card_past_edge_on() -> void:
+	for index: int in range(97):
+		var u: float = float(index) / 96.0
+		assert_float(cos(deg_to_rad(CardMergeMotion.converge_yaw(u)))).is_greater_equal(0.0)
+		assert_float(cos(deg_to_rad(CardMergeMotion.reveal_yaw(u)))).is_greater_equal(0.0)
+	assert_float(CardMergeMotion.converge_yaw(0.0)).is_equal_approx(0.0, 0.001)
+	assert_float(CardMergeMotion.converge_yaw(1.0)).is_equal_approx(CardMergeMotion.SEAM_YAW, 0.001)
+	assert_float(CardMergeMotion.reveal_yaw(0.0)).is_equal_approx(-CardMergeMotion.SEAM_YAW, 0.001)
+	assert_float(CardMergeMotion.reveal_yaw(1.0)).is_equal_approx(0.0, 0.001)
 
 
 func test_the_merged_card_settles_flat_and_the_merge_is_cleaned_up() -> void:
@@ -592,9 +594,9 @@ func test_a_card_claims_only_the_bar_it_was_handed_to() -> void:
 	assert_object(orphan._resolve_hand_bar()).is_null()
 
 
-## Locks the exact converge and reveal pose math at the canonical sample points: the two
-## cards travel flat, bank and fold to edge on, and the card they become takes over from
-## that pose and unfolds out of it into the card the two of them made.
+## Locks the exact converge and reveal pose math at the canonical sample points: the two cards
+## travel flat, bank and fold to edge on at full strength, and the card they become takes that
+## edge over on the far winding and turns out of it into the card the two of them made.
 func test_merge_pose_math_matches_pinned_samples() -> void:
 	var ui: CardUI = CARD_SCENE.instantiate()
 	add_child(ui)

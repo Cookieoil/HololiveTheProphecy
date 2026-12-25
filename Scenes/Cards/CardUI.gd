@@ -50,8 +50,7 @@ const DRAW_START_SCALE: float = CardDrawMotion.START_SCALE
 const FORGE_PLATE_A: String = CardAnimator.FORGE_PLATE_A
 const FORGE_PLATE_B: String = CardAnimator.FORGE_PLATE_B
 const MERGE_CONVERGE_TIME: float = CardAnimator.MERGE_CONVERGE_TIME
-const MERGE_FOLD_YAW: float = CardAnimator.MERGE_FOLD_YAW
-const MERGE_FADE_FROM_YAW: float = CardAnimator.MERGE_FADE_FROM_YAW
+const MERGE_REVEAL_TIME: float = CardAnimator.MERGE_REVEAL_TIME
 #endregion
 
 #region Card frame
@@ -361,7 +360,8 @@ func is_drawing() -> bool:
 
 ## Deals this card in from `start_offset`, after `delay` seconds, as card `stagger_index` of a
 ## deal `batch_total` cards wide. The light band spans that many, so a burst of draws lights
-## the row as one roll instead of one stripe per card; 0 means "at least up to this card".
+## the row as one roll instead of one stripe per card; 0 means "at least up to this card". A
+## deal of one card wears no band at all, because a band is a sweep across a row.
 func play_draw_animation(
 	start_offset: Vector2, delay: float = 0.0, stagger_index: int = 0, batch_total: int = 0
 ) -> void:
@@ -396,10 +396,6 @@ func _restore_hover_if_wanted() -> void:
 
 func _apply_draw_pose(t: float, start_offset: Vector2, stagger_index: int = 0) -> void:
 	_animator.apply_draw_pose(t, start_offset, stagger_index)
-
-
-static func _settle(x: float) -> float:
-	return CardAnimator.settle(x)
 #endregion
 
 #region Merge animation
@@ -436,10 +432,6 @@ func _mount_merge_plate(plate: ForgePlate, start_centre: Vector2, plate_name: St
 
 func _pose_converge(u: float) -> void:
 	_animator.pose_converge(u)
-
-
-static func _fold_visibility(yaw: float) -> float:
-	return CardAnimator.fold_visibility(yaw)
 
 
 func _pose_reveal(u: float) -> void:
