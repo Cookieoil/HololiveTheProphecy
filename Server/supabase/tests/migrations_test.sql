@@ -1,4 +1,4 @@
--- Executes migrations 001-028 against a real PostgreSQL and asserts what the views
+-- Executes migrations 001-029 against a real PostgreSQL and asserts what the views
 -- answer, so "the SQL was read" becomes "the SQL was run".
 --
 -- Why this file exists: the hosted views and Tools/analyze_telemetry.py are two
@@ -385,15 +385,17 @@ end $$;
 -- poll. The signature is the eleven-argument one 025 created, which added the shared breaker's
 -- *event* ceiling to the ten 023 left: each of 019, 020 and 023 dropped the previous arity to
 -- add arguments (PostgreSQL resolves the zero-argument call by arity, so a defaulted argument
--- would have made the call ambiguous rather than extended it), and 025 does the same.
+-- would have made the call ambiguous rather than extended it), 025 does the same, and 029 moves
+-- it once more for the traffic expectation. The assertion below therefore names the arity the
+-- *chain* leaves, not the one this section's migration created.
 -- ===========================================================================
 do $$
 declare
-    fn             oid := to_regprocedure('public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int, int, int, int)');
+    fn             oid := to_regprocedure('public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int, int, int, int, boolean)');
     public_execute int;
 begin
     if fn is null then
-        raise exception '025 did not create public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int, int, int, int)';
+        raise exception '029 did not create public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int, int, int, int, boolean)';
     end if;
 
     if (select prosecdef from pg_proc where oid = fn) then
@@ -1686,6 +1688,57 @@ begin
         raise exception '023: a 50-hour outage must stay critical, got %', sev;
     end if;
 end $$;
+
+-- The 50-hour outage above is still the fixture: 029 lets the *expectation* of traffic be turned
+-- off, which is a different question from whether the pipeline works - a project still in
+-- development has no players, so an empty window there measures the calendar. Off, the same
+-- store that is critical by default reports `ok`, says the window is paused, and still names the
+-- last arrival so the pause is visible rather than silent. The default is asserted first,
+-- because that is the posture a launched game needs and the one nothing has to remember to set.
+do $$
+declare
+    sev        text;
+    v_observed text;
+    v_advice   text;
+begin
+    select severity into sev from public.check_telemetry_health() where check_name = 'ingest_stalled';
+    if sev <> 'critical' then
+        raise exception '029: the default must still expect traffic, got %', sev;
+    end if;
+
+    select severity into sev
+      from public.check_telemetry_health(p_expect_traffic => true)
+     where check_name = 'ingest_stalled';
+    if sev <> 'critical' then
+        raise exception '029: an explicit true must judge exactly as the default does, got %', sev;
+    end if;
+
+    select severity, observed, advice into sev, v_observed, v_advice
+      from public.check_telemetry_health(p_expect_traffic => false)
+     where check_name = 'ingest_stalled';
+    if sev <> 'ok' then
+        raise exception '029: a quiet pre-launch store must not report a stalled ingest, got %', sev;
+    end if;
+    if v_observed not like '%no traffic expected%' then
+        raise exception '029: the paused window must say it is paused, got %', v_observed;
+    end if;
+    if v_observed not like '%arrived %' then
+        raise exception '029: the paused window must still report the last arrival, got %', v_observed;
+    end if;
+    if v_advice not like '%probe%' then
+        raise exception '029: the paused window must name what covers the pipeline instead, got %', v_advice;
+    end if;
+
+    -- A store that never received a run is quiet either way: the expectation only decides whether
+    -- an *empty* window after traffic is an outage or the calendar.
+    delete from telemetry_runs;
+    select severity into sev
+      from public.check_telemetry_health(p_expect_traffic => false)
+     where check_name = 'ingest_stalled';
+    if sev <> 'ok' then
+        raise exception '029: an empty store must stay quiet with the expectation off, got %', sev;
+    end if;
+end $$;
 delete from telemetry_runs;
 
 -- A run that arrives now ends the stall - and, started three days ago, trips the clock check.
@@ -1863,14 +1916,15 @@ end $$;
 -- how PostgreSQL resolves the call), so the block below moved with it - and 019 re-states the
 -- revoke/grant for exactly that reason. 020 moved it again (a retention backlog and a
 -- rate-limit pressure check need three more), 023 for its breaker/event verdicts and staleness
--- bounds, and 025 for the breaker's event ceiling - each with the same re-statement.
+-- bounds, 025 for the breaker's event ceiling and 029 for the traffic expectation - each with
+-- the same re-statement.
 do $$
 declare
-    fn             oid := to_regprocedure('public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int, int, int, int)');
+    fn             oid := to_regprocedure('public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int, int, int, int, boolean)');
     public_execute int;
 begin
     if fn is null then
-        raise exception '025 left no public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int, int, int, int)';
+        raise exception '029 left no public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int, int, int, int, boolean)';
     end if;
     if (select prosecdef from pg_proc where oid = fn) then
         raise exception '016: check_telemetry_health must still run with the caller privileges';
@@ -2106,7 +2160,7 @@ begin
     foreach sig in array array[
         'public.ingest_telemetry_batch(jsonb)',
         'public.check_ingest_rate_limits(text, text, int, int, int, int, int, int)',
-        'public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int, int, int, int)',
+        'public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int, int, int, int, boolean)',
         'public.prune_telemetry_data(int, int, int, int, boolean)',
         'public.purge_player_data(uuid, boolean)'
     ] loop
@@ -2687,7 +2741,7 @@ begin
     foreach sig in array array[
         'public.ingest_telemetry_batch(jsonb)',
         'public.check_ingest_rate_limits(text, text, int, int, int, int, int, int)',
-        'public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int, int, int, int)',
+        'public.check_telemetry_health(int, int, numeric, bigint, bigint, int, bigint, int, int, int, int, boolean)',
         'public.prune_telemetry_data(int, int, int, int, boolean)',
         'public.purge_player_data(uuid, boolean)'
     ] loop
@@ -3500,6 +3554,6 @@ begin
     end if;
 end $$;
 
--- The test reverts its own fixtures: the database is left exactly as 001-027 made it.
+-- The test reverts its own fixtures: the database is left exactly as 001-029 made it.
 rollback;
 
