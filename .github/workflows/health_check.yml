@@ -39,6 +39,18 @@ name: Telemetry Health Check
 # runbook). It is pinged whenever the poll reached the SQL, a critical finding included: "did the
 # poll run" and "is the store healthy" are different questions and a red store is not a dead poll.
 #
+# Two things decide what a *quiet* store means, and both live here rather than in the SQL, because
+# both are policy about this deployment and not facts about the data:
+#
+#   * `EXPECT_LIVE_TRAFFIC` (a **variable** on the `monitoring` environment; unset means `true`)
+#     is passed to check_health.sql as `-v expect_traffic`. `false` says no players are expected
+#     yet, so `ingest_stalled` reports `ok` while still naming the last arrival (029) instead of
+#     going red every quiet day; unset keeps the launch-safe verdict, where a window with no run
+#     after traffic is an outage. The flag only ever says "pre-launch" - never "stop checking".
+#   * the `Probe the ingest path` step below proves the pipeline directly, every hour, with an
+#     empty batch. It is what keeps the coverage the expectation gives up: a Worker, function or
+#     database that broke *after* a deploy is caught inside the hour, with no players at all.
+#
 # The password inside that URI has to be percent-encoded, because a URI has no quoting: an
 # unencoded `@` moves the host boundary, and psql then fails resolving a domain that contains
 # the rest of the password (`could not translate host name "gmail.Com]@aws-1-..."`). Only
@@ -122,17 +134,83 @@ jobs:
             exit 1
           fi
 
+      # The store-level checks see *traffic*, not the pipeline: `ingest_stalled` reports "no runs"
+      # whether the Worker is down or nobody played, and on a project that has not shipped yet
+      # those are the same number. This step asks the other question directly, once an hour, with
+      # an empty batch: a `POST {}` travels Worker -> Edge Function -> database and answers
+      # `{"stored": {..zeros..}}`, writing nothing and touching no balance data. It is the probe
+      # `deploy_gateway.yml` runs on a merge, on a schedule instead - so a pipeline that broke
+      # after the deploy is caught within the hour, with no player traffic involved.
+      #
+      # The URL and the key are the client's own (`project.godot` -> `[telemetry] endpoint` and
+      # `anon_key`), which are public by design: the shipped client carries both, and
+      # `.gitleaks.toml` allows the key for exactly that reason. `HEALTH_PROBE_URL` /
+      # `HEALTH_PROBE_KEY` on the `monitoring` environment override them, for a deployment behind
+      # a custom domain. A repository with no endpoint to probe gets a notice, not a red run.
+      #
+      # The pass rule is the pair only a working pipeline produces: `200` *and* a `stored` object.
+      # A 403 is a Worker with no (or a stale) `INGEST_GATEWAY_SECRET`, a 401 a refused
+      # publishable key, a 5xx a function that fails to boot, and a `200` without `stored` is
+      # something other than telemetry-ingest answering - so the error names each, and points at
+      # the runbook section that walks it back.
+      - name: Probe the ingest path
+        id: probe
+        if: steps.config.outputs.configured == 'true'
+        env:
+          HEALTH_PROBE_URL: ${{ vars.HEALTH_PROBE_URL || secrets.HEALTH_PROBE_URL }}
+          HEALTH_PROBE_KEY: ${{ vars.HEALTH_PROBE_KEY || secrets.HEALTH_PROBE_KEY }}
+        run: |
+          set -euo pipefail
+          url="${HEALTH_PROBE_URL:-$(awk -F'"' '/^\[telemetry\]/{s=1;next} /^\[/{s=0} s && /^endpoint=/{print $2; exit}' project.godot)}"
+          key="${HEALTH_PROBE_KEY:-$(awk -F'"' '/^\[telemetry\]/{s=1;next} /^\[/{s=0} s && /^anon_key=/{print $2; exit}' project.godot)}"
+          if [ -z "${url}" ] || [ -z "${key}" ]; then
+            echo "::notice::no [telemetry] endpoint/anon_key in project.godot and no HEALTH_PROBE_URL/HEALTH_PROBE_KEY - skipping the ingest probe. See Server/OPS_RUNBOOK.md section 4."
+            exit 0
+          fi
+          code=000
+          for attempt in 1 2 3; do
+            if code=$(curl -sS -o probe.json -w '%{http_code}' --max-time 20 \
+              -X POST -H 'Content-Type: application/json' \
+              -H "apikey: ${key}" -H "Authorization: Bearer ${key}" \
+              --data '{}' "$url"); then :; else code=000; fi
+            if [ "$code" = "200" ]; then break; fi
+            echo "attempt ${attempt}: HTTP ${code} from ${url}"
+            [ "$attempt" = "3" ] || sleep 5
+          done
+          echo "ingest probe answered HTTP ${code} from ${url}"
+          if [ -s probe.json ]; then head -c 400 probe.json; echo; fi
+          if [ "$code" != "200" ]; then
+            echo "::error::the ingest path answered HTTP ${code} to an empty batch, so the pipeline is down - Worker, Edge Function or database. Read Server/OPS_RUNBOOK.md section 1, then 'wrangler tail --format json' and 'supabase functions logs telemetry-ingest'. A 403 is a Worker whose INGEST_GATEWAY_SECRET is missing or stale; a 401 is a refused publishable key; a 5xx is a function that fails to boot."
+            exit 1
+          fi
+          if ! grep -q '"stored"' probe.json; then
+            echo "::error::the ingest path answered 200 without a \"stored\" object, so something other than telemetry-ingest answered. Read Server/OPS_RUNBOOK.md section 1."
+            exit 1
+          fi
+          echo "::notice::the ingest path is live: Worker, Edge Function and database answered the empty batch."
+
       # Exits non-zero on a critical finding, which is what makes the red run the alert. The
       # notices it prints on the way - one line per check, healthy or not, so a check that
       # stopped running is visible too - are kept for the summary below.
+      #
+      # `EXPECT_LIVE_TRAFFIC` is validated here rather than left to the cast: a typo in a GitHub
+      # variable would otherwise surface as a PostgreSQL `22P02` halfway through the poll, which
+      # reads like a broken store instead of a broken setting.
       - name: Poll the health checks
         id: poll
         if: steps.config.outputs.configured == 'true'
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          EXPECT_LIVE_TRAFFIC: ${{ vars.EXPECT_LIVE_TRAFFIC || secrets.EXPECT_LIVE_TRAFFIC }}
         run: |
           set -euo pipefail
-          psql -v ON_ERROR_STOP=1 -d "$SUPABASE_DB_URL" -f Server/check_health.sql 2>&1 | tee health.log
+          expect="${EXPECT_LIVE_TRAFFIC:-true}"
+          case "${expect}" in
+            true|false) ;;
+            *) echo "::error::EXPECT_LIVE_TRAFFIC must be exactly 'true' or 'false' (the monitoring environment variable); got '${expect}'. See Server/OPS_RUNBOOK.md section 4."; exit 1 ;;
+          esac
+          echo "expect=${expect}" >> "$GITHUB_OUTPUT"
+          psql -v ON_ERROR_STOP=1 -v expect_traffic="${expect}" -d "$SUPABASE_DB_URL" -f Server/check_health.sql 2>&1 | tee health.log
 
       # The counts the rest of this job keys on. Server/check_health.sql always prints one
       # `telemetry-health-summary critical=N warning=M` line - on the failing path too - so a
@@ -174,6 +252,8 @@ jobs:
             echo ''
             echo "**critical: ${{ steps.verdict.outputs.critical }}** · warning: ${{ steps.verdict.outputs.warning }}"
             echo ''
+            echo "ingest probe: ${{ steps.probe.outcome }} · traffic expected: ${{ steps.poll.outputs.expect || 'unknown' }}"
+            echo ''
             echo '```'
             if [ -f health.log ]; then cat health.log; else echo '(no log: the poll did not run)'; fi
             echo '```'
@@ -197,6 +277,7 @@ jobs:
           CRITICAL: ${{ steps.verdict.outputs.critical }}
           WARNING: ${{ steps.verdict.outputs.warning }}
           POLL_OUTCOME: ${{ steps.poll.outcome }}
+          PROBE_OUTCOME: ${{ steps.probe.outcome }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
@@ -207,10 +288,18 @@ jobs:
           critical="${CRITICAL:-0}"
           warning="${WARNING:-0}"
           poll="${POLL_OUTCOME:-unknown}"
+          probe="${PROBE_OUTCOME:-unknown}"
+          # The probe answers a question no count in health.log can: whether the *pipeline* works,
+          # which on a pre-launch project (where `ingest_stalled` is off by policy) is the only one
+          # left. It is judged first for that reason - a dead Worker also stops the traffic the
+          # store-level checks read, so it is the cause on most days, not the symptom.
           # Anything but a clean `success` with no counts means the poll never produced a
           # verdict: `failure` is psql dying, and `skipped` is an upstream step (the connection
           # string check) refusing before it ran. Both used to read as a healthy store.
-          if [ "${poll}" != "success" ] && [ "${critical}" = "0" ] && [ "${warning}" = "0" ]; then
+          if [ "${probe}" != "success" ]; then
+            subject="CRITICAL: the telemetry ingest probe did not pass (outcome: ${probe})"
+            subject="${subject} - the Worker, Edge Function or database path is down"
+          elif [ "${poll}" != "success" ] && [ "${critical}" = "0" ] && [ "${warning}" = "0" ]; then
             subject="CRITICAL: the telemetry health poll did not run to a verdict (outcome: ${poll})"
             subject="${subject} - the store may be unreachable, not healthy"
           elif [ "${critical}" != "0" ]; then
@@ -231,6 +320,11 @@ jobs:
             if [ -z "${findings}" ]; then
               findings=$(tail -n 15 health.log)
             fi
+          fi
+          # A probe failure leaves nothing in health.log to quote, so the alert says where to look
+          # instead of arriving as a bare subject line.
+          if [ "${probe}" != "success" ]; then
+            findings="the 'Probe the ingest path' step in this run names the HTTP code and what it means. ${findings}"
           fi
           message="${subject}"$'\n'"${RUN_URL}"$'\n\n'"${findings}"
           body=$(jq -n --arg text "$message" --arg content "$message" '{text: $text, content: $content}')

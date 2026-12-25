@@ -293,7 +293,7 @@ error to be decoded by hand.
 
 | check | severity | fires when |
 | --- | --- | --- |
-| `ingest_stalled` | critical | no run in the window on a store that has ever received one — the pipeline broke, not "nobody played" (a store that never had traffic stays quiet). It stays critical for as long as the outage lasts: `023` removed `015`'s comparison with the previous window, which went quiet after one window |
+| `ingest_stalled` | critical | no run in the window on a store that has ever received one — the pipeline broke, not "nobody played" (a store that never had traffic stays quiet). It stays critical for as long as the outage lasts: `023` removed `015`'s comparison with the previous window, which went quiet after one window. The expectation itself is a parameter — `p_expect_traffic => false` (the poll's `-v expect_traffic=false`) reports `ok` and names the last arrival instead, for a project with no players yet (§4a) |
 | `retention_scheduled` | critical | `pg_cron` is installed and there is no `telemetry-retention` job, or the job is **paused** (`active = false`) — the store is unbounded either way (`023`) |
 | `retention_ran` | critical | the most recent `telemetry-retention` run **failed**, or started more than two hours ago (the schedule is hourly) — a scheduled-but-throwing or stopped prune leaves the store growing while every other check stays green (`016`, `023`) |
 | `clock_skew` | warning | a run's client clock is more than `p_clock_skew_secs` (default 1 day) off the server's |
@@ -315,6 +315,35 @@ Only the service role can execute it (`015` revokes EXECUTE from the API roles).
 this cannot see is a client whose `schema_version` outran the server: `rows.ts` drops those events
 before a row is written, so that one is the `dropped_*` counters on the function's `stored` log
 line, not a query.
+
+### 4a. A quiet store before launch
+
+`ingest_stalled` is a traffic SLA: on a store that has ever received a run, a window with no run
+is the signature of a broken pipeline (`023`). A project that has not shipped has no players, so
+the same check fires every time play falls quiet — and an hourly red run nobody can act on is how
+the channel that has to be believed on launch day gets muted first. Migration `029` gives the
+*expectation* its own argument rather than handing the check a blind spot, and the workflow is
+where it is set:
+
+| what | where | value |
+| --- | --- | --- |
+| `EXPECT_LIVE_TRAFFIC` | a **variable** on the `monitoring` environment (Settings → Environments) | `false` while the game is pre-launch; **unset** (or `true`) from the day it ships. The workflow passes it to `check_health.sql` as `-v expect_traffic`; `false` reports `ingest_stalled` as `ok` while still naming the last arrival, so a paused window is visible in the run's own output, and every other verdict keeps its severity. A value that is neither `true` nor `false` fails the step by name instead of surfacing as a PostgreSQL cast error |
+
+What keeps the pipeline watched while the expectation is off is the workflow's `Probe the ingest
+path` step: every hour it POSTs an empty batch (`{}`) to the endpoint `project.godot` names. A
+`200` carrying a `stored` object is the pass — it proves the Worker, the Edge Function and the
+database in one zero-write request, the same probe `deploy_gateway.yml` runs on a merge. A `403`
+is the Worker's `INGEST_GATEWAY_SECRET`, a `401` the publishable key, a `5xx` a function that
+fails to boot (§1 has the row for each), and the step fails the run rather than leaving the
+pipeline unwatched. A project with no `[telemetry] endpoint` gets a notice, not a red hour.
+
+Run the poll by hand in the same posture:
+
+    psql -v ON_ERROR_STOP=1 -v expect_traffic=false -d "$DB" -f Server/check_health.sql
+
+A paused expectation is not a quiet store: the run's summary states the posture next to the
+counts (`traffic expected: false`), so an `ok` from `ingest_stalled` is never read as evidence
+that anything arrived.
 
 ### 4b. The alert that watches the alert
 
