@@ -461,7 +461,10 @@ migration is a deliberate no-op. `016_retention_scaling.sql` then moves it to an
 interval, because one call a day retires at most `p_batch_limit` rows and a run's 30-40 decisions
 outrun that: the hourly schedule raises the daily ceiling 24-fold without raising the per-call
 bound the WAL safety rests on. Because a migration applies once, enabling `pg_cron` *after* `013`
-has run does not re-apply it — run this in the SQL editor in that case:
+has run does not re-apply it — `028_ensure_telemetry_retention_is_scheduled.sql` exists for exactly
+that case, so the next deploy re-establishes the hourly job and the health poll goes quiet on its
+own. A project that cannot deploy (or a job somebody paused by hand) can still be healed in the SQL
+editor with the same statement:
 
 ```sql
 select cron.schedule('telemetry-retention', '0 * * * *',
