@@ -100,15 +100,15 @@ const TAB_PADDING: float = 5.0
 const ROW_SEPARATION: int = 5
 const BUTTON_MIN_SIZE: Vector2 = Vector2(0.0, 26.0)
 
-## Palette lifted from SkillTooltipPopup so the tools read as part of the HUD.
-const PANEL_BG: Color = Color(0.07, 0.08, 0.11, 0.97)
-const PANEL_BORDER: Color = Color(0.45, 0.78, 0.95, 0.5)
-const TITLE_COLOR: Color = Color(0.55, 0.86, 1.0)
-const SECTION_COLOR: Color = Color(0.62, 0.72, 0.85)
-const READOUT_COLOR: Color = Color(0.80, 0.85, 0.93)
-const OVERFLOW_COLOR: Color = Color(1.0, 0.55, 0.45)
-const READY_COLOR: Color = Color(0.55, 1.0, 0.68)
-const LOCKED_COLOR: Color = Color(1.0, 0.72, 0.35)
+## Palette tokens, shared through `UiPalette` so the tools read as part of the HUD.
+const PANEL_BG: Color = UiPalette.PANEL_BG
+const PANEL_BORDER: Color = UiPalette.PANEL_BORDER
+const TITLE_COLOR: Color = UiPalette.TITLE_COLOR
+const SECTION_COLOR: Color = UiPalette.SECTION_COLOR
+const READOUT_COLOR: Color = UiPalette.READOUT_COLOR
+const OVERFLOW_COLOR: Color = UiPalette.OVERFLOW_COLOR
+const READY_COLOR: Color = UiPalette.READY_COLOR
+const LOCKED_COLOR: Color = UiPalette.LOCKED_COLOR
 #endregion
 
 #region Public Variables

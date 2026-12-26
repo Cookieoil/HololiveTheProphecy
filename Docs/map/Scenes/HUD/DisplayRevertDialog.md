@@ -29,10 +29,10 @@ Constants:
 - L48 `TITLE_FONT_SIZE: int = 13`
 - L49 `BODY_FONT_SIZE: int = 12`
 - L50 `COUNTDOWN_FONT_SIZE: int = 20`
-- L54 `PANEL_BG: Color = DebugMenuPopup.PANEL_BG` — Palette lifted from the options window, so the confirmation reads as one surface with the window it covers rather than as a second design.
-- L55 `PANEL_BORDER: Color = DebugMenuPopup.PANEL_BORDER`
-- L56 `TITLE_COLOR: Color = DebugMenuPopup.TITLE_COLOR`
-- L57 `BODY_COLOR: Color = DebugMenuPopup.READOUT_COLOR`
+- L54 `PANEL_BG: Color = UiPalette.PANEL_BG` — Palette lifted from the options window, so the confirmation reads as one surface with the window it covers rather than as a second design.
+- L55 `PANEL_BORDER: Color = UiPalette.PANEL_BORDER`
+- L56 `TITLE_COLOR: Color = UiPalette.TITLE_COLOR`
+- L57 `BODY_COLOR: Color = UiPalette.READOUT_COLOR`
 - L58 `COUNTDOWN_COLOR: Color = Color(1.0, 0.86, 0.45, 1.0)`
 - L61 `DIM_COLOR: Color = Color(0.0, 0.0, 0.0, 0.6)` — The stage the confirmation sits on, matching the consent gate: dark enough to pull the eye, light enough that the player can still recognise the window undernea…
 
@@ -70,7 +70,7 @@ Private:
 - L286-287 `_on_keep_pressed`
 - L290-291 `_on_revert_pressed`
 
-Uses: DebugMenuPopup, SettingsRowChrome
+Uses: SettingsRowChrome, UiPalette
 Used by: GDTest/BattleScenePlaytestTest.gd, GDTest/DisplayRevertPlaytestTest.gd, GDTest/HudTooltipTest.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Tools/PlaytestRunner.gd
 Loads: —
 

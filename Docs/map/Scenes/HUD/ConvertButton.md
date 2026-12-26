@@ -18,16 +18,16 @@ Constants:
 - L31 `FADE_IN_TIME: float = 0.24` — The two half-beats of a turn, on the End Turn plate's own timing so the pair moves as one.
 - L32 `FADE_OUT_TIME: float = 0.16`
 - L33 `STATES: Array[String]`
-- L34 `FILL: Color = HotkeysTabView.KEYCAP_BG`
-- L35 `FILL_HOVER: Color = HotkeysTabView.KEYCAP_HOVER_BG`
-- L36 `FILL_PRESSED: Color = HotkeysTabView.KEYCAP_PRESSED_BG`
-- L37 `EDGE: Color = HotkeysTabView.KEYCAP_BORDER`
-- L38 `EDGE_HOVER: Color = HotkeysTabView.KEYCAP_ACTIVE_BORDER`
+- L34 `FILL: Color = UiPalette.KEYCAP_BG`
+- L35 `FILL_HOVER: Color = UiPalette.KEYCAP_HOVER_BG`
+- L36 `FILL_PRESSED: Color = UiPalette.KEYCAP_PRESSED_BG`
+- L37 `EDGE: Color = UiPalette.KEYCAP_BORDER`
+- L38 `EDGE_HOVER: Color = UiPalette.KEYCAP_ACTIVE_BORDER`
 - L39 `FILL_DISABLED: Color = SettingsRowChrome.CONTROL_DISABLED_BG`
 - L40 `EDGE_DISABLED: Color`
-- L41 `INK: Color = DebugMenuPopup.READOUT_COLOR`
-- L44 `INK_HOVER: Color = HudTooltip.TITLE_COLOR` — The accent tone a hover lifts the ink to. Not the End Turn plate's warning amber: this press spends an action rather than the whole turn.
-- L45 `INK_DISABLED: Color = HotkeysTabView.CAPTION_COLOR`
+- L41 `INK: Color = UiPalette.READOUT_COLOR`
+- L44 `INK_HOVER: Color = UiPalette.TITLE_COLOR` — The accent tone a hover lifts the ink to. Not the End Turn plate's warning amber: this press spends an action rather than the whole turn.
+- L45 `INK_DISABLED: Color = UiPalette.CAPTION_COLOR`
 
 State:
 - L49 `_actions_left: int = 0`
@@ -55,7 +55,7 @@ Private:
 - L189-192 `_kill_fade`
 - L196-197 `_on_faded_out`
 
-Uses: AccessibilityProfile, DebugMenuPopup, HotkeysTabView, HudTooltip, SettingsRowChrome, TranslationLoader
+Uses: AccessibilityProfile, SettingsRowChrome, TranslationLoader, UiPalette
 Used by: GDTest/ConvertButtonTest.gd, Scenes/BattleScene/BattleScene.gd
 Loads: —
 

@@ -16,7 +16,7 @@ extends RefCounted
 #region Constants
 ## Above the HUD, the tooltip layer, the tester palette, the options window and the pause menu,
 ## so nothing can draw over the one surface that owns the screen until it is answered.
-const LAYER: int = 35
+const LAYER: int = UiLayers.CONSENT_GATE
 const LAYER_NAME: String = "ConsentLayer"
 const POPUP_NAME: String = "ConsentPopup"
 const UPLOADER_NAME: String = "TelemetryUploader"

@@ -22,8 +22,8 @@ Constants:
 - L33 `CAPTION_SIZE: int = 12`
 - L34 `VALUE_SIZE: int = 12`
 - L35 `BUTTON_STATES: Array[String]`
-- L36 `SECTION_COLOR: Color = DebugMenuPopup.SECTION_COLOR`
-- L37 `READOUT_COLOR: Color = DebugMenuPopup.READOUT_COLOR`
+- L36 `SECTION_COLOR: Color = UiPalette.SECTION_COLOR`
+- L37 `READOUT_COLOR: Color = UiPalette.READOUT_COLOR`
 - L39 `MUTED_COLOR: Color = Color(1.0, 0.72, 0.35)` — A muted channel's number, so silence reads as a state rather than as a volume of zero.
 - L42 `ICON_HOVER_TINT: Color = Color(1.25, 1.25, 1.25)` — Icon buttons draw no chrome, so hovering brightens the glyph instead - the same cue the top-bar icons give.
 - L44 `MUTE_ALL_TEXT: String = "Disable All Sound"`
@@ -62,7 +62,7 @@ Private:
 - L300-303 `_on_mute_all_toggled`
 - L306-309 `_on_mute_unfocused_toggled`
 
-Uses: AudioSettings, DebugMenuPopup, HudOptionsChrome, SettingsRowChrome
+Uses: AudioSettings, HudOptionsChrome, SettingsRowChrome, UiPalette
 Used by: GDTest/AudioSystemTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, Scenes/HUD/SettingsPopup.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
 Loads: res://Scenes/BattleScene/Assets/icon.svg, res://Scenes/BattleScene/Assets/icon2.png
 

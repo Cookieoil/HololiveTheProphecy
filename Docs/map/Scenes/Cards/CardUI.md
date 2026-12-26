@@ -12,7 +12,7 @@ Constants:
 - L13 `DRAG_PREVIEW_SCALE: float = 1.04`
 - L14 `DRAG_SOURCE_ALPHA: float = 0.0 # Hide the source card`
 - L15 `RETURN_TWEEN_TIME: float = 0.18`
-- L16 `RETURN_CANVAS_LAYER: int = 100`
+- L16 `RETURN_CANVAS_LAYER: int = UiLayers.CARD_DRAG_RETURN`
 - L17 `PLACEHOLDER_ICON: Texture2D`
 - L19 `HOVER_SCALE: float = CardAnimator.HOVER_SCALE`
 - L20 `HOVER_LIFT: float = CardAnimator.HOVER_LIFT`
@@ -127,7 +127,7 @@ Private:
 - L673-676 `_resolve_hand_bar`
 - L681-692 `_on_card_value_changed`
 
-Uses: AccessibilityProfile, Card, CardAnimator, CardDrag, CardDrawMotion, CardFace, CardIconCatalog, CardSurfaceRig, ForgePlate, GameState, HandBar, OutlineGlow
+Uses: AccessibilityProfile, Card, CardAnimator, CardDrag, CardDrawMotion, CardFace, CardIconCatalog, CardSurfaceRig, ForgePlate, GameState, HandBar, OutlineGlow, UiLayers
 Used by: GDTest/AccessibilityProfileCoverageTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/CardDrawAnimationTest.gd, GDTest/CardMergeAnimationTest.gd, GDTest/CardUITest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/MergeDuringSkillPlaytestTest.gd, GDTest/PileViewerPlaytestTest.gd, GDTest/TooltipInspectionPlaytestTest.gd, Scenes/Cards/HandBar.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd, Tools/UiInteractionDriver.gd
 Loads: res://Scenes/BattleScene/Assets/icon.svg
 

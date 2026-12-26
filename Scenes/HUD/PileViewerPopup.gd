@@ -50,11 +50,11 @@ const BORDER_WIDTH: int = 2
 const BACKDROP_COLOR: Color = Color(0.0, 0.0, 0.0, 0.55)
 
 ## Palette lifted from the debug palette, so the two panels are provably one chrome.
-const PANEL_BG: Color = DebugMenuPopup.PANEL_BG
-const PANEL_BORDER: Color = DebugMenuPopup.PANEL_BORDER
-const TITLE_COLOR: Color = DebugMenuPopup.TITLE_COLOR
-const SECTION_COLOR: Color = DebugMenuPopup.SECTION_COLOR
-const READOUT_COLOR: Color = DebugMenuPopup.READOUT_COLOR
+const PANEL_BG: Color = UiPalette.PANEL_BG
+const PANEL_BORDER: Color = UiPalette.PANEL_BORDER
+const TITLE_COLOR: Color = UiPalette.TITLE_COLOR
+const SECTION_COLOR: Color = UiPalette.SECTION_COLOR
+const READOUT_COLOR: Color = UiPalette.READOUT_COLOR
 
 const TITLE_FONT_SIZE: int = 14
 const HINT_FONT_SIZE: int = 12
@@ -88,8 +88,8 @@ const SORT_SEPARATION: int = 6
 const SORT_PADDING_H: float = 8.0
 const SORT_ARROW_UP: String = " ▲"
 const SORT_ARROW_DOWN: String = " ▼"
-const SORT_TEXT_ACTIVE: Color = DebugMenuPopup.TITLE_COLOR
-const SORT_TEXT_IDLE: Color = DebugMenuPopup.SECTION_COLOR
+const SORT_TEXT_ACTIVE: Color = UiPalette.TITLE_COLOR
+const SORT_TEXT_IDLE: Color = UiPalette.SECTION_COLOR
 const SORT_BG_ACTIVE: Color = HudOptionsChrome.SECTION_BG
 const SORT_BG_HOVER: Color = Color(0.12, 0.16, 0.22, 1.0)
 const SORT_BG_IDLE: Color = Color(0.0, 0.0, 0.0, 0.0)

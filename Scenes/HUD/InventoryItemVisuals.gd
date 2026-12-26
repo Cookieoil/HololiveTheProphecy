@@ -32,9 +32,9 @@ const CHIP_FONT_SIZE: int = 12
 const TAG_ART_COMPONENT: Texture2D = preload("res://Scenes/BattleScene/Assets/icon.svg")
 const TAG_ART_FINISHED: Texture2D = preload("res://Scenes/BattleScene/Assets/icon2.png")
 const OK_COLOR: Color = Color(0.45, 0.85, 0.58)
-const TITLE_COLOR: Color = DebugMenuPopup.TITLE_COLOR
-const MUTED_COLOR: Color = DebugMenuPopup.SECTION_COLOR
-const READOUT_COLOR: Color = DebugMenuPopup.READOUT_COLOR
+const TITLE_COLOR: Color = UiPalette.TITLE_COLOR
+const MUTED_COLOR: Color = UiPalette.SECTION_COLOR
+const READOUT_COLOR: Color = UiPalette.READOUT_COLOR
 
 ## What each modifier key is called in a summary line, as `[key, english]` so the line reads in the
 ## player's language while the number stays the number the pipeline uses. `art` is the stand-in its

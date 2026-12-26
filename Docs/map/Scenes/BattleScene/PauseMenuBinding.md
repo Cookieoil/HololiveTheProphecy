@@ -9,7 +9,7 @@ Sections: Constants · Public Variables · Private Variables · Public Methods �
 
 Constants:
 - L20 `FLAG_NAME: String = "pause_menu"` — Staged flag this whole path is bounded by (Data/json/features.json). Off, the Settings icon and the settings key go straight to the options window exactly as th…
-- L23 `LAYER: int = 24` — Above the HUD and the tester palette, below the options window it opens (25), the result cutscene (30) and the consent gate (35).
+- L23 `LAYER: int = UiLayers.COMBAT_WINDOW` — Above the HUD and the tester palette, below the options window it opens (25), the result cutscene (30) and the consent gate (35).
 - L24 `LAYER_NAME: String = "PauseMenuLayer"`
 
 State:
@@ -34,7 +34,7 @@ Private:
 - L129-132 `_on_give_up_confirmed`
 - L135-138 `_on_save_and_quit_requested`
 
-Uses: BattleScene, FeatureFlags, GameManager, PauseMenuOverlay
+Uses: BattleScene, FeatureFlags, GameManager, PauseMenuOverlay, UiLayers
 Used by: GDTest/PauseMenuPlaytestTest.gd, Scenes/BattleScene/BattleScene.gd
 Loads: —
 

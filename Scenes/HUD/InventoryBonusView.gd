@@ -15,7 +15,7 @@ extends VBoxContainer
 #region Constants
 const ROW_FONT_SIZE: int = 11
 const ROW_SEPARATION: int = 4
-const SECTION_COLOR: Color = DebugMenuPopup.SECTION_COLOR
+const SECTION_COLOR: Color = UiPalette.SECTION_COLOR
 
 const KEY_EMPTY: String = "ui.inventory.summary.empty"
 const SOURCE_EMPTY: String = "No bonus yet - place an item to share it."

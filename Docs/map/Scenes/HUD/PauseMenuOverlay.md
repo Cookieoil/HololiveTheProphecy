@@ -46,11 +46,11 @@ Constants:
 - L75 `CORNER_RADIUS: int = 0` — Square corners (0 px): the menu, the options window, the pile viewer and the display-change confirmation are one flat surface.
 - L77 `BORDER_WIDTH: int = 2` — Accent border width, shared with the options window and the debug palette.
 - L79 `INK_STATES: Array[String] = [` — The font items a row recolours when it is the destructive one.
-- L86 `PANEL_BG: Color = DebugMenuPopup.PANEL_BG` — Palette lifted from the debug palette, so the menu is provably the same chrome as every other HUD window. `DANGER_COLOR` is that palette's own warning tone - th…
-- L87 `PANEL_BORDER: Color = DebugMenuPopup.PANEL_BORDER`
-- L88 `TITLE_COLOR: Color = DebugMenuPopup.TITLE_COLOR`
-- L89 `BODY_COLOR: Color = DebugMenuPopup.READOUT_COLOR`
-- L90 `DANGER_COLOR: Color = DebugMenuPopup.OVERFLOW_COLOR`
+- L86 `PANEL_BG: Color = UiPalette.PANEL_BG` — Palette lifted from the debug palette, so the menu is provably the same chrome as every other HUD window. `DANGER_COLOR` is that palette's own warning tone - th…
+- L87 `PANEL_BORDER: Color = UiPalette.PANEL_BORDER`
+- L88 `TITLE_COLOR: Color = UiPalette.TITLE_COLOR`
+- L89 `BODY_COLOR: Color = UiPalette.READOUT_COLOR`
+- L90 `DANGER_COLOR: Color = UiPalette.OVERFLOW_COLOR`
 - L93 `DIM_COLOR: Color = Color(0.0, 0.0, 0.0, 0.6)` — The stage behind the panel, matching the display-change confirmation and the consent gate: dark enough to read against, light enough that the board still shows…
 
 State:
@@ -89,7 +89,7 @@ Private:
 - L325-335 `_frame_box`
 - L339-340 `_sync_to_viewport`
 
-Uses: DebugMenuPopup, SettingsRowChrome, TranslationLoader
+Uses: SettingsRowChrome, TranslationLoader, UiPalette
 Used by: GDTest/BattleControllerPlaytestTest.gd, GDTest/PauseMenuPlaytestTest.gd, Scenes/BattleScene/PauseMenuBinding.gd
 Loads: —
 

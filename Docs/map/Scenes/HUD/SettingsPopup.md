@@ -38,13 +38,13 @@ Constants:
 - L81 `BORDER_WIDTH: int = 2` — Accent border width, shared with the debug palette and the hover tooltip slab.
 - L82 `ROW_SEPARATION: int = 8`
 - L83 `FOOTER_BUTTON_SIZE: Vector2 = Vector2(110.0, 30.0)`
-- L87 `DROPDOWN_LAYER: int = 27` — The canvas layer a page's dropdown list is drawn on. Above this window (25) so a list is never cut off by the page that holds it, and below the result cutscene…
+- L87 `DROPDOWN_LAYER: int = UiLayers.SETTINGS_DROPDOWN` — The canvas layer a page's dropdown list is drawn on. Above this window (25) so a list is never cut off by the page that holds it, and below the result cutscene…
 - L89 `APPLY_OUTLINE_WIDTH: int = 1` — The thin outline the Apply button wears while the mix has unsaved changes.
 - L90 `APPLY_OUTLINE_COLOR: Color = Color(1.0, 1.0, 1.0, 0.9)`
 - L91 `BUTTON_STATES: Array[String]`
-- L94 `PANEL_BG: Color = DebugMenuPopup.PANEL_BG` — Palette lifted from the debug palette, so the two panels are provably one chrome.
-- L95 `PANEL_BORDER: Color = DebugMenuPopup.PANEL_BORDER`
-- L96 `TITLE_COLOR: Color = DebugMenuPopup.TITLE_COLOR`
+- L94 `PANEL_BG: Color = UiPalette.PANEL_BG` — Palette lifted from the debug palette, so the two panels are provably one chrome.
+- L95 `PANEL_BORDER: Color = UiPalette.PANEL_BORDER`
+- L96 `TITLE_COLOR: Color = UiPalette.TITLE_COLOR`
 - L98 `TITLE_TEXT: String = "≡ SETTINGS"`
 - L99 `RESTORE_TEXT: String = "Restore Defaults"`
 - L100 `APPLY_TEXT: String = "Apply"`
@@ -147,7 +147,7 @@ Private:
 - L803-805 `_on_battle_speed_changed`
 - L809-816 `_on_header_gui_input`
 
-Uses: AccessibilitySettings, AccessibilityTabView, AudioSettings, CanvasDropdown, ControllerSettings, ControllerTabView, DebugMenuPopup, GameplaySettings, GeneralTabView, GraphicsSettings, GraphicsTabView, HotkeySettings, HotkeysTabView, HudOptionsChrome, LanguageSettings, SettingsRowChrome, SoundTabView
+Uses: AccessibilitySettings, AccessibilityTabView, AudioSettings, CanvasDropdown, ControllerSettings, ControllerTabView, GameplaySettings, GeneralTabView, GraphicsSettings, GraphicsTabView, HotkeySettings, HotkeysTabView, HudOptionsChrome, LanguageSettings, SettingsRowChrome, SoundTabView, UiLayers, UiPalette
 Used by: GDTest/AccessibilityPlaytestTest.gd, GDTest/AudioSystemTest.gd, GDTest/BattleControllerPlaytestTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/DisplayRevertPlaytestTest.gd, GDTest/GeneralTabPlaytestTest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/HudTooltipTest.gd, GDTest/SettingsChromePlaytestTest.gd, GDTest/SettingsViewportPlaytestTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/ControllerOptionBinding.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/BattleScene/GeneralOptionBinding.gd
 Loads: —
 

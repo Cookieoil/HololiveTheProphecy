@@ -32,14 +32,14 @@ const BORDER_WIDTH: int = 1
 ## The arrow drawn on the trigger, so the control still reads as a list without the theme's icon.
 const CHEVRON_WIDTH: float = 18.0
 const CHEVRON_HALF: float = 3.5
-const CHEVRON_COLOR: Color = Color(0.58, 0.66, 0.78)
-const LIST_BG: Color = DebugMenuPopup.PANEL_BG
-const LIST_BORDER: Color = DebugMenuPopup.PANEL_BORDER
+const CHEVRON_COLOR: Color = UiPalette.CAPTION_COLOR
+const LIST_BG: Color = UiPalette.PANEL_BG
+const LIST_BORDER: Color = UiPalette.PANEL_BORDER
 const ROW_BG: Color = SettingsRowChrome.CONTROL_BG
 const ROW_HOVER_BG: Color = SettingsRowChrome.CONTROL_HOVER_BG
 const ROW_BORDER: Color = SettingsRowChrome.CONTROL_BORDER
 const ROW_ACTIVE_BORDER: Color = SettingsRowChrome.CONTROL_ACTIVE_BORDER
-const ROW_TEXT: Color = DebugMenuPopup.READOUT_COLOR
+const ROW_TEXT: Color = UiPalette.READOUT_COLOR
 const ROW_STATES: Array[String] = ["normal", "hover", "pressed"]
 #endregion
 

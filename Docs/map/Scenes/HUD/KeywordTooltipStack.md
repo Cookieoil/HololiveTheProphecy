@@ -35,7 +35,7 @@ Constants:
 - L65 `DEBUFF_INK: Color = Color(0.75, 0.52, 0.98)` — A debuff's card frame is amethyst, a buff's emerald, so the two read as the badge strip beside the portrait does.
 - L66 `BUFF_INK: Color = Color(0.43, 0.91, 0.72)`
 - L67 `TITLE_COLOR: Color = Color(0.86, 0.92, 1.0)`
-- L68 `BODY_COLOR: Color = Color(0.80, 0.85, 0.93)`
+- L68 `BODY_COLOR: Color = UiPalette.READOUT_COLOR`
 - L69 `TITLE_COLOR_CONTRAST: Color = Color(1.0, 1.0, 1.0)`
 - L70 `BODY_COLOR_CONTRAST: Color = Color(1.0, 1.0, 1.0)`
 - L73 `PANEL_COLOR: Color = Color(0.078, 0.072, 0.102, 0.97)` — The unit frame's plum-slate surface, so an open inspector and the card it opened share one material rather than two dialects of dark.
@@ -77,7 +77,7 @@ Private:
 - L365-369 `_on_meta_hover_ended`
 - L372-376 `_on_meta_clicked`
 
-Uses: AccessibilityProfile, KeywordGlossary, TooltipIconCatalog, TooltipIconEntry
+Uses: AccessibilityProfile, KeywordGlossary, TooltipIconCatalog, TooltipIconEntry, UiPalette
 Used by: GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/HudTooltipTest.gd, GDTest/KeywordInspectionTest.gd, GDTest/TooltipInspectionPlaytestTest.gd, GDTest/UnitInspectorPlaytestTest.gd, GDTest/UnitInspectorStyleTest.gd, Scenes/BattleScene/UnitInspectorBinding.gd, Scenes/HUD/BattleOverlayController.gd
 Loads: —
 
