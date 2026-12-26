@@ -47,6 +47,7 @@ func after_test() -> void:
 	Engine.time_scale = 1.0
 	AccessibilityProfile.reset()
 	BattleSpeedProfile.reset()
+	TooltipProfile.reset()
 
 
 ## The whole point of the overlay: the slab is a child of the board's canvas, so nothing
@@ -140,11 +141,10 @@ func test_leaving_the_bar_closes_the_slab() -> void:
 	assert_bool(overlay.is_open()).is_false()
 
 
-## The Settings window builds its own controls in code, and none of them can answer `_get_tooltip()`
-## the way a top-bar `HudTooltip` does - which is exactly the report this suite answers. The overlay
-## follows the pointer instead, and its slab has to be painted above the window it belongs to,
-## because a tooltip for a control inside that window is otherwise hidden behind it.
-func test_a_settings_slider_gets_its_slab_above_the_window() -> void:
+## The Settings window no longer pops a floating slab over its own rows: a hover writes the
+## control's help into the window's description strip instead, and the overlay's layer still
+## clears the window for any board surface that does open one.
+func test_a_settings_row_reads_its_help_in_the_description_strip() -> void:
 	var scene: BattleScene = await _open()
 	var slider: HSlider = await _open_settings_master_slider(scene)
 	if slider == null:
@@ -156,47 +156,50 @@ func test_a_settings_slider_gets_its_slab_above_the_window() -> void:
 	assert_object(overlay).is_not_null()
 	if overlay == null:
 		return
-	assert_bool(overlay.is_open()).is_true()
-	assert_object(overlay.current_anchor()).is_equal(slider)
+	assert_bool(overlay.is_open()).is_false()
 	var promised: PackedStringArray = slider.tooltip_text.split("\n")
 	assert_int(promised.size()).is_equal(2)
-	assert_array(_texts(overlay.slab())).contains_exactly([promised[0], promised[1]])
-	assert_object(overlay.slab().get_window()).is_equal(scene.get_window())
+	assert_str(scene.settings_popup.description_label.text).is_equal(promised[1])
 	assert_int((scene.get_node(OVERLAY_LAYER_PATH) as CanvasLayer).layer).is_greater(
 		scene.settings_layer.layer)
 	assert_object(_engine_popup()).is_null()
 
 
-## A payload without a line break is a description only - the shape every mute button wears - so
-## the slab must not demand a title line to lay out.
+## A payload without a line break is a description only, so the slab must not demand a title
+## line to lay out. Driven through a bare control on the overlay's own layer so it is the
+## single-line shape at issue, not a settings row that now reads in the description strip.
 func test_a_single_line_payload_draws_one_line() -> void:
 	var scene: BattleScene = await _open()
-	var slider: HSlider = await _open_settings_master_slider(scene)
-	if slider == null:
-		return
-	var mute_raw: Variant = scene.settings_popup.sound_view.mute_buttons.get(AudioSettings.BUS_MASTER)
-	assert_bool(mute_raw is Button).is_true()
-	if not mute_raw is Button:
-		return
-	var mute: Button = mute_raw
-
-	_driver.hover_control(mute)
-	await _frames(SETTLE_FRAMES)
 	var overlay: HudTooltipOverlay = _overlay(scene)
 	assert_object(overlay).is_not_null()
 	if overlay == null:
 		return
+	var layer: CanvasLayer = scene.get_node_or_null(OVERLAY_LAYER_PATH) as CanvasLayer
+	assert_object(layer).is_not_null()
+	if layer == null:
+		return
+	var anchor: Control = Control.new()
+	anchor.tooltip_text = MUTE_MASTER
+	anchor.mouse_filter = Control.MOUSE_FILTER_STOP
+	anchor.position = Vector2(600.0, 360.0)
+	anchor.size = Vector2(48.0, 24.0)
+	layer.add_child(anchor)
+	await _frames(1)
+
+	_driver.hover_control(anchor)
+	await _frames(SETTLE_FRAMES)
 	assert_array(_texts(overlay.slab())).contains_exactly([MUTE_MASTER])
 
 
-## Scrubbing a slider must not drag along the slab that describes it: a held button is a gesture,
-## and the tooltip comes back once the pointer is released over the same control.
+## A held pointer must take the slab away: it is a gesture, and the tip comes back once the
+## button is released over the same widget.
 func test_a_held_button_takes_the_tooltip_away() -> void:
 	var scene: BattleScene = await _open()
-	var slider: HSlider = await _open_settings_master_slider(scene)
-	if slider == null:
+	var stat: Control = scene.get_node_or_null(MERGES_PATH) as Control
+	assert_object(stat).is_not_null()
+	if stat == null:
 		return
-	_driver.hover_control(slider)
+	_driver.hover_control(stat)
 	await _frames(SETTLE_FRAMES)
 	var overlay: HudTooltipOverlay = _overlay(scene)
 	assert_object(overlay).is_not_null()
@@ -204,7 +207,7 @@ func test_a_held_button_takes_the_tooltip_away() -> void:
 		return
 	assert_bool(overlay.is_open()).is_true()
 
-	var centre: Vector2 = slider.get_global_rect().get_center()
+	var centre: Vector2 = stat.get_global_rect().get_center()
 	_driver.press_button_at(MOUSE_BUTTON_LEFT, centre)
 	await _frames(2)
 	assert_bool(overlay.is_open()).is_false()
@@ -212,8 +215,6 @@ func test_a_held_button_takes_the_tooltip_away() -> void:
 	_driver.release_button_at(MOUSE_BUTTON_LEFT, centre)
 	await _frames(SETTLE_FRAMES)
 	assert_bool(overlay.is_open()).is_true()
-	_driver.click_control(scene.settings_popup.cancel_button)
-	await _frames(SETTLE_FRAMES)
 
 
 func _overlay(scene: BattleScene) -> HudTooltipOverlay:

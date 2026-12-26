@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/InventoryPopup.gd` — `class_name InventoryPopup` extends `Control`
 
-`901` lines · [back to the map](../../../CODEBASE_MAP.md)
+`900` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The shared inventory window: the grid the squad is packing, the stash of items that do not fit yet, the item viewer beside it and the tray under both; tools liv…
 
@@ -123,21 +123,21 @@ Private:
 - L742-756 `_return_held_to_stash`
 - L759-761 `_fill_stash_slot`
 - L764-766 `_reveal_in_stash`
-- L769-778 `_announce_craft`
-- L783-786 `_on_sidebar_section_changed`
-- L789-790 `_on_close_pressed`
-- L793-799 `_on_scrim_input`
-- L802-806 `_on_backdrop_input`
-- L809-817 `_on_cell_pressed`
-- L820-822 `_on_cell_hovered`
-- L825-831 `_on_item_pressed`
-- L834-841 `_on_item_alt_pressed`
-- L844-845 `_on_stash_drop_pressed`
-- L848-851 `_on_stash_instance_pressed`
-- L854-864 `_on_instance_hovered`
-- L867-872 `_on_item_hovered`
-- L875-885 `_on_socket_pressed`
-- L888-899 `_on_craft_pressed`
+- L769-777 `_announce_craft`
+- L782-785 `_on_sidebar_section_changed`
+- L788-789 `_on_close_pressed`
+- L792-798 `_on_scrim_input`
+- L801-805 `_on_backdrop_input`
+- L808-816 `_on_cell_pressed`
+- L819-821 `_on_cell_hovered`
+- L824-830 `_on_item_pressed`
+- L833-840 `_on_item_alt_pressed`
+- L843-844 `_on_stash_drop_pressed`
+- L847-850 `_on_stash_instance_pressed`
+- L853-863 `_on_instance_hovered`
+- L866-871 `_on_item_hovered`
+- L874-884 `_on_socket_pressed`
+- L887-898 `_on_craft_pressed`
 
 Uses: AccessibilityProfile, GameState, GridInventory, HudTooltipOverlay, InventoryBenchView, InventoryBodyView, InventoryChrome, InventoryGridCanvas, InventoryHeaderView, InventoryHeldPreview, InventoryInspector, InventoryItemVisuals, InventoryScreenFit, InventorySidebar, InventorySockets, InventoryStashView, ItemDefinition, PlacedItem
 Used by: GDTest/InventoryDragPlaytestTest.gd, GDTest/InventoryGuardPlaytestTest.gd, GDTest/InventoryInspectorPlaytestTest.gd, GDTest/InventoryModalPlaytestTest.gd, GDTest/InventoryPlaytestTest.gd, GDTest/InventoryViewportPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, Scenes/BattleScene/InventoryBinding.gd

@@ -21,6 +21,10 @@ signal language_changed(locale: String)
 ## The player picked a stop on the Battle Speed gauge. `speed` is one of
 ## GameplaySettings.SPEEDS.
 signal battle_speed_changed(speed: float)
+## The player picked a Tooltip Delay stop. `delay` is one of TooltipSettings.DELAYS.
+signal tooltip_delay_changed(delay: float)
+## The Minimal Tooltips switch was flipped.
+signal minimal_tooltips_toggled(enabled: bool)
 #endregion
 
 #region Constants
@@ -30,6 +34,9 @@ const LANGUAGE_SECTION: String = "Language"
 const PREVIEW_SECTION: String = "Script Preview"
 const GAMEPLAY_SECTION: String = "Gameplay"
 const SPEED_CAPTION: String = "Battle Speed"
+const TOOLTIPS_SECTION: String = "Tooltips"
+const TOOLTIP_DELAY_CAPTION: String = "Tooltip Delay"
+const MINIMAL_CAPTION: String = "Minimal Tooltips"
 const PREVIEW_TITLE_SIZE: int = 14
 const PREVIEW_TEXT_SIZE: int = 12
 const PREVIEW_PADDING: int = 8
@@ -58,6 +65,10 @@ var preview_body: RichTextLabel
 var preview_note: Label
 ## The Battle Speed gauge's stops, exposed so a test can click one like a player would.
 var speed_buttons: Array[Button] = []
+## The Tooltip Delay gauge's stops, exposed so a test can click one like a player would.
+var tooltip_delay_buttons: Array[Button] = []
+## The Minimal Tooltips switch, exposed so a test can flip it like a player would.
+var minimal_check: CheckBox
 #endregion
 
 #region Private Variables
@@ -70,6 +81,10 @@ var _gameplay_group: VBoxContainer
 var _gameplay_gap: Control
 var _language_visible: bool = true
 var _gameplay_visible: bool = true
+var _tooltip_group: VBoxContainer
+var _tooltip_gap: Control
+var _tooltip_visible: bool = true
+var _selected_delay_index: int = -1
 #endregion
 
 #region Lifecycle Methods
@@ -115,6 +130,28 @@ func set_gameplay_visible(shown: bool) -> void:
 	_gameplay_visible = shown
 	_gameplay_group.visible = shown
 	_refresh_group_gap()
+
+
+## Shows or hides the Tooltips group. A staged flag that is off leaves the page's other
+## groups where they were.
+func set_tooltips_visible(shown: bool) -> void:
+	_tooltip_visible = shown
+	_tooltip_group.visible = shown
+	_refresh_group_gap()
+
+
+## Pushes the tooltip record into its controls without emitting any change signal. Every stop
+## is written rather than only the chosen one, because the stops are a ButtonGroup and a
+## silent set does not go through the group to unpaint the previous stop.
+func refresh_tooltips(settings: TooltipSettings) -> void:
+	_syncing = true
+	var chosen: int = settings.delay_index()
+	_selected_delay_index = chosen
+	for index: int in range(tooltip_delay_buttons.size()):
+		tooltip_delay_buttons[index].set_pressed_no_signal(index == chosen)
+	if minimal_check != null:
+		minimal_check.set_pressed_no_signal(settings.minimal)
+	_syncing = false
 #endregion
 
 
@@ -127,6 +164,7 @@ func _build_layout() -> void:
 	_build_preview_block()
 	_build_note()
 	_build_gameplay_group()
+	_build_tooltip_group()
 
 
 func _make_group(title: String) -> VBoxContainer:
@@ -155,8 +193,38 @@ func _build_speed_row() -> void:
 	speed_buttons = SettingsRowChrome.make_segment_bar(row, tip, labels, _on_speed_selected)
 
 
+func _build_tooltip_group() -> void:
+	_tooltip_gap = HudOptionsChrome.make_gap()
+	add_child(_tooltip_gap)
+	_tooltip_group = _make_group(TOOLTIPS_SECTION)
+	SettingsRowChrome.add_section(_tooltip_group, TOOLTIPS_SECTION)
+	_build_tooltip_delay_row()
+	_build_minimal_row()
+
+
+func _build_tooltip_delay_row() -> void:
+	var tip: String = TOOLTIP_DELAY_CAPTION + "\nHow long a hover rests before its hint opens."
+	var row: HBoxContainer = SettingsRowChrome.add_row(_tooltip_group, TOOLTIP_DELAY_CAPTION, tip)
+	var labels: Array[String] = []
+	for delay: float in TooltipSettings.DELAYS:
+		labels.append(TooltipSettings.label_for(delay))
+	tooltip_delay_buttons = SettingsRowChrome.make_segment_bar(
+		row, tip, labels, _on_tooltip_delay_selected
+	)
+
+
+func _build_minimal_row() -> void:
+	var tip: String = MINIMAL_CAPTION + "\nKeep only hints that explain hidden state."
+	var row: HBoxContainer = SettingsRowChrome.add_row(_tooltip_group, MINIMAL_CAPTION, tip)
+	minimal_check = SettingsRowChrome.make_check(tip)
+	minimal_check.size_flags_horizontal = Control.SIZE_SHRINK_END
+	minimal_check.toggled.connect(_on_minimal_toggled)
+	row.add_child(minimal_check)
+
+
 func _refresh_group_gap() -> void:
 	_gameplay_gap.visible = _gameplay_visible and _language_visible
+	_tooltip_gap.visible = _tooltip_visible and (_gameplay_visible or _language_visible)
 
 
 func _build_language_row() -> void:
@@ -279,4 +347,17 @@ func _on_speed_selected(index: int) -> void:
 	if _syncing or index == _selected_speed_index:
 		return
 	battle_speed_changed.emit(GameplaySettings.speed_at(index))
+
+
+func _on_tooltip_delay_selected(index: int) -> void:
+	if _syncing or index == _selected_delay_index:
+		return
+	_selected_delay_index = index
+	tooltip_delay_changed.emit(TooltipSettings.delay_at(index))
+
+
+func _on_minimal_toggled(enabled: bool) -> void:
+	if _syncing:
+		return
+	minimal_tooltips_toggled.emit(enabled)
 #endregion

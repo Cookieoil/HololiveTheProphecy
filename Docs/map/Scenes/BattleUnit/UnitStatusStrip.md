@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleUnit/UnitStatusStrip.gd` — `class_name UnitStatusStrip` extends `RefCounted`
 
-`259` lines · [back to the map](../../../CODEBASE_MAP.md)
+`260` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Owns the status badge strip of one `UnitUI`: which statuses are shown, the signature that says when the strip has to rebuild, the reaction delay before a change…
 
@@ -46,9 +46,9 @@ Public API:
 
 Private:
 - L197-205 `_signature`
-- L208-257 `_create_badge`
+- L208-258 `_create_badge`
 
-Uses: KeywordGlossary, StatusIconCatalog, TranslationLoader, Unit
+Uses: HudTooltipOverlay, KeywordGlossary, StatusIconCatalog, TranslationLoader, Unit
 Used by: GDTest/UnitHealthBarTest.gd, GDTest/UnitHudReadabilityTest.gd, Scenes/BattleUnit/UnitUI.gd, Scenes/HUD/UnitInspectorPanel.gd
 Loads: —
 

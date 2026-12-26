@@ -12,7 +12,9 @@ extends Control
 ## The engine tooltip timer is parked beyond a session (`ENGINE_TOOLTIP_DELAY_SEC`, mirrored
 ## in project.godot) for every control. This node follows the pointer: whichever control is
 ## under it, the nearest ancestor carrying `tooltip_text` gets the slab. A held mouse button
-## closes it, and only one slab is ever open.
+## closes it, and only one slab is ever open. A hover must rest for
+## `TooltipProfile.hover_delay_sec` before a slab opens, and minimal mode keeps only the
+## tooltips that carry hidden state.
 
 #region Constants
 ## Node name the slab is given, so tooling can find it without knowing the child order.
@@ -36,6 +38,16 @@ const TOOLTIP_BUILDER_META: StringName = &"tooltip_builder"
 ## The slab is kept this far inside the window's edge, so a tooltip on a corner widget is never
 ## half off the screen.
 const SCREEN_MARGIN: float = 8.0
+## Metadata flag: a control whose tooltip carries hidden state (a status definition, a recipe,
+## a disabled reason) opens even when the player asked for minimal tooltips.
+const TOOLTIP_ESSENTIAL_META: StringName = &"tooltip_essential"
+## Metadata flag: the control's help copy is read in the options window's description strip
+## instead of a floating slab, so the overlay leaves it alone.
+const TOOLTIP_FOOTER_META: StringName = &"tooltip_footer"
+## How long a hand-off between two controls coasts for. The slab the pointer just left is
+## already open, so sweeping across a row of icons should change its text, not flash it shut
+## and make the pointer wait the full delay again.
+const WARM_HANDOFF_SEC: float = 0.12
 #endregion
 
 
@@ -46,6 +58,8 @@ var _payload: String = ""
 var _button_held: bool = false
 var _suppressed: bool = false
 var _pointer: Vector2 = Vector2.ZERO
+var _candidate: Control
+var _dwell: float = 0.0
 #endregion
 
 
@@ -72,12 +86,28 @@ func _input(event: InputEvent) -> void:
 		hide_tooltip()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if _button_held or _suppressed:
 		return
 	var target: Control = _resolve_hovered()
-	if target == null:
+	if target == null or (TooltipProfile.minimal and not is_essential(target)):
 		hide_tooltip()
+		_candidate = null
+		_dwell = 0.0
+		return
+	if target == _anchor and is_open():
+		_candidate = target
+		_dwell = 0.0
+		return
+	if target != _candidate:
+		_candidate = target
+		# A slab already on screen makes the next one a hand-off, not a cold hover.
+		_dwell = WARM_HANDOFF_SEC if is_open() else 0.0
+	_dwell += delta
+	var needed: float = TooltipProfile.hover_delay_sec
+	if is_open():
+		needed = minf(needed, WARM_HANDOFF_SEC)
+	if _dwell + 0.0001 < needed:
 		return
 	show_for(target)
 #endregion
@@ -128,6 +158,16 @@ static func builder_of(anchor: Control) -> Callable:
 		var builder: Callable = raw
 		return builder
 	return Callable()
+
+
+## True when a control's tooltip carries hidden state a player cannot read off the screen -
+## a status definition, a recipe, or a disabled reason. Minimal mode keeps only these.
+static func is_essential(anchor: Control) -> bool:
+	if anchor == null or not is_instance_valid(anchor):
+		return false
+	if builder_of(anchor).is_valid():
+		return true
+	return anchor.has_meta(TOOLTIP_ESSENTIAL_META)
 
 
 ## Closes the slab. Its content is left in place and replaced on the next request, so a hover
@@ -207,6 +247,8 @@ func _build_custom(builder: Callable) -> Control:
 func _resolve_hovered() -> Control:
 	var node: Control = get_viewport().gui_get_hovered_control()
 	while node != null and is_instance_valid(node):
+		if node.has_meta(TOOLTIP_FOOTER_META):
+			return null
 		if node.is_visible_in_tree() and not node.tooltip_text.strip_edges().is_empty():
 			return node
 		node = node.get_parent_control()

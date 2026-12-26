@@ -446,6 +446,7 @@ func _make_status_chip(entry: Dictionary) -> Control:
 	chip.name = "Status" + id.capitalize()
 	chip.mouse_filter = Control.MOUSE_FILTER_PASS
 	chip.tooltip_text = UnitStatusStrip.tooltip_for(id, count)
+	chip.set_meta(HudTooltipOverlay.TOOLTIP_ESSENTIAL_META, true)
 	chip.add_theme_stylebox_override("panel", UnitInspectorChrome.chip_box(ink))
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 4)

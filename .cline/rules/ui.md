@@ -32,3 +32,8 @@ paths:
   a page label or an inspection card (`SkillTooltipPopup`, `KeywordTooltipStack`), which wrap by
   design. Shipped shape: `"End Turn\nPass the turn to the enemy."` - not
   `"Menu\nPause the battle to open settings, give up or save and quit."`, which the gate refuses.
+- **A visible label is not a tooltip trigger.** `Apply`, `Cancel`, `Close`, a window's own drag
+  header and a card that already prints its name carry no `tooltip_text`; an options row's help
+  reads in `SettingsPopup.show_description()`'s strip instead of a floating slab. Hover opens
+  after `TooltipProfile.hover_delay_sec` (Normal 0.35 s), and a control whose tooltip carries
+  hidden state marks itself `HudTooltipOverlay.TOOLTIP_ESSENTIAL_META` so Minimal Tooltips keeps it.

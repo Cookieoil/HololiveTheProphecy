@@ -775,7 +775,6 @@ func _announce_craft(crafted: PlacedItem) -> void:
 	hint_label.text = InventoryItemVisuals.copy(KEY_CRAFTED, SOURCE_CRAFTED) % [
 		InventoryItemVisuals.item_name(state.item_definitions(), crafted.item_id), where
 	]
-	hint_label.tooltip_text = hint_label.text
 #endregion
 
 

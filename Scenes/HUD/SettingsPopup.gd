@@ -56,6 +56,10 @@ signal language_changed(locale: String)
 ## The General page's Battle Speed gauge moved. `speed` is one of
 ## GameplaySettings.SPEEDS.
 signal battle_speed_changed(speed: float)
+## The General page's Tooltip Delay gauge moved. `delay` is one of TooltipSettings.DELAYS.
+signal tooltip_delay_changed(delay: float)
+## The General page's Minimal Tooltips switch was flipped.
+signal minimal_tooltips_toggled(enabled: bool)
 ## The window just became visible. DisplayOptionBinding snapshots its two records
 ## here so Cancel can put them back, and repaints both pages from the live engine.
 signal opened()
@@ -128,6 +132,10 @@ var graphics_view: GraphicsTabView
 ## The Accessibility page, exposed so a test can click a real checkbox and read the
 ## colour-blind value back.
 var accessibility_view: AccessibilityTabView
+## The one-line strip under the tabs that echoes the hovered or focused setting, so the
+## options window does not open a floating slab over the rows on every hover. Exposed so a
+## test can read what a hover wrote.
+var description_label: Label
 #endregion
 
 #region Private Variables
@@ -258,6 +266,22 @@ func set_language_group_visible(shown: bool) -> void:
 	general_view.set_language_visible(shown)
 
 
+## Shows or hides the General page's Tooltips group. A staged flag that is off leaves the
+## page's other groups where they were.
+func set_tooltips_group_visible(shown: bool) -> void:
+	if general_view == null:
+		return
+	general_view.set_tooltips_visible(shown)
+
+
+## Pushes a TooltipSettings into the General page's Tooltips group without emitting any
+## change signal.
+func refresh_tooltip(settings: TooltipSettings) -> void:
+	if general_view == null:
+		return
+	general_view.refresh_tooltips(settings)
+
+
 ## Hides or shows the Graphics and Accessibility pages. A staged flag that is off for
 ## this run leaves the options window exactly as it shipped, without the two new pages.
 func set_display_pages_visible(shown: bool) -> void:
@@ -289,6 +313,7 @@ func open_with(snapshot: Dictionary) -> void:
 	_fit_to_viewport()
 	visible = true
 	opened.emit()
+	_adopt_row_help()
 	_focus_and_settle.call_deferred()
 
 
@@ -544,6 +569,8 @@ func _build_layout() -> void:
 	_build_controller_tab(_tabs)
 
 	_column.add_child(_build_footer())
+	_tabs.mouse_exited.connect(clear_description)
+	_adopt_row_help()
 
 
 func _build_header() -> HBoxContainer:
@@ -551,7 +578,6 @@ func _build_header() -> HBoxContainer:
 	header.add_theme_constant_override("separation", ROW_SEPARATION)
 	header.mouse_filter = Control.MOUSE_FILTER_STOP
 	header.mouse_default_cursor_shape = Control.CURSOR_MOVE
-	header.tooltip_text = "Drag to move the settings window"
 	header.gui_input.connect(_on_header_gui_input)
 
 	var title := Label.new()
@@ -565,7 +591,6 @@ func _build_header() -> HBoxContainer:
 	restore_button = Button.new()
 	restore_button.text = RESTORE_TEXT
 	restore_button.custom_minimum_size = Vector2(0.0, 24.0)
-	restore_button.tooltip_text = "Restore Defaults\nReset every page to its shipped value."
 	restore_button.pressed.connect(_on_restore_pressed)
 	SettingsRowChrome.attach_focus_ring(restore_button)
 	header.add_child(restore_button)
@@ -573,7 +598,6 @@ func _build_header() -> HBoxContainer:
 	close_button = Button.new()
 	close_button.text = "X"
 	close_button.custom_minimum_size = Vector2(28.0, 24.0)
-	close_button.tooltip_text = "Close\nKeep the changes and close."
 	close_button.pressed.connect(_on_close_pressed)
 	SettingsRowChrome.attach_focus_ring(close_button)
 	header.add_child(close_button)
@@ -584,6 +608,8 @@ func _build_general_tab(tabs: TabContainer) -> void:
 	general_view = GeneralTabView.new()
 	general_view.language_changed.connect(_on_language_changed)
 	general_view.battle_speed_changed.connect(_on_battle_speed_changed)
+	general_view.tooltip_delay_changed.connect(_on_tooltip_delay_changed)
+	general_view.minimal_tooltips_toggled.connect(_on_minimal_tooltips_toggled)
 	tabs.add_child(SettingsRowChrome.wrap_scrollable(general_view, GeneralTabView.TAB_TITLE))
 
 
@@ -630,11 +656,13 @@ func _build_footer() -> HBoxContainer:
 	var footer := HBoxContainer.new()
 	footer.alignment = BoxContainer.ALIGNMENT_END
 	footer.add_theme_constant_override("separation", ROW_SEPARATION)
+	description_label = SettingsRowChrome.make_description_strip()
+	description_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	footer.add_child(description_label)
 
 	apply_button = Button.new()
 	apply_button.text = APPLY_TEXT
 	apply_button.custom_minimum_size = FOOTER_BUTTON_SIZE
-	apply_button.tooltip_text = "Apply\nSave every page and close."
 	apply_button.pressed.connect(_on_apply_pressed)
 	SettingsRowChrome.attach_focus_ring(apply_button)
 	footer.add_child(apply_button)
@@ -642,11 +670,26 @@ func _build_footer() -> HBoxContainer:
 	cancel_button = Button.new()
 	cancel_button.text = CANCEL_TEXT
 	cancel_button.custom_minimum_size = FOOTER_BUTTON_SIZE
-	cancel_button.tooltip_text = "Cancel\nDiscard every change made here."
 	cancel_button.pressed.connect(_on_cancel_pressed)
 	SettingsRowChrome.attach_focus_ring(cancel_button)
 	footer.add_child(cancel_button)
 	return footer
+
+
+## Shows `text` in the strip under the tabs. A hover over a settings row writes here instead
+## of opening a slab beside the row it describes.
+func show_description(text: String) -> void:
+	SettingsRowChrome.show_description(description_label, text)
+
+
+## Empties the strip. Called when the pointer leaves the tab area or the page changes.
+func clear_description() -> void:
+	SettingsRowChrome.clear_description(description_label)
+
+
+# ADOPT: the page's help reads in the strip, not a slab over the row beside it.
+func _adopt_row_help() -> void:
+	SettingsRowChrome.adopt_help(_tabs, description_label)
 
 
 func _set_page_hidden(title: String, hide_page: bool) -> void:
@@ -803,6 +846,16 @@ func _on_language_changed(locale: String) -> void:
 func _on_battle_speed_changed(speed: float) -> void:
 	_set_dirty(true)
 	battle_speed_changed.emit(speed)
+
+
+func _on_tooltip_delay_changed(delay: float) -> void:
+	_set_dirty(true)
+	tooltip_delay_changed.emit(delay)
+
+
+func _on_minimal_tooltips_toggled(enabled: bool) -> void:
+	_set_dirty(true)
+	minimal_tooltips_toggled.emit(enabled)
 
 
 # GODOT: motion routes to the pressed control; drag works outside the panel.
