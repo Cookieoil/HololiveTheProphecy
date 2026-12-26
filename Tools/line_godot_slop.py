@@ -1316,7 +1316,9 @@ def _check_added(
                     "responsibility, or author the screen as a `.tscn` scene + a shared `Theme`."
                 )
             if path.startswith("Scenes/"):
-                ui_calls = sum(len(IMPERATIVE_UI_NEW.findall(text)) for _, text in entries)
+                ui_calls = sum(
+                    len(IMPERATIVE_UI_NEW.findall(_code_text(text))) for _, text in entries
+                )
                 if ui_calls >= IMPERATIVE_UI_THRESHOLD:
                     messages.append(
                         f"{path}: ERROR: this new screen hand-builds {ui_calls} UI nodes with "
@@ -1343,7 +1345,7 @@ def lint_diff(root: pathlib.Path, staged: bool) -> int:
     )
     if errors:
         print("\n".join(errors))
-        print(f"\nAnti-slop diff check failed: {len(errors)} added line(s) that will rot.")
+        print(f"\nAnti-slop diff check failed: {len(errors)} violation(s).")
         return 1
     print("Anti-slop diff check passed: this change adds no comment that only repeats the code.")
     return 0

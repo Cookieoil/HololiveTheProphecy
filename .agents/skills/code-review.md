@@ -44,8 +44,7 @@ this skill is the procedure.
 
 ## Architecture gate (four questions)
 
-Ask these of every diff before the Spec axis; a "yes" to any of the last three is a Standards
-finding:
+Ask these of every diff before the Spec axis; a failure on any of the four is a Standards finding:
 
 1. Does this belong in a `.tscn`/`Theme` or `Data/json/` instead of GDScript?
 2. Did we split by domain responsibility, or just to stay under the 900-line ceiling?

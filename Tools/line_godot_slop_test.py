@@ -886,6 +886,23 @@ check("a new screen with few imperative nodes is not refused",
       not any("hand-builds" in m for m in slop._check_added(SMALL_SCENE)),
       str(slop._check_added(SMALL_SCENE)))
 
+COMMENTED_SCENE = new_file_diff(
+    "Scenes/HUD/Documented.gd",
+    ["var x%d: int = 1" % i for i in range(20)]
+    + ["# the UI lives in a .tscn scene, not in imperative Label.new() calls"] * 20,
+)
+check("a new screen whose comments mention Label.new() is not refused",
+      not any("hand-builds" in m for m in slop._check_added(COMMENTED_SCENE)),
+      str(slop._check_added(COMMENTED_SCENE)))
+
+TRAILING_SCENE = new_file_diff(
+    "Scenes/HUD/Trailing.gd",
+    ["var node%d = Label.new() # one node per row" % i for i in range(20)],
+)
+check("a trailing comment does not double-count an imperative node",
+      any("hand-builds 20 UI nodes" in m for m in slop._check_added(TRAILING_SCENE)),
+      str(slop._check_added(TRAILING_SCENE)))
+
 EDITED_SCENE = (
     "diff --git a/Scenes/HUD/Old.gd b/Scenes/HUD/Old.gd\n"
     "index 1111111..2222222 100644\n"
