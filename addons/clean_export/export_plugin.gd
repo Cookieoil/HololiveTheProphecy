@@ -112,6 +112,12 @@ func _export_end() -> void:
 	var target: String = _export_path
 	if not target.is_absolute_path():
 		target = ProjectSettings.globalize_path("res://").path_join(target)
+	if target.to_lower().ends_with(".dmg"):
+		push_warning(
+			"[clean_export] .dmg exports cannot be scrubbed after packaging; "
+			+ "export the .app or .zip, scrub it, then build the disk image."
+		)
+		return
 	for candidate: String in PYTHON_CANDIDATES:
 		var args: PackedStringArray = PackedStringArray(["-u", script_path, "--scrub", target])
 		if candidate == "py":

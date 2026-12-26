@@ -21,6 +21,7 @@ import re
 import shutil
 import struct
 import tempfile
+import zipfile
 
 import localization
 import sanitize_export as se
@@ -64,6 +65,26 @@ def uid_cache(paths: list[str]) -> bytes:
 
 def pack_with(entries: list[se.PckEntry]) -> se.Pck:
     return se.Pck(4, 4, 8, 0, se.PACK_REL_FILEBASE, entries)
+
+
+def zip_fixture(
+    path: pathlib.Path,
+    members: list[tuple[str, bytes]],
+    executable: tuple[str, ...] = (),
+    stored: tuple[str, ...] = (),
+) -> None:
+    with zipfile.ZipFile(path, "w") as archive:
+        for name, data in members:
+            info = zipfile.ZipInfo(name, date_time=(2025, 1, 1, 0, 0, 0))
+            info.external_attr = (0o100755 if name in executable else 0o100644) << 16
+            info.compress_type = zipfile.ZIP_STORED if name in stored else zipfile.ZIP_DEFLATED
+            archive.writestr(info, data)
+
+
+def embedded_pack_bytes(prefix_bytes: bytes, pack_bytes: bytes) -> bytes:
+    pad = (8 - (len(pack_bytes) + 12) % 8) % 8
+    body = pack_bytes + b"\x00" * pad
+    return prefix_bytes + body + struct.pack("<Q", len(body)) + b"GDPC"
 
 
 # exclusion rules
@@ -368,6 +389,225 @@ check("web html resolves to its sibling pck", se.resolve_pack_targets(web_html) 
 check("pck path resolves to itself", se.resolve_pack_targets(web_pck) == [web_pck])
 check("missing export path yields no target", se.resolve_pack_targets(WORK / "missing.html") == [])
 
+# archive exports
+apk_path = WORK / "game.apk"
+zip_fixture(
+    apk_path,
+    [
+        ("AndroidManifest.xml", b"manifest"),
+        ("classes.dex", b"dex"),
+        ("resources.arsc", b"arsc"),
+        ("assets/Core/Card.gdc", b"GDSC\x00\x00\x00\x00"),
+        ("assets/project.binary", binary_in),
+        (
+            "assets/.godot/global_script_class_cache.cfg",
+            class_cache(["res://Core/Card.gd", "res://GDTest/LeakTest.gd"]).encode("utf-8"),
+        ),
+        ("assets/.godot/uid_cache.bin", uid_cache(["res://Core/Card.gd", "res://Tools/leak.gd"])),
+        (
+            "assets/Data/json/features.json",
+            b'{"flags": {"x": {"enabled": true, "rollout_percent": 100, "description": "Tools/ prose."}}}',
+        ),
+        ("assets/Shaders/A.gdshader", b"shader_type canvas_item;\n// comment\nvoid fragment() {}\n"),
+        ("assets/Tools/leak.gd", b"extends RefCounted\n"),
+    ],
+    stored=("resources.arsc",),
+)
+check("apk resolves to itself", se.resolve_pack_targets(apk_path) == [apk_path], str(se.resolve_pack_targets(apk_path)))
+apk_pre = se.audit_path(apk_path)
+check("apk audit catches excluded assets", any("assets/Tools/leak.gd" in leak for leak in apk_pre), str(apk_pre[:3]))
+check("apk audit catches metadata leaks", any("assets/project.binary" in leak for leak in apk_pre), str(apk_pre[:3]))
+check("apk audit catches cached test classes", any("GDTest/LeakTest.gd" in leak for leak in apk_pre), str(apk_pre[:3]))
+apk_note = se.scrub_path(apk_path)[0]
+check("apk scrub requires a re-sign step", "scrubbed (" in apk_note and "re-sign" in apk_note, apk_note)
+with zipfile.ZipFile(apk_path) as archive:
+    apk_names = set(archive.namelist())
+    apk_entries = {name: archive.read(name) for name in apk_names}
+    apk_arsc_type = archive.getinfo("resources.arsc").compress_type
+check("apk scrub drops excluded assets", "assets/Tools/leak.gd" not in apk_names)
+check(
+    "apk scrub keeps non-game entries",
+    apk_entries.get("AndroidManifest.xml") == b"manifest" and apk_entries.get("classes.dex") == b"dex",
+    str(sorted(apk_names)),
+)
+check("apk scrub keeps stored compression", apk_arsc_type == zipfile.ZIP_STORED, str(apk_arsc_type))
+check(
+    "apk scrub cleans project settings",
+    se.project_binary_keys(apk_entries["assets/project.binary"]) == ["application/config/name"],
+    str(se.project_binary_keys(apk_entries["assets/project.binary"])),
+)
+check(
+    "apk scrub cleans feature prose",
+    b"Tools/ prose" not in apk_entries["assets/Data/json/features.json"],
+    str(apk_entries["assets/Data/json/features.json"]),
+)
+check(
+    "apk scrub cleans the shader",
+    b"//" not in apk_entries["assets/Shaders/A.gdshader"],
+    str(apk_entries["assets/Shaders/A.gdshader"]),
+)
+check("apk scrubbed audits clean", se.audit_path(apk_path) == [], str(se.audit_path(apk_path)))
+check("apk scrubbing twice reports already clean", "already clean" in se.scrub_path(apk_path)[0], str(se.scrub_path(apk_path)))
+
+aab_path = WORK / "game.aab"
+zip_fixture(
+    aab_path,
+    [
+        ("BundleConfig.pb", b"bundle"),
+        ("base/manifest/AndroidManifest.xml", b"manifest"),
+        ("base/dex/classes.dex", b"dex"),
+        (
+            "base/assets/.godot/global_script_class_cache.cfg",
+            class_cache(["res://Core/Card.gd", "res://GDTest/LeakTest.gd"]).encode("utf-8"),
+        ),
+        ("base/assets/project.binary", binary_in),
+        ("base/assets/Tools/leak.gd", b"extends RefCounted\n"),
+    ],
+)
+aab_pre = se.audit_path(aab_path)
+check("aab audit catches excluded assets", any("base/assets/Tools/leak.gd" in leak for leak in aab_pre), str(aab_pre[:3]))
+check("aab audit catches editor settings", any("base/assets/project.binary" in leak for leak in aab_pre), str(aab_pre[:3]))
+se.scrub_path(aab_path)
+with zipfile.ZipFile(aab_path) as archive:
+    aab_names = set(archive.namelist())
+    aab_manifest = archive.read("base/manifest/AndroidManifest.xml")
+check("aab scrub drops excluded assets", "base/assets/Tools/leak.gd" not in aab_names)
+check(
+    "aab scrub keeps non-asset entries",
+    aab_manifest == b"manifest" and "base/dex/classes.dex" in aab_names,
+    str(sorted(aab_names)),
+)
+check("aab scrubbed audits clean", se.audit_path(aab_path) == [], str(se.audit_path(aab_path)))
+
+
+
+mac_zip = WORK / "Game.zip"
+zip_fixture(
+    mac_zip,
+    [
+        ("Game.app/Contents/Info.plist", b"plist"),
+        ("Game.app/Contents/MacOS/Game", b"#!/bin/sh\n"),
+        ("Game.app/Contents/Resources/Game.pck", raw_pack),
+    ],
+    executable=("Game.app/Contents/MacOS/Game",),
+)
+check("mac zip resolves to itself", se.resolve_pack_targets(mac_zip) == [mac_zip], str(se.resolve_pack_targets(mac_zip)))
+mac_pre = se.audit_path(mac_zip)
+check(
+    "mac zip audit names the leaking pack",
+    any("Game.app/Contents/Resources/Game.pck" in leak and "GDTest/LeakTest.gd" in leak for leak in mac_pre),
+    str(mac_pre[:3]),
+)
+se.scrub_path(mac_zip)
+with zipfile.ZipFile(mac_zip) as archive:
+    mac_names = set(archive.namelist())
+    mac_mode = archive.getinfo("Game.app/Contents/MacOS/Game").external_attr >> 16
+    mac_pck_data = archive.read("Game.app/Contents/Resources/Game.pck")
+    mac_plist = archive.read("Game.app/Contents/Info.plist")
+check(
+    "mac zip scrub cleans the pck member",
+    se.audit_pack(se.parse_pck(mac_pck_data)) == [],
+    str(se.audit_pack(se.parse_pck(mac_pck_data))),
+)
+check(
+    "mac zip scrub keeps bundle entries and executable bit",
+    mac_mode == 0o100755 and mac_plist == b"plist" and len(mac_names) == 3,
+    f"{mac_mode:o} {sorted(mac_names)}",
+)
+check("mac zip scrubbed audits clean", se.audit_path(mac_zip) == [], str(se.audit_path(mac_zip)))
+
+mac_embedded_zip = WORK / "Embedded.zip"
+zip_fixture(
+    mac_embedded_zip,
+    [
+        ("Embedded.app/Contents/Info.plist", b"plist"),
+        (
+            "Embedded.app/Contents/MacOS/Embedded",
+            embedded_pack_bytes(b"MZ" + b"\x00" * 190, raw_pack),
+        ),
+    ],
+    executable=("Embedded.app/Contents/MacOS/Embedded",),
+)
+check(
+    "mac embedded zip audit names the binary",
+    any("Embedded.app/Contents/MacOS/Embedded" in leak for leak in se.audit_path(mac_embedded_zip)),
+    str(se.audit_path(mac_embedded_zip)[:3]),
+)
+se.scrub_path(mac_embedded_zip)
+with zipfile.ZipFile(mac_embedded_zip) as archive:
+    embedded_binary = archive.read("Embedded.app/Contents/MacOS/Embedded")
+    embedded_mode = archive.getinfo("Embedded.app/Contents/MacOS/Embedded").external_attr >> 16
+embedded_start, _embedded_size = se.locate_pack(embedded_binary)
+check(
+    "mac embedded zip scrub cleans the binary",
+    se.audit_pack(se.parse_pck(embedded_binary, embedded_start)) == [],
+    str(se.audit_pack(se.parse_pck(embedded_binary, embedded_start))),
+)
+check(
+    "mac embedded zip keeps the executable prefix, trailer and mode",
+    embedded_binary[:2] == b"MZ" and embedded_binary[-4:] == b"GDPC" and embedded_mode == 0o100755,
+    f"{embedded_mode:o}",
+)
+check("mac embedded zip scrubbed audits clean", se.audit_path(mac_embedded_zip) == [], str(se.audit_path(mac_embedded_zip)))
+
+app_dir = WORK / "Dir.app"
+(app_dir / "Contents" / "MacOS").mkdir(parents=True)
+(app_dir / "Contents" / "MacOS" / "Dir").write_bytes(embedded_pack_bytes(b"MZ" + b"\x00" * 190, raw_pack))
+(app_dir / "Contents" / "MacOS" / "helper").write_bytes(b"no pack here")
+check(
+    "mac app directory resolves to the embedded binary",
+    se.resolve_pack_targets(app_dir) == [app_dir / "Contents" / "MacOS" / "Dir"],
+    str(se.resolve_pack_targets(app_dir)),
+)
+sidecar_dir = WORK / "Sidecar.app"
+(sidecar_dir / "Contents" / "Resources").mkdir(parents=True)
+(sidecar_dir / "Contents" / "Resources" / "Sidecar.pck").write_bytes(raw_pack)
+check(
+    "mac app directory resolves to the sidecar pck",
+    se.resolve_pack_targets(sidecar_dir) == [sidecar_dir / "Contents" / "Resources" / "Sidecar.pck"],
+    str(se.resolve_pack_targets(sidecar_dir)),
+)
+
+ipa_path = WORK / "Game.ipa"
+zip_fixture(
+    ipa_path,
+    [
+        ("Payload/Game.app/Info.plist", b"plist"),
+        ("Payload/Game.app/Game", b"mach-o"),
+        ("Payload/Game.app/Game.pck", raw_pack),
+    ],
+    executable=("Payload/Game.app/Game",),
+)
+check("ipa resolves to itself", se.resolve_pack_targets(ipa_path) == [ipa_path], str(se.resolve_pack_targets(ipa_path)))
+check(
+    "ipa audit catches pack member leaks",
+    any("Payload/Game.app/Game.pck" in leak for leak in se.audit_path(ipa_path)),
+    str(se.audit_path(ipa_path)[:3]),
+)
+se.scrub_path(ipa_path)
+with zipfile.ZipFile(ipa_path) as archive:
+    ipa_names = set(archive.namelist())
+    ipa_binary = archive.read("Payload/Game.app/Game")
+check(
+    "ipa scrub keeps the non-pack binary and plist",
+    ipa_binary == b"mach-o" and "Payload/Game.app/Info.plist" in ipa_names,
+    str(sorted(ipa_names)),
+)
+check("ipa scrubbed audits clean", se.audit_path(ipa_path) == [], str(se.audit_path(ipa_path)))
+
+plain_zip = WORK / "plain.zip"
+zip_fixture(plain_zip, [("readme.txt", b"hello")])
+try:
+    se.audit_path(plain_zip)
+    plain_zip_raised = False
+except se.PckError:
+    plain_zip_raised = True
+check("zip without Godot assets raises a pack error", plain_zip_raised)
+
+dmg_output = io.StringIO()
+with contextlib.redirect_stdout(dmg_output):
+    dmg_code = se.run("audit", WORK / "Game.dmg")
+check("dmg export gets a build/sign diagnostic", dmg_code == 2 and ".dmg" in dmg_output.getvalue(), dmg_output.getvalue())
 
 
 # repository itself

@@ -14,11 +14,13 @@ writes ``project.binary``, ``.godot/global_script_class_cache.cfg``, ``.godot/ui
 and ``.godot/extension_list.cfg`` after the per-file hook, so this tool rewrites the finished
 pack. The pack stays unencrypted and loadable: only internal entries and prose are removed.
 
-``--scrub`` rewrites a standalone ``.pck``, a ``.pck`` beside a Web ``.html`` export, or an
-executable with an embedded pack (Godot's ``<pck bytes><u64 size>GDPC`` trailer). It removes
-excluded entries, sanitizes the text resources, prunes orphaned ``.godot/exported`` and
-``.godot/imported`` files, and rewrites the engine metadata files. ``--audit`` only reads and
-fails when any leak remains.
+``--scrub`` rewrites a standalone ``.pck``, a ``.pck`` beside a Web ``.html`` export, an
+executable with an embedded pack (Godot's ``<pck bytes><u64 size>GDPC`` trailer), or a ZIP-based
+export: an Android ``.apk``/``.aab`` (loose game files under ``assets/`` or ``base/assets/``), a
+macOS ``.app`` ``.zip``, or an iOS ``.ipa``. It removes excluded entries, sanitizes the text
+resources, prunes orphaned ``.godot/exported`` and ``.godot/imported`` files, and rewrites the
+engine metadata files. ``--audit`` only reads and fails when any leak remains. A ``.dmg`` cannot be
+rewritten: export the ``.app`` or ``.zip``, scrub it, then build and sign the disk image.
 
 Exit codes: 0 clean, 1 leaks found (or scrub failure), 2 no pack found.
 """
@@ -26,12 +28,14 @@ Exit codes: 0 clean, 1 leaks found (or scrub failure), 2 no pack found.
 from __future__ import annotations
 
 import argparse
+import copy
 import hashlib
 import json
 import pathlib
 import re
 import struct
 import sys
+import zipfile
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -99,6 +103,8 @@ SUSPICIOUS = re.compile(
 TEXT_SUFFIXES = (
     ".cfg", ".json", ".po", ".gdshader", ".gd", ".tscn", ".tres", ".import", ".remap", ".txt",
 )
+ARCHIVE_SUFFIXES = (".apk", ".aab", ".ipa", ".zip")
+ANDROID_ASSET_PREFIXES = ("assets/", "base/assets/")
 
 
 # pack format
@@ -255,6 +261,17 @@ def locate_pack(data: bytes) -> tuple[int, int]:
         if start >= 0 and data[start:start + 4] == PACK_HEADER_MAGIC:
             return start, pck_size
     raise PckError("no Godot pack found (not a .pck, and no embedded GDPC trailer)")
+
+
+def file_has_pack(path: pathlib.Path) -> bool:
+    """True when ``path`` starts or ends with the Godot pack magic."""
+    with open(path, "rb") as handle:
+        head = handle.read(4)
+        handle.seek(0, 2)
+        size = handle.tell()
+        handle.seek(max(0, size - 4))
+        tail = handle.read(4)
+    return head == PACK_HEADER_MAGIC or tail == PACK_HEADER_MAGIC
 
 
 
@@ -828,69 +845,252 @@ def audit_sources(root: pathlib.Path) -> list[str]:
 
 
 
+def scrub_archive(target: pathlib.Path) -> list[str]:
+    """Sanitizes a ZIP-based export (``.apk``, ``.aab``, ``.ipa``, ``.zip``) in place."""
+    temp_path = target.with_name(target.name + ".scrub.tmp")
+    completed = False
+    try:
+        with zipfile.ZipFile(target, "r") as source:
+            infos = source.infolist()
+            names = {info.filename for info in infos}
+            asset_prefix = archive_asset_prefix(names)
+            pack_names = set(archive_pack_names(infos))
+            embedded_names = set(archive_embedded_candidates(infos)) - pack_names
+            if asset_prefix is None and not pack_names and not embedded_names:
+                raise PckError("archive carries no Godot pack or Android assets")
+            asset_map: dict[str, bytes] = {}
+            summary = ""
+            if asset_prefix is not None:
+                asset_entries = [
+                    PckEntry(info.filename[len(asset_prefix):], source.read(info))
+                    for info in infos
+                    if not info.is_dir()
+                    and info.filename.startswith(asset_prefix)
+                    and info.filename not in pack_names
+                ]
+                cleaned_assets, asset_notes = scrub_entries(
+                    Pck(4, 4, 8, 0, PACK_REL_FILEBASE, asset_entries)
+                )
+                asset_map = {entry.path: entry.data for entry in cleaned_assets.entries}
+                summary = asset_notes[0]
+            changed = False
+            found = asset_prefix is not None
+            pack_members = 0
+            with zipfile.ZipFile(temp_path, "w") as output:
+                for info in infos:
+                    if info.is_dir():
+                        output.writestr(copy.copy(info), b"")
+                        continue
+                    data = source.read(info)
+                    if info.filename in pack_names or info.filename in embedded_names:
+                        try:
+                            new_data, _note = scrub_pack_bytes(data)
+                        except PckError:
+                            if info.filename in pack_names:
+                                raise
+                            output.writestr(copy.copy(info), data)
+                            continue
+                        found = True
+                        if new_data != data:
+                            changed = True
+                            pack_members += 1
+                            data = new_data
+                        output.writestr(copy.copy(info), data)
+                        continue
+                    if asset_prefix is not None and info.filename.startswith(asset_prefix):
+                        relative = info.filename[len(asset_prefix):]
+                        if relative not in asset_map:
+                            changed = True
+                            continue
+                        if asset_map[relative] != data:
+                            changed = True
+                            data = asset_map[relative]
+                        output.writestr(copy.copy(info), data)
+                        continue
+                    output.writestr(copy.copy(info), data)
+        completed = True
+    finally:
+        if not completed:
+            temp_path.unlink(missing_ok=True)
+    if not found:
+        temp_path.unlink(missing_ok=True)
+        raise PckError("archive carries no Godot pack or Android assets")
+    details = [f"{len(infos)} entries"]
+    if summary:
+        details.append(summary)
+    details.append(f"{pack_members} pack member(s) scrubbed")
+    note = "; ".join(details)
+    if not changed:
+        temp_path.unlink(missing_ok=True)
+        return [f"{target}: already clean ({note})"]
+    temp_path.replace(target)
+    if target.suffix.lower() in (".apk", ".aab"):
+        note += "; re-sign the archive (zipalign + apksigner for APK, jarsigner for AAB)"
+    return [f"{target}: scrubbed ({note})"]
+
+
+def audit_archive(target: pathlib.Path) -> list[str]:
+    """Every leak inside a ZIP-based export; empty means clean."""
+    problems: list[str] = []
+    found = False
+    with zipfile.ZipFile(target, "r") as archive:
+        infos = archive.infolist()
+        names = {info.filename for info in infos}
+        asset_prefix = archive_asset_prefix(names)
+        pack_names = archive_pack_names(infos)
+        pack_name_set = set(pack_names)
+        embedded_names = [
+            name for name in archive_embedded_candidates(infos) if name not in pack_name_set
+        ]
+        if asset_prefix is not None:
+            found = True
+            asset_entries = [
+                PckEntry(info.filename[len(asset_prefix):], archive.read(info))
+                for info in infos
+                if not info.is_dir()
+                and info.filename.startswith(asset_prefix)
+                and info.filename not in pack_name_set
+            ]
+            problems.extend(
+                f"{asset_prefix}{problem}"
+                for problem in audit_pack(Pck(4, 4, 8, 0, PACK_REL_FILEBASE, asset_entries))
+            )
+        for name in pack_names:
+            found = True
+            data = archive.read(name)
+            start, _size = locate_pack(data)
+            problems.extend(f"{name}: {problem}" for problem in audit_pack(parse_pck(data, start)))
+        for name in embedded_names:
+            data = archive.read(name)
+            try:
+                start, _size = locate_pack(data)
+            except PckError:
+                continue
+            found = True
+            problems.extend(f"{name}: {problem}" for problem in audit_pack(parse_pck(data, start)))
+    if not found:
+        raise PckError("archive carries no Godot pack or Android assets")
+    return problems
+
+
 # file targets
 def resolve_pack_targets(export_path: pathlib.Path) -> list[pathlib.Path]:
-    """The files to rewrite/audit for a Godot export path (html, pck, executable or bundle)."""
+    """The files to rewrite/audit for a Godot export path (html, pck, executable, archive or bundle)."""
     if export_path.is_dir():
         packs = sorted(export_path.rglob("*.pck"))
         if packs:
             return packs
-        bundles = sorted(export_path.rglob("Contents/MacOS/*"))
-        return [candidate for candidate in bundles if candidate.is_file()]
+        bundles = [
+            candidate
+            for candidate in sorted(export_path.rglob("Contents/MacOS/*"))
+            if candidate.is_file() and file_has_pack(candidate)
+        ]
+        if bundles:
+            return bundles
+        return sorted(
+            candidate
+            for candidate in export_path.rglob("*")
+            if candidate.is_file() and candidate.suffix.lower() in ARCHIVE_SUFFIXES
+        )
     suffix = export_path.suffix.lower()
     if suffix == ".pck":
         return [export_path]
     if suffix in (".html", ".htm"):
         sibling = export_path.with_suffix(".pck")
         return [sibling] if sibling.is_file() else []
+    if suffix in ARCHIVE_SUFFIXES:
+        return [export_path] if export_path.is_file() else []
     sibling = export_path.with_suffix(".pck")
     if sibling.is_file():
         return [sibling]
-    if export_path.is_file():
-        with open(export_path, "rb") as handle:
-            head = handle.read(4)
-            handle.seek(0, 2)
-            size = handle.tell()
-            handle.seek(max(0, size - 4))
-            tail = handle.read(4)
-        if head == PACK_HEADER_MAGIC or tail == PACK_HEADER_MAGIC:
-            return [export_path]
+    if export_path.is_file() and file_has_pack(export_path):
+        return [export_path]
     return []
 
 
-def scrub_path(target: pathlib.Path) -> list[str]:
-    """Sanitizes one pack file in place (standalone or embedded in an executable)."""
-    original = target.read_bytes()
-    start, _size = locate_pack(original)
-    pack = parse_pck(original, start)
+def scrub_pack_bytes(data: bytes) -> tuple[bytes, str]:
+    """Scrubs one pack (standalone or embedded in ``data``) and returns its bytes and note."""
+    start, size = locate_pack(data)
+    pack = parse_pck(data, start)
     cleaned, notes = scrub_entries(pack)
     rebuilt = build_pck(cleaned)
-    if start == 0 and len(original) > 0 and _size == len(original):
+    if start == 0 and len(data) > 0 and size == len(data):
         new_data = rebuilt
     else:
         pad = (8 - (len(rebuilt) + 12) % 8) % 8
         body = rebuilt + b"\x00" * pad
-        new_data = original[:start] + body + struct.pack("<Q", len(body)) + PACK_HEADER_MAGIC
+        new_data = data[:start] + body + struct.pack("<Q", len(body)) + PACK_HEADER_MAGIC
+    return new_data, notes[0]
+
+
+def scrub_path(target: pathlib.Path) -> list[str]:
+    """Sanitizes one pack file, executable or ZIP export in place."""
+    if target.suffix.lower() in ARCHIVE_SUFFIXES:
+        return scrub_archive(target)
+    original = target.read_bytes()
+    new_data, note = scrub_pack_bytes(original)
     if new_data == original:
-        return [f"{target}: already clean ({notes[0]})"]
+        return [f"{target}: already clean ({note})"]
     with open(target, "wb") as handle:
         handle.write(new_data)
-    return [f"{target}: scrubbed ({notes[0]})"]
+    return [f"{target}: scrubbed ({note})"]
 
 
 
 def audit_path(target: pathlib.Path) -> list[str]:
-    """Every pack-only leak in one pack file; empty means clean."""
+    """Every pack-only leak in one pack file or ZIP export; empty means clean."""
+    if target.suffix.lower() in ARCHIVE_SUFFIXES:
+        return audit_archive(target)
     data = target.read_bytes()
     start, _size = locate_pack(data)
     pack = parse_pck(data, start)
     return [f"{target}: {problem}" for problem in audit_pack(pack)]
 
 
+def archive_asset_prefix(names: set[str]) -> str | None:
+    """The Android asset root in an archive: ``assets/`` (APK) or ``base/assets/`` (AAB)."""
+    for prefix in ANDROID_ASSET_PREFIXES:
+        if prefix + "project.binary" in names:
+            return prefix
+    return None
+
+
+def archive_embedded_candidates(infos: list[zipfile.ZipInfo]) -> list[str]:
+    """Members that can carry an embedded pack: macOS/iOS bundle executables."""
+    candidates: list[str] = []
+    for info in infos:
+        if info.is_dir():
+            continue
+        parts = info.filename.split("/")
+        if "Contents" in parts:
+            index = parts.index("Contents")
+            if index + 2 < len(parts) and parts[index + 1] == "MacOS":
+                candidates.append(info.filename)
+        elif len(parts) == 3 and parts[0] == "Payload" and parts[1].endswith(".app"):
+            if parts[2] == parts[1][:-4]:
+                candidates.append(info.filename)
+    return candidates
+
+
+def archive_pack_names(infos: list[zipfile.ZipInfo]) -> list[str]:
+    """Members that are standalone ``.pck`` files inside an archive."""
+    return sorted(
+        info.filename
+        for info in infos
+        if not info.is_dir() and info.filename.lower().endswith(".pck")
+    )
+
+
 def run(mode: str, export_path: pathlib.Path) -> int:
     targets = resolve_pack_targets(export_path)
     if not targets:
-        print(f"sanitize_export: no Godot pack found for {export_path}")
+        if export_path.suffix.lower() == ".dmg":
+            print(
+                f"sanitize_export: {export_path} is a .dmg; export the .app or .zip, scrub it, "
+                "then build and sign the disk image"
+            )
+        else:
+            print(f"sanitize_export: no Godot pack found for {export_path}")
         return 2
     if mode == "scrub":
         for target in targets:
