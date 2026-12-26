@@ -2727,6 +2727,7 @@ StatusCatalogTest	class	GDTest/StatusCatalogTest.gd:1-1	extends GdUnitTestSuite
 StatusIconCatalog	class	Scenes/BattleUnit/StatusIconCatalog.gd:1-1	extends Resource
 StatusModifierAdapter	class	Core/Hooks/StatusModifierAdapter.gd:1-1	extends CombatModifier
 StatusRegistry	class	Core/StatusRegistry.gd:1-1	extends RefCounted
+StatusRegistryTest	class	GDTest/StatusRegistryTest.gd:1-1	extends GdUnitTestSuite
 SteamInputDetector	class	Core/Input/SteamInputDetector.gd:1-1	extends RefCounted
 SteamInputDetectorTest	class	GDTest/SteamInputDetectorTest.gd:1-1	extends GdUnitTestSuite
 StepOutcome	enum	Managers/GameManager.gd:25-29	CONTINUE_ROUND
@@ -7209,6 +7210,7 @@ after_test	func	GDTest/RunSaveStoreTest.gd:27-29	() -> void
 after_test	func	GDTest/SettingsChromePlaytestTest.gd:20-23	() -> void
 after_test	func	GDTest/SettingsViewportPlaytestTest.gd:39-46	() -> void
 after_test	func	GDTest/SpinePortraitFallbackTest.gd:27-30	() -> void
+after_test	func	GDTest/StatusRegistryTest.gd:6-7	() -> void
 after_test	func	GDTest/TooltipInspectionPlaytestTest.gd:54-61	() -> void
 after_test	func	GDTest/TranslationLoaderTest.gd:56-62	() -> void
 after_test	func	GDTest/UiInteractionTest.gd:38-43	() -> void
@@ -10098,6 +10100,7 @@ test_an_unknown_command_is_reported_instead_of_crashing	func	GDTest/DebugCommand
 test_an_unknown_component_is_an_error	func	GDTest/ItemRulesTest.gd:84-88	() -> void
 test_an_unknown_enum_value_is_an_error	func	GDTest/GameDataValidatorTest.gd:257-260	() -> void
 test_an_unknown_flag_is_off	func	GDTest/FeatureFlagsTest.gd:89-93	() -> void
+test_an_unknown_id_reads_the_fallback	func	GDTest/StatusRegistryTest.gd:25-29	() -> void
 test_an_unknown_key_falls_back_to_the_source	func	GDTest/TranslationLoaderTest.gd:135-137	() -> void
 test_an_unknown_key_is_a_warning	func	GDTest/GameDataValidatorTest.gd:222-225	() -> void
 test_an_unknown_key_is_a_warning_not_a_silent_no_op	func	GDTest/ItemRulesTest.gd:192-195	() -> void
@@ -10561,6 +10564,7 @@ test_scope_all_selects_both_rows	func	GDTest/DebugCommandRunnerTest.gd:76-88	() 
 test_script_header_doc_becomes_the_summary	func	GDTest/CodeIndexTest.gd:95-100	() -> void
 test_scrubbing_a_slider_moves_its_value_where_the_pointer_went	func	GDTest/UiInteractionTest.gd:298-313	() -> void
 test_scrubbing_a_slider_parses_a_normalised_value	func	GDTest/PlaytestActionsTest.gd:110-116	() -> void
+test_set_defs_replaces_the_cache_and_reset_drops_it	func	GDTest/StatusRegistryTest.gd:32-38	() -> void
 test_set_hand_only_deals_the_new_cards	func	GDTest/CardDrawAnimationTest.gd:197-210	() -> void
 test_set_hand_reuses_the_cards_already_in_the_row	func	GDTest/CardDrawAnimationTest.gd:180-194	() -> void
 test_settings_opens_the_options_window_and_closes_the_menu	func	GDTest/PauseMenuPlaytestTest.gd:175-194	() -> void
@@ -10865,6 +10869,7 @@ test_the_shipped_countdown_is_fifteen_seconds	func	GDTest/DisplayRevertPlaytestT
 test_the_shipped_defaults_are_the_ones_the_page_shows	func	GDTest/GraphicsSettingsTest.gd:49-61	() -> void
 test_the_shipped_defaults_change_nothing	func	GDTest/AccessibilitySettingsTest.gd:52-62	() -> void
 test_the_shipped_features_file_is_valid	func	GDTest/FeatureFlagsTest.gd:56-59	() -> void
+test_the_shipped_file_names_regeneration_and_gloom	func	GDTest/StatusRegistryTest.gd:10-13	() -> void
 test_the_shipped_flag_reaches_every_run	func	GDTest/GameplaySettingsTest.gd:162-185	() -> void
 test_the_shipped_run_resolves_the_pipeline_and_installs_the_starting_kit	func	GDTest/HookPipelineParityTest.gd:51-60	() -> void
 test_the_shipped_skills_earn_the_move_their_effects_describe	func	GDTest/CameraChoreographyTest.gd:210-227	() -> void
@@ -10919,6 +10924,7 @@ test_the_two_cards_are_drawn_detached_from_the_hand_layout	func	GDTest/CardMerge
 test_the_two_cards_are_mounted_where_they_were_and_the_layout_never_moves	func	GDTest/CardMergeAnimationTest.gd:144-176	() -> void
 test_the_two_cards_are_never_hidden_before_the_merged_card	func	GDTest/CardMergeAnimationTest.gd:499-527	() -> void
 test_the_two_rails_share_one_left_column	func	GDTest/UnitInspectorStyleTest.gd:107-119	() -> void
+test_the_typed_accessors_read_the_shipped_values	func	GDTest/StatusRegistryTest.gd:16-22	() -> void
 test_the_ultimate_row_wears_its_own_badge	func	GDTest/UnitInspectorPlaytestTest.gd:339-350	() -> void
 test_the_unit_row_is_untouched_while_the_board_rests	func	GDTest/StageCameraRigTest.gd:132-137	() -> void
 test_the_unit_row_travels_with_the_camera	func	GDTest/StageCameraRigTest.gd:119-124	() -> void
@@ -10974,6 +10980,9 @@ test_untargeted_command_never_touches_the_enemy_row	func	GDTest/DebugMenuTest.gd
 test_uploader_is_inert_without_an_endpoint	func	GDTest/TelemetryTest.gd:614-621	() -> void
 test_usage_lists_every_action	func	GDTest/PlaytestActionsTest.gd:80-83	() -> void
 test_utility_block_preserves_cached_targets	func	GDTest/EnemySkillBalanceTest.gd:174-212	() -> void
+test_validate_accepts_the_shipped_file	func	GDTest/StatusRegistryTest.gd:41-42	() -> void
+test_validate_rejects_a_malformed_entry	func	GDTest/StatusRegistryTest.gd:45-49	() -> void
+test_validate_rejects_a_non_positive_tick_amount	func	GDTest/StatusRegistryTest.gd:52-56	() -> void
 test_value_label_refreshes_after_runtime_value_change	func	GDTest/CardUITest.gd:40-52	() -> void
 test_vendored_code_is_not_reviewed_as_project_code	func	GDTest/DiffReviewTest.gd:867-871	() -> void
 test_vendored_files_have_their_own_area_and_no_oversize	func	GDTest/DiffReviewTest.gd:882-886	() -> void

@@ -42,6 +42,6 @@ Private:
 - L163-175 `_read_statuses`
 
 Uses: —
-Used by: Core/Hooks/StatusModifierAdapter.gd, Core/Unit.gd, GDTest/KeywordGlossaryTest.gd, GDTest/StatusCatalogTest.gd, GDTest/UnitHudReadabilityTest.gd, Scenes/BattleUnit/UnitStatusStrip.gd, Skills/KeywordGlossary.gd, Tools/GameDataValidator.gd, Tools/ItemRules.gd
+Used by: Core/Hooks/StatusModifierAdapter.gd, Core/Unit.gd, GDTest/KeywordGlossaryTest.gd, GDTest/StatusCatalogTest.gd, GDTest/StatusRegistryTest.gd, GDTest/UnitHudReadabilityTest.gd, Scenes/BattleUnit/UnitStatusStrip.gd, Skills/KeywordGlossary.gd, Tools/GameDataValidator.gd, Tools/ItemRules.gd
 Loads: res://Data/json/statuses.json
 
