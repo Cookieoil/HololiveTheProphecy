@@ -74,12 +74,12 @@ func _label_repeats(root: Node, into: PackedStringArray) -> void:
 func test_a_hidden_state_tip_never_waits_the_relaxed_stop() -> void:
 	TooltipProfile.set_hover_delay(TooltipSettings.DELAYS[TooltipSettings.DELAYS.size() - 1])
 	var essential: Control = _make_control("Shield\nAbsorbs damage.", true)
-	assert_float(HudTooltipOverlay._delay_for(essential)).is_equal(
+	assert_float(HudTooltipOverlay.delay_for(essential)).is_equal(
 		HudTooltipOverlay.ESSENTIAL_MAX_DELAY_SEC
 	)
 
 	var plain: Control = _make_control("Menu\nOpen the options.", false)
-	assert_float(HudTooltipOverlay._delay_for(plain)).is_equal(
+	assert_float(HudTooltipOverlay.delay_for(plain)).is_equal(
 		TooltipSettings.DELAYS[TooltipSettings.DELAYS.size() - 1]
 	)
 
@@ -88,8 +88,8 @@ func test_the_instant_stop_opens_every_tip_at_once() -> void:
 	TooltipProfile.set_hover_delay(0.0)
 	var essential: Control = _make_control("Shield\nAbsorbs damage.", true)
 	var plain: Control = _make_control("Menu\nOpen the options.", false)
-	assert_float(HudTooltipOverlay._delay_for(essential)).is_equal(0.0)
-	assert_float(HudTooltipOverlay._delay_for(plain)).is_equal(0.0)
+	assert_float(HudTooltipOverlay.delay_for(essential)).is_equal(0.0)
+	assert_float(HudTooltipOverlay.delay_for(plain)).is_equal(0.0)
 #endregion
 
 

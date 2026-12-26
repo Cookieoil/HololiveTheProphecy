@@ -758,6 +758,8 @@ func _queue_inspection(data: Dictionary, anchor_rect: Rect2) -> void:
 	_pending_elapsed = 0.0
 	if data.is_empty():
 		_clear_pending()
+		return
+	_advance_pending(0.0)
 
 
 func _clear_pending() -> void:

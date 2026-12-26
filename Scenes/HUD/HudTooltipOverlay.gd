@@ -70,6 +70,7 @@ var _pointer: Vector2 = Vector2.ZERO
 var _candidate: Control
 var _dwell: float = 0.0
 var _warm_grace: float = 0.0
+var _dismissed: Control
 var _fade: Tween
 #endregion
 
@@ -88,6 +89,9 @@ func _input(event: InputEvent) -> void:
 		return
 	var key: InputEventKey = event as InputEventKey
 	if key != null and key.pressed and key.keycode == KEY_ESCAPE:
+		# DISMISS: held until the pointer leaves, or the same hover pops the slab back up.
+		if is_open():
+			_dismissed = _anchor
 		hide_tooltip()
 		return
 	var button: InputEventMouseButton = event as InputEventMouseButton
@@ -107,22 +111,29 @@ func _process(delta: float) -> void:
 		return
 	_warm_grace = maxf(0.0, _warm_grace - delta)
 	var target: Control = _resolve_hovered()
+	if target != _dismissed:
+		_dismissed = null
 	if target == null or (TooltipProfile.minimal and not is_essential(target)):
 		if _warm_grace <= 0.0:
 			hide_tooltip()
 		_candidate = null
 		_dwell = 0.0
 		return
+	if target == _dismissed:
+		_candidate = null
+		_dwell = 0.0
+		return
 	if target == _anchor and is_open():
 		_candidate = target
 		_dwell = 0.0
+		_warm_grace = WARM_GRACE_SEC if TooltipProfile.hover_delay_sec > 0.0 else 0.0
 		return
 	if target != _candidate:
 		_candidate = target
 		# A slab already on screen makes the next one a hand-off, not a cold hover.
 		_dwell = WARM_HANDOFF_SEC if is_open() or _warm_grace > 0.0 else 0.0
 	_dwell += delta
-	var needed: float = _delay_for(target)
+	var needed: float = delay_for(target)
 	if is_open() or _warm_grace > 0.0:
 		needed = minf(needed, WARM_HANDOFF_SEC)
 	if _dwell + 0.0001 < needed:
@@ -189,6 +200,17 @@ static func is_essential(anchor: Control) -> bool:
 	if builder_of(anchor).is_valid():
 		return true
 	return anchor.has_meta(TOOLTIP_ESSENTIAL_META)
+
+
+## The dwell a control's slab must earn: the player's stop, except that a tip carrying hidden
+## state (a definition or a disabled reason, read mid-decision) never waits longer than
+## `ESSENTIAL_MAX_DELAY_SEC`, whatever stop was picked.
+## @param anchor - the widget the pointer is on
+static func delay_for(anchor: Control) -> float:
+	var delay: float = TooltipProfile.hover_delay_sec
+	if is_essential(anchor):
+		return minf(delay, ESSENTIAL_MAX_DELAY_SEC)
+	return delay
 
 
 ## Closes the slab. Its content is left in place and replaced on the next request, so a hover
@@ -266,14 +288,6 @@ func _build_custom(builder: Callable) -> Control:
 	var content: Control = made
 	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return content
-
-
-# ESSENTIAL: a definition or a disabled reason is read mid-decision, so Relaxed never slows it.
-static func _delay_for(anchor: Control) -> float:
-	var delay: float = TooltipProfile.hover_delay_sec
-	if is_essential(anchor):
-		return minf(delay, ESSENTIAL_MAX_DELAY_SEC)
-	return delay
 
 
 func _fade_in() -> void:

@@ -219,6 +219,61 @@ func test_a_held_button_takes_the_tooltip_away() -> void:
 	assert_bool(overlay.is_open()).is_true()
 
 
+## Escape is a player's way out of a slab, and the hover it dismissed has to stay quiet until
+## the pointer leaves it: a slab that re-opens on the next dwell is the key press doing nothing.
+## Combat hotkeys are off so Escape reaches the overlay alone - the scene spends it on the
+## options window otherwise.
+func test_escape_closes_the_slab_and_the_same_hover_stays_quiet() -> void:
+	var scene: BattleScene = await _open({BattleScene.HOTKEY_FLAG: false})
+	var stat: Control = scene.get_node_or_null(MERGES_PATH) as Control
+	assert_object(stat).is_not_null()
+	if stat == null:
+		return
+	_driver.hover_control(stat)
+	await _frames(SETTLE_FRAMES)
+	var overlay: HudTooltipOverlay = _overlay(scene)
+	assert_object(overlay).is_not_null()
+	if overlay == null:
+		return
+	assert_bool(overlay.is_open()).is_true()
+
+	_driver.press_key(KEY_ESCAPE)
+	await _frames(SETTLE_FRAMES)
+	assert_bool(overlay.is_open()).is_false()
+
+	_driver.hover_at(OFF_BAR)
+	await _frames(2)
+	_driver.hover_control(stat)
+	await _frames(SETTLE_FRAMES)
+	assert_bool(overlay.is_open()).is_true()
+
+
+## Reading an open slab leaves its exit grace armed. The grace is the window in which crossing
+## a one-pixel gutter between two widgets must not flash the slab shut, so a player who reads
+## for longer than that window still gets it. Set on the Normal stop: the instant one ships no
+## grace at all, by design.
+func test_reading_an_open_slab_keeps_the_exit_grace_armed() -> void:
+	TooltipProfile.set_hover_delay(TooltipSettings.DEFAULT_DELAY)
+	var scene: BattleScene = await _open()
+	var stat: Control = scene.get_node_or_null(MERGES_PATH) as Control
+	assert_object(stat).is_not_null()
+	if stat == null:
+		return
+	_driver.hover_control(stat)
+	await _rest_game_time(TooltipSettings.DEFAULT_DELAY)
+	var overlay: HudTooltipOverlay = _overlay(scene)
+	assert_object(overlay).is_not_null()
+	if overlay == null:
+		return
+	assert_bool(overlay.is_open()).is_true()
+
+	await _rest_game_time(HudTooltipOverlay.WARM_GRACE_SEC * 2.0)
+	assert_bool(overlay.is_open()).is_true()
+	_driver.hover_at(OFF_BAR)
+	await _frames(1)
+	assert_bool(overlay.is_open()).is_true()
+
+
 func _overlay(scene: BattleScene) -> HudTooltipOverlay:
 	return scene.get_node_or_null(OVERLAY_PATH) as HudTooltipOverlay
 
@@ -316,6 +371,14 @@ func _engine_popup() -> Window:
 func _frames(count: int) -> void:
 	for i: int in range(count):
 		await get_tree().process_frame
+
+
+# CLOCK: the overlay counts in scaled seconds, so a wait is measured the way it measures.
+func _rest_game_time(seconds: float) -> void:
+	var elapsed: float = 0.0
+	while elapsed < seconds:
+		await get_tree().process_frame
+		elapsed += get_process_delta_time()
 
 
 ## The glossary slab is a board surface too: a card held over an ally opens the callout on the
