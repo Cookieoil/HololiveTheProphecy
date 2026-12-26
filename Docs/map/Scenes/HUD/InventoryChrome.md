@@ -19,8 +19,8 @@ Constants:
 - L24 `SEGMENT_BG: Color = Color(0.075, 0.090, 0.115, 1.0)` — A segmented switch cell (Items / Stones); the selected one wears the accent underline.
 - L25 `SEGMENT_SELECTED_BG: Color = Color(0.130, 0.180, 0.240, 1.0)`
 - L26 `SEGMENT_BORDER: Color = Color(0.20, 0.25, 0.32, 1.0)`
-- L27 `ACCENT: Color = Color(0.34, 0.62, 0.80, 0.9)`
-- L28 `ACCENT_BRIGHT: Color = Color(0.62, 0.88, 1.0)`
+- L27 `ACCENT: Color = UiPalette.KEYCAP_BORDER`
+- L28 `ACCENT_BRIGHT: Color = UiPalette.KEYCAP_ACTIVE_BORDER`
 - L30 `LOCK_ACCENT: Color = Color(0.96, 0.78, 0.34, 0.95)` — The frame an item wears while it is locked in the viewer for socketing.
 - L32 `BAND_BG: Color = Color(0.13, 0.19, 0.26, 1.0)` — The heading band above the grid and the tray, at the options window's band tones.
 - L33 `BAND_TEXT: Color = Color(0.74, 0.86, 0.97)`

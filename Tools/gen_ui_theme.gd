@@ -15,13 +15,13 @@ extends SceneTree
 #region Constants
 const THEME_PATH: String = "res://Scenes/HUD/UiTheme.tres"
 ## The engine tooltip popup's background entry, which is the slab `HudTooltipOverlay`
-## draws. Its fill, square corners and even padding are the debug palette's chrome, so the
-## two surfaces read as one HUD; `GDTest/HudTooltipTest.gd` locks these numbers.
+## draws. Its fill, square corners and even padding are the shared UI palette's chrome, so
+## the two surfaces read as one HUD; `GDTest/HudTooltipTest.gd` locks these numbers.
 const TOOLTIP_TYPE: StringName = &"TooltipPanel"
 const TOOLTIP_ITEM: StringName = &"panel"
 const TOOLTIP_PADDING: float = 10.0
 const TOOLTIP_BORDER_WIDTH: int = 2
-const TOOLTIP_BG: Color = Color(0.07, 0.08, 0.11, 0.97)
+const TOOLTIP_BG: Color = UiPalette.PANEL_BG
 const TOOLTIP_BORDER: Color = Color(0.26, 0.43, 0.53, 1.0)
 ## The comment block the saved theme opens with, so a reader who opens the .tres knows it is
 ## generated and where the face and the scripts are decided.

@@ -32,7 +32,7 @@ const BORDER_WIDTH: int = 1
 ## The arrow drawn on the trigger, so the control still reads as a list without the theme's icon.
 const CHEVRON_WIDTH: float = 18.0
 const CHEVRON_HALF: float = 3.5
-const CHEVRON_COLOR: Color = Color(0.58, 0.66, 0.78)
+const CHEVRON_COLOR: Color = UiPalette.CAPTION_COLOR
 const LIST_BG: Color = UiPalette.PANEL_BG
 const LIST_BORDER: Color = UiPalette.PANEL_BORDER
 const ROW_BG: Color = SettingsRowChrome.CONTROL_BG

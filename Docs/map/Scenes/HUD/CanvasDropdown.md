@@ -20,7 +20,7 @@ Constants:
 - L31 `BORDER_WIDTH: int = 1`
 - L33 `CHEVRON_WIDTH: float = 18.0` — The arrow drawn on the trigger, so the control still reads as a list without the theme's icon.
 - L34 `CHEVRON_HALF: float = 3.5`
-- L35 `CHEVRON_COLOR: Color = Color(0.58, 0.66, 0.78)`
+- L35 `CHEVRON_COLOR: Color = UiPalette.CAPTION_COLOR`
 - L36 `LIST_BG: Color = UiPalette.PANEL_BG`
 - L37 `LIST_BORDER: Color = UiPalette.PANEL_BORDER`
 - L38 `ROW_BG: Color = SettingsRowChrome.CONTROL_BG`

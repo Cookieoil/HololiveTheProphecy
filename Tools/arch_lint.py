@@ -26,6 +26,11 @@ that points at a layer is the same promise as a preload), matched by directory, 
 a rename inside the layer cannot hide it. What is deliberately ignored: `addons/`, `Trash/`,
 generated captures and anything under `Tools/` or `GDTest/`, which inspect the tree on purpose.
 
+Two UI-table rules: a shipped view may not assign a CanvasLayer band as a raw integer
+(`Scenes/HUD/UiLayers.gd` is the table), and may not borrow a shared colour token off the widget
+that declares one (`Scenes/HUD/UiPalette.gd` is the table). A literal band and a
+`DebugMenuPopup.PANEL_BG` are both how a view ends up coupled to a sibling it never owned.
+
 Usage:
     python Tools/arch_lint.py            # repo root inferred from this file
     python Tools/arch_lint.py --root .   # explicit root
@@ -71,6 +76,52 @@ ABSOLUTE_TREE_PATH = re.compile(r"""["']/root/""")
 PROCEDURAL_PIXEL = re.compile(r"""\bset_pixelv?\s*\(""")
 ART_DRAWING_LAYER = "Scenes"
 ART_DRAWING_ALLOWED = {"Scenes/HUD/HudOptionsChrome.gd"}
+
+## The shipped view layer. Every UI-table invariant below is judged only here: the tooling and
+## the suites drive the tree deliberately, and the pure-logic layers have their own rules.
+VIEW_LAYER = "Scenes"
+
+## A view may not pick its own CanvasLayer band as a raw integer: the z-order table is
+## `Scenes/HUD/UiLayers.gd`, and a literal here is a band no other window can read. The `.tscn`
+## scenes are exempt because the editor writes their layer values.
+CANVAS_LAYER_LITERAL = re.compile(
+    r"""\.layer\s*=\s*-?\d+\b|const\s+\w*LAYER\w*\s*:\s*int\s*=\s*-?\d+\b"""
+)
+LAYER_TABLE_SCRIPT = "Scenes/HUD/UiLayers.gd"
+
+## A view may not read a shared colour token off the widget that happens to declare one: the
+## debug palette, the bindings page and the tooltip slab keep those names only for the suites
+## that pin them (`GDTest/` is exempt). Production UI reads `UiPalette` instead.
+PALETTE_TABLE_SCRIPT = "Scenes/HUD/UiPalette.gd"
+PALETTE_TOKEN_OWNERS = ("DebugMenuPopup", "HotkeysTabView", "HudTooltip")
+PALETTE_TOKEN_NAMES = (
+    "BODY_COLOR",
+    "BOLT_ON_BG",
+    "BOLT_ON_BORDER",
+    "CAPTION_COLOR",
+    "CAPTURE_COLOR",
+    "KEYCAP_ACTIVE_BORDER",
+    "KEYCAP_BG",
+    "KEYCAP_BORDER",
+    "KEYCAP_HOVER_BG",
+    "KEYCAP_PRESSED_BG",
+    "LOCKED_COLOR",
+    "OVERFLOW_COLOR",
+    "PANEL_BG",
+    "PANEL_BORDER",
+    "QUICK_CAST_ON_COLOR",
+    "READY_COLOR",
+    "READOUT_COLOR",
+    "SECTION_COLOR",
+    "TITLE_COLOR",
+)
+BORROWED_PALETTE_TOKEN = re.compile(
+    r"""\b("""
+    + "|".join(PALETTE_TOKEN_OWNERS)
+    + r""")\s*\.\s*("""
+    + "|".join(PALETTE_TOKEN_NAMES)
+    + r""")\b"""
+)
 
 COMMENT_LINE = re.compile(r"^[ \t]*#")
 
@@ -165,6 +216,41 @@ def _check_procedural_art(
         )
 
 
+def _check_canvas_layer_literals(
+    rel: str, parts: tuple[str, ...], lines: list[str], errors: list[str]
+) -> None:
+    """Fails a shipped view that hands a CanvasLayer a raw integer band."""
+    if not parts or parts[0] != VIEW_LAYER or rel == LAYER_TABLE_SCRIPT:
+        return
+    for line_no, line in enumerate(lines, start=1):
+        if COMMENT_LINE.match(line) or not CANVAS_LAYER_LITERAL.search(line):
+            continue
+        errors.append(
+            f"{rel}:{line_no}: ERROR: a CanvasLayer band as a raw integer. The z-order table "
+            f"is `{LAYER_TABLE_SCRIPT}`, so a literal here is a band no other window can read.\n"
+            f"  FIX: name the band in `{LAYER_TABLE_SCRIPT}` and assign `UiLayers.<BAND>`."
+        )
+
+
+def _check_borrowed_palette(
+    rel: str, parts: tuple[str, ...], path: pathlib.Path, lines: list[str], errors: list[str]
+) -> None:
+    """Fails a view that reads a shared colour token off the widget that declares it."""
+    if not parts or parts[0] != VIEW_LAYER:
+        return
+    for line_no, line in enumerate(lines, start=1):
+        if COMMENT_LINE.match(line):
+            continue
+        match = BORROWED_PALETTE_TOKEN.search(line)
+        if not match or path.stem == match.group(1):
+            continue
+        errors.append(
+            f"{rel}:{line_no}: ERROR: `{match.group(0)}` borrows a shared colour token off "
+            f"{match.group(1)}, so shipped UI depends on that widget's surface.\n"
+            f"  FIX: read `UiPalette.{match.group(2)}` from `{PALETTE_TABLE_SCRIPT}` instead."
+        )
+
+
 def lint(root: pathlib.Path) -> int:
     """Judge every first-party script; returns 0 when the invariants hold."""
     errors: list[str] = []
@@ -177,6 +263,8 @@ def lint(root: pathlib.Path) -> int:
         _check_layers(rel, parts, lines, errors)
         _check_tree_paths(rel, parts, lines, errors)
         _check_procedural_art(rel, parts, lines, errors)
+        _check_canvas_layer_literals(rel, parts, lines, errors)
+        _check_borrowed_palette(rel, parts, path, lines, errors)
 
     if checked == 0:
         errors.append(

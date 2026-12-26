@@ -17,8 +17,8 @@ extends RefCounted
 ## theme drew it.
 
 #region Constants
-const ACCENT: Color = Color(0.34, 0.62, 0.80, 0.9)
-const ACCENT_BRIGHT: Color = Color(0.62, 0.88, 1.0)
+const ACCENT: Color = UiPalette.KEYCAP_BORDER
+const ACCENT_BRIGHT: Color = UiPalette.KEYCAP_ACTIVE_BORDER
 const CLEAR: Color = Color(0.0, 0.0, 0.0, 0.0)
 
 ## The heading band. Its fill is a step above the panel and its underline is the accent, so a
@@ -61,7 +61,7 @@ const TAB_PAD_BOTTOM: float = 4.0
 ## semi-transparent, so the handle sat on the track like a smudge with the panel showing
 ## through the one control the player is meant to grab.
 const GRABBER_RADIUS: float = 6.5
-const GRABBER_COLOR: Color = Color(0.80, 0.85, 0.93)
+const GRABBER_COLOR: Color = UiPalette.READOUT_COLOR
 const GRABBER_HIGHLIGHT: Color = Color(1.0, 1.0, 1.0)
 const GRABBER_DISABLED: Color = Color(0.42, 0.47, 0.54)
 const GRABBER_RIM: Color = Color(0.05, 0.07, 0.10)

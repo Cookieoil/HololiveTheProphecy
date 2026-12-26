@@ -43,11 +43,11 @@ Constants:
 - L56 `LOCKED_BG: Color = Color(0.09, 0.10, 0.13, 1.0)` — A locked page reads as inert slate rather than as a broken set of buttons.
 - L57 `LOCKED_BORDER: Color = Color(0.24, 0.27, 0.32, 0.9)`
 - L58 `LOCKED_TEXT: Color = Color(0.44, 0.49, 0.56)`
-- L59 `STEAM_ON_COLOR: Color = Color(0.45, 0.95, 1.0)`
-- L60 `STEAM_OFF_COLOR: Color = Color(0.58, 0.66, 0.78)`
+- L59 `STEAM_ON_COLOR: Color = UiPalette.QUICK_CAST_ON_COLOR`
+- L60 `STEAM_OFF_COLOR: Color = UiPalette.CAPTION_COLOR`
 - L61 `STEAM_ON_BG: Color = Color(0.08, 0.20, 0.27, 1.0)`
-- L62 `STEAM_ON_BORDER: Color = Color(0.45, 0.95, 1.0)`
-- L63 `STEAM_OFF_BG: Color = Color(0.11, 0.14, 0.20, 1.0)`
+- L62 `STEAM_ON_BORDER: Color = UiPalette.BOLT_ON_BORDER`
+- L63 `STEAM_OFF_BG: Color = UiPalette.KEYCAP_BG`
 - L64 `STEAM_OFF_BORDER: Color = Color(0.34, 0.42, 0.54, 0.9)`
 - L65 `STATUS_FONT_SIZE: int = 11`
 

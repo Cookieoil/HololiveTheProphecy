@@ -32,7 +32,7 @@ const ART_SIZE: Vector2 = Vector2(44.0, 44.0)
 const CRAFT_BUTTON_SIZE: Vector2 = Vector2(36.0, 36.0)
 const CARD_BG: Color = Color(0.105, 0.135, 0.185, 1.0)
 const CARD_BG_READY: Color = Color(0.125, 0.205, 0.215, 1.0)
-const CARD_BORDER_READY: Color = Color(0.34, 0.62, 0.80, 0.9)
+const CARD_BORDER_READY: Color = UiPalette.KEYCAP_BORDER
 const CARD_BORDER: Color = Color(0.20, 0.25, 0.32, 1.0)
 
 const KEY_TITLE: String = "ui.inventory.craft.title"

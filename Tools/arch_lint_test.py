@@ -198,6 +198,80 @@ code, output = run()
 check("tooling may draw pixels for a capture or a fixture", code == 0, output)
 
 
+# The z-band rule: a shipped view names its band in UiLayers instead of an integer.
+LAYER_ASSIGNMENT = "func mount(layer: CanvasLayer) -> void:\n\tlayer.layer = 25\n"
+
+scene({"Scenes/HUD/Bar.gd": LAYER_ASSIGNMENT})
+code, output = run()
+check(
+    "a view assigning a raw CanvasLayer band fails with the table fix",
+    code == 1 and "raw integer" in output and "UiLayers" in output,
+    output,
+)
+
+scene({"Scenes/HUD/Bar.gd": "const MOUNT_LAYER: int = 25\n" + CLEAN_SCRIPT})
+code, output = run()
+check(
+    "a bare layer constant fails too, so the band cannot hide in a const",
+    code == 1 and "raw integer" in output,
+    output,
+)
+
+scene({"Scenes/HUD/Bar.gd": "const MOUNT_LAYER: int = UiLayers.SETTINGS\n" + CLEAN_SCRIPT})
+code, output = run()
+check("a band named through UiLayers passes", code == 0, output)
+
+scene({"Scenes/HUD/UiLayers.gd": "const SETTINGS: int = 25\n" + CLEAN_SCRIPT})
+code, output = run()
+check("the band table itself spells the numbers", code == 0, output)
+
+scene({"Scenes/HUD/Bar.gd": "# layer.layer = 25 was the old band.\n" + CLEAN_SCRIPT})
+code, output = run()
+check("a comment quoting the old band is not an assignment", code == 0, output)
+
+scene({"GDTest/LayerTest.gd": LAYER_ASSIGNMENT})
+code, output = run()
+check("a suite may still drive a layer index", code == 0, output)
+
+
+# The palette rule: shared colour tokens come from UiPalette, not from a widget that declares one.
+scene({"Scenes/HUD/Bar.gd": "const BG: Color = DebugMenuPopup.PANEL_BG\n"})
+code, output = run()
+check(
+    "a view borrowing a colour off the debug palette fails with the palette fix",
+    code == 1 and "UiPalette.PANEL_BG" in output and "FIX:" in output,
+    output,
+)
+
+scene({"Scenes/HUD/Bar.gd": "const HOVER: Color = HotkeysTabView.KEYCAP_HOVER_BG\n"})
+code, output = run()
+check("a view borrowing a keycap colour off the bindings page fails", code == 1, output)
+
+scene({"Scenes/HUD/Bar.gd": "const HINT: Color = HudTooltip.TITLE_COLOR\n"})
+code, output = run()
+check("a view borrowing an ink off the tooltip slab fails", code == 1, output)
+
+scene({"Scenes/HUD/Bar.gd": "const WIDTH: int = HotkeysTabView.KEYCAP_BORDER_WIDTH\n"})
+code, output = run()
+check("geometry borrowed from the bindings page is not a colour token", code == 0, output)
+
+scene({"Scenes/HUD/Bar.gd": "const BG: Color = UiPalette.PANEL_BG\n"})
+code, output = run()
+check("reading the palette table directly passes", code == 0, output)
+
+scene({"Scenes/HUD/HotkeysTabView.gd": "const KEYCAP_BG: Color = UiPalette.KEYCAP_BG\n"})
+code, output = run()
+check("the declaring widget may keep its own alias", code == 0, output)
+
+scene({"Scenes/HUD/Bar.gd": "# DebugMenuPopup.PANEL_BG was the old import.\n" + CLEAN_SCRIPT})
+code, output = run()
+check("a comment naming the old token is not a borrow", code == 0, output)
+
+scene({"GDTest/PaletteTest.gd": "var bg: Color = DebugMenuPopup.PANEL_BG\n"})
+code, output = run()
+check("a suite pinning the widget alias may still read it", code == 0, output)
+
+
 # ------------------------------------------------------------- end to end, empty
 clear()
 code, output = run()

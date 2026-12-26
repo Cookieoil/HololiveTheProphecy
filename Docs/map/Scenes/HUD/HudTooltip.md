@@ -29,6 +29,6 @@ Private:
 - L98-106 `_fit_line`
 
 Uses: AccessibilityProfile, UiPalette
-Used by: GDTest/AccessibilityProfileCoverageTest.gd, GDTest/ConvertButtonTest.gd, GDTest/EndTurnButtonTest.gd, GDTest/HudTooltipTest.gd, Scenes/HUD/HudTooltipOverlay.gd
+Used by: GDTest/AccessibilityProfileCoverageTest.gd, GDTest/ConvertButtonTest.gd, GDTest/EndTurnButtonTest.gd, GDTest/HudTooltipTest.gd, GDTest/UiTokensTest.gd, Scenes/HUD/HudTooltipOverlay.gd
 Loads: —
 

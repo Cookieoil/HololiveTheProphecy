@@ -8,8 +8,8 @@
 Sections: Constants · Private Variables · Public Methods · Private Methods
 
 Constants:
-- L20 `ACCENT: Color = Color(0.34, 0.62, 0.80, 0.9)`
-- L21 `ACCENT_BRIGHT: Color = Color(0.62, 0.88, 1.0)`
+- L20 `ACCENT: Color = UiPalette.KEYCAP_BORDER`
+- L21 `ACCENT_BRIGHT: Color = UiPalette.KEYCAP_ACTIVE_BORDER`
 - L22 `CLEAR: Color = Color(0.0, 0.0, 0.0, 0.0)`
 - L26 `SECTION_FONT_SIZE: int = 13` — The heading band. Its fill is a step above the panel and its underline is the accent, so a heading is a different kind of thing from the rows under it rather th…
 - L27 `SECTION_TEXT: Color = Color(0.74, 0.86, 0.97)`
@@ -33,7 +33,7 @@ Constants:
 - L57 `TAB_INSET: float = 8.0`
 - L58 `TAB_PAD_BOTTOM: float = 4.0`
 - L63 `GRABBER_RADIUS: float = 6.5` — The slider handle. A disc drawn at full alpha: the engine's own grabber art is semi-transparent, so the handle sat on the track like a smudge with the panel sho…
-- L64 `GRABBER_COLOR: Color = Color(0.80, 0.85, 0.93)`
+- L64 `GRABBER_COLOR: Color = UiPalette.READOUT_COLOR`
 - L65 `GRABBER_HIGHLIGHT: Color = Color(1.0, 1.0, 1.0)`
 - L66 `GRABBER_DISABLED: Color = Color(0.42, 0.47, 0.54)`
 - L67 `GRABBER_RIM: Color = Color(0.05, 0.07, 0.10)`
@@ -55,7 +55,7 @@ Private:
 - L183-194 `_tab_box`
 - L197-204 `_tab_fill`
 
-Uses: —
+Uses: UiPalette
 Used by: GDTest/SettingsChromePlaytestTest.gd, Scenes/HUD/AccessibilityTabView.gd, Scenes/HUD/ControllerTabView.gd, Scenes/HUD/DebugMenuPopup.gd, Scenes/HUD/GeneralTabView.gd, Scenes/HUD/GraphicsTabView.gd, Scenes/HUD/HotkeysTabView.gd, Scenes/HUD/PileViewerPopup.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SettingsRowChrome.gd, Scenes/HUD/SoundTabView.gd
 Loads: —
 

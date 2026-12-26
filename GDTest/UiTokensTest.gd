@@ -1,0 +1,68 @@
+class_name UiTokensTest
+extends GdUnitTestSuite
+## Pins the two UI tables so the promise each one makes in prose cannot drift: the band order
+## `UiLayers` documents, the three scene-owned CanvasLayers that have to match it, and the
+## palette aliases the older widgets still carry for `GDTest/`.
+
+const SCENE_PATH: String = "res://Scenes/BattleScene/BattleScene.tscn"
+
+
+func test_the_band_table_is_strictly_ordered() -> void:
+	var bands: Array[int] = [
+		UiLayers.STAGE_BACK,
+		UiLayers.STAGE_FORE,
+		UiLayers.HUD,
+		UiLayers.MOXIE_RAILS,
+		UiLayers.SKILL_TOOLTIP,
+		UiLayers.DEBUG_PALETTE,
+		UiLayers.COMBAT_WINDOW,
+		UiLayers.SETTINGS,
+		UiLayers.RESUME_OFFER,
+		UiLayers.SETTINGS_DROPDOWN,
+		UiLayers.RESULT_CUTSCENE,
+		UiLayers.CONSENT_GATE,
+		UiLayers.HUD_TOOLTIP,
+		UiLayers.COLORBLIND_FILTER,
+		UiLayers.CARD_DRAG_RETURN,
+	]
+	for index: int in range(1, bands.size()):
+		assert_int(bands[index]).is_greater(bands[index - 1])
+
+
+func test_the_scene_layers_match_the_band_table() -> void:
+	var packed: PackedScene = load(SCENE_PATH) as PackedScene
+	var scene: Node = auto_free(packed.instantiate())
+	assert_int((scene.get_node("HUD") as CanvasLayer).layer).is_equal(UiLayers.HUD)
+	assert_int((scene.get_node("DebugLayer") as CanvasLayer).layer).is_equal(UiLayers.DEBUG_PALETTE)
+	assert_int(
+		(scene.get_node("HudTooltipLayer") as CanvasLayer).layer
+	).is_equal(UiLayers.HUD_TOOLTIP)
+
+
+func test_the_debug_palette_aliases_match_the_table() -> void:
+	assert_that(DebugMenuPopup.PANEL_BG).is_equal(UiPalette.PANEL_BG)
+	assert_that(DebugMenuPopup.PANEL_BORDER).is_equal(UiPalette.PANEL_BORDER)
+	assert_that(DebugMenuPopup.TITLE_COLOR).is_equal(UiPalette.TITLE_COLOR)
+	assert_that(DebugMenuPopup.SECTION_COLOR).is_equal(UiPalette.SECTION_COLOR)
+	assert_that(DebugMenuPopup.READOUT_COLOR).is_equal(UiPalette.READOUT_COLOR)
+	assert_that(DebugMenuPopup.OVERFLOW_COLOR).is_equal(UiPalette.OVERFLOW_COLOR)
+	assert_that(DebugMenuPopup.READY_COLOR).is_equal(UiPalette.READY_COLOR)
+	assert_that(DebugMenuPopup.LOCKED_COLOR).is_equal(UiPalette.LOCKED_COLOR)
+
+
+func test_the_hotkeys_aliases_match_the_table() -> void:
+	assert_that(HotkeysTabView.KEYCAP_BG).is_equal(UiPalette.KEYCAP_BG)
+	assert_that(HotkeysTabView.KEYCAP_HOVER_BG).is_equal(UiPalette.KEYCAP_HOVER_BG)
+	assert_that(HotkeysTabView.KEYCAP_PRESSED_BG).is_equal(UiPalette.KEYCAP_PRESSED_BG)
+	assert_that(HotkeysTabView.KEYCAP_BORDER).is_equal(UiPalette.KEYCAP_BORDER)
+	assert_that(HotkeysTabView.KEYCAP_ACTIVE_BORDER).is_equal(UiPalette.KEYCAP_ACTIVE_BORDER)
+	assert_that(HotkeysTabView.BOLT_ON_BG).is_equal(UiPalette.BOLT_ON_BG)
+	assert_that(HotkeysTabView.BOLT_ON_BORDER).is_equal(UiPalette.BOLT_ON_BORDER)
+	assert_that(HotkeysTabView.CAPTION_COLOR).is_equal(UiPalette.CAPTION_COLOR)
+	assert_that(HotkeysTabView.QUICK_CAST_ON_COLOR).is_equal(UiPalette.QUICK_CAST_ON_COLOR)
+	assert_that(HotkeysTabView.CAPTURE_COLOR).is_equal(UiPalette.CAPTURE_COLOR)
+
+
+func test_the_tooltip_aliases_match_the_table() -> void:
+	assert_that(HudTooltip.TITLE_COLOR).is_equal(UiPalette.TITLE_COLOR)
+	assert_that(HudTooltip.BODY_COLOR).is_equal(UiPalette.READOUT_COLOR)

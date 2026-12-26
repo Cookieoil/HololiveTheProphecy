@@ -24,8 +24,8 @@ const DRAWER_BG: Color = Color(0.086, 0.102, 0.128, 1.0)
 const SEGMENT_BG: Color = Color(0.075, 0.090, 0.115, 1.0)
 const SEGMENT_SELECTED_BG: Color = Color(0.130, 0.180, 0.240, 1.0)
 const SEGMENT_BORDER: Color = Color(0.20, 0.25, 0.32, 1.0)
-const ACCENT: Color = Color(0.34, 0.62, 0.80, 0.9)
-const ACCENT_BRIGHT: Color = Color(0.62, 0.88, 1.0)
+const ACCENT: Color = UiPalette.KEYCAP_BORDER
+const ACCENT_BRIGHT: Color = UiPalette.KEYCAP_ACTIVE_BORDER
 ## The frame an item wears while it is locked in the viewer for socketing.
 const LOCK_ACCENT: Color = Color(0.96, 0.78, 0.34, 0.95)
 ## The heading band above the grid and the tray, at the options window's band tones.

@@ -25,6 +25,6 @@ Constants:
 - L39 `CARD_DRAG_RETURN: int = 100` — A card dragged back to its hand slot, above every other layer.
 
 Uses: —
-Used by: Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/BattleStage.gd, Scenes/BattleScene/ConsentGateBinding.gd, Scenes/BattleScene/InventoryBinding.gd, Scenes/BattleScene/PauseMenuBinding.gd, Scenes/BattleScene/PileViewerBinding.gd, Scenes/BattleScene/RunSaveBinding.gd, Scenes/BattleScene/UnitInspectorBinding.gd, Scenes/Cards/CardUI.gd, Scenes/HUD/BattleOverlayController.gd, Scenes/HUD/ColorblindOverlay.gd, Scenes/HUD/SettingsPopup.gd
+Used by: GDTest/UiTokensTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/BattleStage.gd, Scenes/BattleScene/ConsentGateBinding.gd, Scenes/BattleScene/InventoryBinding.gd, Scenes/BattleScene/PauseMenuBinding.gd, Scenes/BattleScene/PileViewerBinding.gd, Scenes/BattleScene/RunSaveBinding.gd, Scenes/BattleScene/UnitInspectorBinding.gd, Scenes/Cards/CardUI.gd, Scenes/HUD/BattleOverlayController.gd, Scenes/HUD/ColorblindOverlay.gd, Scenes/HUD/SettingsPopup.gd
 Loads: —
 

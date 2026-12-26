@@ -65,7 +65,7 @@ const CARD_SHADOW_SIZE: int = 6
 const DEBUFF_INK: Color = Color(0.75, 0.52, 0.98)
 const BUFF_INK: Color = Color(0.43, 0.91, 0.72)
 const TITLE_COLOR: Color = Color(0.86, 0.92, 1.0)
-const BODY_COLOR: Color = Color(0.80, 0.85, 0.93)
+const BODY_COLOR: Color = UiPalette.READOUT_COLOR
 const TITLE_COLOR_CONTRAST: Color = Color(1.0, 1.0, 1.0)
 const BODY_COLOR_CONTRAST: Color = Color(1.0, 1.0, 1.0)
 ## The unit frame's plum-slate surface, so an open inspector and the card it opened share one
