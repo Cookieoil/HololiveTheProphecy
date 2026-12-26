@@ -91,12 +91,13 @@ EXCLUDED_SUFFIXES = (".md", ".mmd", ".kanban", ".kanban.mine")
 
 ## Tokens that betray an internal workflow when a player sees them in an unpacked build.
 SUSPICIOUS = re.compile(
-    r"res://Tools/|(?<![A-Za-z])Tools/[A-Za-z0-9_]+\.(?:gd|py)|GDTest/|\.agents/|AGENTS\.md|"
-    r"\.clinerules|\bADR-00\d\b|"
-    r"\b(?:claude|cline|chatgpt|copilot|openai|anthropic|llm|gpt)\b|"
+    r"res://Tools/|(?<![A-Za-z])Tools/[A-Za-z0-9_]+\.(?:gd|py)|GDTest/|\.agents/|\.cline/|"
+    r"AGENTS\.md|\.clinerules|\bADR-00\d\b|"
+    r"\b(?:claude|cline|chatgpt|copilot|openai|anthropic|llm|gpt|gemini|windsurf)\b|"
+    r"(?<![A-Za-z])mcp(?![A-Za-z])|"
     r"gdUnit4|godotsize|GDQuest_GDScript_formatter|xlsx_importPlugin|kanban_tasks|"
     r"kanban_media|extract_localization|gen_ui_theme|playtest|preflight|HANDOFF\.md|"
-    r"PLAN\.md|editor_plugins/|file_customization/",
+    r"PLAN\.md|clean_export|anti-slop|editor_plugins/|file_customization/",
     re.IGNORECASE,
 )
 

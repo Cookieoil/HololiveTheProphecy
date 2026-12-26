@@ -647,6 +647,33 @@ source_leaks = se.audit_sources(REPO_ROOT)
 check("shipped scripts carry no development string literal", not source_leaks, str(source_leaks))
 check("this repository's flag table sanitizes without leaks", se.SUSPICIOUS.search(se.sanitize_features_json(features_input)) is None)
 
+marker_phrases = (
+    "shipped by .cline/ hooks",
+    "clean_export stripped it",
+    "the anti-slop pass ran",
+    "run mcp inside the editor",
+    "powered by gemini",
+    "a windsurf session",
+    "asked claude for help",
+)
+missed_markers = [phrase for phrase in marker_phrases if se.SUSPICIOUS.search(phrase) is None]
+check("audit markers cover every known workflow token", not missed_markers, str(missed_markers))
+player_phrases = (
+    "Cursor Left",
+    "Move the cursor onto a second card to merge with it.",
+    "pour aider les joueurs",
+    "the ancient codex",
+    "Gemeaux",
+)
+false_markers = [phrase for phrase in player_phrases if se.SUSPICIOUS.search(phrase)]
+check("audit markers leave player-facing vocabulary alone", not false_markers, str(false_markers))
+marker_pack = pack_with([se.PckEntry("Data/notes.txt", b"shipped by a windsurf session\n")])
+check(
+    "audit catches a workflow marker in a plain text entry",
+    any("internal marker" in leak for leak in se.audit_pack(marker_pack)),
+    str(se.audit_pack(marker_pack)),
+)
+
 source_fixture = WORK / "source-fixture"
 (source_fixture / "Core").mkdir(parents=True)
 (source_fixture / "Data").mkdir(parents=True)
