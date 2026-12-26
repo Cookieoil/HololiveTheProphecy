@@ -915,6 +915,23 @@ check("an edited (not new) screen is not held to the birth rule",
       not any("hand-builds" in m for m in slop._check_added(EDITED_SCENE)),
       str(slop._check_added(EDITED_SCENE)))
 
+TOOL_BIG = new_file_diff("GDTest/BigTest.gd", ["var x%d: int = 1" % i for i in range(500)])
+check("a new 500-line test script is not held to the game-script ceiling",
+      not any("over the 450-line ceiling" in m for m in slop._check_added(TOOL_BIG)),
+      str(slop._check_added(TOOL_BIG)))
+
+UNTRACKED_SCENE = [("Scenes/HUD/Untracked.gd", index + 1, "Label.new()") for index in range(20)]
+check("an untracked new screen is judged at birth through the extra lines",
+      any("hand-builds 20 UI nodes" in m for m in slop._check_added("", UNTRACKED_SCENE)),
+      str(slop._check_added("", UNTRACKED_SCENE)))
+
+UNTRACKED_BIG = [
+    ("Scenes/HUD/UntrackedBig.gd", index + 1, "var x%d: int = 1" % index) for index in range(500)
+]
+check("an untracked new 500-line game script is refused at birth",
+      any("over the 450-line ceiling" in m for m in slop._check_added("", UNTRACKED_BIG)),
+      str(slop._check_added("", UNTRACKED_BIG)))
+
 
 
 clear()
