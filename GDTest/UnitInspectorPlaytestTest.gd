@@ -350,8 +350,9 @@ func test_the_ultimate_row_wears_its_own_badge() -> void:
 		assert_str(pill.text).is_equal(_copy("ui.unit_inspector.pill.ult", "ULT"))
 
 
-## A beginner reads which rail is which from the frame itself: both are named, and each one
-## explains itself on hover instead of relying on its colour alone.
+## A beginner reads which rail is which from the frame itself: both are named, and the two
+## carrying hidden mechanics explain themselves on hover. HP is the one word every player
+## already reads, so its row carries no slab and the pair that do survive Minimal Tooltips.
 func test_the_rails_name_themselves() -> void:
 	await _open(true)
 	await _click_unit(_living_ally())
@@ -363,12 +364,16 @@ func test_the_rails_name_themselves() -> void:
 	assert_int(vitals.captions.size()).is_equal(2)
 	assert_str(vitals.captions[0].text).is_equal(_copy("ui.unit_inspector.stat.hp", "HP"))
 	assert_str(vitals.captions[1].text).is_equal(_copy("ui.unit_inspector.stat.moxie", "Moxie"))
-	for rail: Control in [
-		vitals.get_node("HpRow"), vitals.get_node("MoxieRow"), vitals.shield_chip
-	]:
+	var hp_row: Control = vitals.get_node("HpRow") as Control
+	assert_object(hp_row).is_not_null()
+	if hp_row != null:
+		assert_str(hp_row.tooltip_text).is_empty()
+	for rail: Control in [vitals.get_node("MoxieRow"), vitals.shield_chip]:
 		assert_object(rail).is_not_null()
-		if rail != null:
-			assert_str(rail.tooltip_text).contains("\n")
+		if rail == null:
+			continue
+		assert_str(rail.tooltip_text).contains("\n")
+		assert_bool(rail.has_meta(HudTooltipOverlay.TOOLTIP_ESSENTIAL_META)).is_true()
 
 
 ## The frame is one grid: both captions start on the name's left edge, both rails begin and end

@@ -362,10 +362,6 @@ func _build_header() -> void:
 	_close_button = Button.new()
 	_close_button.name = "CloseButton"
 	_close_button.text = "×"
-	_close_button.tooltip_text = "%s\n%s" % [
-		_copy(KEY_CLOSE, SOURCE_CLOSE),
-		_copy("ui.unit_inspector.close_body", "Close this unit's frame."),
-	]
 	_close_button.focus_mode = Control.FOCUS_ALL
 	_close_button.pressed.connect(close_panel)
 	UnitInspectorChrome.style_close_button(_close_button)

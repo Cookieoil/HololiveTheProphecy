@@ -1,12 +1,12 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/UnitInspectorPanel.gd` — `class_name UnitInspectorPanel` extends `Control`
 
-`897` lines · [back to the map](../../../CODEBASE_MAP.md)
+`893` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The unit frame: one panel beside the unit it reads, every skill of the kit on screen. A frame rather than a page. The face, the HP rail, the Shield count and th…
 
 Sections: Signals · Constants · Private Variables · Lifecycle Methods · Public Methods · Private Methods · Signal Handlers
-- L872 `class DirectionalBeak extends ` (members are not indexed)
+- L868 `class DirectionalBeak extends ` (members are not indexed)
 
 Signals:
 - L19 `closed` — The frame closed itself (its close button).
@@ -112,52 +112,52 @@ Private:
 - L127-132 `_init`
 - L135-140 `_ready`
 - L295-320 `_build_layout`
-- L323-376 `_build_header`
-- L379-393 `_build_statuses`
-- L396-402 `_build_skills`
-- L405-410 `_render_all`
-- L413-421 `_render_header`
-- L424-436 `_render_statuses`
-- L439-470 `_make_status_chip`
-- L473-490 `_render_skills`
-- L493-530 `_make_skill_row`
-- L534-541 `_parity_tag`
-- L544-547 `_slot_ink`
-- L550-553 `_ultimate_ready`
-- L556-564 `_card_body`
-- L567-570 `_intent_data`
-- L573-574 `_intended_body`
-- L577-578 `_card_subtitle`
-- L581-593 `_card_bonus`
-- L596-604 `_bonus_line`
-- L608-622 `_intent_slot`
-- L625-629 `_intent_for`
-- L632-637 `_skill_header`
-- L640-641 `_bonus_label`
-- L644-650 `_strip_prefix`
-- L653-656 `_status_title`
-- L659-662 `_name_of`
-- L666-679 `_unbracketed`
-- L682-685 `_linked`
-- L688-690 `_keywords_active`
-- L693-694 `_body_color`
-- L698-703 `_keyword_anchor`
-- L706-709 `_plain`
-- L712-713 `_ink`
-- L716-733 `_fit_to_viewport`
-- L736-740 `_frame_width`
-- L744-763 `_placement`
-- L767-770 `_side_x`
-- L773-774 `_covers_anchor`
-- L777-781 `_place_accent`
-- L784-801 `_place_beak`
-- L805-815 `_desired_height`
-- L818-827 `_animate_in`
-- L830-833 `_kill_fade_tween`
-- L836-837 `_copy`
-- L840-847 `_to_int`
-- L852-856 `_on_detail_meta_clicked`
-- L859-866 `_on_detail_meta_hover`
+- L323-372 `_build_header`
+- L375-389 `_build_statuses`
+- L392-398 `_build_skills`
+- L401-406 `_render_all`
+- L409-417 `_render_header`
+- L420-432 `_render_statuses`
+- L435-466 `_make_status_chip`
+- L469-486 `_render_skills`
+- L489-526 `_make_skill_row`
+- L530-537 `_parity_tag`
+- L540-543 `_slot_ink`
+- L546-549 `_ultimate_ready`
+- L552-560 `_card_body`
+- L563-566 `_intent_data`
+- L569-570 `_intended_body`
+- L573-574 `_card_subtitle`
+- L577-589 `_card_bonus`
+- L592-600 `_bonus_line`
+- L604-618 `_intent_slot`
+- L621-625 `_intent_for`
+- L628-633 `_skill_header`
+- L636-637 `_bonus_label`
+- L640-646 `_strip_prefix`
+- L649-652 `_status_title`
+- L655-658 `_name_of`
+- L662-675 `_unbracketed`
+- L678-681 `_linked`
+- L684-686 `_keywords_active`
+- L689-690 `_body_color`
+- L694-699 `_keyword_anchor`
+- L702-705 `_plain`
+- L708-709 `_ink`
+- L712-729 `_fit_to_viewport`
+- L732-736 `_frame_width`
+- L740-759 `_placement`
+- L763-766 `_side_x`
+- L769-770 `_covers_anchor`
+- L773-777 `_place_accent`
+- L780-797 `_place_beak`
+- L801-811 `_desired_height`
+- L814-823 `_animate_in`
+- L826-829 `_kill_fade_tween`
+- L832-833 `_copy`
+- L836-843 `_to_int`
+- L848-852 `_on_detail_meta_clicked`
+- L855-862 `_on_detail_meta_hover`
 
 Uses: AccessibilityProfile, CardFace, CardIconCatalog, EnemyIntent, FeatureFlags, GameState, HudTooltipOverlay, KeywordGlossary, KitProseFormatter, SkillPreviewFormatter, StatusIconCatalog, TooltipIconCatalog, TranslationLoader, Unit, UnitInspectorChrome, UnitInspectorSkillRow, UnitInspectorVitals, UnitStatusStrip, UnitUI
 Used by: GDTest/UnitInspectorPlaytestTest.gd, GDTest/UnitInspectorStyleTest.gd, Scenes/BattleScene/UnitInspectorBinding.gd, Tools/SnapshotRunner.gd

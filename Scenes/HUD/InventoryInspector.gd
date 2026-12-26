@@ -200,7 +200,6 @@ func refresh() -> void:
 	lock_button.text = InventoryItemVisuals.copy(
 		KEY_UNLOCK if _locked else KEY_LOCK, SOURCE_UNLOCK if _locked else SOURCE_LOCK
 	)
-	lock_button.tooltip_text = lock_button.text
 	if not known:
 		_swap(_stats_row, InventoryItemVisuals.stat_row({}))
 		_clear(_recipe_icons)
@@ -209,7 +208,6 @@ func refresh() -> void:
 		_fit_title()
 		return
 	name_label.text = definition.display_name
-	name_label.tooltip_text = definition.display_name
 	_description.text = effect
 	_art.texture = InventoryItemVisuals.tier_art(definition)
 	_art.modulate = InventoryItemVisuals.tier_art_tint(definition)

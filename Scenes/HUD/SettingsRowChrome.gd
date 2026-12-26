@@ -51,8 +51,10 @@ const ARROW_INSET: float = 16.0
 ## Height kept for the description strip under the tabs, so the footer never jumps as the
 ## strip fills and empties on hover.
 const DESCRIPTION_HEIGHT: float = 18.0
-const DESCRIPTION_FONT_SIZE: int = 11
-const DESCRIPTION_COLOR: Color = Color(0.62, 0.67, 0.75, 0.9)
+## Read at the caption size, not smaller: the strip is the only place a row's help appears, so
+## it has to be as legible as the row it explains rather than a footnote under it.
+const DESCRIPTION_FONT_SIZE: int = 12
+const DESCRIPTION_COLOR: Color = Color(0.80, 0.86, 0.94, 1.0)
 
 ## The gauge: a strip of mutually exclusive stops, one width each. Wider than a row's control
 ## column on purpose, because it is one control rather than five - five stops of the column's
@@ -256,6 +258,8 @@ static func make_description_strip() -> Label:
 	strip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	strip.clip_text = true
 	strip.autowrap_mode = TextServer.AUTOWRAP_OFF
+	# LAYOUT: one line, so a long translation ends in an ellipsis instead of a chopped word.
+	strip.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return strip
 
@@ -285,13 +289,18 @@ static func adopt_help(root: Node, strip: Label) -> void:
 		return
 	for node: Node in root.find_children("*", "Control", true, false):
 		var control: Control = node as Control
-		if control == null or control.tooltip_text.strip_edges().is_empty():
+		if control == null:
 			continue
 		if control.has_meta(HudTooltipOverlay.TOOLTIP_FOOTER_META):
 			continue
+		# ADOPT: every control, so a tooltip filled later (MSAA, Mute) still reads in the strip.
 		control.set_meta(HudTooltipOverlay.TOOLTIP_FOOTER_META, true)
-		control.mouse_entered.connect(func() -> void: show_description(strip, control.tooltip_text))
-		control.focus_entered.connect(func() -> void: show_description(strip, control.tooltip_text))
+		control.mouse_entered.connect(
+			func() -> void: show_description(strip, control.tooltip_text)
+		)
+		control.focus_entered.connect(
+			func() -> void: show_description(strip, control.tooltip_text)
+		)
 #endregion
 
 

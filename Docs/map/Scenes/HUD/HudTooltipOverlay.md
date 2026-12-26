@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/HudTooltipOverlay.gd` — `class_name HudTooltipOverlay` extends `Control`
 
-`269` lines · [back to the map](../../../CODEBASE_MAP.md)
+`315` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Draws every hover tooltip in the game on the board's own canvas instead of inside the engine's embedded tooltip popup. `Viewport::_gui_show_tooltip()` uses a `P…
 
@@ -15,42 +15,49 @@ Constants:
 - L33 `ANCHOR_GAP: float = 6.0` — Space between the widget and the slab, in canvas pixels.
 - L37 `TOOLTIP_BUILDER_META: StringName = &"tooltip_builder"` — Metadata key a control carries to hand the slab a richer payload than its `tooltip_text` string - the recipe card's name-plus-icons header. The value is a `Call…
 - L40 `SCREEN_MARGIN: float = 8.0` — The slab is kept this far inside the window's edge, so a tooltip on a corner widget is never half off the screen.
-- L43 `TOOLTIP_ESSENTIAL_META: StringName = &"tooltip_essential"` — Metadata flag: a control whose tooltip carries hidden state (a status definition, a recipe, a disabled reason) opens even when the player asked for minimal tool…
-- L46 `TOOLTIP_FOOTER_META: StringName = &"tooltip_footer"` — Metadata flag: the control's help copy is read in the options window's description strip instead of a floating slab, so the overlay leaves it alone.
-- L50 `WARM_HANDOFF_SEC: float = 0.12` — How long a hand-off between two controls coasts for. The slab the pointer just left is already open, so sweeping across a row of icons should change its text, n…
+- L44 `WARM_HANDOFF_SEC: float = 0.12` — How long a hand-off between two controls coasts for. The slab the pointer just left is already open, so sweeping across a row of icons should change its text, n…
+- L47 `WARM_GRACE_SEC: float = 0.18` — How long an open slab survives the pointer crossing a gap between two widgets. Without it a one-pixel gutter resets the dwell and the slab flashes on every swee…
+- L50 `ESSENTIAL_MAX_DELAY_SEC: float = 0.15` — The longest a tooltip carrying hidden state may wait, whatever delay the player picked. A status definition or a disabled reason is read mid-decision, so Relaxe…
+- L53 `FADE_IN_SEC: float = 0.08` — How long the slab takes to arrive. Short enough to feel attached to the pointer, long enough that it does not snap; a reduced-motion player gets it at once.
+- L56 `TOOLTIP_ESSENTIAL_META: StringName = &"tooltip_essential"` — Metadata flag: a control whose tooltip carries hidden state (a status definition, a recipe, a disabled reason) opens even when the player asked for minimal tool…
+- L59 `TOOLTIP_FOOTER_META: StringName = &"tooltip_footer"` — Metadata flag: the control's help copy is read in the options window's description strip instead of a floating slab, so the overlay leaves it alone.
 
 State:
-- L55 `_slab: PanelContainer`
-- L56 `_anchor: Control`
-- L57 `_payload: String = ""`
-- L58 `_button_held: bool = false`
-- L59 `_suppressed: bool = false`
-- L60 `_pointer: Vector2 = Vector2.ZERO`
-- L61 `_candidate: Control`
-- L62 `_dwell: float = 0.0`
+- L64 `_slab: PanelContainer`
+- L65 `_anchor: Control`
+- L66 `_payload: String = ""`
+- L67 `_button_held: bool = false`
+- L68 `_suppressed: bool = false`
+- L69 `_pointer: Vector2 = Vector2.ZERO`
+- L70 `_candidate: Control`
+- L71 `_dwell: float = 0.0`
+- L72 `_warm_grace: float = 0.0`
+- L73 `_fade: Tween`
 
 Public API:
-- L121-149 `show_for(anchor: Control) -> void` — Opens the slab for `anchor`'s `tooltip_text`, below the widget and clamped inside the window. An anchor that is gone, hidden or carries no payload closes the sl…
-- L153-160 `static builder_of(anchor: Control) -> Callable` — The custom content builder a control carries, or an invalid `Callable` when it has none.
-- L165-170 `static is_essential(anchor: Control) -> bool` — True when a control's tooltip carries hidden state a player cannot read off the screen - a status definition, a recipe, or a disabled reason. Minimal mode keeps…
-- L176-180 `hide_tooltip() -> void` — Closes the slab. Its content is left in place and replaced on the next request, so a hover that ends with the scene being torn down (a wave rebuild, the battle…
-- L186-191 `set_suppressed(suppressed: bool) -> void` — Holds every hover tooltip shut until the caller releases it: a piece in the hand has to travel to its drop without a slab opening over the cells it aims at, and…
-- L195-196 `is_suppressed() -> bool` — True while an owner keeps the slab shut, whatever the pointer is over.
-- L200-201 `is_open() -> bool` — Whether a tooltip is on screen right now.
-- L205-206 `current_anchor() -> Control` — The widget the open tooltip belongs to, or null when nothing is open.
-- L210-211 `slab() -> PanelContainer` — The slab itself, so a test or the playtest runner can read what a hover produced.
+- L141-170 `show_for(anchor: Control) -> void` — Opens the slab for `anchor`'s `tooltip_text`, below the widget and clamped inside the window. An anchor that is gone, hidden or carries no payload closes the sl…
+- L174-181 `static builder_of(anchor: Control) -> Callable` — The custom content builder a control carries, or an invalid `Callable` when it has none.
+- L186-191 `static is_essential(anchor: Control) -> bool` — True when a control's tooltip carries hidden state a player cannot read off the screen - a status definition, a recipe, or a disabled reason. Minimal mode keeps…
+- L197-205 `hide_tooltip() -> void` — Closes the slab. Its content is left in place and replaced on the next request, so a hover that ends with the scene being torn down (a wave rebuild, the battle…
+- L211-216 `set_suppressed(suppressed: bool) -> void` — Holds every hover tooltip shut until the caller releases it: a piece in the hand has to travel to its drop without a slab opening over the cells it aims at, and…
+- L220-221 `is_suppressed() -> bool` — True while an owner keeps the slab shut, whatever the pointer is over.
+- L225-226 `is_open() -> bool` — Whether a tooltip is on screen right now.
+- L230-231 `current_anchor() -> Control` — The widget the open tooltip belongs to, or null when nothing is open.
+- L235-236 `slab() -> PanelContainer` — The slab itself, so a test or the playtest runner can read what a hover produced.
 
 Private:
-- L67-70 `_ready`
-- L73-86 `_input`
-- L89-112 `_process`
-- L216-224 `_build_slab`
-- L227-232 `_clear_content`
-- L235-243 `_build_custom`
-- L247-255 `_resolve_hovered`
-- L258-267 `_place_near`
+- L78-81 `_ready`
+- L84-101 `_input`
+- L104-132 `_process`
+- L241-249 `_build_slab`
+- L252-257 `_clear_content`
+- L260-268 `_build_custom`
+- L272-276 `_delay_for`
+- L279-289 `_fade_in`
+- L293-301 `_resolve_hovered`
+- L304-313 `_place_near`
 
-Uses: HudTooltip, TooltipProfile
-Used by: GDTest/ConvertButtonTest.gd, GDTest/EndTurnButtonTest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/HudTooltipTest.gd, GDTest/InventoryModalPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, GDTest/UnitHudPlaytestTest.gd, Scenes/BattleScene/InventoryBinding.gd, Scenes/BattleUnit/UnitStatusStrip.gd, Scenes/HUD/InventoryBenchView.gd, Scenes/HUD/InventoryGridCanvas.gd, Scenes/HUD/InventoryPopup.gd, Scenes/HUD/InventoryStashView.gd, Scenes/HUD/SettingsRowChrome.gd, Scenes/HUD/UnitInspectorPanel.gd, Tools/PlaytestRunner.gd, Tools/PlaytestTooltips.gd
+Uses: AccessibilityProfile, HudTooltip, TooltipProfile
+Used by: GDTest/ConvertButtonTest.gd, GDTest/EndTurnButtonTest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/HudTooltipTest.gd, GDTest/InventoryModalPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, GDTest/TooltipDisciplineTest.gd, GDTest/UnitHudPlaytestTest.gd, GDTest/UnitInspectorPlaytestTest.gd, Scenes/BattleScene/InventoryBinding.gd, Scenes/BattleUnit/UnitStatusStrip.gd, Scenes/HUD/InventoryBenchView.gd, Scenes/HUD/InventoryGridCanvas.gd, Scenes/HUD/InventoryPopup.gd, Scenes/HUD/InventoryStashView.gd, Scenes/HUD/SettingsRowChrome.gd, Scenes/HUD/UnitInspectorPanel.gd, Scenes/HUD/UnitInspectorVitals.gd, Tools/PlaytestRunner.gd, Tools/PlaytestTooltips.gd
 Loads: —
 

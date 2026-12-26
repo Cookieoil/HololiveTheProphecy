@@ -19,11 +19,13 @@ extends RefCounted
 const SCHEMA_VERSION: int = 1
 const FILE_NAME: String = "tooltip_settings.json"
 const DEFAULT_PATH: String = "user://" + FILE_NAME
-## The delays a player can pick, shortest first: instant, normal, relaxed.
-const DELAYS: Array[float] = [0.0, 0.35, 0.7]
+## The delays a player can pick, shortest first: instant, normal, relaxed. Normal and Relaxed
+## sit on the desktop-tooltip interval (400-500 ms, 800 ms) rather than a shorter one: a third
+## of a second still fires on the pause a pointer takes on the way somewhere else.
+const DELAYS: Array[float] = [0.0, 0.45, 0.85]
 ## The shipped delay: long enough that sweeping the pointer across the HUD never flashes a
-## slab, short enough that resting on an icon still answers at once.
-const DEFAULT_DELAY: float = 0.35
+## slab, short enough that resting on an icon still answers before the pointer moves on.
+const DEFAULT_DELAY: float = 0.45
 ## Shipped minimal mode: off, so the reduced set is opt-in rather than forced.
 const DEFAULT_MINIMAL: bool = false
 ## What the gauge writes on a stop, in the order of DELAYS.

@@ -290,8 +290,7 @@ func _build_header() -> Control:
 	var view: InventoryHeaderView = InventoryHeaderView.new()
 	view.build(
 		InventoryItemVisuals.copy(KEY_TITLE, SOURCE_TITLE),
-		InventoryItemVisuals.copy(KEY_HINT, SOURCE_HINT),
-		InventoryItemVisuals.copy(KEY_CLOSE, SOURCE_CLOSE)
+		InventoryItemVisuals.copy(KEY_HINT, SOURCE_HINT)
 	)
 	title_label = view.title_label
 	cells_label = view.cells_label
@@ -426,7 +425,6 @@ func _refresh_hint() -> void:
 
 func _set_hint(text: String) -> void:
 	hint_label.text = text
-	hint_label.tooltip_text = text
 
 
 func _sync_scrim() -> void:

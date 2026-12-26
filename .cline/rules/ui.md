@@ -32,8 +32,12 @@ paths:
   a page label or an inspection card (`SkillTooltipPopup`, `KeywordTooltipStack`), which wrap by
   design. Shipped shape: `"End Turn\nPass the turn to the enemy."` - not
   `"Menu\nPause the battle to open settings, give up or save and quit."`, which the gate refuses.
-- **A visible label is not a tooltip trigger.** `Apply`, `Cancel`, `Close`, a window's own drag
-  header and a card that already prints its name carry no `tooltip_text`; an options row's help
-  reads in `SettingsPopup.show_description()`'s strip instead of a floating slab. Hover opens
-  after `TooltipProfile.hover_delay_sec` (Normal 0.35 s), and a control whose tooltip carries
-  hidden state marks itself `HudTooltipOverlay.TOOLTIP_ESSENTIAL_META` so Minimal Tooltips keeps it.
+- **A tooltip is earned, not default.** Exactly four cases earn one: an icon with no visible
+  word, hidden math or state (a status, a recipe, Convert's action-for-merge trade), a hidden
+  constraint or disabled reason, or a non-obvious hotkey. A visible label, a sentence already
+  printed beside it, an `X`/`Apply`/`Cancel`/`Restore Defaults`/`End Turn`, and every options
+  row (its help reads in `SettingsPopup.show_description()`'s strip) carry none.
+  Hover opens after `TooltipProfile.hover_delay_sec` (Normal 0.45 s, Relaxed 0.85 s, Instant is
+  the slab as it shipped); hidden-state controls are capped at
+  `HudTooltipOverlay.ESSENTIAL_MAX_DELAY_SEC` and mark themselves `TOOLTIP_ESSENTIAL_META`, so
+  Minimal Tooltips keeps them and a Relaxed setting never slows a combat read.

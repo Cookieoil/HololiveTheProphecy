@@ -32,8 +32,7 @@ var close_button: Button
 ## the window shuts.
 ## @param title_text     the window's own name for the bag
 ## @param hint_text      the line under it, before a piece is picked up
-## @param close_tooltip  what the X says when it is hovered
-func build(title_text: String, hint_text: String, close_tooltip: String) -> Control:
+func build(title_text: String, hint_text: String) -> Control:
 	header = HBoxContainer.new()
 	header.name = "Header"
 	header.add_theme_constant_override("separation", InventoryScreenFit.ROW_SEPARATION)
@@ -48,14 +47,12 @@ func build(title_text: String, hint_text: String, close_tooltip: String) -> Cont
 	hint_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	hint_label.clip_text = true
 	hint_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	hint_label.tooltip_text = hint_text
 	titles.add_child(hint_label)
 	header.add_child(titles)
 
 	close_button = Button.new()
 	close_button.name = "CloseButton"
 	close_button.text = "X"
-	close_button.tooltip_text = close_tooltip
 	close_button.custom_minimum_size = CLOSE_BUTTON_SIZE
 	close_button.focus_mode = Control.FOCUS_NONE
 	close_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/DebugMenuPopup.gd` — `class_name DebugMenuPopup` extends `PanelContainer`
 
-`809` lines · [back to the map](../../../CODEBASE_MAP.md)
+`807` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Tester-only tool palette for the battle scene. Every button here is a *request*: it emits `debug_command_requested` upward and the turn loop performs the mutati…
 
@@ -113,39 +113,39 @@ Private:
 - L259-267 `_seat_above_bottom_left`
 - L270-282 `_move_by`
 - L285-295 `_apply_chrome`
-- L298-337 `_build_layout`
-- L340-387 `_build_cards_tab`
-- L390-432 `_build_resources_tab`
-- L435-486 `_build_units_tab`
-- L489-521 `_build_screen_tab`
-- L524-532 `_build_flags_tab`
-- L535-550 `_rebuild_flags`
-- L553-575 `_build_flag_rows`
-- L578-582 `_sync_flag_values`
-- L585-594 `_flag_enabled`
-- L597-605 `_flag_tooltip`
-- L608-612 `_on_flag_toggled`
-- L615-620 `_make_tab`
-- L623-629 `_make_label`
-- L632-633 `_make_section`
-- L636-641 `_make_row`
-- L644-652 `_make_gated_button`
-- L655-658 `_make_button`
-- L661-665 `_button_name`
-- L668-675 `_make_tool_button`
-- L678-699 `_display_text`
-- L702-703 `_make_unit_button`
-- L706-710 `_current_target_args`
-- L713-727 `_rebuild_targets`
-- L730-745 `_snap_int`
-- L748-756 `_snap_float`
-- L759-764 `_snap_vec`
-- L770-777 `_on_header_gui_input`
-- L780-781 `_on_close_pressed`
-- L784-785 `_on_action_pressed`
-- L788-789 `_on_display_tool_pressed`
-- L792-798 `_on_unit_action_pressed`
-- L801-805 `_on_spawn_custom_pressed`
+- L298-335 `_build_layout`
+- L338-385 `_build_cards_tab`
+- L388-430 `_build_resources_tab`
+- L433-484 `_build_units_tab`
+- L487-519 `_build_screen_tab`
+- L522-530 `_build_flags_tab`
+- L533-548 `_rebuild_flags`
+- L551-573 `_build_flag_rows`
+- L576-580 `_sync_flag_values`
+- L583-592 `_flag_enabled`
+- L595-603 `_flag_tooltip`
+- L606-610 `_on_flag_toggled`
+- L613-618 `_make_tab`
+- L621-627 `_make_label`
+- L630-631 `_make_section`
+- L634-639 `_make_row`
+- L642-650 `_make_gated_button`
+- L653-656 `_make_button`
+- L659-663 `_button_name`
+- L666-673 `_make_tool_button`
+- L676-697 `_display_text`
+- L700-701 `_make_unit_button`
+- L704-708 `_current_target_args`
+- L711-725 `_rebuild_targets`
+- L728-743 `_snap_int`
+- L746-754 `_snap_float`
+- L757-762 `_snap_vec`
+- L768-775 `_on_header_gui_input`
+- L778-779 `_on_close_pressed`
+- L782-783 `_on_action_pressed`
+- L786-787 `_on_display_tool_pressed`
+- L790-796 `_on_unit_action_pressed`
+- L799-803 `_on_spawn_custom_pressed`
 
 Uses: HudOptionsChrome
 Used by: GDTest/BattleScenePlaytestTest.gd, GDTest/DebugFlagsTest.gd, GDTest/DebugMenuTest.gd, GDTest/DisplayDebugPlaytestTest.gd, GDTest/DisplayOptionBindingTest.gd, GDTest/EndTurnButtonTest.gd, GDTest/HudTooltipTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/HUD/CanvasDropdown.gd, Scenes/HUD/ConvertButton.gd, Scenes/HUD/DisplayRevertDialog.gd, Scenes/HUD/EndTurnButton.gd, Scenes/HUD/InventoryBenchView.gd, Scenes/HUD/InventoryBonusView.gd, Scenes/HUD/InventoryChrome.gd, Scenes/HUD/InventoryHeaderView.gd, Scenes/HUD/InventoryItemVisuals.gd, Scenes/HUD/PauseMenuOverlay.gd, Scenes/HUD/PileViewerPopup.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SettingsRowChrome.gd, Scenes/HUD/SoundTabView.gd

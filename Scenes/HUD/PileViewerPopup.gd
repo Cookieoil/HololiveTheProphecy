@@ -360,7 +360,6 @@ func _build_header(column: VBoxContainer) -> void:
 	close_button = Button.new()
 	close_button.name = "CloseButton"
 	close_button.text = "X"
-	close_button.tooltip_text = _copy(KEY_CLOSE, SOURCE_CLOSE)
 	close_button.focus_mode = Control.FOCUS_ALL
 	close_button.custom_minimum_size = CLOSE_BUTTON_SIZE
 	close_button.pressed.connect(close_popup)

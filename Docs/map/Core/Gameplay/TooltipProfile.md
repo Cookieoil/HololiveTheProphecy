@@ -18,6 +18,6 @@ Public API:
 - L42-44 `static reset() -> void` — Puts the comfort back to what shipped.
 
 Uses: TooltipSettings
-Used by: GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/HudTooltipTest.gd, GDTest/TooltipSettingsTest.gd, Scenes/BattleScene/GeneralOptionBinding.gd, Scenes/HUD/HudTooltipOverlay.gd
+Used by: GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/HudTooltipTest.gd, GDTest/TooltipDisciplineTest.gd, GDTest/TooltipInspectionPlaytestTest.gd, GDTest/TooltipSettingsTest.gd, Scenes/BattleScene/GeneralOptionBinding.gd, Scenes/HUD/BattleOverlayController.gd, Scenes/HUD/HudTooltipOverlay.gd
 Loads: —
 

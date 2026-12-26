@@ -5,8 +5,8 @@ extends GdUnitTestSuite
 ## fades that carry it on and off the screen with the turn.
 ##
 ## The second half mounts the shipped scene, because the relocation is only true if a player can
-## reach the plate where it now stands: a real pointer hovers it and opens the board's own
-## tooltip, and a real click on it still ends the turn.
+## reach the plate where it now stands: a real pointer on the visible word opens no slab, and a
+## real click on it still ends the turn.
 
 #region Constants
 const SCENE_PATH: String = "res://Scenes/BattleScene/BattleScene.tscn"
@@ -317,23 +317,20 @@ func test_the_plate_reads_the_turns_action_count() -> void:
 	assert_bool(plate.is_ready_lit()).is_false()
 
 
-## A real pointer on the plate opens the slab the board draws, with the two lines the plate
-## promised - the hover text a player reads before spending the turn.
-func test_hovering_the_plate_opens_its_tooltip_on_the_board() -> void:
+## The plate is one visible word, so it carries no slab: a pointer resting on it leaves the
+## corner of the hand clear instead of covering the board with a copy of the button.
+func test_hovering_the_plate_opens_no_slab_because_the_plate_names_itself() -> void:
 	var scene: BattleScene = await _open()
 	var plate: EndTurnButton = scene.end_turn_button
 	var overlay: HudTooltipOverlay = scene.get_node_or_null(OVERLAY_PATH) as HudTooltipOverlay
 	assert_object(overlay).is_not_null()
 	if overlay == null:
 		return
+	assert_str(plate.tooltip_text).is_empty()
 
 	_driver.hover_control(plate)
 	await _frames(SETTLE_FRAMES)
-	assert_bool(overlay.is_open()).is_true()
-	assert_object(overlay.current_anchor()).is_equal(plate)
-	var promised: PackedStringArray = plate.tooltip_text.split("\n")
-	assert_int(promised.size()).is_equal(2)
-	assert_array(_texts(overlay.slab())).contains_exactly([promised[0], promised[1]])
+	assert_bool(overlay.is_open()).is_false()
 
 
 ## The press still ends the turn from where the plate now stands: it leaves the screen while the

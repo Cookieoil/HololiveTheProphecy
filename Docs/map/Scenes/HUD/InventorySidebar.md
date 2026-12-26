@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/InventorySidebar.gd` — `class_name InventorySidebar` extends `Control`
 
-`239` lines · [back to the map](../../../CODEBASE_MAP.md)
+`238` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The bag window's left rail: Crafting and Squad Bonus folded into drawers that open over the main area, so the grid and the item viewer never reflow when one ope…
 
@@ -55,12 +55,12 @@ Private:
 - L60-64 `_init`
 - L67-69 `_ready`
 - L121-166 `_build`
-- L169-187 `_build_header`
-- L190-200 `_tab_button`
-- L203-209 `_place_nodes`
-- L212-218 `_apply`
-- L221-228 `_style_tab`
-- L231-237 `_refresh_title`
+- L169-186 `_build_header`
+- L189-199 `_tab_button`
+- L202-208 `_place_nodes`
+- L211-217 `_apply`
+- L220-227 `_style_tab`
+- L230-236 `_refresh_title`
 
 Uses: GameState, InventoryBenchView, InventoryBonusView, InventoryChrome, InventoryItemVisuals
 Used by: GDTest/InventoryPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, Scenes/HUD/InventoryBodyView.gd, Scenes/HUD/InventoryPopup.gd, Scenes/HUD/InventoryScreenFit.gd

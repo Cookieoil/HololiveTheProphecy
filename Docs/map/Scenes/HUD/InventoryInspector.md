@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/InventoryInspector.gd` — `class_name InventoryInspector` extends `PanelContainer`
 
-`501` lines · [back to the map](../../../CODEBASE_MAP.md)
+`499` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The panel that explains one item: the item's own art and its footprint, its name, and the bare icons of the parts it is built from and of the numbers it moves.…
 
@@ -70,27 +70,27 @@ Public API:
 - L153-154 `is_locked() -> bool` — True while the panel is holding its item against hover changes.
 - L160-162 `set_frame_width(width: float) -> void` — Tells the panel how wide the column it sits in is. The fit is the one bound a long name cannot talk its way past: the name's own minimum width feeds the panel's…
 - L167-171 `set_panel_height(height: float) -> void` — Sets the height the detail column handed this panel: `HEIGHT` at full size, `COMPACT_HEIGHT` on a window too short to pay for it. The rows inside scroll, so a s…
-- L176-224 `refresh() -> void` — Redraws every line from the bag as it stands. Cheap enough to run on every change: it rebuilds small rows, never the bag.
-- L228-231 `socket_button(slot: int) -> Button` — The socket button of one slot, so tooling can press the real one instead of calling the handler.
-- L238-247 `socket_at(point: Vector2) -> int` — The slot whose socket button contains `point`, or -1. Read by the window when a carried stone is let go over the panel, so a drop on a socket fills that socket…
+- L176-222 `refresh() -> void` — Redraws every line from the bag as it stands. Cheap enough to run on every change: it rebuilds small rows, never the bag.
+- L226-229 `socket_button(slot: int) -> Button` — The socket button of one slot, so tooling can press the real one instead of calling the handler.
+- L236-245 `socket_at(point: Vector2) -> int` — The slot whose socket button contains `point`, or -1. Read by the window when a carried stone is let go over the panel, so a drop on a socket fills that socket…
 
 Private:
 - L98-103 `_init`
 - L106-107 `_ready`
-- L253-312 `_build`
-- L315-349 `_build_title`
-- L352-358 `_stones_of`
-- L361-367 `_bank_of`
-- L370-381 `_stat_row_of`
-- L384-389 `_refresh_sockets`
-- L392-427 `_socket_button`
-- L431-440 `_socket_box`
-- L443-450 `_swap`
-- L453-458 `_clear`
-- L462-478 `_fit_title`
-- L481-487 `_name_width`
-- L491-492 `_on_socket_pressed`
-- L495-499 `_on_lock_pressed`
+- L251-310 `_build`
+- L313-347 `_build_title`
+- L350-356 `_stones_of`
+- L359-365 `_bank_of`
+- L368-379 `_stat_row_of`
+- L382-387 `_refresh_sockets`
+- L390-425 `_socket_button`
+- L429-438 `_socket_box`
+- L441-448 `_swap`
+- L451-456 `_clear`
+- L460-476 `_fit_title`
+- L479-485 `_name_width`
+- L489-490 `_on_socket_pressed`
+- L493-497 `_on_lock_pressed`
 
 Uses: GameState, InventoryChrome, InventoryGridCanvas, InventoryItemVisuals, ItemDefinition, ItemShapeIcon, PlacedItem, StoneEffect, StoneText
 Used by: GDTest/InventoryGuardPlaytestTest.gd, GDTest/InventoryInspectorPlaytestTest.gd, GDTest/InventoryScreenFitTest.gd, GDTest/ItemShapeIconTest.gd, Scenes/HUD/InventoryBodyView.gd, Scenes/HUD/InventoryPopup.gd, Scenes/HUD/InventoryScreenFit.gd

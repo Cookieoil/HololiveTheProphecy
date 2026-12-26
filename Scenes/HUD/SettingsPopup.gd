@@ -71,11 +71,11 @@ signal cancelled()
 
 #region Constants
 const PANEL_WIDTH: float = 560.0
-## Tall enough for the tallest page's fold - the Hotkeys page's card bolts - after the
-## interface moved to a face whose line box is taller than the engine's own. It grew from
-## 520 for 16 px of headroom rather than by shrinking the page, because a translated page
-## needs that room too.
-const PANEL_HEIGHT: float = 536.0
+## Tall enough for the tallest page's fold - the General page's four groups and the Hotkeys
+## page's card bolts - after the interface moved to a face whose line box is taller than the
+## engine's own. It grew from 520 for headroom rather than by shrinking a page, because a
+## translated page needs that room too: a clipped last row reads as a missing setting.
+const PANEL_HEIGHT: float = 560.0
 ## Screen space the panel keeps clear on every edge when the screen is smaller than it is.
 const VIEWPORT_MARGIN: float = 16.0
 const PADDING: int = 12

@@ -41,6 +41,8 @@ var _driver: UiInteractionDriver
 func before_test() -> void:
 	Engine.time_scale = TIME_SCALE
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DISPLAY_DIR))
+	# SURFACE: this suite pins where the slab lands, not the dwell, so the instant stop is used.
+	TooltipProfile.set_hover_delay(0.0)
 
 
 func after_test() -> void:

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/UnitInspectorPlaytestTest.gd` — `class_name UnitInspectorPlaytestTest` extends `GdUnitTestSuite`
 
-`632` lines · [back to the map](../../CODEBASE_MAP.md)
+`637` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the player's own route into the unit inspector: mount the shipped scene, then click a live unit with real pointer input and read the docked panel back. No…
 
@@ -36,17 +36,17 @@ Public API:
 - L294-306 `test_a_bonus_line_never_repeats_its_own_label() -> void` — A bonus line names its own rule once: the card strips the label the source text already opens with, so a player never reads "Merged" stacked directly over "Merg…
 - L312-334 `test_a_linked_term_opens_its_card_beside_the_term() -> void` — A linked term docks its card on the far side of the frame and level with the line it explains: the definition never lands on the face the frame is describing, a…
 - L339-350 `test_the_ultimate_row_wears_its_own_badge() -> void` — The third slot wears a badge in the same rhythm as the hand's ODD and EVEN, so the Ultimate is not the one row a player has to pick out by reading.
-- L355-371 `test_the_rails_name_themselves() -> void` — A beginner reads which rail is which from the frame itself: both are named, and each one explains itself on hover instead of relying on its colour alone.
-- L376-399 `test_the_header_is_one_grid() -> void` — The frame is one grid: both captions start on the name's left edge, both rails begin and end on one column each, and the numbers end where the close glyph does.
-- L404-416 `test_the_frame_ends_on_its_last_line() -> void` — The frame ends on its last line instead of on a dead strip: the gap under the Ultimate is the frame's own padding, the same one it leaves above the unit's name.
-- L420-441 `test_escape_and_a_blank_click_close_it_without_playing_a_card() -> void` — Escape and a click on the dimmed backdrop both close it, and neither spends an action.
-- L445-450 `test_a_target_prompt_leaves_the_panel_closed() -> void` — A board waiting for a skill target keeps the click: no panel may cover the units it names.
-- L454-467 `test_the_flag_off_route_keeps_the_callout_and_leaves_enemies_inert() -> void` — With the flag off the shipped ally-kit callout is the route, and an enemy click is inert.
-- L471-494 `test_the_shield_and_status_readouts_only_exist_when_they_carry_something() -> void` — The shield pill only exists above zero, and a status only draws a chip when there is one: a readout of nothing is the "No statuses" clutter this frame was rebui…
-- L499-512 `test_a_dismiss_click_never_presses_end_turn() -> void` — A dismiss click is spent on the frame: it never presses End Turn behind it, and no action is paid for closing a panel.
-- L517-531 `test_a_widget_freed_before_the_deferred_open_leaves_nothing_open() -> void` — A widget freed between the click and the deferred open leaves nothing open and no ring behind: a wave that clears in that same frame is the case this invariant…
-- L537-562 `test_a_click_above_the_face_closes_the_frame() -> void` — The frame closes from anywhere that is not the unit's face: the health rail, the badge strip and the empty column above the art belong to the board, so a click…
-- L567-593 `test_a_hovered_term_peeks_its_card_and_a_click_pins_it() -> void` — Pointing at a linked term peeks its card without a click, and the click is what keeps it: a moved pointer drops a peek, while a pinned card stays for reading an…
+- L356-376 `test_the_rails_name_themselves() -> void` — A beginner reads which rail is which from the frame itself: both are named, and the two carrying hidden mechanics explain themselves on hover. HP is the one wor…
+- L381-404 `test_the_header_is_one_grid() -> void` — The frame is one grid: both captions start on the name's left edge, both rails begin and end on one column each, and the numbers end where the close glyph does.
+- L409-421 `test_the_frame_ends_on_its_last_line() -> void` — The frame ends on its last line instead of on a dead strip: the gap under the Ultimate is the frame's own padding, the same one it leaves above the unit's name.
+- L425-446 `test_escape_and_a_blank_click_close_it_without_playing_a_card() -> void` — Escape and a click on the dimmed backdrop both close it, and neither spends an action.
+- L450-455 `test_a_target_prompt_leaves_the_panel_closed() -> void` — A board waiting for a skill target keeps the click: no panel may cover the units it names.
+- L459-472 `test_the_flag_off_route_keeps_the_callout_and_leaves_enemies_inert() -> void` — With the flag off the shipped ally-kit callout is the route, and an enemy click is inert.
+- L476-499 `test_the_shield_and_status_readouts_only_exist_when_they_carry_something() -> void` — The shield pill only exists above zero, and a status only draws a chip when there is one: a readout of nothing is the "No statuses" clutter this frame was rebui…
+- L504-517 `test_a_dismiss_click_never_presses_end_turn() -> void` — A dismiss click is spent on the frame: it never presses End Turn behind it, and no action is paid for closing a panel.
+- L522-536 `test_a_widget_freed_before_the_deferred_open_leaves_nothing_open() -> void` — A widget freed between the click and the deferred open leaves nothing open and no ring behind: a wave that clears in that same frame is the case this invariant…
+- L542-567 `test_a_click_above_the_face_closes_the_frame() -> void` — The frame closes from anywhere that is not the unit's face: the health rail, the badge strip and the empty column above the art belong to the board, so a click…
+- L572-598 `test_a_hovered_term_peeks_its_card_and_a_click_pins_it() -> void` — Pointing at a linked term peeks its card without a click, and the click is what keeps it: a moved pointer drops a peek, while a pinned card stays for reading an…
 
 Private:
 - L50-58 `_remove_tree`
@@ -60,14 +60,14 @@ Private:
 - L121-122 `_living_enemy`
 - L125-133 `_click_unit`
 - L137-143 `_off_face_point`
-- L596-597 `_allies`
-- L600-601 `_enemies`
-- L604-610 `_units`
-- L613-616 `_unit_rect`
-- L619-624 `_horizontal_gap`
-- L629-630 `_copy`
+- L601-602 `_allies`
+- L605-606 `_enemies`
+- L609-615 `_units`
+- L618-621 `_unit_rect`
+- L624-629 `_horizontal_gap`
+- L634-635 `_copy`
 
-Uses: AccessibilityProfile, AllyKitHitTest, BattleScene, BattleSpeedProfile, CardFace, GameState, KeywordTooltipStack, SkillTooltipPopup, TelemetryConsent, TranslationLoader, UiInteractionDriver, Unit, UnitInspectorBinding, UnitInspectorChrome, UnitInspectorPanel, UnitInspectorVitals, UnitUI
+Uses: AccessibilityProfile, AllyKitHitTest, BattleScene, BattleSpeedProfile, CardFace, GameState, HudTooltipOverlay, KeywordTooltipStack, SkillTooltipPopup, TelemetryConsent, TranslationLoader, UiInteractionDriver, Unit, UnitInspectorBinding, UnitInspectorChrome, UnitInspectorPanel, UnitInspectorVitals, UnitUI
 Used by: —
 Loads: res://Scenes/BattleScene/BattleScene.tscn
 
