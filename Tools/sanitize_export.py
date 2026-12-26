@@ -910,6 +910,8 @@ def scrub_archive(target: pathlib.Path) -> list[str]:
                         continue
                     output.writestr(copy.copy(info), data)
         completed = True
+    except zipfile.BadZipFile as problem:
+        raise PckError(f"not a valid ZIP archive ({problem})") from problem
     finally:
         if not completed:
             temp_path.unlink(missing_ok=True)
@@ -934,41 +936,48 @@ def audit_archive(target: pathlib.Path) -> list[str]:
     """Every leak inside a ZIP-based export; empty means clean."""
     problems: list[str] = []
     found = False
-    with zipfile.ZipFile(target, "r") as archive:
-        infos = archive.infolist()
-        names = {info.filename for info in infos}
-        asset_prefix = archive_asset_prefix(names)
-        pack_names = archive_pack_names(infos)
-        pack_name_set = set(pack_names)
-        embedded_names = [
-            name for name in archive_embedded_candidates(infos) if name not in pack_name_set
-        ]
-        if asset_prefix is not None:
-            found = True
-            asset_entries = [
-                PckEntry(info.filename[len(asset_prefix):], archive.read(info))
-                for info in infos
-                if not info.is_dir()
-                and info.filename.startswith(asset_prefix)
-                and info.filename not in pack_name_set
+    try:
+        with zipfile.ZipFile(target, "r") as archive:
+            infos = archive.infolist()
+            names = {info.filename for info in infos}
+            asset_prefix = archive_asset_prefix(names)
+            pack_names = archive_pack_names(infos)
+            pack_name_set = set(pack_names)
+            embedded_names = [
+                name for name in archive_embedded_candidates(infos) if name not in pack_name_set
             ]
-            problems.extend(
-                f"{asset_prefix}{problem}"
-                for problem in audit_pack(Pck(4, 4, 8, 0, PACK_REL_FILEBASE, asset_entries))
-            )
-        for name in pack_names:
-            found = True
-            data = archive.read(name)
-            start, _size = locate_pack(data)
-            problems.extend(f"{name}: {problem}" for problem in audit_pack(parse_pck(data, start)))
-        for name in embedded_names:
-            data = archive.read(name)
-            try:
+            if asset_prefix is not None:
+                found = True
+                asset_entries = [
+                    PckEntry(info.filename[len(asset_prefix):], archive.read(info))
+                    for info in infos
+                    if not info.is_dir()
+                    and info.filename.startswith(asset_prefix)
+                    and info.filename not in pack_name_set
+                ]
+                problems.extend(
+                    f"{asset_prefix}{problem}"
+                    for problem in audit_pack(Pck(4, 4, 8, 0, PACK_REL_FILEBASE, asset_entries))
+                )
+            for name in pack_names:
+                found = True
+                data = archive.read(name)
                 start, _size = locate_pack(data)
-            except PckError:
-                continue
-            found = True
-            problems.extend(f"{name}: {problem}" for problem in audit_pack(parse_pck(data, start)))
+                problems.extend(
+                    f"{name}: {problem}" for problem in audit_pack(parse_pck(data, start))
+                )
+            for name in embedded_names:
+                data = archive.read(name)
+                try:
+                    start, _size = locate_pack(data)
+                except PckError:
+                    continue
+                found = True
+                problems.extend(
+                    f"{name}: {problem}" for problem in audit_pack(parse_pck(data, start))
+                )
+    except zipfile.BadZipFile as problem:
+        raise PckError(f"not a valid ZIP archive ({problem})") from problem
     if not found:
         raise PckError("archive carries no Godot pack or Android assets")
     return problems

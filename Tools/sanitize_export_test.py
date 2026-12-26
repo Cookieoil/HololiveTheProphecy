@@ -604,6 +604,30 @@ except se.PckError:
     plain_zip_raised = True
 check("zip without Godot assets raises a pack error", plain_zip_raised)
 
+corrupt_zip = WORK / "corrupt.zip"
+corrupt_zip.write_bytes(b"not a zip at all")
+corrupt_audit_raised = False
+try:
+    se.audit_path(corrupt_zip)
+except se.PckError:
+    corrupt_audit_raised = True
+check("corrupt archive audit raises a pack error", corrupt_audit_raised)
+corrupt_scrub_raised = False
+try:
+    se.scrub_path(corrupt_zip)
+except se.PckError:
+    corrupt_scrub_raised = True
+check("corrupt archive scrub raises a pack error", corrupt_scrub_raised)
+check("corrupt archive scrub leaves no temp file", not (WORK / "corrupt.zip.scrub.tmp").exists())
+corrupt_output = io.StringIO()
+with contextlib.redirect_stdout(corrupt_output):
+    corrupt_code = se.run("audit", corrupt_zip)
+check(
+    "corrupt archive exits as a clean failure",
+    corrupt_code == 1 and "valid ZIP" in corrupt_output.getvalue(),
+    corrupt_output.getvalue(),
+)
+
 dmg_output = io.StringIO()
 with contextlib.redirect_stdout(dmg_output):
     dmg_code = se.run("audit", WORK / "Game.dmg")

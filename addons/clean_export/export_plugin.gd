@@ -105,11 +105,12 @@ func _export_file(path: String, _type: String, _features: PackedStringArray) -> 
 func _export_end() -> void:
 	if _export_path.is_empty():
 		return
+	var target: String = _export_path
+	_export_path = ""
 	var script_path: String = ProjectSettings.globalize_path(SCRUBBER_SCRIPT)
 	if not FileAccess.file_exists(script_path):
 		push_error("[clean_export] %s is missing; scrub the pack manually." % SCRUBBER_SCRIPT)
 		return
-	var target: String = _export_path
 	if not target.is_absolute_path():
 		target = ProjectSettings.globalize_path("res://").path_join(target)
 	if target.to_lower().ends_with(".dmg"):
@@ -134,10 +135,6 @@ func _export_end() -> void:
 	push_error(
 		"[clean_export] No Python interpreter found; run `python Tools/sanitize_export.py --scrub` manually."
 	)
-
-
-func _exit_tree() -> void:
-	_export_path = ""
 #endregion
 
 #region Private Methods
