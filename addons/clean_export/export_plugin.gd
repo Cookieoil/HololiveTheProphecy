@@ -166,6 +166,7 @@ static func _sanitize_shader(source: String) -> String:
 			if in_block:
 				if ch == "*" and next_ch == "/":
 					in_block = false
+					cleaned += " "
 					index += 2
 				else:
 					index += 1

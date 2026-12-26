@@ -87,13 +87,20 @@ def embedded_pack_bytes(prefix_bytes: bytes, pack_bytes: bytes) -> bytes:
     return prefix_bytes + body + struct.pack("<Q", len(body)) + b"GDPC"
 
 
-def pe_embedded_bytes(pack_bytes: bytes) -> bytes:
+def pe_embedded_bytes(pack_bytes: bytes, file_alignment: int = 0) -> bytes:
     """A minimal PE whose ``pck`` section header matches the embedded pack size, like Godot writes."""
     pad = (8 - (len(pack_bytes) + 12) % 8) % 8
     body = pack_bytes + b"\x00" * pad
+    optional = bytearray()
+    if file_alignment:
+        optional = bytearray(0xF0)
+        struct.pack_into("<H", optional, 0, 0x20B)
+        struct.pack_into("<I", optional, 32, 0x1000)
+        struct.pack_into("<I", optional, 36, file_alignment)
     prefix = bytearray(b"MZ" + b"\x00" * (0x40 - 2))
     struct.pack_into("<I", prefix, 0x3C, 0x40)
-    prefix += b"PE\x00\x00" + struct.pack("<HHIIIHH", 0x8664, 1, 0, 0, 0, 0, 0)
+    prefix += b"PE\x00\x00" + struct.pack("<HHIIIHH", 0x8664, 1, 0, 0, 0, len(optional), 0)
+    prefix += optional
     section = bytearray(40)
     section[:8] = b"pck\x00\x00\x00\x00\x00"
     struct.pack_into("<IIII", section, 8, 8, 0x1000, len(body) + 12, len(prefix) + 40)
@@ -178,6 +185,8 @@ check("shader string literals keep slashes", '"http://keep//me"' in shader_out, 
 check("shader scanner ignores slashes inside strings", not se.shader_has_comment('shader_type canvas_item;\nconst string url = "http://keep//me";\n'))
 check("shader scanner sees line comments", se.shader_has_comment("shader_type canvas_item; // note\n"))
 check("shader scanner sees block comments", se.shader_has_comment("shader_type canvas_item;\n/* note */\n"))
+inline_shader = se.sanitize_shader("shader_type canvas_item;\nfloat/*note*/x = 1.0;\n")
+check("inline block comments leave a token boundary", "float x = 1.0;" in inline_shader, inline_shader)
 
 po_input = (
     "# Hololive: The Prophecy localization catalog.\n"
@@ -223,11 +232,6 @@ resource_input = "; header comment mentioning Tools/gen_ui_theme.gd\n[gd_resourc
 resource_out = se.sanitize_text_resource(resource_input)
 check("text resource comments are removed", "gen_ui_theme" not in resource_out and "[gd_resource" in resource_out, resource_out)
 
-comment_line = 'const PATH: String = "a#b"  # Tools/x.gd'
-check("gd comment stripping keeps # inside strings", se.strip_gd_comment(comment_line) == 'const PATH: String = "a#b"  ', se.strip_gd_comment(comment_line))
-
-
-
 # metadata units
 binary_in = ecfg([
     ("application/config/name", b"\x00" * 4),
@@ -247,6 +251,18 @@ check(
 )
 check("project.binary keeps runtime keys", se.project_binary_keys(binary_out) == ["application/config/name"], str(se.project_binary_keys(binary_out)))
 check("project.binary hygiene is idempotent", se.sanitize_project_binary(binary_out) == (binary_out, []))
+truncated_binary_raised = False
+try:
+    se.sanitize_project_binary(binary_in[:10])
+except se.PckError:
+    truncated_binary_raised = True
+check("truncated project.binary raises a pack error", truncated_binary_raised)
+truncated_keys_raised = False
+try:
+    se.project_binary_keys(b"ECFG\x01\x00\x00\x00\x05\x00\x00\x00ab")
+except se.PckError:
+    truncated_keys_raised = True
+check("truncated project.binary key list raises a pack error", truncated_keys_raised)
 
 cache_text = class_cache(["res://Core/Card.gd", "res://GDTest/LeakTest.gd"])
 cache_out, cache_removed = se.sanitize_class_cache(cache_text, {"Core/Card.gd.remap", "Core/Card.gdc"})
@@ -308,6 +324,17 @@ check("pck round-trip keeps every byte", all(next(b.data for b in rebuilt.entrie
 file_base = struct.unpack_from("<Q", raw_pack, 24)[0]
 dir_offset = struct.unpack_from("<Q", raw_pack, 32)[0]
 check("pck header offsets are 16-byte aligned", file_base % 16 == 0 and dir_offset % 16 == 0, f"{file_base}/{dir_offset}")
+for label, corrupt in (
+    ("pack header", raw_pack[:30]),
+    ("pack directory", raw_pack[:dir_offset + 2]),
+    ("pack directory record", raw_pack[:-2]),
+):
+    corrupt_raised = False
+    try:
+        se.parse_pck(corrupt)
+    except se.PckError:
+        corrupt_raised = True
+    check(f"truncated {label} raises a pack error", corrupt_raised)
 
 
 
@@ -341,6 +368,17 @@ check("scrub cleans the uid cache", b"Tools/leak.gd" not in clean_data[".godot/u
 check("scrub cleans project.binary", se.project_binary_keys(clean_data["project.binary"]) == ["application/config/name"], str(se.project_binary_keys(clean_data["project.binary"])))
 check("scrubbed pack audits clean", se.audit_pack(clean_pack) == [], str(se.audit_pack(clean_pack)))
 check("scrubbing twice reports already clean", "already clean" in se.scrub_path(sample_pck)[0], str(se.scrub_path(sample_pck)))
+check("pack scrub leaves no temp file", not (WORK / "sample.pck.scrub.tmp").exists())
+truncated_pack_file = WORK / "truncated.pck"
+truncated_pack_file.write_bytes(raw_pack[:30])
+truncated_pack_output = io.StringIO()
+with contextlib.redirect_stdout(truncated_pack_output):
+    truncated_pack_code = se.run("audit", truncated_pack_file)
+check(
+    "truncated pack exits as a clean failure",
+    truncated_pack_code == 1 and "truncated pack header" in truncated_pack_output.getvalue(),
+    truncated_pack_output.getvalue(),
+)
 
 unscrubbed_flag_pack = pack_with([
     se.PckEntry(
@@ -407,6 +445,28 @@ pe_rawsize, pe_rawptr = struct.unpack_from("<II", pe_after, 0x40 + 24 + 16)
 check("scrubbed PE keeps the DOS and PE headers", pe_after[:0x44] == pe_original[:0x44])
 check("scrubbed PE pck section no longer overruns EOF", pe_rawptr + pe_rawsize == len(pe_after), f"{pe_rawsize} at {pe_rawptr} vs {len(pe_after)}")
 check("scrubbed PE pck section audits clean", se.audit_pack(se.parse_pck(pe_after, pe_rawptr)) == [], str(se.audit_pack(se.parse_pck(pe_after, pe_rawptr))))
+
+aligned_inner = se.build_pck(pack_with([
+    se.PckEntry("Core/Card.gdc", b"GDSC\x00\x00\x00\x00"),
+    se.PckEntry("Tools/leak.gd", b"extends RefCounted\n"),
+]))
+aligned_path = WORK / "embedded-aligned.exe"
+aligned_path.write_bytes(pe_embedded_bytes(aligned_inner, file_alignment=512))
+se.scrub_path(aligned_path)
+aligned_after = aligned_path.read_bytes()
+aligned_optional_size = struct.unpack_from("<H", aligned_after, 0x40 + 20)[0]
+aligned_header = 0x40 + 24 + aligned_optional_size
+aligned_size, aligned_ptr = struct.unpack_from("<II", aligned_after, aligned_header + 16)
+check(
+    "scrubbed PE SizeOfRawData is FileAlignment-aligned and ends at EOF",
+    aligned_size % 512 == 0 and aligned_ptr + aligned_size == len(aligned_after),
+    f"{aligned_size} at {aligned_ptr} vs {len(aligned_after)}",
+)
+check(
+    "scrubbed aligned PE pack audits clean",
+    se.audit_pack(se.parse_pck(aligned_after, aligned_ptr)) == [],
+    str(se.audit_pack(se.parse_pck(aligned_after, aligned_ptr))),
+)
 
 # target resolution
 web_html = WORK / "index.html"

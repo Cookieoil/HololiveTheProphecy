@@ -17,7 +17,8 @@ pack. The pack stays unencrypted and loadable: only internal entries and prose a
 ``--scrub`` rewrites a standalone ``.pck``, a ``.pck`` beside a Web ``.html`` export, an
 executable with an embedded pack (Godot's ``<pck bytes><u64 size>GDPC`` trailer), or a ZIP-based
 export: an Android ``.apk``/``.aab`` (loose game files under ``assets/`` or ``base/assets/``), a
-macOS ``.app`` ``.zip``, or an iOS ``.ipa``. It removes excluded entries, sanitizes the text
+macOS ``.app`` ``.zip``, a Windows ``.zip`` holding an embedded ``.exe``, or an iOS ``.ipa``. It
+removes excluded entries, sanitizes the text
 resources, prunes orphaned ``.godot/exported`` and ``.godot/imported`` files, and rewrites the
 engine metadata files. ``--audit`` only reads and fails when any leak remains. A ``.dmg`` cannot be
 rewritten: export the ``.app`` or ``.zip``, scrub it, then build and sign the disk image.
@@ -180,6 +181,8 @@ def parse_pck(data: bytes, pck_start: int = 0) -> Pck:
     """Parses a v3/v4 pack starting at ``pck_start`` inside ``data``."""
     if data[pck_start:pck_start + 4] != PACK_HEADER_MAGIC:
         raise PckError("no GDPC header at the pack offset")
+    if pck_start + HEADER_FIXED_SIZE > len(data):
+        raise PckError("truncated pack header")
     version, ver_major, ver_minor, ver_patch, flags = struct.unpack_from(
         "<IIIII", data, pck_start + 4
     )
@@ -192,15 +195,23 @@ def parse_pck(data: bytes, pck_start: int = 0) -> Pck:
     file_base = pck_start + struct.unpack_from("<Q", data, pck_start + 24)[0]
     dir_offset = pck_start + struct.unpack_from("<Q", data, pck_start + 32)[0]
     pos = dir_offset
+    if pos + 4 > len(data):
+        raise PckError("truncated pack directory")
     count = struct.unpack_from("<I", data, pos)[0]
     pos += 4
     entries: list[PckEntry] = []
     for _ in range(count):
+        if pos + 4 > len(data):
+            raise PckError("truncated pack directory entry")
         path_len = struct.unpack_from("<I", data, pos)[0]
         pos += 4
+        if pos + path_len > len(data):
+            raise PckError("truncated pack entry path")
         path_bytes = data[pos:pos + path_len]
         pos += path_len
-        path = path_bytes.rstrip(b"\x00").decode("utf-8")
+        if pos + 36 > len(data):
+            raise PckError("truncated pack directory entry")
+        path = path_bytes.rstrip(b"\x00").decode("utf-8", errors="replace")
         ofs, size = struct.unpack_from("<QQ", data, pos)
         pos += 16
         pos += 16
@@ -210,6 +221,8 @@ def parse_pck(data: bytes, pck_start: int = 0) -> Pck:
             continue
         if entry_flags & PACK_FILE_ENCRYPTED:
             raise PckError(f"{path}: encrypted pack entry is not supported")
+        if file_base + ofs + size > len(data):
+            raise PckError(f"{path}: entry data extends past the pack")
         start = file_base + ofs
         entries.append(PckEntry(path, data[start:start + size], entry_flags))
     return Pck(version, ver_major, ver_minor, ver_patch, flags, entries)
@@ -292,6 +305,7 @@ def sanitize_shader(text: str) -> str:
             if in_block:
                 if ch == "*" and nxt == "/":
                     in_block = False
+                    cleaned.append(" ")
                     index += 2
                 else:
                     index += 1
@@ -474,30 +488,50 @@ def sanitize_uid_cache(data: bytes, retained: set[str]) -> tuple[bytes, int]:
     return bytes(out), removed
 
 
-def sanitize_project_binary(data: bytes) -> tuple[bytes, list[str]]:
-    """Removes editor-only settings from ``project.binary`` (ECFG variant map)."""
+def ecfg_entries(data: bytes) -> list[tuple[bytes, bytes]]:
+    """The (raw key, value) pairs of a ``project.binary`` ECFG variant map."""
     if data[:4] != b"ECFG":
         raise PckError("project.binary has no ECFG header")
+    if len(data) < 8:
+        raise PckError("project.binary: truncated header")
     count = struct.unpack_from("<I", data, 4)[0]
     pos = 8
-    removed: list[str] = []
-    kept: list[bytes] = []
+    entries: list[tuple[bytes, bytes]] = []
     for _ in range(count):
+        if pos + 4 > len(data):
+            raise PckError("project.binary: truncated entry key")
         key_len = struct.unpack_from("<I", data, pos)[0]
         pos += 4
+        if pos + key_len + 4 > len(data):
+            raise PckError("project.binary: truncated entry key")
         key_bytes = data[pos:pos + key_len]
         pos += key_len
-        key = key_bytes.decode("utf-8", errors="replace")
         value_len = struct.unpack_from("<I", data, pos)[0]
         pos += 4
+        if pos + value_len > len(data):
+            raise PckError("project.binary: truncated entry value")
         value = data[pos:pos + value_len]
         pos += value_len
+        entries.append((key_bytes, value))
+    if pos != len(data):
+        raise PckError(f"project.binary: unexpected trailing bytes at {pos} of {len(data)}")
+    return entries
+
+
+def sanitize_project_binary(data: bytes) -> tuple[bytes, list[str]]:
+    """Removes editor-only settings from ``project.binary`` (ECFG variant map)."""
+    entries = ecfg_entries(data)
+    removed: list[str] = []
+    kept: list[bytes] = []
+    for key_bytes, value in entries:
+        key = key_bytes.decode("utf-8", errors="replace")
         if key.startswith(("editor_plugins/", "file_customization/", "debug/gdscript/warnings/")):
             removed.append(key)
             continue
-        kept.append(struct.pack("<I", key_len) + key_bytes + struct.pack("<I", value_len) + value)
-    if pos != len(data):
-        raise PckError(f"project.binary: unexpected trailing bytes at {pos} of {len(data)}")
+        kept.append(
+            struct.pack("<I", len(key_bytes)) + key_bytes
+            + struct.pack("<I", len(value)) + value
+        )
     if not removed:
         return data, []
     return (b"ECFG" + struct.pack("<I", len(kept)) + b"".join(kept)), removed
@@ -621,19 +655,10 @@ def scrub_entries(pack: Pck) -> tuple[Pck, list[str]]:
 # audit
 def project_binary_keys(data: bytes) -> list[str]:
     """The setting names stored in a ``project.binary``."""
-    if data[:4] != b"ECFG":
-        raise PckError("project.binary has no ECFG header")
-    count = struct.unpack_from("<I", data, 4)[0]
-    pos = 8
-    keys: list[str] = []
-    for _ in range(count):
-        key_len = struct.unpack_from("<I", data, pos)[0]
-        pos += 4
-        keys.append(data[pos:pos + key_len].decode("utf-8", errors="replace"))
-        pos += key_len
-        value_len = struct.unpack_from("<I", data, pos)[0]
-        pos += 4 + value_len
-    return keys
+    return [
+        key_bytes.decode("utf-8", errors="replace")
+        for key_bytes, _value in ecfg_entries(data)
+    ]
 
 
 def _audit_text(entry: PckEntry, text: str, problems: list[str]) -> None:
@@ -724,6 +749,9 @@ def audit_pack(pack: Pck) -> list[str]:
                         break
                     _uid, path_len = struct.unpack_from("<QI", data, pos)
                     pos += 12
+                    if pos + path_len > len(data):
+                        problems.append(f"{entry.path}: truncated UID cache")
+                        break
                     path = data[pos:pos + path_len].decode("utf-8", errors="replace")
                     pos += path_len
                     if not keep_source_path(path, retained):
@@ -744,38 +772,6 @@ def audit_pack(pack: Pck) -> list[str]:
                 if line.strip() and not keep_source_path(line.strip(), retained):
                     problems.append(f"{entry.path}: names unexported extension {line.strip()!r}")
     return problems
-
-
-def strip_gd_comment(line: str) -> str:
-    """The code part of one GDScript line, with a trailing ``#`` comment removed."""
-    out: list[str] = []
-    index = 0
-    length = len(line)
-    in_string = False
-    quote = ""
-    while index < length:
-        ch = line[index]
-        if in_string:
-            out.append(ch)
-            if ch == "\\" and index + 1 < length:
-                out.append(line[index + 1])
-                index += 2
-                continue
-            if ch == quote:
-                in_string = False
-            index += 1
-            continue
-        if ch in "\"'":
-            in_string = True
-            quote = ch
-            out.append(ch)
-            index += 1
-            continue
-        if ch == "#":
-            break
-        out.append(ch)
-        index += 1
-    return "".join(out)
 
 
 def gd_string_literals(text: str) -> list[tuple[int, str]]:
@@ -1018,32 +1014,63 @@ def resolve_pack_targets(export_path: pathlib.Path) -> list[pathlib.Path]:
     return []
 
 
-def update_pe_embedded_section(data: bytearray, pack_start: int) -> bool:
-    """Points the PE section covering ``pack_start`` at the rebuilt file length.
-
-    Godot patches the ``pck`` section's SizeOfRawData before ``_export_end`` runs, so a scrub
-    that shrinks the pack leaves the section extending past EOF and Windows rejects the exe.
-    """
+def _pe_optional_header(data: bytes | bytearray) -> int | None:
+    """Byte offset of the PE Optional Header, or None when ``data`` is not a PE image."""
     if len(data) < 0x40 or bytes(data[:2]) != b"MZ":
-        return False
+        return None
     pe_offset = struct.unpack_from("<I", data, 0x3C)[0]
     if pe_offset < 0x40 or pe_offset + 24 > len(data):
-        return False
+        return None
     if bytes(data[pe_offset:pe_offset + 4]) != b"PE\x00\x00":
-        return False
+        return None
+    return pe_offset + 24
+
+
+def pe_file_alignment(data: bytes) -> int:
+    """The PE FileAlignment, or 8 (the padding a non-PE pack carries) when absent."""
+    optional = _pe_optional_header(data)
+    if optional is None or optional + 40 > len(data):
+        return 8
+    if struct.unpack_from("<H", data, optional)[0] not in (0x10B, 0x20B):
+        return 8
+    alignment = struct.unpack_from("<I", data, optional + 36)[0]
+    if alignment < 512 or alignment > 65536 or alignment & (alignment - 1):
+        return 8
+    return alignment
+
+
+def pe_embedded_section(data: bytes | bytearray, pack_start: int) -> tuple[int, int] | None:
+    """(section header offset, PointerToRawData) of the PE section covering ``pack_start``."""
+    optional = _pe_optional_header(data)
+    if optional is None:
+        return None
+    pe_offset = optional - 24
     sections = struct.unpack_from("<H", data, pe_offset + 6)[0]
     optional_size = struct.unpack_from("<H", data, pe_offset + 20)[0]
     table = pe_offset + 24 + optional_size
     for index in range(sections):
         header = table + index * 40
         if header + 40 > len(data):
-            return False
+            return None
         raw_size = struct.unpack_from("<I", data, header + 16)[0]
         raw_ptr = struct.unpack_from("<I", data, header + 20)[0]
         if raw_ptr <= pack_start < raw_ptr + raw_size:
-            struct.pack_into("<I", data, header + 16, len(data) - raw_ptr)
-            return True
-    return False
+            return header, raw_ptr
+    return None
+
+
+def update_pe_embedded_section(data: bytearray, pack_start: int) -> bool:
+    """Points the PE section covering ``pack_start`` at the rebuilt file length.
+
+    Godot patches the ``pck`` section's SizeOfRawData before ``_export_end`` runs, so a scrub
+    that shrinks the pack leaves the section extending past EOF and Windows rejects the exe.
+    """
+    section = pe_embedded_section(data, pack_start)
+    if section is None:
+        return False
+    header, raw_ptr = section
+    struct.pack_into("<I", data, header + 16, len(data) - raw_ptr)
+    return True
 
 
 def scrub_pack_bytes(data: bytes) -> tuple[bytes, str]:
@@ -1055,7 +1082,11 @@ def scrub_pack_bytes(data: bytes) -> tuple[bytes, str]:
     if start == 0 and len(data) > 0 and size == len(data):
         new_data = rebuilt
     else:
-        pad = (8 - (len(rebuilt) + 12) % 8) % 8
+        # PE: SizeOfRawData must be a FileAlignment multiple and end at EOF, or Windows refuses it.
+        alignment = pe_file_alignment(data)
+        section = pe_embedded_section(data, start)
+        delta = start - section[1] if section is not None else 0
+        pad = (alignment - (delta + len(rebuilt) + 12) % alignment) % alignment
         body = rebuilt + b"\x00" * pad
         buffer = bytearray(data[:start] + body + struct.pack("<Q", len(body)) + PACK_HEADER_MAGIC)
         update_pe_embedded_section(buffer, start)
@@ -1071,8 +1102,13 @@ def scrub_path(target: pathlib.Path) -> list[str]:
     new_data, note = scrub_pack_bytes(original)
     if new_data == original:
         return [f"{target}: already clean ({note})"]
-    with open(target, "wb") as handle:
-        handle.write(new_data)
+    temp_path = target.with_name(target.name + ".scrub.tmp")
+    try:
+        with open(temp_path, "wb") as handle:
+            handle.write(new_data)
+        temp_path.replace(target)
+    finally:
+        temp_path.unlink(missing_ok=True)
     return [f"{target}: scrubbed ({note})"]
 
 
