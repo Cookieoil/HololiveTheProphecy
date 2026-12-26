@@ -9,7 +9,7 @@ Sections: Constants · Public Variables · Private Variables · Lifecycle Method
 
 Constants:
 - L18 `FLAG_NAME: String = "grid_inventory"` — Staged flag that bounds the window (Data/json/features.json).
-- L21 `LAYER: int = 24` — Above the HUD (2) and the tester palette (20), the same band the pile viewer sits in, so a window the player opened on purpose still covers it.
+- L21 `LAYER: int = UiLayers.COMBAT_WINDOW` — Above the HUD (2) and the tester palette (20), the same band the pile viewer sits in, so a window the player opened on purpose still covers it.
 - L22 `POPUP_NAME: String = "InventoryPopup"`
 - L24 `BUTTON_PARENT_PATH: String = "HUD/TopBar/Margin/HBox/RightGroup"` — Where the button goes: the bar's right group, before the Settings icon.
 - L25 `BUTTON_NAME: String = "InventoryButton"`
@@ -50,7 +50,7 @@ Private:
 - L217-221 `_on_inventory_changed`
 - L224-227 `_on_popup_closed`
 
-Uses: FeatureFlags, GameManager, GameState, HotkeySettings, HudTooltipOverlay, InventoryPopup, TranslationLoader
+Uses: FeatureFlags, GameManager, GameState, HotkeySettings, HudTooltipOverlay, InventoryPopup, TranslationLoader, UiLayers
 Used by: GDTest/HudTooltipTest.gd, GDTest/InventoryDragPlaytestTest.gd, GDTest/InventoryGuardPlaytestTest.gd, GDTest/InventoryInspectorPlaytestTest.gd, GDTest/InventoryModalPlaytestTest.gd, GDTest/InventoryPlaytestTest.gd, GDTest/InventoryViewportPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, Scenes/BattleScene/BattleHotkeyController.gd, Scenes/HUD/BattleOverlayController.gd
 Loads: res://Scenes/BattleScene/Assets/icon.svg
 

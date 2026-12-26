@@ -33,8 +33,8 @@ const ROW_SEPARATION: int = 8
 const CAPTION_SIZE: int = 12
 const VALUE_SIZE: int = 12
 const BUTTON_STATES: Array[String] = ["normal", "hover", "pressed", "disabled"]
-const SECTION_COLOR: Color = DebugMenuPopup.SECTION_COLOR
-const READOUT_COLOR: Color = DebugMenuPopup.READOUT_COLOR
+const SECTION_COLOR: Color = UiPalette.SECTION_COLOR
+const READOUT_COLOR: Color = UiPalette.READOUT_COLOR
 ## A muted channel's number, so silence reads as a state rather than as a volume of zero.
 const MUTED_COLOR: Color = Color(1.0, 0.72, 0.35)
 ## Icon buttons draw no chrome, so hovering brightens the glyph instead - the same cue the

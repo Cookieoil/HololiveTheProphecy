@@ -20,16 +20,16 @@ Constants:
 - L32 `FADE_IN_TIME: float = 0.24` — The two half-beats of a turn: the plate arrives with the hand, and leaves on the press that ends the turn.
 - L33 `FADE_OUT_TIME: float = 0.16`
 - L34 `STATES: Array[String]`
-- L35 `FILL: Color = HotkeysTabView.KEYCAP_BG`
-- L36 `FILL_HOVER: Color = HotkeysTabView.KEYCAP_HOVER_BG`
-- L37 `FILL_PRESSED: Color = HotkeysTabView.KEYCAP_PRESSED_BG`
-- L38 `EDGE: Color = HotkeysTabView.KEYCAP_BORDER`
-- L39 `EDGE_HOVER: Color = HotkeysTabView.KEYCAP_ACTIVE_BORDER`
+- L35 `FILL: Color = UiPalette.KEYCAP_BG`
+- L36 `FILL_HOVER: Color = UiPalette.KEYCAP_HOVER_BG`
+- L37 `FILL_PRESSED: Color = UiPalette.KEYCAP_PRESSED_BG`
+- L38 `EDGE: Color = UiPalette.KEYCAP_BORDER`
+- L39 `EDGE_HOVER: Color = UiPalette.KEYCAP_ACTIVE_BORDER`
 - L40 `FILL_DISABLED: Color = SettingsRowChrome.CONTROL_DISABLED_BG`
 - L41 `EDGE_DISABLED: Color`
-- L42 `INK: Color = DebugMenuPopup.READOUT_COLOR`
-- L45 `INK_HOVER: Color = DebugMenuPopup.OVERFLOW_COLOR` — The warning tone the HUD already gives a hand that would overflow: the press hands the turn to the enemy, and the ink says so.
-- L46 `INK_DISABLED: Color = HotkeysTabView.CAPTION_COLOR`
+- L42 `INK: Color = UiPalette.READOUT_COLOR`
+- L45 `INK_HOVER: Color = UiPalette.OVERFLOW_COLOR` — The warning tone the HUD already gives a hand that would overflow: the press hands the turn to the enemy, and the ink says so.
+- L46 `INK_DISABLED: Color = UiPalette.CAPTION_COLOR`
 
 State:
 - L50 `_actions_left: int = 0`
@@ -60,7 +60,7 @@ Private:
 - L207-210 `_kill_fade`
 - L214-215 `_on_faded_out`
 
-Uses: AccessibilityProfile, DebugMenuPopup, HotkeysTabView, OutlineGlow, SettingsRowChrome, TranslationLoader
+Uses: AccessibilityProfile, OutlineGlow, SettingsRowChrome, TranslationLoader, UiPalette
 Used by: GDTest/ConvertButtonTest.gd, GDTest/EndTurnButtonTest.gd, Scenes/BattleScene/BattleScene.gd
 Loads: —
 

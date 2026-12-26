@@ -17,7 +17,7 @@ extends RefCounted
 const FLAG_NAME: String = "unit_inspector"
 ## Above the HUD (2) and the tester palette (20), below the options window (25), the result
 ## cutscene (30) and the consent gate (35): the inspector is combat chrome.
-const LAYER: int = 24
+const LAYER: int = UiLayers.COMBAT_WINDOW
 const POPUP_NAME: String = "UnitInspectorPopup"
 const STACK_NAME: String = "UnitInspectorKeywordStack"
 #endregion

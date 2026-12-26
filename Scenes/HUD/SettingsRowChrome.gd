@@ -30,17 +30,17 @@ const CORNER_RADIUS: int = 0
 const BORDER_WIDTH: int = 1
 const CONTROL_STATES: Array[String] = ["normal", "hover", "pressed", "hover_pressed", "disabled"]
 
-const CONTROL_BG: Color = HotkeysTabView.KEYCAP_BG
-const CONTROL_HOVER_BG: Color = HotkeysTabView.KEYCAP_HOVER_BG
-const CONTROL_PRESSED_BG: Color = HotkeysTabView.KEYCAP_PRESSED_BG
-const CONTROL_BORDER: Color = HotkeysTabView.KEYCAP_BORDER
-const CONTROL_ACTIVE_BORDER: Color = HotkeysTabView.KEYCAP_ACTIVE_BORDER
+const CONTROL_BG: Color = UiPalette.KEYCAP_BG
+const CONTROL_HOVER_BG: Color = UiPalette.KEYCAP_HOVER_BG
+const CONTROL_PRESSED_BG: Color = UiPalette.KEYCAP_PRESSED_BG
+const CONTROL_BORDER: Color = UiPalette.KEYCAP_BORDER
+const CONTROL_ACTIVE_BORDER: Color = UiPalette.KEYCAP_ACTIVE_BORDER
 ## An option the current choice has taken out of play reads as inert, not as broken.
 const CONTROL_DISABLED_BG: Color = Color(0.09, 0.10, 0.13, 1.0)
 const CONTROL_DISABLED_BORDER: Color = Color(0.24, 0.27, 0.32, 0.9)
-const SECTION_COLOR: Color = DebugMenuPopup.SECTION_COLOR
-const CAPTION_COLOR: Color = HotkeysTabView.CAPTION_COLOR
-const VALUE_COLOR: Color = DebugMenuPopup.READOUT_COLOR
+const SECTION_COLOR: Color = UiPalette.SECTION_COLOR
+const CAPTION_COLOR: Color = UiPalette.CAPTION_COLOR
+const VALUE_COLOR: Color = UiPalette.READOUT_COLOR
 ## How far a control that is waiting on another setting is dimmed.
 const INACTIVE_ALPHA: float = 0.4
 const STEP_PREV_TEXT: String = "<"
@@ -64,9 +64,9 @@ const SEGMENT_SEPARATION: int = 2
 const SEGMENT_FONT_SIZE: int = 12
 ## A lit stop borrows the quick-cast chip's own "this toggle is on" tone, so a speed the player
 ## picked reads as the same kind of lit chip they already met on the Hotkeys page.
-const SEGMENT_ON_BG: Color = HotkeysTabView.BOLT_ON_BG
-const SEGMENT_ON_BORDER: Color = HotkeysTabView.BOLT_ON_BORDER
-const SEGMENT_ON_COLOR: Color = HotkeysTabView.QUICK_CAST_ON_COLOR
+const SEGMENT_ON_BG: Color = UiPalette.BOLT_ON_BG
+const SEGMENT_ON_BORDER: Color = UiPalette.BOLT_ON_BORDER
+const SEGMENT_ON_COLOR: Color = UiPalette.QUICK_CAST_ON_COLOR
 #endregion
 
 #region Public Methods

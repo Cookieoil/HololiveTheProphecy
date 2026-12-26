@@ -23,11 +23,11 @@ Constants:
 - L45 `CORNER_RADIUS: int = 0` — Square corners (0 px): the viewer and the debug palette are one flat surface.
 - L47 `BORDER_WIDTH: int = 2` — Accent border width, shared with the debug palette and the hover tooltip slab.
 - L50 `BACKDROP_COLOR: Color = Color(0.0, 0.0, 0.0, 0.55)` — A dim over the battlefield: heavy enough that the list reads as the focus, light enough that the board still shows through as context.
-- L53 `PANEL_BG: Color = DebugMenuPopup.PANEL_BG` — Palette lifted from the debug palette, so the two panels are provably one chrome.
-- L54 `PANEL_BORDER: Color = DebugMenuPopup.PANEL_BORDER`
-- L55 `TITLE_COLOR: Color = DebugMenuPopup.TITLE_COLOR`
-- L56 `SECTION_COLOR: Color = DebugMenuPopup.SECTION_COLOR`
-- L57 `READOUT_COLOR: Color = DebugMenuPopup.READOUT_COLOR`
+- L53 `PANEL_BG: Color = UiPalette.PANEL_BG` — Palette lifted from the debug palette, so the two panels are provably one chrome.
+- L54 `PANEL_BORDER: Color = UiPalette.PANEL_BORDER`
+- L55 `TITLE_COLOR: Color = UiPalette.TITLE_COLOR`
+- L56 `SECTION_COLOR: Color = UiPalette.SECTION_COLOR`
+- L57 `READOUT_COLOR: Color = UiPalette.READOUT_COLOR`
 - L59 `TITLE_FONT_SIZE: int = 14`
 - L60 `HINT_FONT_SIZE: int = 12`
 - L61 `SUMMARY_FONT_SIZE: int = 12`
@@ -47,8 +47,8 @@ Constants:
 - L88 `SORT_PADDING_H: float = 8.0`
 - L89 `SORT_ARROW_UP: String = " ▲"`
 - L90 `SORT_ARROW_DOWN: String = " ▼"`
-- L91 `SORT_TEXT_ACTIVE: Color = DebugMenuPopup.TITLE_COLOR`
-- L92 `SORT_TEXT_IDLE: Color = DebugMenuPopup.SECTION_COLOR`
+- L91 `SORT_TEXT_ACTIVE: Color = UiPalette.TITLE_COLOR`
+- L92 `SORT_TEXT_IDLE: Color = UiPalette.SECTION_COLOR`
 - L93 `SORT_BG_ACTIVE: Color = HudOptionsChrome.SECTION_BG`
 - L94 `SORT_BG_HOVER: Color = Color(0.12, 0.16, 0.22, 1.0)`
 - L95 `SORT_BG_IDLE: Color = Color(0.0, 0.0, 0.0, 0.0)`
@@ -159,7 +159,7 @@ Private:
 - L751-752 `_on_tile_mouse_exited`
 - L755-762 `_on_sort_pressed`
 
-Uses: AccessibilityProfile, Card, CardAnimator, CardFace, DebugMenuPopup, HudOptionsChrome, PileSummary, TranslationLoader
+Uses: AccessibilityProfile, Card, CardAnimator, CardFace, HudOptionsChrome, PileSummary, TranslationLoader, UiPalette
 Used by: GDTest/InventoryModalPlaytestTest.gd, GDTest/PileViewerPlaytestTest.gd, Scenes/BattleScene/PileViewerBinding.gd, Tools/SnapshotRunner.gd
 Loads: —
 

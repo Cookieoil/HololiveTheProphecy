@@ -9,7 +9,7 @@ Sections: Constants · Public Variables · Private Variables · Lifecycle Method
 
 Constants:
 - L24 `FLAG_NAME: String = "pile_viewer"` — Staged flag that bounds the viewer (Data/json/features.json).
-- L28 `LAYER: int = 24` — Above the HUD (2) and the tester palette (20), below the options window (25), the result cutscene (30) and the telemetry consent gate (35): the viewer is combat…
+- L28 `LAYER: int = UiLayers.COMBAT_WINDOW` — Above the HUD (2) and the tester palette (20), below the options window (25), the result cutscene (30) and the telemetry consent gate (35): the viewer is combat…
 - L29 `POPUP_NAME: String = "PileViewerPopup"`
 - L31 `DECK_STAT_PATH: String` — The two top-bar widgets that open a pile, resolved from the scene root by `setup`.
 - L32 `DISCARD_STAT_PATH: String`
@@ -53,7 +53,7 @@ Private:
 - L267-274 `_on_stat_mouse_exited`
 - L277-279 `_on_popup_closed`
 
-Uses: AccessibilityProfile, FeatureFlags, GameManager, GameState, PileViewerPopup
+Uses: AccessibilityProfile, FeatureFlags, GameManager, GameState, PileViewerPopup, UiLayers
 Used by: GDTest/InventoryModalPlaytestTest.gd, GDTest/PileViewerPlaytestTest.gd, Scenes/HUD/BattleOverlayController.gd, Tools/SnapshotRunner.gd
 Loads: —
 

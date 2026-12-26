@@ -202,7 +202,7 @@ func _card_text(definition: ItemDefinition) -> Control:
 	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	text.add_theme_constant_override("separation", 4)
 	var item_name: Label = InventoryItemVisuals.label(
-		definition.display_name, NAME_FONT_SIZE, DebugMenuPopup.READOUT_COLOR
+		definition.display_name, NAME_FONT_SIZE, UiPalette.READOUT_COLOR
 	)
 	item_name.name = "Name"
 	text.add_child(item_name)

@@ -10,7 +10,7 @@ extends CanvasLayer
 #region Constants
 ## Above the settings window (25), the result cutscene (30) and the consent gate
 ## (35), so the correction covers every screen the player can be looking at.
-const LAYER_INDEX: int = 40
+const LAYER_INDEX: int = UiLayers.COLORBLIND_FILTER
 const FILTER_SHADER: Shader = preload("res://Shaders/ColorblindFilter.gdshader")
 const MODE_PARAMETER: StringName = &"mode"
 const INTENSITY_PARAMETER: StringName = &"intensity"

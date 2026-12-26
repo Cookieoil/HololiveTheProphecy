@@ -51,10 +51,10 @@ const COUNTDOWN_FONT_SIZE: int = 20
 
 ## Palette lifted from the options window, so the confirmation reads as one surface with the
 ## window it covers rather than as a second design.
-const PANEL_BG: Color = DebugMenuPopup.PANEL_BG
-const PANEL_BORDER: Color = DebugMenuPopup.PANEL_BORDER
-const TITLE_COLOR: Color = DebugMenuPopup.TITLE_COLOR
-const BODY_COLOR: Color = DebugMenuPopup.READOUT_COLOR
+const PANEL_BG: Color = UiPalette.PANEL_BG
+const PANEL_BORDER: Color = UiPalette.PANEL_BORDER
+const TITLE_COLOR: Color = UiPalette.TITLE_COLOR
+const BODY_COLOR: Color = UiPalette.READOUT_COLOR
 const COUNTDOWN_COLOR: Color = Color(1.0, 0.86, 0.45, 1.0)
 ## The stage the confirmation sits on, matching the consent gate: dark enough to pull the eye,
 ## light enough that the player can still recognise the window underneath it.

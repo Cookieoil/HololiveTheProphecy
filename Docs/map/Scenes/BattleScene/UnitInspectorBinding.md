@@ -9,7 +9,7 @@ Sections: Constants · Public Variables · Private Variables · Public Methods �
 
 Constants:
 - L17 `FLAG_NAME: String = "unit_inspector"` — Staged flag that bounds the panel (Data/json/features.json).
-- L20 `LAYER: int = 24` — Above the HUD (2) and the tester palette (20), below the options window (25), the result cutscene (30) and the consent gate (35): the inspector is combat chrome…
+- L20 `LAYER: int = UiLayers.COMBAT_WINDOW` — Above the HUD (2) and the tester palette (20), below the options window (25), the result cutscene (30) and the consent gate (35): the inspector is combat chrome…
 - L21 `POPUP_NAME: String = "UnitInspectorPopup"`
 - L22 `STACK_NAME: String = "UnitInspectorKeywordStack"`
 
@@ -63,7 +63,7 @@ Private:
 - L373-378 `_on_keyword_hover_ended`
 - L381-385 `_on_stack_keyword_clicked`
 
-Uses: AllyKitHitTest, CardIconCatalog, EnemyIntent, FeatureFlags, GameManager, GameState, KeywordGlossary, KeywordTooltipStack, StatusIconCatalog, TooltipIconCatalog, Unit, UnitInspectorPanel, UnitUI
+Uses: AllyKitHitTest, CardIconCatalog, EnemyIntent, FeatureFlags, GameManager, GameState, KeywordGlossary, KeywordTooltipStack, StatusIconCatalog, TooltipIconCatalog, UiLayers, Unit, UnitInspectorPanel, UnitUI
 Used by: GDTest/TooltipInspectionPlaytestTest.gd, GDTest/UnitInspectorPlaytestTest.gd, Scenes/HUD/BattleOverlayController.gd, Tools/SnapshotRunner.gd
 Loads: —
 

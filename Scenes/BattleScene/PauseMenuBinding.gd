@@ -20,7 +20,7 @@ extends RefCounted
 const FLAG_NAME: String = "pause_menu"
 ## Above the HUD and the tester palette, below the options window it opens (25), the result
 ## cutscene (30) and the consent gate (35).
-const LAYER: int = 24
+const LAYER: int = UiLayers.COMBAT_WINDOW
 const LAYER_NAME: String = "PauseMenuLayer"
 #endregion
 

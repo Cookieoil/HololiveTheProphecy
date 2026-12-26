@@ -628,7 +628,7 @@ func _setup_audio() -> void:
 func _setup_settings_menu() -> void:
 	settings_layer = CanvasLayer.new()
 	settings_layer.name = "SettingsLayer"
-	settings_layer.layer = 25
+	settings_layer.layer = UiLayers.SETTINGS
 	add_child(settings_layer)
 
 	settings_popup = SettingsPopup.new()
@@ -870,7 +870,7 @@ func _debug_target_entry(code: String, unit: Unit, slot: int, is_ally: bool) -> 
 func _setup_result_overlay() -> void:
 	result_layer = CanvasLayer.new()
 	result_layer.name = "ResultLayer"
-	result_layer.layer = 30
+	result_layer.layer = UiLayers.RESULT_CUTSCENE
 	add_child(result_layer)
 
 	result_back_buffer = BackBufferCopy.new()

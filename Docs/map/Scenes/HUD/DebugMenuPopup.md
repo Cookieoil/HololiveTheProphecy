@@ -64,14 +64,14 @@ Constants:
 - L99 `TAB_PADDING: float = 5.0` — The palette fits five tabs into 336 px, so its tabs keep a tighter horizontal padding than the options window's.
 - L100 `ROW_SEPARATION: int = 5`
 - L101 `BUTTON_MIN_SIZE: Vector2 = Vector2(0.0, 26.0)`
-- L104 `PANEL_BG: Color = Color(0.07, 0.08, 0.11, 0.97)` — Palette lifted from SkillTooltipPopup so the tools read as part of the HUD.
-- L105 `PANEL_BORDER: Color = Color(0.45, 0.78, 0.95, 0.5)`
-- L106 `TITLE_COLOR: Color = Color(0.55, 0.86, 1.0)`
-- L107 `SECTION_COLOR: Color = Color(0.62, 0.72, 0.85)`
-- L108 `READOUT_COLOR: Color = Color(0.80, 0.85, 0.93)`
-- L109 `OVERFLOW_COLOR: Color = Color(1.0, 0.55, 0.45)`
-- L110 `READY_COLOR: Color = Color(0.55, 1.0, 0.68)`
-- L111 `LOCKED_COLOR: Color = Color(1.0, 0.72, 0.35)`
+- L104 `PANEL_BG: Color = UiPalette.PANEL_BG` — Palette tokens, shared through `UiPalette` so the tools read as part of the HUD.
+- L105 `PANEL_BORDER: Color = UiPalette.PANEL_BORDER`
+- L106 `TITLE_COLOR: Color = UiPalette.TITLE_COLOR`
+- L107 `SECTION_COLOR: Color = UiPalette.SECTION_COLOR`
+- L108 `READOUT_COLOR: Color = UiPalette.READOUT_COLOR`
+- L109 `OVERFLOW_COLOR: Color = UiPalette.OVERFLOW_COLOR`
+- L110 `READY_COLOR: Color = UiPalette.READY_COLOR`
+- L111 `LOCKED_COLOR: Color = UiPalette.LOCKED_COLOR`
 
 State:
 - L117 `display_label: Label` — The live display readout on the Screen tab, and the three buttons that move the window, all exposed so tooling can read and click the real controls rather than…
@@ -147,7 +147,7 @@ Private:
 - L792-798 `_on_unit_action_pressed`
 - L801-805 `_on_spawn_custom_pressed`
 
-Uses: HudOptionsChrome
-Used by: GDTest/BattleScenePlaytestTest.gd, GDTest/DebugFlagsTest.gd, GDTest/DebugMenuTest.gd, GDTest/DisplayDebugPlaytestTest.gd, GDTest/DisplayOptionBindingTest.gd, GDTest/EndTurnButtonTest.gd, GDTest/HudTooltipTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/HUD/CanvasDropdown.gd, Scenes/HUD/ConvertButton.gd, Scenes/HUD/DisplayRevertDialog.gd, Scenes/HUD/EndTurnButton.gd, Scenes/HUD/InventoryBenchView.gd, Scenes/HUD/InventoryBonusView.gd, Scenes/HUD/InventoryChrome.gd, Scenes/HUD/InventoryHeaderView.gd, Scenes/HUD/InventoryItemVisuals.gd, Scenes/HUD/PauseMenuOverlay.gd, Scenes/HUD/PileViewerPopup.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SettingsRowChrome.gd, Scenes/HUD/SoundTabView.gd
+Uses: HudOptionsChrome, UiPalette
+Used by: GDTest/BattleScenePlaytestTest.gd, GDTest/DebugFlagsTest.gd, GDTest/DebugMenuTest.gd, GDTest/DisplayDebugPlaytestTest.gd, GDTest/DisplayOptionBindingTest.gd, GDTest/EndTurnButtonTest.gd, GDTest/HudTooltipTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/DisplayOptionBinding.gd
 Loads: —
 

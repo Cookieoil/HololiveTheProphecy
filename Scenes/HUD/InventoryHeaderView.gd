@@ -8,8 +8,8 @@ extends RefCounted
 ## Every word the band draws is passed in, because the window is what knows which copy the run speaks.
 
 #region Constants
-const TITLE_COLOR: Color = DebugMenuPopup.TITLE_COLOR
-const SECTION_COLOR: Color = DebugMenuPopup.SECTION_COLOR
+const TITLE_COLOR: Color = UiPalette.TITLE_COLOR
+const SECTION_COLOR: Color = UiPalette.SECTION_COLOR
 const TITLE_FONT_SIZE: int = 14
 const HINT_FONT_SIZE: int = 12
 const SMALL_FONT_SIZE: int = 10

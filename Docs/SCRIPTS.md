@@ -3,7 +3,7 @@
 
 [back to the codebase map](CODEBASE_MAP.md)
 
-## Game scripts at a glance (194)
+## Game scripts at a glance (196)
 
 | Script | class_name | lines | role |
 | --- | --- | --- | --- |
@@ -160,6 +160,8 @@
 | [`Scenes/HUD/TooltipIconCatalog.gd`](map/Scenes/HUD/TooltipIconCatalog.md) | `TooltipIconCatalog` | 362 | Inline icon registry for tooltip descriptions (SkillTooltipP… |
 | [`Scenes/HUD/TooltipIconEntry.gd`](map/Scenes/HUD/TooltipIconEntry.md) | `TooltipIconEntry` | 129 | One tooltip keyword/icon rule, consumed by TooltipIconCatalo… |
 | [`Scenes/HUD/TooltipInspectionState.gd`](map/Scenes/HUD/TooltipInspectionState.md) | `TooltipInspectionState` | 258 | What an open skill callout is doing, and when it belongs off… |
+| [`Scenes/HUD/UiLayers.gd`](map/Scenes/HUD/UiLayers.md) | `UiLayers` | 41 | The battle scene's `CanvasLayer` bands, low to high, as one… |
+| [`Scenes/HUD/UiPalette.gd`](map/Scenes/HUD/UiPalette.md) | `UiPalette` | 45 | The one table of colour tokens shared by the battle HUD, the… |
 | [`Scenes/HUD/UnitInspectorChrome.gd`](map/Scenes/HUD/UnitInspectorChrome.md) | `UnitInspectorChrome` | 231 | The flat chrome the unit frame draws: the square panel, its… |
 | [`Scenes/HUD/UnitInspectorPanel.gd`](map/Scenes/HUD/UnitInspectorPanel.md) | `UnitInspectorPanel` | 896 | The unit frame: one panel beside the unit it reads, every sk… |
 | [`Scenes/HUD/UnitInspectorSkillRow.gd`](map/Scenes/HUD/UnitInspectorSkillRow.md) | `UnitInspectorSkillRow` | 128 | One skill of the kit as a hairline-separated row rather than… |

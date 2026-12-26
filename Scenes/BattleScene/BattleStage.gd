@@ -32,9 +32,9 @@ const FLAG_NAME: String = "battle_parallax_stage"
 const MOTION_FLAG_NAME: String = "battle_stage_motion"
 ## Above the scene's flat backdrop (-1) and below the unit row (1): still inside the
 ## Environment's `background_canvas_max_layer`, so the far planes take the glow.
-const BACK_LAYER: int = 0
+const BACK_LAYER: int = UiLayers.STAGE_BACK
 ## Over the unit row (1) and under the HUD (2). See the class note on tree order.
-const FORE_LAYER: int = 1
+const FORE_LAYER: int = UiLayers.STAGE_FORE
 const ATMOSPHERE_SHADER: Shader = preload("res://Shaders/StageAtmosphere.gdshader")
 const SKY_TEXTURE: Texture2D = preload("res://Scenes/BattleScene/Assets/Stages/SampleGothic/sky.png")
 const TOWN_TEXTURE: Texture2D = preload("res://Scenes/BattleScene/Assets/Stages/SampleGothic/town-silhouette.png")

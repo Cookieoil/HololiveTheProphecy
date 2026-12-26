@@ -18,7 +18,7 @@ extends RefCounted
 const FLAG_NAME: String = "grid_inventory"
 ## Above the HUD (2) and the tester palette (20), the same band the pile viewer sits in, so a
 ## window the player opened on purpose still covers it.
-const LAYER: int = 24
+const LAYER: int = UiLayers.COMBAT_WINDOW
 const POPUP_NAME: String = "InventoryPopup"
 ## Where the button goes: the bar's right group, before the Settings icon.
 const BUTTON_PARENT_PATH: String = "HUD/TopBar/Margin/HBox/RightGroup"

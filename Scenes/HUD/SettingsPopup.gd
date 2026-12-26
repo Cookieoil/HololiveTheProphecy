@@ -84,16 +84,16 @@ const FOOTER_BUTTON_SIZE: Vector2 = Vector2(110.0, 30.0)
 ## The canvas layer a page's dropdown list is drawn on. Above this window (25) so a list is never
 ## cut off by the page that holds it, and below the result cutscene (30) and the consent gate (35),
 ## because a list must never cover the two surfaces that own the screen.
-const DROPDOWN_LAYER: int = 27
+const DROPDOWN_LAYER: int = UiLayers.SETTINGS_DROPDOWN
 ## The thin outline the Apply button wears while the mix has unsaved changes.
 const APPLY_OUTLINE_WIDTH: int = 1
 const APPLY_OUTLINE_COLOR: Color = Color(1.0, 1.0, 1.0, 0.9)
 const BUTTON_STATES: Array[String] = ["normal", "hover", "pressed", "disabled"]
 
 ## Palette lifted from the debug palette, so the two panels are provably one chrome.
-const PANEL_BG: Color = DebugMenuPopup.PANEL_BG
-const PANEL_BORDER: Color = DebugMenuPopup.PANEL_BORDER
-const TITLE_COLOR: Color = DebugMenuPopup.TITLE_COLOR
+const PANEL_BG: Color = UiPalette.PANEL_BG
+const PANEL_BORDER: Color = UiPalette.PANEL_BORDER
+const TITLE_COLOR: Color = UiPalette.TITLE_COLOR
 
 const TITLE_TEXT: String = "≡ SETTINGS"
 const RESTORE_TEXT: String = "Restore Defaults"

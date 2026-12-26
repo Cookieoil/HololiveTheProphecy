@@ -13,8 +13,8 @@ Constants:
 - L27 `LINE_SEPARATION: int = 2` — Space between the title and the description.
 - L31 `MAX_LINE_WIDTH: float = 280.0` — Widest a tooltip line may draw before it wraps, in canvas pixels. Measured with the interface font rather than counted in characters: a 30-character Japanese li…
 - L35 `WRAP_BREAK_FLAGS: int = (` — Break opportunities the wrap honours: a word boundary first, then any character once a single word - or a CJK run, which has no spaces at all - is wider than th…
-- L39 `TITLE_COLOR: Color = Color(0.55, 0.86, 1.0)` — Text colours. The slab itself is the tooltip theme's (HudTooltipTheme.tres).
-- L40 `BODY_COLOR: Color = Color(0.80, 0.85, 0.93)`
+- L39 `TITLE_COLOR: Color = UiPalette.TITLE_COLOR` — Text colours. The slab itself is the tooltip theme's (HudTooltipTheme.tres).
+- L40 `BODY_COLOR: Color = UiPalette.READOUT_COLOR`
 - L43 `TITLE_COLOR_CONTRAST: Color = Color(0.74, 0.96, 1.0)` — The same two for a high-contrast reader: both lines are lifted to near-white so the description no longer sits close to the slab's own value.
 - L44 `BODY_COLOR_CONTRAST: Color = Color(1.0, 1.0, 1.0)`
 
@@ -28,7 +28,7 @@ Private:
 - L87-94 `_build_label`
 - L98-106 `_fit_line`
 
-Uses: AccessibilityProfile
-Used by: GDTest/AccessibilityProfileCoverageTest.gd, GDTest/ConvertButtonTest.gd, GDTest/EndTurnButtonTest.gd, GDTest/HudTooltipTest.gd, Scenes/HUD/ConvertButton.gd, Scenes/HUD/HudTooltipOverlay.gd
+Uses: AccessibilityProfile, UiPalette
+Used by: GDTest/AccessibilityProfileCoverageTest.gd, GDTest/ConvertButtonTest.gd, GDTest/EndTurnButtonTest.gd, GDTest/HudTooltipTest.gd, Scenes/HUD/HudTooltipOverlay.gd
 Loads: —
 

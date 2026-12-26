@@ -9,8 +9,8 @@ extends RefCounted
 
 #region Constants
 ## The palette the pile viewer and the debug palette share, so the panels are one chrome.
-const PANEL_BG: Color = DebugMenuPopup.PANEL_BG
-const PANEL_BORDER: Color = DebugMenuPopup.PANEL_BORDER
+const PANEL_BG: Color = UiPalette.PANEL_BG
+const PANEL_BORDER: Color = UiPalette.PANEL_BORDER
 ## The recessed surface the grid, the inspector and the stash tray sit in: one step below the panel.
 const WELL_BG: Color = Color(0.055, 0.065, 0.085, 1.0)
 const WELL_BORDER: Color = Color(0.20, 0.25, 0.32, 1.0)

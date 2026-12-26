@@ -45,17 +45,17 @@ const BUTTON_STATES: Array[String] = ["normal", "hover", "pressed", "disabled"]
 ## on *and* hovered, so both need a style or the lit chip loses its hover.
 const BOLT_STATES: Array[String] = ["normal", "hover", "pressed", "hover_pressed", "disabled"]
 
-const KEYCAP_BG: Color = Color(0.11, 0.14, 0.20, 1.0)
-const KEYCAP_HOVER_BG: Color = Color(0.16, 0.21, 0.29, 1.0)
-const KEYCAP_PRESSED_BG: Color = Color(0.09, 0.13, 0.19, 1.0)
-const KEYCAP_BORDER: Color = Color(0.34, 0.62, 0.80, 0.9)
-const KEYCAP_ACTIVE_BORDER: Color = Color(0.62, 0.88, 1.0)
+const KEYCAP_BG: Color = UiPalette.KEYCAP_BG
+const KEYCAP_HOVER_BG: Color = UiPalette.KEYCAP_HOVER_BG
+const KEYCAP_PRESSED_BG: Color = UiPalette.KEYCAP_PRESSED_BG
+const KEYCAP_BORDER: Color = UiPalette.KEYCAP_BORDER
+const KEYCAP_ACTIVE_BORDER: Color = UiPalette.KEYCAP_ACTIVE_BORDER
 const BOLT_BG: Color = Color(0.07, 0.09, 0.13, 1.0)
 const BOLT_HOVER_BG: Color = Color(0.12, 0.17, 0.23, 1.0)
-const BOLT_ON_BG: Color = Color(0.10, 0.26, 0.34, 1.0)
+const BOLT_ON_BG: Color = UiPalette.BOLT_ON_BG
 const BOLT_BORDER: Color = Color(0.26, 0.42, 0.54, 0.9)
 const BOLT_HOVER_BORDER: Color = Color(0.45, 0.70, 0.88)
-const BOLT_ON_BORDER: Color = Color(0.45, 0.95, 1.0)
+const BOLT_ON_BORDER: Color = UiPalette.BOLT_ON_BORDER
 ## The ring a focused control draws, in the tone a hovered keycap already uses.
 ##
 ## It lives on this page because this is where the window's control chrome and its
@@ -64,10 +64,10 @@ const BOLT_ON_BORDER: Color = Color(0.45, 0.95, 1.0)
 ## control the next press will hit.
 const FOCUS_BORDER: Color = KEYCAP_ACTIVE_BORDER
 const FOCUS_BORDER_WIDTH: int = 2
-const CAPTION_COLOR: Color = Color(0.58, 0.66, 0.78)
-const CAPTURE_COLOR: Color = Color(1.0, 0.75, 0.38)
+const CAPTION_COLOR: Color = UiPalette.CAPTION_COLOR
+const CAPTURE_COLOR: Color = UiPalette.CAPTURE_COLOR
 ## A lit quick-cast chip is bright cyan; an off one reads as inert slate.
-const QUICK_CAST_ON_COLOR: Color = Color(0.45, 0.95, 1.0)
+const QUICK_CAST_ON_COLOR: Color = UiPalette.QUICK_CAST_ON_COLOR
 const QUICK_CAST_OFF_COLOR: Color = Color(0.46, 0.55, 0.66)
 const QUICK_CAST_OFF_HOVER_COLOR: Color = Color(0.66, 0.78, 0.90)
 

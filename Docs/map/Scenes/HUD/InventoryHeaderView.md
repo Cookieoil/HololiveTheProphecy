@@ -8,8 +8,8 @@
 Sections: Constants · Public Variables · Public Methods · Private Methods
 
 Constants:
-- L11 `TITLE_COLOR: Color = DebugMenuPopup.TITLE_COLOR`
-- L12 `SECTION_COLOR: Color = DebugMenuPopup.SECTION_COLOR`
+- L11 `TITLE_COLOR: Color = UiPalette.TITLE_COLOR`
+- L12 `SECTION_COLOR: Color = UiPalette.SECTION_COLOR`
 - L13 `TITLE_FONT_SIZE: int = 14`
 - L14 `HINT_FONT_SIZE: int = 12`
 - L15 `SMALL_FONT_SIZE: int = 10`
@@ -28,7 +28,7 @@ Public API:
 Private:
 - L68-78 `_build_title_row`
 
-Uses: DebugMenuPopup, InventoryItemVisuals, InventoryScreenFit
+Uses: InventoryItemVisuals, InventoryScreenFit, UiPalette
 Used by: Scenes/HUD/InventoryPopup.gd
 Loads: —
 

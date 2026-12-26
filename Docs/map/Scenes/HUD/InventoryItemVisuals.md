@@ -23,9 +23,9 @@ Constants:
 - L32 `TAG_ART_COMPONENT: Texture2D` — The two stand-ins the whole interface draws while the art pass is pending: the same pair the top bar, the status strip and the quick-cast bolts already use, so…
 - L33 `TAG_ART_FINISHED: Texture2D`
 - L34 `OK_COLOR: Color = Color(0.45, 0.85, 0.58)`
-- L35 `TITLE_COLOR: Color = DebugMenuPopup.TITLE_COLOR`
-- L36 `MUTED_COLOR: Color = DebugMenuPopup.SECTION_COLOR`
-- L37 `READOUT_COLOR: Color = DebugMenuPopup.READOUT_COLOR`
+- L35 `TITLE_COLOR: Color = UiPalette.TITLE_COLOR`
+- L36 `MUTED_COLOR: Color = UiPalette.SECTION_COLOR`
+- L37 `READOUT_COLOR: Color = UiPalette.READOUT_COLOR`
 - L42 `STAT_LABELS: Dictionary = {` — What each modifier key is called in a summary line, as `[key, english]` so the line reads in the player's language while the number stays the number the pipelin…
 - L53 `STAT_ART: Dictionary = {` — The stand-in art one stat's bare icon wears, keyed by the key's prefix.
 
@@ -52,7 +52,7 @@ Private:
 - L261-267 `_sorted_keys`
 - L270-278 `_stat_tile`
 
-Uses: DebugMenuPopup, InventoryChrome, InventoryGridCanvas, ItemDefinition, ItemShapeIcon, ModifierKeys, StoneText, TranslationLoader
+Uses: InventoryChrome, InventoryGridCanvas, ItemDefinition, ItemShapeIcon, ModifierKeys, StoneText, TranslationLoader, UiPalette
 Used by: GDTest/HudTooltipTest.gd, GDTest/InventoryGuardPlaytestTest.gd, GDTest/InventoryPlaytestTest.gd, GDTest/InventoryViewportPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, Scenes/HUD/InventoryBenchView.gd, Scenes/HUD/InventoryBodyView.gd, Scenes/HUD/InventoryBonusView.gd, Scenes/HUD/InventoryHeaderView.gd, Scenes/HUD/InventoryHeldPreview.gd, Scenes/HUD/InventoryInspector.gd, Scenes/HUD/InventoryPopup.gd, Scenes/HUD/InventorySidebar.gd, Scenes/HUD/InventoryStashView.gd, Scenes/HUD/InventoryTooltipBuilder.gd
 Loads: res://Scenes/BattleScene/Assets/icon.svg, res://Scenes/BattleScene/Assets/icon2.png
 

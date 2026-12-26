@@ -59,7 +59,7 @@ Private:
 - L253-254 `_on_craft_pressed`
 - L257-258 `_on_card_hovered`
 
-Uses: DebugMenuPopup, GameState, HudTooltipOverlay, InventoryItemVisuals, InventoryTooltipBuilder, ItemDefinition
+Uses: GameState, HudTooltipOverlay, InventoryItemVisuals, InventoryTooltipBuilder, ItemDefinition, UiPalette
 Used by: GDTest/InventoryPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, Scenes/HUD/InventoryPopup.gd, Scenes/HUD/InventorySidebar.gd
 Loads: —
 

@@ -83,11 +83,11 @@ const INK_STATES: Array[String] = [
 ## Palette lifted from the debug palette, so the menu is provably the same chrome as every other
 ## HUD window. `DANGER_COLOR` is that palette's own warning tone - the red it already uses for a
 ## card that will overflow the hand.
-const PANEL_BG: Color = DebugMenuPopup.PANEL_BG
-const PANEL_BORDER: Color = DebugMenuPopup.PANEL_BORDER
-const TITLE_COLOR: Color = DebugMenuPopup.TITLE_COLOR
-const BODY_COLOR: Color = DebugMenuPopup.READOUT_COLOR
-const DANGER_COLOR: Color = DebugMenuPopup.OVERFLOW_COLOR
+const PANEL_BG: Color = UiPalette.PANEL_BG
+const PANEL_BORDER: Color = UiPalette.PANEL_BORDER
+const TITLE_COLOR: Color = UiPalette.TITLE_COLOR
+const BODY_COLOR: Color = UiPalette.READOUT_COLOR
+const DANGER_COLOR: Color = UiPalette.OVERFLOW_COLOR
 ## The stage behind the panel, matching the display-change confirmation and the consent gate:
 ## dark enough to read against, light enough that the board still shows through as context.
 const DIM_COLOR: Color = Color(0.0, 0.0, 0.0, 0.6)

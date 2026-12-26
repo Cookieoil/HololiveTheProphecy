@@ -13,7 +13,7 @@ const DRAG_PREVIEW_SIZE: Vector2 = Vector2(100, 145)
 const DRAG_PREVIEW_SCALE: float = 1.04
 const DRAG_SOURCE_ALPHA: float = 0.0 # Hide the source card
 const RETURN_TWEEN_TIME: float = 0.18
-const RETURN_CANVAS_LAYER: int = 100
+const RETURN_CANVAS_LAYER: int = UiLayers.CARD_DRAG_RETURN
 const PLACEHOLDER_ICON: Texture2D = preload("res://Scenes/BattleScene/Assets/icon.svg")
 
 const HOVER_SCALE: float = CardAnimator.HOVER_SCALE

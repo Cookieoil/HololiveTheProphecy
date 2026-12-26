@@ -19,16 +19,16 @@ Constants:
 - L29 `CORNER_RADIUS: int = 0`
 - L30 `BORDER_WIDTH: int = 1`
 - L31 `CONTROL_STATES: Array[String]`
-- L33 `CONTROL_BG: Color = HotkeysTabView.KEYCAP_BG`
-- L34 `CONTROL_HOVER_BG: Color = HotkeysTabView.KEYCAP_HOVER_BG`
-- L35 `CONTROL_PRESSED_BG: Color = HotkeysTabView.KEYCAP_PRESSED_BG`
-- L36 `CONTROL_BORDER: Color = HotkeysTabView.KEYCAP_BORDER`
-- L37 `CONTROL_ACTIVE_BORDER: Color = HotkeysTabView.KEYCAP_ACTIVE_BORDER`
+- L33 `CONTROL_BG: Color = UiPalette.KEYCAP_BG`
+- L34 `CONTROL_HOVER_BG: Color = UiPalette.KEYCAP_HOVER_BG`
+- L35 `CONTROL_PRESSED_BG: Color = UiPalette.KEYCAP_PRESSED_BG`
+- L36 `CONTROL_BORDER: Color = UiPalette.KEYCAP_BORDER`
+- L37 `CONTROL_ACTIVE_BORDER: Color = UiPalette.KEYCAP_ACTIVE_BORDER`
 - L39 `CONTROL_DISABLED_BG: Color = Color(0.09, 0.10, 0.13, 1.0)` — An option the current choice has taken out of play reads as inert, not as broken.
 - L40 `CONTROL_DISABLED_BORDER: Color = Color(0.24, 0.27, 0.32, 0.9)`
-- L41 `SECTION_COLOR: Color = DebugMenuPopup.SECTION_COLOR`
-- L42 `CAPTION_COLOR: Color = HotkeysTabView.CAPTION_COLOR`
-- L43 `VALUE_COLOR: Color = DebugMenuPopup.READOUT_COLOR`
+- L41 `SECTION_COLOR: Color = UiPalette.SECTION_COLOR`
+- L42 `CAPTION_COLOR: Color = UiPalette.CAPTION_COLOR`
+- L43 `VALUE_COLOR: Color = UiPalette.READOUT_COLOR`
 - L45 `INACTIVE_ALPHA: float = 0.4` — How far a control that is waiting on another setting is dimmed.
 - L46 `STEP_PREV_TEXT: String = "<"`
 - L47 `STEP_NEXT_TEXT: String = ">"`
@@ -37,9 +37,9 @@ Constants:
 - L60 `SEGMENT_HEIGHT: float = 22.0` — Tall enough to match a switch beside a 12 px caption, so the gauge sits on the same line of the page as every other control rather than a few pixels taller than…
 - L63 `SEGMENT_SEPARATION: int = 2` — A hairline between two stops. Wider and the strip reads as five buttons; none and the stop beside the lit one looks like part of it.
 - L64 `SEGMENT_FONT_SIZE: int = 12`
-- L67 `SEGMENT_ON_BG: Color = HotkeysTabView.BOLT_ON_BG` — A lit stop borrows the quick-cast chip's own "this toggle is on" tone, so a speed the player picked reads as the same kind of lit chip they already met on the H…
-- L68 `SEGMENT_ON_BORDER: Color = HotkeysTabView.BOLT_ON_BORDER`
-- L69 `SEGMENT_ON_COLOR: Color = HotkeysTabView.QUICK_CAST_ON_COLOR`
+- L67 `SEGMENT_ON_BG: Color = UiPalette.BOLT_ON_BG` — A lit stop borrows the quick-cast chip's own "this toggle is on" tone, so a speed the player picked reads as the same kind of lit chip they already met on the H…
+- L68 `SEGMENT_ON_BORDER: Color = UiPalette.BOLT_ON_BORDER`
+- L69 `SEGMENT_ON_COLOR: Color = UiPalette.QUICK_CAST_ON_COLOR`
 
 Public API:
 - L76-77 `static add_section(page: VBoxContainer, title: String) -> Label` — Opens a group under a highlighted heading band, the way the Hotkeys page opens one above its tiles. The band and its gap live in HudOptionsChrome, so every page…
@@ -64,7 +64,7 @@ Private:
 - L304-311 `_control_fill`
 - L314-319 `_control_edge`
 
-Uses: CanvasDropdown, DebugMenuPopup, HotkeysTabView, HudOptionsChrome
+Uses: CanvasDropdown, HotkeysTabView, HudOptionsChrome, UiPalette
 Used by: GDTest/ConvertButtonTest.gd, Scenes/HUD/AccessibilityTabView.gd, Scenes/HUD/CanvasDropdown.gd, Scenes/HUD/ConvertButton.gd, Scenes/HUD/DisplayRevertDialog.gd, Scenes/HUD/EndTurnButton.gd, Scenes/HUD/GeneralTabView.gd, Scenes/HUD/GraphicsTabView.gd, Scenes/HUD/PauseMenuOverlay.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SoundTabView.gd
 Loads: —
 

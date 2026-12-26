@@ -523,7 +523,7 @@ func _clear_container(box: Container) -> void:
 func _build_rails() -> void:
 	_rail_layer = CanvasLayer.new()
 	_rail_layer.name = "MoxieRailsLayer"
-	_rail_layer.layer = 3
+	_rail_layer.layer = UiLayers.MOXIE_RAILS
 	add_child(_rail_layer)
 
 	var rail_w: float = MoxieOrbUI.MEDALLION_SIZE.x + 16.0
@@ -561,7 +561,7 @@ func _build_rails() -> void:
 func _build_tooltip() -> void:
 	_tooltip_layer = CanvasLayer.new()
 	_tooltip_layer.name = "TooltipLayer"
-	_tooltip_layer.layer = 10
+	_tooltip_layer.layer = UiLayers.SKILL_TOOLTIP
 	add_child(_tooltip_layer)
 
 	_tooltip = SkillTooltipPopup.new()
