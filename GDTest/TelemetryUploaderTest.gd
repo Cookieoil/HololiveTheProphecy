@@ -659,21 +659,11 @@ func test_a_tiny_batch_stays_plain_even_with_gzip_on() -> void:
 	assert_str(bytes.get_string_from_utf8()).is_equal("{}")
 
 
-## The flag resolves through the registry, not a hard-coded on: an entry switched off, a share
-## of zero, or a name the registry does not know all read as plain.
-func test_gzip_follows_the_staged_flag() -> void:
+## Gzip is on by default now that the staged flag graduated; the override is the only switch.
+func test_gzip_is_on_by_default() -> void:
 	var uploader: TelemetryUploader = TelemetryUploader.new()
-	uploader.flag_definitions = {
-		TelemetryUploader.GZIP_FLAG: {"enabled": true, "rollout_percent": 100, "description": "on"},
-	}
 	assert_bool(uploader.gzip_enabled()).is_true()
-
-	uploader.flag_definitions = {
-		TelemetryUploader.GZIP_FLAG: {"enabled": false, "rollout_percent": 100, "description": "off"},
-	}
-	assert_bool(uploader.gzip_enabled()).is_false()
-
-	uploader.flag_definitions = {"some_other_flag": {"enabled": true, "rollout_percent": 100, "description": "x"}}
+	uploader.gzip_override = 0
 	assert_bool(uploader.gzip_enabled()).is_false()
 	uploader.free()
 
