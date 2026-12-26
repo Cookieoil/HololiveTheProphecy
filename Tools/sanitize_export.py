@@ -1018,6 +1018,34 @@ def resolve_pack_targets(export_path: pathlib.Path) -> list[pathlib.Path]:
     return []
 
 
+def update_pe_embedded_section(data: bytearray, pack_start: int) -> bool:
+    """Points the PE section covering ``pack_start`` at the rebuilt file length.
+
+    Godot patches the ``pck`` section's SizeOfRawData before ``_export_end`` runs, so a scrub
+    that shrinks the pack leaves the section extending past EOF and Windows rejects the exe.
+    """
+    if len(data) < 0x40 or bytes(data[:2]) != b"MZ":
+        return False
+    pe_offset = struct.unpack_from("<I", data, 0x3C)[0]
+    if pe_offset < 0x40 or pe_offset + 24 > len(data):
+        return False
+    if bytes(data[pe_offset:pe_offset + 4]) != b"PE\x00\x00":
+        return False
+    sections = struct.unpack_from("<H", data, pe_offset + 6)[0]
+    optional_size = struct.unpack_from("<H", data, pe_offset + 20)[0]
+    table = pe_offset + 24 + optional_size
+    for index in range(sections):
+        header = table + index * 40
+        if header + 40 > len(data):
+            return False
+        raw_size = struct.unpack_from("<I", data, header + 16)[0]
+        raw_ptr = struct.unpack_from("<I", data, header + 20)[0]
+        if raw_ptr <= pack_start < raw_ptr + raw_size:
+            struct.pack_into("<I", data, header + 16, len(data) - raw_ptr)
+            return True
+    return False
+
+
 def scrub_pack_bytes(data: bytes) -> tuple[bytes, str]:
     """Scrubs one pack (standalone or embedded in ``data``) and returns its bytes and note."""
     start, size = locate_pack(data)
@@ -1029,7 +1057,9 @@ def scrub_pack_bytes(data: bytes) -> tuple[bytes, str]:
     else:
         pad = (8 - (len(rebuilt) + 12) % 8) % 8
         body = rebuilt + b"\x00" * pad
-        new_data = data[:start] + body + struct.pack("<Q", len(body)) + PACK_HEADER_MAGIC
+        buffer = bytearray(data[:start] + body + struct.pack("<Q", len(body)) + PACK_HEADER_MAGIC)
+        update_pe_embedded_section(buffer, start)
+        new_data = bytes(buffer)
     return new_data, notes[0]
 
 
@@ -1066,7 +1096,7 @@ def archive_asset_prefix(names: set[str]) -> str | None:
 
 
 def archive_embedded_candidates(infos: list[zipfile.ZipInfo]) -> list[str]:
-    """Members that can carry an embedded pack: macOS/iOS bundle executables."""
+    """Members that can carry an embedded pack: Windows executables and macOS/iOS binaries."""
     candidates: list[str] = []
     for info in infos:
         if info.is_dir():
@@ -1079,6 +1109,8 @@ def archive_embedded_candidates(infos: list[zipfile.ZipInfo]) -> list[str]:
         elif len(parts) == 3 and parts[0] == "Payload" and parts[1].endswith(".app"):
             if parts[2] == parts[1][:-4]:
                 candidates.append(info.filename)
+        elif info.filename.lower().endswith(".exe"):
+            candidates.append(info.filename)
     return candidates
 
 

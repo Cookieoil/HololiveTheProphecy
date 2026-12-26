@@ -87,6 +87,20 @@ def embedded_pack_bytes(prefix_bytes: bytes, pack_bytes: bytes) -> bytes:
     return prefix_bytes + body + struct.pack("<Q", len(body)) + b"GDPC"
 
 
+def pe_embedded_bytes(pack_bytes: bytes) -> bytes:
+    """A minimal PE whose ``pck`` section header matches the embedded pack size, like Godot writes."""
+    pad = (8 - (len(pack_bytes) + 12) % 8) % 8
+    body = pack_bytes + b"\x00" * pad
+    prefix = bytearray(b"MZ" + b"\x00" * (0x40 - 2))
+    struct.pack_into("<I", prefix, 0x3C, 0x40)
+    prefix += b"PE\x00\x00" + struct.pack("<HHIIIHH", 0x8664, 1, 0, 0, 0, 0, 0)
+    section = bytearray(40)
+    section[:8] = b"pck\x00\x00\x00\x00\x00"
+    struct.pack_into("<IIII", section, 8, 8, 0x1000, len(body) + 12, len(prefix) + 40)
+    prefix += section
+    return bytes(prefix) + body + struct.pack("<Q", len(body)) + b"GDPC"
+
+
 # exclusion rules
 for relative in (
     "Tools/export_xlsx_to_json.gd",
@@ -380,6 +394,20 @@ finally:
     se.REPO_ROOT = original_root
 check("embedded executables get the source audit", embedded_audit_code == 1, str(embedded_audit_code))
 
+pe_inner = se.build_pck(pack_with([
+    se.PckEntry("Core/Card.gdc", b"GDSC\x00\x00\x00\x00"),
+    se.PckEntry("Tools/leak.gd", b"extends RefCounted\n"),
+]))
+pe_original = pe_embedded_bytes(pe_inner)
+pe_path = WORK / "embedded-pe.exe"
+pe_path.write_bytes(pe_original)
+se.scrub_path(pe_path)
+pe_after = pe_path.read_bytes()
+pe_rawsize, pe_rawptr = struct.unpack_from("<II", pe_after, 0x40 + 24 + 16)
+check("scrubbed PE keeps the DOS and PE headers", pe_after[:0x44] == pe_original[:0x44])
+check("scrubbed PE pck section no longer overruns EOF", pe_rawptr + pe_rawsize == len(pe_after), f"{pe_rawsize} at {pe_rawptr} vs {len(pe_after)}")
+check("scrubbed PE pck section audits clean", se.audit_pack(se.parse_pck(pe_after, pe_rawptr)) == [], str(se.audit_pack(se.parse_pck(pe_after, pe_rawptr))))
+
 # target resolution
 web_html = WORK / "index.html"
 web_pck = WORK / "index.pck"
@@ -549,6 +577,37 @@ check(
     f"{embedded_mode:o}",
 )
 check("mac embedded zip scrubbed audits clean", se.audit_path(mac_embedded_zip) == [], str(se.audit_path(mac_embedded_zip)))
+
+win_zip = WORK / "win.zip"
+zip_fixture(
+    win_zip,
+    [
+        ("game.exe", pe_embedded_bytes(raw_pack)),
+        ("steam_api64.dll", b"dll"),
+    ],
+    executable=("game.exe",),
+)
+check(
+    "windows embedded zip audit names the executable",
+    any("game.exe" in leak and "GDTest/LeakTest.gd" in leak for leak in se.audit_path(win_zip)),
+    str(se.audit_path(win_zip)[:3]),
+)
+se.scrub_path(win_zip)
+with zipfile.ZipFile(win_zip) as archive:
+    win_exe = archive.read("game.exe")
+    win_dll = archive.read("steam_api64.dll")
+win_rawsize, win_rawptr = struct.unpack_from("<II", win_exe, 0x40 + 24 + 16)
+check(
+    "windows embedded zip scrub cleans the exe pack",
+    se.audit_pack(se.parse_pck(win_exe, win_rawptr)) == [],
+    str(se.audit_pack(se.parse_pck(win_exe, win_rawptr))),
+)
+check(
+    "windows embedded zip keeps the PE prefix and updates section size",
+    win_exe[:2] == b"MZ" and win_rawsize == len(win_exe) - win_rawptr and win_dll == b"dll",
+    f"{win_rawsize} vs {len(win_exe) - win_rawptr}",
+)
+check("windows embedded zip scrubbed audits clean", se.audit_path(win_zip) == [], str(se.audit_path(win_zip)))
 
 app_dir = WORK / "Dir.app"
 (app_dir / "Contents" / "MacOS").mkdir(parents=True)
