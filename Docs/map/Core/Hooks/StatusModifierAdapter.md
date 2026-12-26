@@ -3,7 +3,7 @@
 
 `110` lines · [back to the map](../../../CODEBASE_MAP.md)
 
-> One unit's active statuses, presented as pipeline modifiers. A status that only counts down or ticks needs nothing here - `Unit.STATUS_DEFS` already drives that…
+> One unit's active statuses, presented as pipeline modifiers. A status that only counts down or ticks needs nothing here - `StatusRegistry` already drives that.…
 
 Sections: Private Variables · Lifecycle Methods · Public Methods · Private Methods
 
@@ -23,7 +23,7 @@ Private:
 - L86-100 `_active`
 - L103-108 `_flag`
 
-Uses: CombatModifier, ModifierKeys, ModifierQuery, TelemetrySchema, Unit
+Uses: CombatModifier, ModifierKeys, ModifierQuery, StatusRegistry, TelemetrySchema, Unit
 Used by: Core/Hooks/HookPipeline.gd, GDTest/HookPipelineTest.gd
 Loads: —
 

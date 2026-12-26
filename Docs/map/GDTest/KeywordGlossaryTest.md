@@ -52,7 +52,7 @@ Private:
 - L78-83 `_bool_of`
 - L299-311 `_assert_drawable`
 
-Uses: DataLoader, EffectBlock, GameDatabase, KeywordGlossary, SkillData, SkillEffect, Unit
+Uses: DataLoader, EffectBlock, GameDatabase, KeywordGlossary, SkillData, SkillEffect, StatusRegistry
 Used by: —
 Loads: res://Gloom.svg
 

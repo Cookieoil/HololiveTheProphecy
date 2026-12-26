@@ -643,17 +643,17 @@ func test_a_status_badge_explains_the_status_and_its_live_count() -> void:
 	var gloom: PackedStringArray = UnitStatusStrip.tooltip_for("gloom").split("\n")
 	assert_int(gloom.size()).is_equal(2)
 	assert_str(gloom[0]).is_equal("Gloom")
-	assert_str(gloom[1]).contains(str(Unit.GLOOM_DAMAGE_PER_STACK))
+	assert_str(gloom[1]).contains(str(StatusRegistry.get_def_int("gloom", "tick_amount", 0)))
 
 	var deep: PackedStringArray = UnitStatusStrip.tooltip_for("gloom", 120).split("\n")
 	assert_int(deep.size()).is_equal(2)
 	assert_str(deep[0]).is_equal("Gloom ×120")
-	assert_str(deep[1]).contains(str(Unit.GLOOM_DAMAGE_PER_STACK))
+	assert_str(deep[1]).contains(str(StatusRegistry.get_def_int("gloom", "tick_amount", 0)))
 
 	var regeneration: PackedStringArray = UnitStatusStrip.tooltip_for("regeneration", 2).split("\n")
 	assert_int(regeneration.size()).is_equal(2)
 	assert_str(regeneration[0]).is_equal("Regeneration (2 round(s))")
-	assert_str(regeneration[1]).contains(str(Unit.REGENERATION_HEAL_PER_TICK))
+	assert_str(regeneration[1]).contains(str(StatusRegistry.get_def_int("regeneration", "tick_amount", 0)))
 
 	assert_str(UnitStatusStrip.tooltip_for("mystery_badge")).is_equal("Mystery Badge")
 	assert_str(UnitStatusStrip.tooltip_for("mystery_badge", 3)).is_equal("Mystery Badge ×3")
