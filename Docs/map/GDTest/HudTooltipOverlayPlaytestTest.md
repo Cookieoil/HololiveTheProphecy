@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/HudTooltipOverlayPlaytestTest.gd` — `class_name HudTooltipOverlayPlaytestTest` extends `GdUnitTestSuite`
 
-`357` lines · [back to the map](../../CODEBASE_MAP.md)
+`420` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks where a hovered top-bar widget's tooltip is drawn, through the route a player takes: a real pointer at the widget, then the slab that hover opened. Godot…
 
@@ -36,20 +36,23 @@ Public API:
 - L149-167 `test_a_settings_row_reads_its_help_in_the_description_strip() -> void` — The Settings window no longer pops a floating slab over its own rows: a hover writes the control's help into the window's description strip instead, and the ove…
 - L173-193 `test_a_single_line_payload_draws_one_line() -> void` — A payload without a line break is a description only, so the slab must not demand a title line to lay out. Driven through a bare control on the overlay's own la…
 - L198-219 `test_a_held_button_takes_the_tooltip_away() -> void` — A held pointer must take the slab away: it is a gesture, and the tip comes back once the button is released over the same widget.
-- L325-355 `test_a_held_card_chains_no_keyword_slab_until_one_is_asked_for() -> void` — The glossary slab is a board surface too: a card held over an ally opens the callout on the same window as the board, and nothing is listed beside it until the…
+- L226-248 `test_escape_closes_the_slab_and_the_same_hover_stays_quiet() -> void` — Escape is a player's way out of a slab, and the hover it dismissed has to stay quiet until the pointer leaves it: a slab that re-opens on the next dwell is the…
+- L255-274 `test_reading_an_open_slab_keeps_the_exit_grace_armed() -> void` — Reading an open slab leaves its exit grace armed. The grace is the window in which crossing a one-pixel gutter between two widgets must not flash the slab shut,…
+- L388-418 `test_a_held_card_chains_no_keyword_slab_until_one_is_asked_for() -> void` — The glossary slab is a board surface too: a card held over an ally opens the callout on the same window as the board, and nothing is listed beside it until the…
 
 Private:
-- L222-223 `_overlay`
-- L226-243 `_open_settings_master_slider`
-- L246-255 `_show_sound_page`
-- L258-275 `_open`
-- L278-282 `_dismiss_consent`
-- L285-290 `_wait_for_player_action`
-- L293-301 `_texts`
-- L305-313 `_engine_popup`
-- L316-318 `_frames`
+- L277-278 `_overlay`
+- L281-298 `_open_settings_master_slider`
+- L301-310 `_show_sound_page`
+- L313-330 `_open`
+- L333-337 `_dismiss_consent`
+- L340-345 `_wait_for_player_action`
+- L348-356 `_texts`
+- L360-368 `_engine_popup`
+- L371-373 `_frames`
+- L377-381 `_rest_game_time`
 
-Uses: AccessibilityProfile, AudioSettings, BattleScene, BattleSpeedProfile, CardUI, GameState, HudTooltipOverlay, KeywordTooltipStack, SettingsPopup, SkillPreviewFormatter, SkillTooltipPopup, SoundTabView, TelemetryConsent, TooltipProfile, UiInteractionDriver
+Uses: AccessibilityProfile, AudioSettings, BattleScene, BattleSpeedProfile, CardUI, GameState, HudTooltipOverlay, KeywordTooltipStack, SettingsPopup, SkillPreviewFormatter, SkillTooltipPopup, SoundTabView, TelemetryConsent, TooltipProfile, TooltipSettings, UiInteractionDriver
 Used by: —
 Loads: res://Scenes/BattleScene/BattleScene.tscn
 

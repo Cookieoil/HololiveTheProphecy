@@ -42,6 +42,6 @@ Private:
 - L165-176 `_read_bool`
 
 Uses: —
-Used by: Core/Gameplay/TooltipProfile.gd, GDTest/TooltipDisciplineTest.gd, GDTest/TooltipSettingsTest.gd, Scenes/BattleScene/GeneralOptionBinding.gd, Scenes/HUD/GeneralTabView.gd, Scenes/HUD/SettingsPopup.gd
+Used by: Core/Gameplay/TooltipProfile.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/TooltipDisciplineTest.gd, GDTest/TooltipSettingsTest.gd, Scenes/BattleScene/GeneralOptionBinding.gd, Scenes/HUD/GeneralTabView.gd, Scenes/HUD/SettingsPopup.gd
 Loads: —
 
