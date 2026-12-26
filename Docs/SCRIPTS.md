@@ -88,7 +88,7 @@
 | [`Scenes/BattleScene/DisplayScaleKeeper.gd`](map/Scenes/BattleScene/DisplayScaleKeeper.md) | `DisplayScaleKeeper` | 92 | Notices the player moving the game window to another monitor… |
 | [`Scenes/BattleScene/DisplayWindowBackend.gd`](map/Scenes/BattleScene/DisplayWindowBackend.md) | `DisplayWindowBackend` | 236 | Every window call one display change makes, in the one order… |
 | [`Scenes/BattleScene/GeneralOptionBinding.gd`](map/Scenes/BattleScene/GeneralOptionBinding.md) | `GeneralOptionBinding` | 225 | Owns the General page of the options window: the LanguageSet… |
-| [`Scenes/BattleScene/HudIntroFade.gd`](map/Scenes/BattleScene/HudIntroFade.md) | `HudIntroFade` | 110 | The battle chrome arriving with the run instead of blinking… |
+| [`Scenes/BattleScene/HudIntroFade.gd`](map/Scenes/BattleScene/HudIntroFade.md) | `HudIntroFade` | 104 | The battle chrome arriving with the run instead of blinking… |
 | [`Scenes/BattleScene/InventoryBinding.gd`](map/Scenes/BattleScene/InventoryBinding.md) | `InventoryBinding` | 229 | Opens the shared inventory from a top-bar icon button. The b… |
 | [`Scenes/BattleScene/PauseMenuBinding.gd`](map/Scenes/BattleScene/PauseMenuBinding.md) | `PauseMenuBinding` | 140 | The pause menu behind the top bar's Settings icon and the Es… |
 | [`Scenes/BattleScene/PileViewerBinding.gd`](map/Scenes/BattleScene/PileViewerBinding.md) | `PileViewerBinding` | 281 | Opens the Deck / Discard pile viewer from the two top-bar st… |
@@ -261,7 +261,7 @@
 | [`GDTest/HookPipelineParityTest.gd`](map/GDTest/HookPipelineParityTest.md) | `HookPipelineParityTest` | 62 | Locks the promise the hook pipeline ships on: with nothing i… |
 | [`GDTest/HookPipelineTest.gd`](map/GDTest/HookPipelineTest.md) | `HookPipelineTest` | 467 | Locks the modifier pipeline in `Core/Hooks/`: the number it… |
 | [`GDTest/HotkeySettingsTest.gd`](map/GDTest/HotkeySettingsTest.md) | `HotkeySettingsTest` | 286 | Locks the keyboard-bindings model (Core/Input/HotkeySettings… |
-| [`GDTest/HudIntroFadeTest.gd`](map/GDTest/HudIntroFadeTest.md) | `HudIntroFadeTest` | 107 | Locks the opening fade (Scenes/BattleScene/HudIntroFade.gd):… |
+| [`GDTest/HudIntroFadeTest.gd`](map/GDTest/HudIntroFadeTest.md) | `HudIntroFadeTest` | 95 | Locks the opening fade (Scenes/BattleScene/HudIntroFade.gd):… |
 | [`GDTest/HudTooltipOverlayPlaytestTest.gd`](map/GDTest/HudTooltipOverlayPlaytestTest.md) | `HudTooltipOverlayPlaytestTest` | 354 | Locks where a hovered top-bar widget's tooltip is drawn, thr… |
 | [`GDTest/HudTooltipTest.gd`](map/GDTest/HudTooltipTest.md) | `HudTooltipTest` | 811 | Locks the top-bar hover tooltips (HudTooltip) and the slab t… |
 | [`GDTest/ImpactPolicyTest.gd`](map/GDTest/ImpactPolicyTest.md) | `ImpactPolicyTest` | 116 | Locks what a landed hit is worth to the camera (Core/Stage/I… |

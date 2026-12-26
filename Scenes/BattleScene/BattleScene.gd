@@ -104,7 +104,7 @@ var pause_menu: PauseMenuBinding = PauseMenuBinding.new()
 ## The multi-plane backdrop and its camera (Core/Stage/), one call per moment it answers.
 var stage_binding: StageBinding = StageBinding.new()
 ## The opening fade: the chrome arrives with the first state instead of being on screen at
-## the launch frame. Bounded by `battle_hud_intro`; `get_player_action()` awaits it.
+## the launch frame. `get_player_action()` awaits it.
 var hud_intro: HudIntroFade = HudIntroFade.new()
 ## The options window, built in code and mounted on its own layer (25): above the
 ## HUD and the debug palette, below the result cutscene and the consent gate.
@@ -264,7 +264,7 @@ func show_game_state(state: GameState) -> void:
 	_sync_overlay_units()   # refresh A1/A2/A3 & E1/E2/E3 rails
 	_refresh_debug_menu(state)
 	stage_binding.apply_flag(state)
-	hud_intro.play(state.flags)
+	hud_intro.play()
 
 
 func show_hand_and_resources(state: GameState) -> void:
