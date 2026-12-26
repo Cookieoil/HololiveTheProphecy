@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import pathlib
 import re
 import struct
@@ -49,6 +50,11 @@ EXCLUDED_DIRS = (
     ".agents/",
     ".cline/",
     ".github/",
+    ".githooks/",
+    ".vscode/",
+    ".ruff_cache/",
+    ".venv/",
+    ".venv-1/",
     "addons/gdUnit4/",
     "addons/godotsize/",
     "addons/GDQuest_GDScript_formatter/",
@@ -77,7 +83,7 @@ EXCLUDED_FILES = frozenset({
     "export_presets.cfg",
 })
 # SYNC: mirrors addons/clean_export/export_plugin.gd EXCLUDED_SUFFIXES.
-EXCLUDED_SUFFIXES = (".md", ".kanban", ".kanban.mine")
+EXCLUDED_SUFFIXES = (".md", ".mmd", ".kanban", ".kanban.mine")
 
 ## Tokens that betray an internal workflow when a player sees them in an unpacked build.
 SUSPICIOUS = re.compile(
@@ -253,10 +259,6 @@ def locate_pack(data: bytes) -> tuple[int, int]:
 
 
 # text sanitizers
-FEATURE_DESCRIPTION = re.compile(r'"description"\s*:\s*"(?:[^"\\]|\\.)*"')
-FEATURE_CANARY = re.compile(r'"canary"\s*:\s*"(?:[^"\\]|\\.)*"')
-
-
 def sanitize_shader(text: str) -> str:
     """Removes ``//`` and ``/* ... */`` comments from a shader, keeping string literals."""
     out: list[str] = []
@@ -309,6 +311,41 @@ def sanitize_shader(text: str) -> str:
     return "\n".join(out) + "\n"
 
 
+def shader_has_comment(text: str) -> bool:
+    """True when a shader carries a ``//`` or ``/*`` comment outside a string literal."""
+    in_block = False
+    for raw_line in text.splitlines():
+        index = 0
+        length = len(raw_line)
+        in_string = False
+        while index < length:
+            ch = raw_line[index]
+            nxt = raw_line[index + 1] if index + 1 < length else ""
+            if in_block:
+                if ch == "*" and nxt == "/":
+                    in_block = False
+                    index += 2
+                else:
+                    index += 1
+                continue
+            if in_string:
+                if ch == "\\" and index + 1 < length:
+                    index += 2
+                    continue
+                if ch == '"':
+                    in_string = False
+                index += 1
+                continue
+            if ch == '"':
+                in_string = True
+                index += 1
+                continue
+            if ch == "/" and nxt in ("/", "*"):
+                return True
+            index += 1
+    return False
+
+
 def sanitize_po(text: str) -> str:
     """Strips translator notes, source references and generator headers from a catalog.
 
@@ -338,8 +375,20 @@ def sanitize_features_json(text: str) -> str:
     ``Core/FeatureFlags.gd`` requires a non-empty ``description`` and, for a staged rollout, a
     ``canary`` reason, so the values become ``"-"`` instead of being deleted.
     """
-    text = FEATURE_DESCRIPTION.sub('"description": "-"', text)
-    return FEATURE_CANARY.sub('"canary": "-"', text)
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as problem:
+        raise PckError(f"features.json is not valid JSON: {problem}") from problem
+    flags = data.get("flags") if isinstance(data, dict) else None
+    if isinstance(flags, dict):
+        for entry in flags.values():
+            if not isinstance(entry, dict):
+                continue
+            if "description" in entry:
+                entry["description"] = "-"
+            if "canary" in entry:
+                entry["canary"] = "-"
+    return json.dumps(data, indent="\t", ensure_ascii=False) + "\n"
 
 
 def sanitize_text_resource(text: str) -> str:
@@ -383,8 +432,12 @@ def sanitize_uid_cache(data: bytes, retained: set[str]) -> tuple[bytes, int]:
     kept: list[tuple[int, bytes, str]] = []
     removed = 0
     for _ in range(count):
+        if pos + 12 > len(data):
+            raise PckError("uid_cache.bin: truncated entry header")
         uid, path_len = struct.unpack_from("<QI", data, pos)
         pos += 12
+        if pos + path_len > len(data):
+            raise PckError("uid_cache.bin: truncated entry path")
         raw_path = data[pos:pos + path_len]
         pos += path_len
         path = raw_path.decode("utf-8", errors="replace")
@@ -392,6 +445,8 @@ def sanitize_uid_cache(data: bytes, retained: set[str]) -> tuple[bytes, int]:
             removed += 1
             continue
         kept.append((uid, raw_path, path))
+    if pos != len(data):
+        raise PckError(f"uid_cache.bin: unexpected trailing bytes at {pos} of {len(data)}")
     if removed == 0:
         return data, 0
     out = bytearray(struct.pack("<I", len(kept)))
@@ -419,7 +474,7 @@ def sanitize_project_binary(data: bytes) -> tuple[bytes, list[str]]:
         pos += 4
         value = data[pos:pos + value_len]
         pos += value_len
-        if key.startswith("editor_plugins/") or key.startswith("file_customization/"):
+        if key.startswith(("editor_plugins/", "file_customization/", "debug/gdscript/warnings/")):
             removed.append(key)
             continue
         kept.append(struct.pack("<I", key_len) + key_bytes + struct.pack("<I", value_len) + value)
@@ -569,6 +624,29 @@ def _audit_text(entry: PckEntry, text: str, problems: list[str]) -> None:
         problems.append(f"{entry.path}: carries internal marker {match.group(0)!r}")
 
 
+def _audit_feature_flags(entry: PckEntry, problems: list[str]) -> None:
+    """Checks the shipped flag table: valid JSON and no authoring prose left."""
+    text = entry.data.decode("utf-8", errors="replace")
+    _audit_text(entry, text, problems)
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as problem:
+        problems.append(f"{entry.path}: invalid JSON ({problem})")
+        return
+    flags = data.get("flags") if isinstance(data, dict) else None
+    if not isinstance(flags, dict):
+        problems.append(f"{entry.path}: missing the 'flags' object")
+        return
+    for name, flag in sorted(flags.items()):
+        if not isinstance(flag, dict):
+            problems.append(f"{entry.path}: flag {name!r} is not an object")
+            continue
+        if flag.get("description") != "-":
+            problems.append(f"{entry.path}: flag {name!r} description is not '-'")
+        if "canary" in flag and flag.get("canary") != "-":
+            problems.append(f"{entry.path}: flag {name!r} canary is not '-'")
+
+
 def audit_pack(pack: Pck) -> list[str]:
     """Every leak an unpacker could read out of ``pack``; empty means clean."""
     problems: list[str] = []
@@ -581,7 +659,7 @@ def audit_pack(pack: Pck) -> list[str]:
             problems.append(f"{entry.path}: raw GDScript shipped (use Binary Tokens export mode)")
         elif entry.path.endswith(".gdshader"):
             text = entry.data.decode("utf-8", errors="replace")
-            if "//" in text or "/*" in text:
+            if shader_has_comment(text):
                 problems.append(f"{entry.path}: shader still carries comments")
             _audit_text(entry, text, problems)
         elif entry.path.endswith(".po"):
@@ -599,6 +677,8 @@ def audit_pack(pack: Pck) -> list[str]:
             if any(line.lstrip().startswith(";") for line in text.splitlines()):
                 problems.append(f"{entry.path}: text resource still carries comments")
             _audit_text(entry, text, problems)
+        elif entry.path == "Data/json/features.json":
+            _audit_feature_flags(entry, problems)
         elif entry.path.endswith(TEXT_SUFFIXES):
             _audit_text(entry, entry.data.decode("utf-8", errors="replace"), problems)
         if entry.path.startswith((".godot/exported/", ".godot/imported/")):
@@ -637,7 +717,7 @@ def audit_pack(pack: Pck) -> list[str]:
                 problems.append(f"{entry.path}: {problem}")
                 continue
             for key in keys:
-                if key.startswith("editor_plugins/") or key.startswith("file_customization/"):
+                if key.startswith(("editor_plugins/", "file_customization/", "debug/gdscript/warnings/")):
                     problems.append(f"{entry.path}: carries editor setting {key!r}")
             _audit_text(entry, entry.data.decode("latin-1"), problems)
         elif entry.path == ".godot/extension_list.cfg":
@@ -646,9 +726,6 @@ def audit_pack(pack: Pck) -> list[str]:
                 if line.strip() and not keep_source_path(line.strip(), retained):
                     problems.append(f"{entry.path}: names unexported extension {line.strip()!r}")
     return problems
-
-
-GD_STRING_LITERAL = re.compile(r'"(?:[^"\\]|\\.)*"')
 
 
 def strip_gd_comment(line: str) -> str:
@@ -683,22 +760,70 @@ def strip_gd_comment(line: str) -> str:
     return "".join(out)
 
 
+def gd_string_literals(text: str) -> list[tuple[int, str]]:
+    """Every GDScript string literal as ``(line_number, literal)``, comments excluded."""
+    literals: list[tuple[int, str]] = []
+    index = 0
+    length = len(text)
+    line_no = 1
+    while index < length:
+        ch = text[index]
+        if ch == "\n":
+            line_no += 1
+            index += 1
+            continue
+        if ch == "#":
+            while index < length and text[index] != "\n":
+                index += 1
+            continue
+        if ch in "\"'":
+            quote = ch
+            triple = text.startswith(quote * 3, index)
+            start_line = line_no
+            index += 3 if triple else 1
+            out: list[str] = []
+            while index < length:
+                current = text[index]
+                if current == "\\" and index + 1 < length:
+                    following = text[index + 1]
+                    out.append(following)
+                    if following == "\n":
+                        line_no += 1
+                    index += 2
+                    continue
+                if triple and text.startswith(quote * 3, index):
+                    index += 3
+                    break
+                if not triple and current == quote:
+                    index += 1
+                    break
+                if current == "\n":
+                    if not triple:
+                        break
+                    line_no += 1
+                out.append(current)
+                index += 1
+            literals.append((start_line, "".join(out)))
+            continue
+        index += 1
+    return literals
+
+
 def audit_sources(root: pathlib.Path) -> list[str]:
     """String literals in shipped scripts, which survive decompiled ``.gdc`` bytecode."""
     problems: list[str] = []
-    for directory in ("Core", "Managers", "Scenes", "Skills"):
+    for directory in ("Core", "Managers", "Scenes", "Skills", "Data"):
         base = root / directory
         if not base.is_dir():
             continue
         for path in sorted(base.rglob("*.gd")):
             text = path.read_text(encoding="utf-8", errors="replace")
-            for line_no, line in enumerate(text.splitlines(), start=1):
-                for match in GD_STRING_LITERAL.finditer(strip_gd_comment(line)):
-                    if SUSPICIOUS.search(match.group(0)):
-                        problems.append(
-                            f"{path.relative_to(root).as_posix()}:{line_no}: "
-                            f"string literal carries {match.group(0)[:60]!r}"
-                        )
+            for line_no, literal in gd_string_literals(text):
+                if SUSPICIOUS.search(literal):
+                    problems.append(
+                        f"{path.relative_to(root).as_posix()}:{line_no}: "
+                        f"string literal carries {literal[:60]!r}"
+                    )
     return problems
 
 
@@ -755,14 +880,11 @@ def scrub_path(target: pathlib.Path) -> list[str]:
 
 
 def audit_path(target: pathlib.Path) -> list[str]:
-    """Every leak in one pack file; empty means clean."""
+    """Every pack-only leak in one pack file; empty means clean."""
     data = target.read_bytes()
     start, _size = locate_pack(data)
     pack = parse_pck(data, start)
-    problems = [f"{target}: {problem}" for problem in audit_pack(pack)]
-    if target.suffix.lower() == ".pck" and REPO_ROOT.is_dir():
-        problems += [f"source: {problem}" for problem in audit_sources(REPO_ROOT)]
-    return problems
+    return [f"{target}: {problem}" for problem in audit_pack(pack)]
 
 
 def run(mode: str, export_path: pathlib.Path) -> int:
@@ -786,6 +908,8 @@ def run(mode: str, export_path: pathlib.Path) -> int:
         except PckError as problem:
             print(f"sanitize_export: {target}: {problem}")
             return 1
+    if REPO_ROOT.is_dir():
+        leaks += [f"source: {problem}" for problem in audit_sources(REPO_ROOT)]
     if leaks:
         for leak in leaks:
             print(f"LEAK  {leak}")

@@ -24,6 +24,11 @@ const EXCLUDED_DIRS: Array[String] = [
 	".agents/",
 	".cline/",
 	".github/",
+	".githooks/",
+	".vscode/",
+	".ruff_cache/",
+	".venv/",
+	".venv-1/",
 	"addons/gdUnit4/",
 	"addons/godotsize/",
 	"addons/GDQuest_GDScript_formatter/",
@@ -52,7 +57,7 @@ const EXCLUDED_FILES: Array[String] = [
 	"export_presets.cfg",
 ]
 ## SYNC: mirrors Tools/sanitize_export.py EXCLUDED_SUFFIXES.
-const EXCLUDED_SUFFIXES: Array[String] = [".md", ".kanban", ".kanban.mine"]
+const EXCLUDED_SUFFIXES: Array[String] = [".md", ".mmd", ".kanban", ".kanban.mine"]
 #endregion
 
 #region Private Variables
@@ -102,7 +107,7 @@ func _export_end() -> void:
 		return
 	var script_path: String = ProjectSettings.globalize_path(SCRUBBER_SCRIPT)
 	if not FileAccess.file_exists(script_path):
-		push_warning("[clean_export] %s is missing; scrub the pack manually." % SCRUBBER_SCRIPT)
+		push_error("[clean_export] %s is missing; scrub the pack manually." % SCRUBBER_SCRIPT)
 		return
 	var target: String = _export_path
 	if not target.is_absolute_path():
@@ -118,9 +123,9 @@ func _export_end() -> void:
 			return
 		if not output.is_empty():
 			_report(output)
-			push_warning("[clean_export] Post-export scrub failed (exit %d)." % exit_code)
+			push_error("[clean_export] Post-export scrub failed (exit %d)." % exit_code)
 			return
-	push_warning(
+	push_error(
 		"[clean_export] No Python interpreter found; run `python Tools/sanitize_export.py --scrub` manually."
 	)
 
@@ -214,6 +219,9 @@ static func _sanitize_po(source: String) -> String:
 
 
 static func _sanitize_features(source: String) -> String:
+	# ENGINE: JSON.parse_string yields float, so stringify writes 25.0; validate then rewrite values.
+	if not (JSON.parse_string(source) is Dictionary):
+		return source
 	var cleaned: String = source
 	var description_pattern: RegEx = RegEx.new()
 	description_pattern.compile("\"description\"\\s*:\\s*\"(?:[^\"\\\\]|\\\\.)*\"")

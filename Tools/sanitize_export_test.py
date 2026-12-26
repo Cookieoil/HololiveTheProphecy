@@ -14,7 +14,10 @@ Standard library only, like every other suite in Tools/.
 
 from __future__ import annotations
 
+import contextlib
+import io
 import pathlib
+import re
 import shutil
 import struct
 import tempfile
@@ -74,6 +77,11 @@ for relative in (
     "Data/Localization/ui_strings.json",
     "Data/Audio/Debug/README.md",
     "addons/kanban_tasks/data/board.gd",
+    "addons/graph.mmd",
+    ".githooks/pre-commit",
+    ".vscode/settings.json",
+    ".ruff_cache/tool.py",
+    ".venv/Lib/site.py",
 ):
     check(f"{relative} is excluded", se.is_excluded(relative))
 for relative in (
@@ -85,6 +93,33 @@ for relative in (
     "Shaders/ColorblindFilter.gdshader",
 ):
     check(f"{relative} ships", not se.is_excluded(relative))
+
+plugin_source = (REPO_ROOT / "addons/clean_export/export_plugin.gd").read_text(encoding="utf-8")
+
+
+def plugin_constant(name: str) -> list[str]:
+    block = re.search(rf"const {name}[^=]*=\s*\[(.*?)\]", plugin_source, re.S)
+    return re.findall(r'"([^"]*)"', block.group(1)) if block else []
+
+
+plugin_dirs = plugin_constant("EXCLUDED_DIRS")
+plugin_files = plugin_constant("EXCLUDED_FILES")
+plugin_suffixes = plugin_constant("EXCLUDED_SUFFIXES")
+check(
+    "export plugin exclusion dirs match the scrubber",
+    tuple(plugin_dirs) == se.EXCLUDED_DIRS,
+    str(plugin_dirs),
+)
+check(
+    "export plugin exclusion files match the scrubber",
+    set(plugin_files) == se.EXCLUDED_FILES and len(plugin_files) == len(se.EXCLUDED_FILES),
+    str(plugin_files),
+)
+check(
+    "export plugin exclusion suffixes match the scrubber",
+    tuple(plugin_suffixes) == se.EXCLUDED_SUFFIXES,
+    str(plugin_suffixes),
+)
 
 
 
@@ -105,6 +140,9 @@ check("shader line comments are removed", "top comment" not in shader_out and "t
 check("shader block comments are removed", "block" not in shader_out, shader_out)
 check("shader code survives", "uniform vec3 tint" in shader_out and "COLOR = vec4" in shader_out, shader_out)
 check("shader string literals keep slashes", '"http://keep//me"' in shader_out, shader_out)
+check("shader scanner ignores slashes inside strings", not se.shader_has_comment('shader_type canvas_item;\nconst string url = "http://keep//me";\n'))
+check("shader scanner sees line comments", se.shader_has_comment("shader_type canvas_item; // note\n"))
+check("shader scanner sees block comments", se.shader_has_comment("shader_type canvas_item;\n/* note */\n"))
 
 po_input = (
     "# Hololive: The Prophecy localization catalog.\n"
@@ -139,6 +177,12 @@ check("feature canary prose is replaced", '"canary": "-"' in features_out, featu
 check("feature output has no internal marker", se.SUSPICIOUS.search(features_out) is None, str(se.SUSPICIOUS.search(features_out)))
 check("feature output is valid JSON", isinstance(__import__("json").loads(features_out), dict))
 check("feature hygiene is idempotent", se.sanitize_features_json(features_out) == features_out)
+try:
+    se.sanitize_features_json("{not json")
+    malformed_features_raised = False
+except se.PckError:
+    malformed_features_raised = True
+check("malformed feature flags raise a pack error", malformed_features_raised)
 
 resource_input = "; header comment mentioning Tools/gen_ui_theme.gd\n[gd_resource format=3]\n\n[node name=\"A\" type=\"Node\"]\n"
 resource_out = se.sanitize_text_resource(resource_input)
@@ -154,9 +198,18 @@ binary_in = ecfg([
     ("application/config/name", b"\x00" * 4),
     ("editor_plugins/enabled", b"\x00" * 4),
     ("file_customization/folder_colors", b"\x00" * 4),
+    ("debug/gdscript/warnings/directory_rules", b"\x00" * 4),
 ])
 binary_out, removed_keys = se.sanitize_project_binary(binary_in)
-check("project.binary drops editor keys", sorted(removed_keys) == ["editor_plugins/enabled", "file_customization/folder_colors"], str(removed_keys))
+check(
+    "project.binary drops editor keys",
+    sorted(removed_keys) == [
+        "debug/gdscript/warnings/directory_rules",
+        "editor_plugins/enabled",
+        "file_customization/folder_colors",
+    ],
+    str(removed_keys),
+)
 check("project.binary keeps runtime keys", se.project_binary_keys(binary_out) == ["application/config/name"], str(se.project_binary_keys(binary_out)))
 check("project.binary hygiene is idempotent", se.sanitize_project_binary(binary_out) == (binary_out, []))
 
@@ -168,6 +221,21 @@ check("class cache hygiene is idempotent", se.sanitize_class_cache(cache_out, {"
 uids_in = uid_cache(["res://Core/Card.gd", "res://Tools/leak.gd", "res://Data/Audio/ding.ogg"])
 uids_out, uids_removed = se.sanitize_uid_cache(uids_in, {"Core/Card.gd.remap", "Core/Card.gdc", "Data/Audio/ding.ogg.import"})
 check("uid cache drops unexported paths", uids_removed == 1 and b"Tools/leak.gd" not in uids_out and b"Core/Card.gd" in uids_out, str(uids_removed))
+try:
+    se.sanitize_uid_cache(b"\x01\x00\x00\x00" + b"\x00" * 5, set())
+    truncated_uid_raised = False
+except se.PckError:
+    truncated_uid_raised = True
+check("truncated UID cache raises a pack error", truncated_uid_raised)
+try:
+    se.sanitize_uid_cache(
+        uids_in + b"\x00",
+        {"Core/Card.gd.remap", "Core/Card.gdc", "Data/Audio/ding.ogg.import"},
+    )
+    trailing_uid_raised = False
+except se.PckError:
+    trailing_uid_raised = True
+check("UID cache with trailing bytes raises a pack error", trailing_uid_raised)
 
 ext_in = "res://bin/spine.gdextension\nres://addons/gdUnit4/plugin.gd\n"
 ext_out, ext_removed = se.sanitize_extension_list(ext_in, {"bin/spine.gdextension"})
@@ -215,6 +283,7 @@ check("audit catches raw GDScript", any("raw GDScript" in leak for leak in pre_l
 check("audit catches shader comments", any("shader still carries comments" in leak for leak in pre_leaks), str(pre_leaks[:3]))
 check("audit catches catalog comments", any("catalog comment line" in leak for leak in pre_leaks), str(pre_leaks[:3]))
 check("audit catches editor project settings", any("editor_plugins/enabled" in leak for leak in pre_leaks), str(pre_leaks[:3]))
+check("audit catches debug warning settings", any("debug/gdscript/warnings/directory_rules" in leak for leak in pre_leaks), str(pre_leaks[:3]))
 check("audit catches cached test classes", any("GDTest/LeakTest.gd" in leak for leak in pre_leaks), str(pre_leaks[:3]))
 check("audit catches orphaned engine files", any("orphaned engine cache entry" in leak for leak in pre_leaks), str(pre_leaks[:3]))
 
@@ -238,6 +307,27 @@ check("scrub cleans project.binary", se.project_binary_keys(clean_data["project.
 check("scrubbed pack audits clean", se.audit_pack(clean_pack) == [], str(se.audit_pack(clean_pack)))
 check("scrubbing twice reports already clean", "already clean" in se.scrub_path(sample_pck)[0], str(se.scrub_path(sample_pck)))
 
+unscrubbed_flag_pack = pack_with([
+    se.PckEntry(
+        "Data/json/features.json",
+        b'{"flags": {"x": {"enabled": true, "rollout_percent": 100, "description": "plain notes"}}}',
+    ),
+])
+flag_leaks = se.audit_pack(unscrubbed_flag_pack)
+check("audit catches unscrubbed flag prose without markers", any("description is not" in leak for leak in flag_leaks), str(flag_leaks))
+canary_flag_pack = pack_with([
+    se.PckEntry(
+        "Data/json/features.json",
+        b'{"flags": {"x": {"enabled": true, "rollout_percent": 25, "description": "-", "canary": "plain reason"}}}',
+    ),
+])
+check("audit catches unscrubbed canary prose", any("canary is not" in leak for leak in se.audit_pack(canary_flag_pack)), str(se.audit_pack(canary_flag_pack)))
+url_shader_pack = pack_with([
+    se.PckEntry("Shaders/Url.gdshader", b'shader_type canvas_item;\nconst string url = "http://keep//me";\n'),
+    se.PckEntry("Data/json/features.json", b'{"flags": {"x": {"enabled": true, "rollout_percent": 100, "description": "-"}}}'),
+])
+check("audit ignores slashes inside shader string literals", se.audit_pack(url_shader_pack) == [], str(se.audit_pack(url_shader_pack)))
+
 # embedded pack
 exe_path = WORK / "game.exe"
 prefix = b"MZ" + b"\x00" * 190
@@ -256,6 +346,18 @@ trailer_size = struct.unpack_from("<Q", exe_data, len(exe_data) - 12)[0]
 check("embedded trailer size matches the pack", trailer_size == len(exe_data) - 12 - len(prefix), str(trailer_size))
 check("embedded scrub cleans the pack", se.audit_pack(se.parse_pck(exe_data, len(prefix))) == [], str(se.audit_pack(se.parse_pck(exe_data, len(prefix)))))
 check("embedded executable resolves to itself", se.resolve_pack_targets(exe_path) == [exe_path], str(se.resolve_pack_targets(exe_path)))
+
+leaky_root = WORK / "leaky-root"
+(leaky_root / "Core").mkdir(parents=True)
+(leaky_root / "Core" / "Leak.gd").write_text('const P: String = "GDTest/x.gd"\n', encoding="utf-8")
+original_root = se.REPO_ROOT
+se.REPO_ROOT = leaky_root
+try:
+    with contextlib.redirect_stdout(io.StringIO()):
+        embedded_audit_code = se.run("audit", exe_path)
+finally:
+    se.REPO_ROOT = original_root
+check("embedded executables get the source audit", embedded_audit_code == 1, str(embedded_audit_code))
 
 # target resolution
 web_html = WORK / "index.html"
@@ -304,6 +406,15 @@ check("every shipped JSON file is clean after flag sanitizing", not shipped_json
 source_leaks = se.audit_sources(REPO_ROOT)
 check("shipped scripts carry no development string literal", not source_leaks, str(source_leaks))
 check("this repository's flag table sanitizes without leaks", se.SUSPICIOUS.search(se.sanitize_features_json(features_input)) is None)
+
+source_fixture = WORK / "source-fixture"
+(source_fixture / "Core").mkdir(parents=True)
+(source_fixture / "Data").mkdir(parents=True)
+(source_fixture / "Core" / "Multi.gd").write_text('const B: String = """\nGDTest/Leak.gd\n"""\n', encoding="utf-8")
+(source_fixture / "Data" / "gameDatabase.gd").write_text("const A: String = 'res://Tools/x.gd'\n", encoding="utf-8")
+fixture_problems = se.audit_sources(source_fixture)
+check("source audit scans Data and single-quoted strings", any("Data/gameDatabase.gd" in p for p in fixture_problems), str(fixture_problems))
+check("source audit scans multiline triple-quoted strings", any("Core/Multi.gd" in p for p in fixture_problems), str(fixture_problems))
 
 
 # summary
