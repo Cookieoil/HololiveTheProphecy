@@ -98,7 +98,7 @@ static func db() -> GameDatabase:
 			if message.contains("missing data file"):
 				missing_data = true
 		if missing_data:
-			printerr("[DataLoader] Regenerate the JSON with: godot --headless --path . --script res://Tools/export_xlsx_to_json.gd")
+			printerr("[DataLoader] Missing required game data files.")
 		if not Engine.is_editor_hint():
 			quit_code(1)
 	return database
