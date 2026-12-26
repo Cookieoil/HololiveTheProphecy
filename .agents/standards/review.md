@@ -47,6 +47,15 @@ refactor behind a flag is not:
 The reviewer does not re-derive this; it reads the line the tool prints and treats a
 one-way door as "a person approves this", not "skim it".
 
+## A new file is born small
+
+The 900-line ratchet in `Tools/line_godot_slop.py` is a legacy ceiling, not a target: `--diff`
+refuses a new `Core/`/`Managers/`/`Scenes/`/`Skills/` script over 450 lines, and a new `Scenes/`
+script that hand-builds 15+ `Control.new()`-family nodes. Aim a new script at ~400 lines and split
+by responsibility, not by line count. A `*Binding`/`*Helper` file created only to move code off a
+900-line file is not a split: extract a domain collaborator (`ModalStack`, `StoragePaths`) or
+author the screen as a `.tscn` scene + a shared `Theme`.
+
 ## Fowler smell baseline (judgement calls, always)
 
 Applies even where the repo documents nothing. The repo's own standard always wins; each

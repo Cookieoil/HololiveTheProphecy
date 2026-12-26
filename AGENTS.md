@@ -123,8 +123,10 @@ so a new rule states itself in one line and pushes its reasoning into `.agents/`
   scene/component, one skill/data entry): skim once gates are green and proof exists.
   `Tools/review_diff.gd` states the tier and the measured fan-in; the Standards/Spec axes and smell
   baseline are in `.agents/standards/review.md`, new tests in `.agents/standards/testing.md`.
-- **New behaviour goes behind a feature flag first** (control path untouched, rollback one JSON edit);
-  **Merge-Ready is not Launch-Ready** — the last 20% is the audit before graduating/deleting a flag.
+- **Risky trunk, live-ops/server and A/B work goes behind a feature flag** (control path untouched,
+  rollback one JSON edit); a leaf UI widget or additive content does not, and every flag names its
+  removal milestone. **Merge-Ready is not Launch-Ready** — the last 20% is the audit before
+  graduating/deleting a flag.
 - **One review pass per change, and a review pass may not widen the blast radius.** A skeptical
   review that turns a parked flag into a refactor of the flag system has spent the budget the change
   was supposed to save; write the extra finding down as a follow-up instead.
