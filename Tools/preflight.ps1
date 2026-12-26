@@ -908,6 +908,10 @@ else {
         # formatting drift that turns one edit into a whole-file diff, and media the editor would
         # import and the export plugin would ship.
         @{ Name = 'Kanban board CLI'; Script = 'Tools/kanban_board_test.py' },
+        # The export scrubber rewrites the finished binary pack players unpack, so its
+        # offset maths, metadata scrubbers and both audit directions are pinned: a wrong
+        # rebuild corrupts the game, a lax audit passes the leak it exists to stop.
+        @{ Name = 'Export pack sanitizer'; Script = 'Tools/sanitize_export_test.py' },
         # The pace ledger asks a human to stop working, so both ways it can be wrong are pinned: an
         # alarm on a healthy day, and a bedtime read off the wrong clock or the agent's own output.
         @{ Name = 'Sprint pace guard'; Script = 'Tools/sprint_tracker_test.py' },

@@ -256,6 +256,10 @@ jobs:
           # failures are pinned: a duplicate #code, a formatting drift, and media the editor
           # imports and the export plugin ships.
           python3 Tools/kanban_board_test.py
+          # The export scrubber rewrites the finished binary pack players unpack, so its offset
+          # maths, metadata scrubbers and both audit directions are pinned: a wrong rebuild
+          # corrupts the game, a lax audit passes the leak it exists to stop.
+          python3 Tools/sanitize_export_test.py
           # The pre-edit hydrator hands a turn its files from four indexes at once, so the join that
           # answers "nothing to know" when it failed, and the ADR nobody hinted, are pinned.
           python3 Tools/hydrate_test.py
