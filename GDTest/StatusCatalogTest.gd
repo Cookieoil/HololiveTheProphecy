@@ -134,11 +134,12 @@ func test_catalog_falls_back_to_properties_named_like_a_buff() -> void:
 ## would tick the status, find no usable effect and move on without an error anywhere.
 func test_every_status_def_is_well_formed() -> void:
 	var problems: PackedStringArray = PackedStringArray()
-	assert_int(Unit.STATUS_DEFS.size()).is_greater(0)
+	var defs: Dictionary = StatusRegistry.all_defs()
+	assert_int(defs.size()).is_greater(0)
 
-	for raw_id: Variant in Unit.STATUS_DEFS.keys():
+	for raw_id: Variant in defs.keys():
 		var status_id: String = str(raw_id)
-		var raw_def: Variant = Unit.STATUS_DEFS[raw_id]
+		var raw_def: Variant = defs[raw_id]
 		if not (raw_def is Dictionary):
 			problems.append("%s: definition is not a dictionary" % status_id)
 			continue
@@ -159,14 +160,29 @@ func test_every_status_def_is_well_formed() -> void:
 		if tick_kind == Unit.TICK_NONE:
 			continue
 		var amount_raw: Variant = def.get("tick_amount", null)
-		if not (amount_raw is int):
-			problems.append("%s: tick_amount must be an int" % status_id)
+		var amount: int = 0
+		if amount_raw is int:
+			var int_amount: int = amount_raw
+			amount = int_amount
+		elif amount_raw is float:
+			var float_amount: float = amount_raw
+			amount = int(float_amount)
+		else:
+			problems.append("%s: tick_amount must be a number" % status_id)
 			continue
-		var amount: int = amount_raw
 		if amount <= 0:
 			problems.append("%s: tick_amount must be positive (found %d)" % [status_id, amount])
 
 	assert_str("\n".join(problems)).is_equal("")
+
+
+## Unit re-states the vocabulary StatusRegistry owns, so the two copies must not drift.
+func test_the_vocabulary_matches_the_registry() -> void:
+	assert_array(Unit.TICK_KINDS).contains_exactly(StatusRegistry.TICK_KINDS)
+	assert_array(Unit.TICK_SCALES).contains_exactly(StatusRegistry.TICK_SCALES)
+	assert_str(Unit.DEFAULT_COUNT_MODE).is_equal(StatusRegistry.DEFAULT_COUNT_MODE)
+	assert_str(Unit.COUNT_MODE_DURATION).is_equal(StatusRegistry.COUNT_MODE_DURATION)
+	assert_str(Unit.COUNT_MODE_STACKS).is_equal(StatusRegistry.COUNT_MODE_STACKS)
 
 
 ## An id the table does not know still applies and keeps its counter - it just does nothing

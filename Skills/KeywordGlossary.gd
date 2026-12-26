@@ -11,7 +11,7 @@ extends RefCounted
 ## Pure: text in, plain Dictionaries out, no nodes and no file system, so the extraction
 ## and the chaining are unit-testable headlessly (GDTest/KeywordGlossaryTest.gd).
 ##
-## The numbers a body prints are read off `Unit.STATUS_DEFS` and the counters beside it
+## The numbers a body prints are read off `StatusRegistry` and the counters beside it
 ## instead of being retyped here, so a status whose value changes cannot leave the
 ## glossary explaining the old one.
 
@@ -35,7 +35,7 @@ const KEYWORDS: Dictionary = {
 	"gloom": {
 		"title": "Gloom",
 		"body": "Loses %d HP per stack at the end of every round. Stacks never wear off.",
-		"values": [Unit.GLOOM_DAMAGE_PER_STACK],
+		"values": [{"status": "gloom", "field": "tick_amount"}],
 		"icon_id": "gloom",
 		"accent": Color(0.75, 0.52, 0.98),
 		"aliases": ["gloom", "glooms"],
@@ -43,7 +43,7 @@ const KEYWORDS: Dictionary = {
 	"regeneration": {
 		"title": "Regeneration",
 		"body": "Heals %d HP at the end of every round, then loses 1 round.",
-		"values": [Unit.REGENERATION_HEAL_PER_TICK],
+		"values": [{"status": "regeneration", "field": "tick_amount"}],
 		"icon_id": "regeneration",
 		"accent": Color(0.43, 0.91, 0.72),
 		"aliases": ["regeneration"],
@@ -268,8 +268,24 @@ static func _title(entry: Dictionary, id: String) -> String:
 static func _body(entry: Dictionary, id: String) -> String:
 	var english: String = str(entry.get("body", ""))
 	var text: String = TranslationLoader.translate_key("ui.keyword.%s.body" % id, english)
-	var values: Array = entry.get("values", [])
+	var values: Array = _resolve_values(entry.get("values", []))
 	return text % values if not values.is_empty() else text
+
+
+# A `{status, field}` spec reads the live value off StatusRegistry; a literal number stays.
+static func _resolve_values(raw_values: Variant) -> Array:
+	var values: Array = []
+	if not (raw_values is Array):
+		return values
+	for raw: Variant in raw_values:
+		if raw is Dictionary:
+			var spec: Dictionary = raw
+			values.append(StatusRegistry.get_def_int(
+				str(spec.get("status", "")), str(spec.get("field", "")), 0
+			))
+		else:
+			values.append(raw)
+	return values
 
 
 static func _icon_tag(entry: Dictionary, catalog: TooltipIconCatalog) -> String:
@@ -280,17 +296,7 @@ static func _icon_tag(entry: Dictionary, catalog: TooltipIconCatalog) -> String:
 
 
 static func _is_debuff(id: String) -> bool:
-	if not Unit.STATUS_DEFS.has(id):
-		return false
-	var raw: Variant = Unit.STATUS_DEFS[id]
-	if not (raw is Dictionary):
-		return false
-	var def: Dictionary = raw
-	var flag: Variant = def.get("is_debuff", false)
-	if flag is bool:
-		var debuff: bool = flag
-		return debuff
-	return false
+	return StatusRegistry.get_def_bool(id, "is_debuff", false)
 
 
 static func _int_of(source: Dictionary, key: String) -> int:

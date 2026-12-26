@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Skills/KeywordGlossary.gd` — `class_name KeywordGlossary` extends `RefCounted`
 
-`461` lines · [back to the map](../../CODEBASE_MAP.md)
+`467` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > The keyword cards a skill callout chains into. One table names every term the interface can explain in prose, and one walk turns a skill into the ordered cards…
 
@@ -39,21 +39,22 @@ Private:
 - L245-259 `_build_card`
 - L262-265 `_title`
 - L268-272 `_body`
-- L275-279 `_icon_tag`
-- L282-293 `_is_debuff`
-- L296-304 `_int_of`
-- L307-339 `_link_regex`
-- L342-378 `_linkify_walk`
-- L381-394 `_link_plain_run`
-- L398-403 `_term_link`
-- L407-413 `_term_ink`
-- L416-432 `_bbcode_tag_name`
-- L435-439 `_has_unspaced_script`
-- L442-448 `_is_unspaced_codepoint`
-- L451-452 `_is_longer_key`
-- L455-459 `_escape_regex`
+- L276-288 `_resolve_values`
+- L291-295 `_icon_tag`
+- L298-299 `_is_debuff`
+- L302-310 `_int_of`
+- L313-345 `_link_regex`
+- L348-384 `_linkify_walk`
+- L387-400 `_link_plain_run`
+- L404-409 `_term_link`
+- L413-419 `_term_ink`
+- L422-438 `_bbcode_tag_name`
+- L441-445 `_has_unspaced_script`
+- L448-454 `_is_unspaced_codepoint`
+- L457-458 `_is_longer_key`
+- L461-465 `_escape_regex`
 
-Uses: EffectBlock, SkillData, SkillEffect, TooltipIconCatalog, TooltipIconEntry, TranslationLoader, Unit
+Uses: EffectBlock, SkillData, SkillEffect, StatusRegistry, TooltipIconCatalog, TooltipIconEntry, TranslationLoader
 Used by: GDTest/KeywordGlossaryTest.gd, GDTest/KeywordInspectionTest.gd, GDTest/TooltipInspectionPlaytestTest.gd, GDTest/UnitInspectorStyleTest.gd, Scenes/BattleScene/UnitInspectorBinding.gd, Scenes/BattleUnit/UnitStatusStrip.gd, Scenes/HUD/BattleOverlayController.gd, Scenes/HUD/KeywordTooltipStack.gd, Scenes/HUD/SkillTooltipPopup.gd, Scenes/HUD/UnitInspectorPanel.gd, Skills/SkillPreviewFormatter.gd
 Loads: —
 

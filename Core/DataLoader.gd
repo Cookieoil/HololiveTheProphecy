@@ -19,6 +19,7 @@ const WAVES_PATH: String = "res://Data/json/waves.json"
 const CONFIG_PATH: String = "res://Data/json/config.json"
 const FLAGS_PATH: String = "res://Data/json/features.json"
 const ITEMS_PATH: String = "res://Data/json/items.json"
+const STATUSES_PATH: String = "res://Data/json/statuses.json"
 
 const DEFAULT_MAX_MOXIE: int = 20
 const DEFAULT_MAX_HP: int = 10
@@ -120,6 +121,7 @@ static func load_database() -> GameDatabase:
 	database.items = _build_items(_read_json_object(ITEMS_PATH))
 	database.config = _build_config(_read_json_object(CONFIG_PATH), database.units, database.items)
 	database.flags = _build_flags(_read_json_object(FLAGS_PATH))
+	database.statuses = _read_json_object(STATUSES_PATH)
 	database.balance_hash = _compute_balance_hash()
 	if database.skills.is_empty():
 		_errors.append("[DataLoader] skills.json produced no skills")
@@ -173,7 +175,7 @@ static func _read_json_object(path: String) -> Dictionary:
 # HASH: SHA-256 over raw JSON text, fixed file order; any number/key/order edit changes it.
 static func _compute_balance_hash() -> String:
 	var parts: PackedStringArray = PackedStringArray()
-	for path: String in [SKILLS_PATH, ALLIES_PATH, ENEMIES_PATH, WAVES_PATH, CONFIG_PATH, ITEMS_PATH]:
+	for path: String in [SKILLS_PATH, ALLIES_PATH, ENEMIES_PATH, WAVES_PATH, CONFIG_PATH, ITEMS_PATH, STATUSES_PATH]:
 		parts.append(path)
 		parts.append(_read_text(path))
 	return ("\n".join(parts)).sha256_text()

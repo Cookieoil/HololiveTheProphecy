@@ -169,7 +169,7 @@ func test_a_status_card_prints_the_number_the_rules_use() -> void:
 	if cards.is_empty():
 		return
 	var body: String = str(cards[0]["body"])
-	assert_str(body).contains(str(Unit.GLOOM_DAMAGE_PER_STACK))
+	assert_str(body).contains(str(StatusRegistry.get_def_int("gloom", "tick_amount", 0)))
 	assert_bool(body.contains("%d")).is_false()
 	assert_bool(_bool_of(cards[0], "is_debuff")).is_true()
 
@@ -218,7 +218,7 @@ func test_a_regeneration_status_prints_its_own_round_heal() -> void:
 	assert_bool(card.is_empty()).is_false()
 	if card.is_empty():
 		return
-	assert_str(str(card.get("body", ""))).contains(str(Unit.REGENERATION_HEAL_PER_TICK))
+	assert_str(str(card.get("body", ""))).contains(str(StatusRegistry.get_def_int("regeneration", "tick_amount", 0)))
 	assert_bool(_bool_of(card, "is_debuff")).is_false()
 
 
