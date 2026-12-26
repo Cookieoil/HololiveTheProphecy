@@ -858,6 +858,80 @@ check("a change that writes more commentary than code is refused",
 check("a diff over no script is silent", not slop._check_added(
     "+++ b/Data/json/config.json\n@@ -1,0 +2,1 @@\n+# Step 1\n"))
 
+# BIRTH: a new file is the one place a god object can be born, so --diff judges it at birth.
+def new_file_diff(path: str, lines: list[str]) -> str:
+    body = "".join("+%s\n" % line for line in lines)
+    return (
+        "diff --git a/%s b/%s\n" % (path, path)
+        + "new file mode 100644\n"
+        + "index 0000000..1111111\n"
+        + "--- /dev/null\n"
+        + "+++ b/%s\n" % path
+        + "@@ -0,0 +1,%d @@\n" % len(lines)
+        + body
+    )
+
+BIG_SCENE = new_file_diff("Scenes/HUD/Big.gd", ["var x%d: int = 1" % i for i in range(500)])
+check("a new 500-line game script is refused",
+      any("over the 450-line ceiling" in m for m in slop._check_added(BIG_SCENE)),
+      str(slop._check_added(BIG_SCENE)))
+
+IMPERATIVE_SCENE = new_file_diff("Scenes/HUD/Built.gd", ["Label.new()" for _ in range(20)])
+check("a new screen of 20 imperative UI nodes is refused",
+      any("hand-builds 20 UI nodes" in m for m in slop._check_added(IMPERATIVE_SCENE)),
+      str(slop._check_added(IMPERATIVE_SCENE)))
+
+SMALL_SCENE = new_file_diff("Scenes/HUD/Fine.gd", ["Label.new()" for _ in range(5)])
+check("a new screen with few imperative nodes is not refused",
+      not any("hand-builds" in m for m in slop._check_added(SMALL_SCENE)),
+      str(slop._check_added(SMALL_SCENE)))
+
+COMMENTED_SCENE = new_file_diff(
+    "Scenes/HUD/Documented.gd",
+    ["var x%d: int = 1" % i for i in range(20)]
+    + ["# the UI lives in a .tscn scene, not in imperative Label.new() calls"] * 20,
+)
+check("a new screen whose comments mention Label.new() is not refused",
+      not any("hand-builds" in m for m in slop._check_added(COMMENTED_SCENE)),
+      str(slop._check_added(COMMENTED_SCENE)))
+
+TRAILING_SCENE = new_file_diff(
+    "Scenes/HUD/Trailing.gd",
+    ["var node%d = Label.new() # one node per row" % i for i in range(20)],
+)
+check("a trailing comment does not double-count an imperative node",
+      any("hand-builds 20 UI nodes" in m for m in slop._check_added(TRAILING_SCENE)),
+      str(slop._check_added(TRAILING_SCENE)))
+
+EDITED_SCENE = (
+    "diff --git a/Scenes/HUD/Old.gd b/Scenes/HUD/Old.gd\n"
+    "index 1111111..2222222 100644\n"
+    "--- a/Scenes/HUD/Old.gd\n"
+    "+++ b/Scenes/HUD/Old.gd\n"
+    "@@ -10,0 +11,20 @@\n"
+    + "".join("+Label.new()\n" for _ in range(20))
+)
+check("an edited (not new) screen is not held to the birth rule",
+      not any("hand-builds" in m for m in slop._check_added(EDITED_SCENE)),
+      str(slop._check_added(EDITED_SCENE)))
+
+TOOL_BIG = new_file_diff("GDTest/BigTest.gd", ["var x%d: int = 1" % i for i in range(500)])
+check("a new 500-line test script is not held to the game-script ceiling",
+      not any("over the 450-line ceiling" in m for m in slop._check_added(TOOL_BIG)),
+      str(slop._check_added(TOOL_BIG)))
+
+UNTRACKED_SCENE = [("Scenes/HUD/Untracked.gd", index + 1, "Label.new()") for index in range(20)]
+check("an untracked new screen is judged at birth through the extra lines",
+      any("hand-builds 20 UI nodes" in m for m in slop._check_added("", UNTRACKED_SCENE)),
+      str(slop._check_added("", UNTRACKED_SCENE)))
+
+UNTRACKED_BIG = [
+    ("Scenes/HUD/UntrackedBig.gd", index + 1, "var x%d: int = 1" % index) for index in range(500)
+]
+check("an untracked new 500-line game script is refused at birth",
+      any("over the 450-line ceiling" in m for m in slop._check_added("", UNTRACKED_BIG)),
+      str(slop._check_added("", UNTRACKED_BIG)))
+
 
 
 clear()

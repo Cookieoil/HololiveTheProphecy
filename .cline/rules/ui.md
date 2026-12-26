@@ -15,7 +15,10 @@ paths:
 - Every icon is an authored `Texture2D` behind an `@export` slot: keep the placeholder
   `res://Scenes/BattleScene/Assets/icon.svg` until the hand-drawn one lands, and never draw a
   pixel mask in code - `set_pixel` in `Scenes/` is architecture-lint red.
-- Prefer editing the `.gd` over hand-editing a complex `.tscn`, and never invent a `uid://`.
+- Prefer editing the `.gd` over hand-editing a complex `.tscn`, and never invent a `uid://`. A
+  **new** screen is a `.tscn` scene + a shared `Theme`, not 200 lines of `StyleBoxFlat.new()`/
+  `Control.new()`: `--diff` refuses a new `Scenes/` script with 15+ such calls. Convert an
+  existing popup only when you touch it.
 - **Number before icon (`+N[icon]` / `-N[icon]`)** wherever a signed value sits in a row with
   its glyph (`FloatingCombatText`): add the `Label` first and the icon `TextureRect` second.
   A shield reading the player scans is the number they came for; never `[icon]+N`.

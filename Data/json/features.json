@@ -56,11 +56,6 @@
 			"rollout_percent": 100,
 			"description": "The motion on the multi-plane backdrop (Scenes/BattleScene/BattleStage.gd, Core/Stage/BattleCameraRig.gd): the 2D camera zoom cuts that lean in on a unit that acts (a short one for a skill, a deeper dimmed one for an Ultimate), the shake that punches the picture on a landed hit, the lean toward the enemy row while its phase plays, and the idle drift of the far planes. Rolled out to every run rather than a canary because it is presentation only: the unit row takes a camera transform only while a cut or a hit is in flight, the lean and the drift are planes-only so a board a player is aiming at never moves under the pointer, a reduced-motion player gets still planes and no cuts at all, and the cut durations divide down with Battle Speed so the camera keeps pace with the animation it frames. Parked off for now, with `battle_parallax_stage` left on as a still backdrop, because the battle still runs on static portraits, so a cut has nothing that moves to frame: flip `enabled` back to true once the Spine2D characters land. Off costs no per-frame work - the stage stops its clock - and the board stays exactly where it was authored. The `enabled` switch stays as the kill switch."
 		},
-		"battle_hud_intro": {
-			"enabled": true,
-			"rollout_percent": 100,
-			"description": "The opening fade (Scenes/BattleScene/HudIntroFade.gd): the top bar, the card hand, the tester button and the two Moxie rails arrive over half a second with the run's first state instead of being on screen at the launch frame - after the consent gate and the resume offer are answered, and only existing units have played their own intros. Rolled out to every run rather than a canary because it is presentation only: the fade writes an alpha on chrome the player cannot reach before the board is handed over, the board is handed over only once the fade has finished (get_player_action awaits it), and a reduced-motion player gets the shipped frame at once rather than a shortened fade. The `enabled` switch stays as the kill switch and snaps the chrome back to the shipped first frame, which is the control path."
-		},
 		"pile_viewer": {
 			"enabled": true,
 			"rollout_percent": 100,
@@ -85,11 +80,6 @@
 			"enabled": true,
 			"rollout_percent": 100,
 			"description": "Run Save / Resume: the battle is checkpointed to one crash-safe file (user://run_save.json, written through a temporary copy and read back with its previous copy as a fallback) at the start of every player phase and after every committed action, and the next launch offers to continue that run instead of starting a new one. The snapshot is the whole of Core/GameState.gd - the board, both piles and the played pile, the merge table, the shared bag, the rolled enemy intents, the turn counters and the exact state of every seeded generator - so a resumed run continues the run it was in rather than replaying it: the same cards are in hand, the same enemy intents are showing, and the next shuffle lands on the same cards. Pure Core makes this possible (ADR-0001): GameState is plain data with no nodes, so a snapshot is a dictionary rather than a scene dump, and the serializer (Core/Save/RunSaveSerializer.gd) is unit-tested headlessly. Shipped to every run rather than a canary because losing a run to a closed window is not an experiment anyone wants to be in the control group of; the `enabled` switch stays as the kill switch and stops both the checkpoint writes and the resume offer, leaving a launch exactly as it shipped."
-		},
-		"telemetry_gzip_upload": {
-			"enabled": true,
-			"rollout_percent": 100,
-			"description": "Compress the telemetry upload body with `Content-Encoding: gzip` (Managers/TelemetryUploader.gd) when the compressed payload is no larger than the plain JSON - the Edge function gunzips it through the same 1 MiB cap, so a battle that is mostly repeated JSON keys travels a fraction of the size at no change in content, and a request too small to shrink stays plain so it never grows by the gzip header. Rolled out to every run rather than a canary because the wire format is invisible to the player and the server treats a gzip body exactly like a plain one, so there is no behaviour to compare; the `enabled` switch stays as the kill switch and falls back to the plain JSON body byte for byte, which the server accepts unchanged."
 		}
 	}
 }

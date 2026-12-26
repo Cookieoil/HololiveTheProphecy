@@ -111,6 +111,15 @@ STDOUT_CALL = re.compile(r"\b(?:prints|printt|printraw|print_rich|print_debug|pr
 
 BASELINE_RELATIVE = "Tools/slop_baseline.json"
 DEFAULT_MAX_FILE_LINES = 900
+## A brand-new game script may not be born a god object: the 900-line ratchet is a legacy
+## ceiling, not a target, so a new `Core/`/`Managers/`/`Scenes/`/`Skills/` script is refused
+## above this size and told to split by responsibility or author a `.tscn` + `Theme` instead.
+NEW_FILE_MAX_LINES = 450
+## The directories a new file is held to `NEW_FILE_MAX_LINES` in: game code, not tests or tools.
+NEW_FILE_GAME_DIRS = ("Core/", "Managers/", "Scenes/", "Skills/")
+## A new `Scenes/` script that hand-builds this many `Control.new()`-family nodes is a screen
+## that belongs in a `.tscn` scene + a shared `Theme`, not imperative GDScript in a `.gd` file.
+IMPERATIVE_UI_THRESHOLD = 15
 DEFAULT_MAX_FUNCTION_LINES = 80
 ## Branching score of a function: 1 + one point per `if` / `elif` / `for` / `while` /
 ## `match` statement in its body. Line length alone cannot see nested spaghetti, and
@@ -289,6 +298,13 @@ DOC_PREFIX = "##"
 FUNC_START = re.compile(r"^(?:static )?func ([A-Za-z_][A-Za-z0-9_]*)\s*\(")
 BRANCH_STATEMENT = re.compile(r"^(?:if|elif|for|while|match)\b")
 GET_PARENT_CALL = re.compile(r"\bget_parent\s*\(")
+## Godot UI built imperatively: a screen that reaches for `Label.new()`/`StyleBoxFlat.new()`
+## this often belongs in a `.tscn` scene + a shared `Theme` resource a designer can inspect.
+IMPERATIVE_UI_NEW = re.compile(
+    r"\b(?:Control|PanelContainer|VBoxContainer|HBoxContainer|MarginContainer|GridContainer|"
+    r"RichTextLabel|ScrollContainer|CenterContainer|FlowContainer|StyleBoxFlat|TextureRect|"
+    r"ColorRect|Panel|Label|Button)\.new\s*\("
+)
 ACCEPT_EVENT_CALL = re.compile(r"\baccept_event\s*\(\s*\)")
 ## Godot 4 marks a press handled only inside `_gui_input()`; from `_input()` the call is a no-op
 ## and the event still reaches the cells and handlers under a modal.
@@ -1216,6 +1232,31 @@ def _added_findings(
     return messages, prose, code
 
 
+def _new_file_paths(diff_text: str) -> set[str]:
+    """Paths a diff creates (a `--- /dev/null` side), so a brand-new script is judged at birth.
+
+    A new file is the one place a god object can be born: the whole-tree ratchet only holds a
+    legacy ceiling, so a new 500-line screen or a 300-line imperative UI would pass it. Reading
+    the `--- /dev/null` side names the file the change creates, not the one it edits.
+    """
+    paths: set[str] = set()
+    pending_new = False
+    for raw in diff_text.splitlines():
+        if raw.startswith("--- /dev/null"):
+            pending_new = True
+            continue
+        if pending_new and raw.startswith("+++ "):
+            candidate = raw[4:].strip()
+            if candidate.startswith("b/"):
+                candidate = candidate[2:]
+            paths.add(candidate)
+            pending_new = False
+            continue
+        if raw.startswith(("diff --git", "@@")):
+            pending_new = False
+    return paths
+
+
 def _check_added(
     diff_text: str,
     extra: list[tuple[str, int, str]] | None = None,
@@ -1228,7 +1269,9 @@ def _check_added(
     untracked files, which `git diff HEAD` cannot see until they are staged. `root`, when given,
     lets a standalone comment be judged against the code below it even when that code line was
     not part of the hunk. A pure function of the diff text, so the suite can pin it without a
-    git checkout.
+    git checkout. A new file is judged at birth too: the whole-tree ratchet only holds a legacy
+    ceiling, so a new game script over `NEW_FILE_MAX_LINES` or a new `Scenes/` screen that
+    hand-builds its UI is refused here rather than slipping in under the ceiling.
     """
     added = _added_lines(diff_text)
     if extra:
@@ -1237,6 +1280,8 @@ def _check_added(
     for path, line_no, text in added:
         if path.endswith(DIFF_PATH_SUFFIXES):
             by_file.setdefault(path, []).append((line_no, text))
+    untracked_paths = {path for path, _, _ in (extra or [])}
+    new_paths = _new_file_paths(diff_text) | untracked_paths
     removed_prose = _removed_prose_counts(diff_text)
     messages: list[str] = []
     for path, entries in sorted(by_file.items()):
@@ -1263,6 +1308,23 @@ def _check_added(
                 "of code. A change explains itself through the code, one `#` line for a "
                 "non-obvious *why*, and a `##` contract on the symbol."
             )
+        if path in new_paths and path.endswith(".gd"):
+            if path.startswith(NEW_FILE_GAME_DIRS) and len(entries) > NEW_FILE_MAX_LINES:
+                messages.append(
+                    f"{path}: ERROR: this new script is {len(entries)} lines, over the "
+                    f"{NEW_FILE_MAX_LINES}-line ceiling for a new game script. Split it by "
+                    "responsibility, or author the screen as a `.tscn` scene + a shared `Theme`."
+                )
+            if path.startswith("Scenes/"):
+                ui_calls = sum(
+                    len(IMPERATIVE_UI_NEW.findall(_code_text(text))) for _, text in entries
+                )
+                if ui_calls >= IMPERATIVE_UI_THRESHOLD:
+                    messages.append(
+                        f"{path}: ERROR: this new screen hand-builds {ui_calls} UI nodes with "
+                        "`*.new()`. Author it as a `.tscn` scene + a shared `Theme` resource so "
+                        "a designer can inspect it, instead of imperative GDScript."
+                    )
     return messages
 
 
@@ -1283,7 +1345,7 @@ def lint_diff(root: pathlib.Path, staged: bool) -> int:
     )
     if errors:
         print("\n".join(errors))
-        print(f"\nAnti-slop diff check failed: {len(errors)} added line(s) that will rot.")
+        print(f"\nAnti-slop diff check failed: {len(errors)} violation(s).")
         return 1
     print("Anti-slop diff check passed: this change adds no comment that only repeats the code.")
     return 0

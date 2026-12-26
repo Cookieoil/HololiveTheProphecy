@@ -2,7 +2,7 @@ class_name HudIntroFadeTest
 extends GdUnitTestSuite
 ## Locks the opening fade (Scenes/BattleScene/HudIntroFade.gd): the chrome is hidden on the
 ## launch frame, stands at full alpha once the run's first state exists, and is handed over
-## at once when the flag is off or the player asked for reduced motion.
+## at once when the player asked for reduced motion.
 ##
 ## Headless, on a stand-in tree that carries the shipped node paths. Which nodes are really
 ## chrome, and that a pointer reaches them after the hand-over, is EndTurnButtonTest's job.
@@ -59,24 +59,12 @@ func test_the_chrome_is_hidden_at_launch_and_opaque_when_the_fade_finishes() -> 
 	assert_float(_alpha(root, HAND_PATH)).is_equal_approx(0.0, EPSILON)
 	assert_float(_alpha(root, RAIL_PATH)).is_equal_approx(0.0, EPSILON)
 
-	fade.play({HudIntroFade.FLAG_NAME: true})
+	fade.play()
 	await fade.wait_finished()
 	assert_float(fade.alpha()).is_equal_approx(1.0, EPSILON)
 	assert_float(_alpha(root, TOP_BAR_PATH)).is_equal_approx(1.0, EPSILON)
 	assert_float(_alpha(root, HAND_PATH)).is_equal_approx(1.0, EPSILON)
 	assert_float(_alpha(root, RAIL_PATH)).is_equal_approx(1.0, EPSILON)
-
-
-## The control path: with the flag off the chrome is back to the frame the scene shipped, and
-## no caller is left waiting on a fade that will never run.
-func test_a_run_without_the_flag_gets_the_shipped_frame_at_once() -> void:
-	var root: Node = _root()
-	var fade: HudIntroFade = HudIntroFade.new()
-	fade.prepare(root)
-	fade.play({})
-	await fade.wait_finished()
-	assert_float(fade.alpha()).is_equal_approx(1.0, EPSILON)
-	assert_float(_alpha(root, TOP_BAR_PATH)).is_equal_approx(1.0, EPSILON)
 
 
 ## A fade is motion, so the player who asked for reduced motion gets the opaque frame on the
@@ -86,7 +74,7 @@ func test_a_reduced_motion_player_skips_the_fade() -> void:
 	var root: Node = _root()
 	var fade: HudIntroFade = HudIntroFade.new()
 	fade.prepare(root)
-	fade.play({HudIntroFade.FLAG_NAME: true})
+	fade.play()
 	assert_float(_alpha(root, TOP_BAR_PATH)).is_equal_approx(1.0, EPSILON)
 	assert_float(fade.alpha()).is_equal_approx(1.0, EPSILON)
 
@@ -97,10 +85,10 @@ func test_a_later_state_leaves_the_chrome_to_the_stage() -> void:
 	var root: Node = _root()
 	var fade: HudIntroFade = HudIntroFade.new()
 	fade.prepare(root)
-	fade.play({HudIntroFade.FLAG_NAME: true})
+	fade.play()
 	await fade.finished
 	var top_bar: CanvasItem = root.get_node_or_null(TOP_BAR_PATH) as CanvasItem
 	top_bar.modulate.a = 0.5
-	fade.play({HudIntroFade.FLAG_NAME: true})
+	fade.play()
 	assert_float(top_bar.modulate.a).is_equal_approx(0.5, EPSILON)
 #endregion

@@ -42,6 +42,16 @@ this skill is the procedure.
    explicit human sign-off **whatever its blast radius**, because a revert does not undo it.
    See `standards/review.md`.
 
+## Architecture gate (four questions)
+
+Ask these of every diff before the Spec axis; a failure on any of the four is a Standards finding:
+
+1. Does this belong in a `.tscn`/`Theme` or `Data/json/` instead of GDScript?
+2. Did we split by domain responsibility, or just to stay under the 900-line ceiling?
+3. Is this flag needed for rollback/experimentation, or is it dead-branch tax?
+4. Are we adding to a god object (`BattleScene`, `GameState`, `UnitUI`, `InventoryPopup`)
+   instead of extracting a clean collaborator?
+
 ## Guardrails
 
 - Commit before reviewing — the tool diffs the branch against the base, so it reads what is
