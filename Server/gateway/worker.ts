@@ -1,43 +1,25 @@
-// Edge gateway in front of the telemetry-ingest Edge Function.
+// Edge gateway in front of the telemetry-ingest Edge Function: sheds non-POST, non-JSON,
+// unsupported-encoding, oversized and rate-limited traffic on Cloudflare's edge before a
+// Supabase invocation or database connection is spent, then forwards with the gateway
+// secret, client address/version and correlation id the function expects.
 //
-// This is the outermost rate-limit layer, and the only one that sees the client at all:
-// it runs on Cloudflare's edge, in front of the Supabase project, so the bulk of a flood
-// is refused before a single Supabase Edge Function invocation or database connection is
-// spent. Supabase's own gateway does not throttle Edge Functions per IP by default, which
-// is why a proxy in front is the recommended first line (Server/README.md, "Abuse limits").
-//
-// It does four things, and no business logic:
-//
-//   1. refuses a non-POST, or a body past MAX_BODY_BYTES, before forwarding - the byte
-//      count is taken while the stream is read, so a chunked body with no `Content-Length`
-//      is refused without being buffered whole;
-//   2. applies an approximate per-IP fixed-window request limit, keyed by a salted hash of
-//      the address so the store never holds one: on Cloudflare's native Rate Limiting
-//      binding when one is bound (`RATE_LIMITER`), and on a `RATE_LIMIT` KV namespace
-//      otherwise. It is skipped altogether when no salt is configured, because that key
-//      would be a bare hash (the authoritative limits still live in the function and the
-//      database - see migration 010 - so an edge miss is not a gap); a counter error fails
-//      *open*, so a blip never turns a forwarded request into a 500;
-//   3. forwards to the Edge Function with the `X-Gateway-Secret` header the function
-//      requires, so traffic that skips the gateway by hitting the *.supabase.co URL
-//      directly is refused there, with an `X-Client-IP` (the address the edge saw, which
-//      Cloudflare would otherwise lose on the subrequest), an `X-Client-Version` (the build
-//      that sent the batch, sanitised - see `clientVersionOf` - so an incident can be sliced
-//      by client version without anyone parsing a body) and an `X-Request-Id` (`cf-ray`)
-//      so the gateway's log line and the function's can be joined;
-//   4. bounds the wait for the upstream (UPSTREAM_TIMEOUT_MS) and turns a failed forward into
-//      a clean 5xx, so a hung Supabase invocation cannot hold the Worker open: `504` when the
-//      wait ran out, `502` when the upstream could not be reached at all. Both are statuses
-//      the client reads as transient and retries, but only one of them means "try again in a
-//      minute" rather than "the deployment is wrong".
-//
-// The request-handling logic is a pure factory of its environment and its `fetch`, so it
-// is exercised offline with `node --test` (worker.test.ts) exactly like the Edge
-// Function's own modules - no Cloudflare runtime, no network, no KV.
-//
-//   node --test "Server/gateway/*.test.ts"
-//
-// Deploy:  wrangler deploy   (see wrangler.toml.example)
+// The handler is a pure factory over its environment and fetch seam:
+//   node --test "Server/gateway/*.test.ts"     (offline, no Cloudflare runtime or KV)
+// Deploy: wrangler deploy (see wrangler.toml.example)
+
+import {
+  MAX_BODY_BYTES,
+  clientVersionFromHeaders,
+  isJsonContentType,
+  isSupportedContentEncoding,
+  json,
+  readStreamCapped,
+  sanitizedRequestId,
+  sha256Hex,
+} from "../supabase/functions/_shared/telemetry_http.ts";
+import type { StreamResult } from "../supabase/functions/_shared/telemetry_http.ts";
+
+export { MAX_BODY_BYTES, isJsonContentType };
 
 /** The slice of a Cloudflare KV namespace this gateway uses. */
 export type EdgeStore = {
@@ -89,40 +71,13 @@ export type GatewayDeps = {
   log?: (event: Record<string, unknown>) => void;
 };
 
-/** Matches the Edge Function's own cap, so the two never disagree on "too large". */
-export const MAX_BODY_BYTES = 1_048_576;
 export const DEFAULT_EDGE_WINDOW_SECONDS = 60;
 /** The edge is an approximate outer filter, so it is looser than the function's own cap. */
 export const DEFAULT_EDGE_MAX_REQUESTS = 60;
-/**
- * How long the gateway waits for the Edge Function before giving up.
- *
- * A Supabase invocation that hangs would otherwise hold the Worker open until Cloudflare's
- * own hard limit kills it, and the client would see no answer at all. A bounded wait turns
- * that into a clean `504` the client reads as transient and retries. It is applied in the
- * default export's `fetch`, so `createGateway` itself stays free of the runtime.
- *
- * It is deliberately *above* `Managers/TelemetryUploader.gd`'s `REQUEST_TIMEOUT` (20 s), so a
- * request the game itself gives up on is still answered by the edge rather than abandoned
- * mid-flight - the `504` is then the record of what happened, for the log and for any client
- * that waits longer than the game does. Both are read as transient either way, so nothing is
- * lost whichever fires first.
- */
+/** Bounded upstream wait; above TelemetryUploader's 20 s client timeout so the edge answers first. */
 export const UPSTREAM_TIMEOUT_MS = 25_000;
 
-/**
- * Raised by the default export's `fetch` when `UPSTREAM_TIMEOUT_MS` is exhausted, so the
- * handler can tell "the upstream never answered" from "the upstream refused the connection".
- *
- * They are different verdicts for the caller: a timeout is `504 Gateway Timeout` (the request
- * may well succeed if retried later), while a connection failure is `502 Bad Gateway`. Both are
- * 5xx and the client retries either, but an operator reading the logs needs to know which - a
- * slow upstream and a broken one have different playbooks (Server/OPS_RUNBOOK.md section 1).
- *
- * It is exported so `worker.test.ts` can throw it through the `fetch` seam: the real
- * `AbortSignal.timeout` is a runtime detail of the default export, and a test that had to
- * reproduce it would be testing `AbortSignal`, not this gateway.
- */
+/** Raised when that wait runs out, so the handler can answer 504 rather than 502. */
 export class UpstreamTimeout extends Error {
   constructor() {
     super(`the upstream did not answer within ${UPSTREAM_TIMEOUT_MS}ms`);
@@ -130,47 +85,7 @@ export class UpstreamTimeout extends Error {
   }
 }
 
-/**
- * The one JSON response shape. Every response the gateway builds itself carries
- * `cache-control: no-store` (a telemetry answer is per-request and must never be cached by
- * an intermediary) and `x-content-type-options: nosniff` (the type is declared here, so a
- * browser must not re-sniff it). The caller's own headers win, so a `429` keeps its
- * `Retry-After`.
- */
-const json = (body: unknown, status = 200, headers: Record<string, string> = {}): Response =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      "content-type": "application/json",
-      "cache-control": "no-store",
-      "x-content-type-options": "nosniff",
-      ...headers,
-    },
-  });
-
-/**
- * Whether a request declares a JSON body.
- *
- * The game client always sends `application/json`, so anything else is refused at the edge
- * before it spends a Supabase Edge Function invocation - a proxy whose only job is to shed
- * traffic should not forward a body the function cannot use. The charset parameter is
- * allowed (`application/json; charset=utf-8`) and the type is matched case-insensitively.
- */
-export const isJsonContentType = (raw: string | null): boolean => {
-  if (raw === null) return false;
-  return (raw.split(";", 1)[0] ?? "").trim().toLowerCase() === "application/json";
-};
-
-/**
- * The only inbound headers forwarded to the Edge Function.
- *
- * `authorization` and `apikey` are what the Supabase gateway verifies the JWT with
- * (`verify_jwt = true` in Server/supabase/config.toml), so dropping them would answer every
- * production request with a 401. `content-encoding` is what tells the function the body is
- * gzip, and `user-agent` is its fallback source for the client version. Everything else - a
- * hop-by-hop header, a request-smuggling vector, a client's own `x-gateway-secret` or
- * `x-client-ip` - is rebuilt or intentionally dropped before the forward.
- */
+/** The only inbound headers forwarded to the Edge Function (an allowlist, not a denylist). */
 export const FORWARDED_HEADERS: readonly string[] = [
   "accept",
   "apikey",
@@ -198,108 +113,27 @@ export const clientKeyOf = (request: Request): string => {
   return "";
 };
 
-/**
- * The shape a correlation id may take. It is logged and forwarded, so a hostile header could
- * otherwise bloat the log or inject a newline that forges a line; anything else is dropped in
- * favour of the next candidate (or a fresh uuid).
- */
-const SAFE_REQUEST_ID = /^[A-Za-z0-9._-]{1,64}$/;
-
-/**
- * The id that ties this request's gateway log line to the Edge Function's own.
- *
- * Cloudflare's `cf-ray` is unique per request and already on every inbound request, so it is
- * preferred; a client-supplied `x-request-id` is honoured next (useful when the game adds
- * one), and otherwise a fresh uuid is generated. It is forwarded as `x-request-id` so the
- * function logs the same value and an incident can be followed across both layers.
- */
+/** Correlation id tying gateway log lines to the function's; cf-ray preferred, else a fresh uuid. */
 export const requestIdOf = (request: Request): string => {
-  const ray = request.headers.get("cf-ray");
-  if (ray && SAFE_REQUEST_ID.test(ray.trim())) return ray.trim();
-  const given = request.headers.get("x-request-id");
-  if (given && SAFE_REQUEST_ID.test(given.trim())) return given.trim();
+  const ray = sanitizedRequestId(request.headers.get("cf-ray"));
+  if (ray !== "") return ray;
+  const given = sanitizedRequestId(request.headers.get("x-request-id"));
+  if (given !== "") return given;
   return globalThis.crypto.randomUUID();
 };
 
-/**
- * The shape a client version may take: a token, not free text. It is logged and forwarded, so
- * the cap and the character class are what stop a hostile header bloating a log line or
- * injecting a newline into it.
- */
-const SAFE_CLIENT_VERSION = /^[A-Za-z0-9._+-]{1,32}$/;
+/** Build that sent the batch, from the sanitised header or the User-Agent token. */
+export const clientVersionOf = (request: Request): string =>
+  clientVersionFromHeaders(request.headers);
 
-/**
- * The build that sent the batch, so a log line answers "which client version is this?" without
- * anyone parsing the request body.
- *
- * `x-client-version` is preferred, because Managers/TelemetryUploader.gd sends it explicitly and
- * it is then the same value the client itself believes it is. Failing that, the token inside the
- * `User-Agent` is used: Godot's own default is `GodotEngine/4.x (stable; ...)`, and the game
- * overrides it with `HololiveTheProphecy/<version>`, so either form resolves to a version
- * string. An absent or unsafe value yields `""`, which the forward simply omits - the header is
- * a diagnostic, never a gate, so an unparsable one must not refuse the batch.
- */
-export const clientVersionOf = (request: Request): string => {
-  const declared = request.headers.get("x-client-version");
-  if (declared) {
-    const trimmed = declared.trim();
-    if (SAFE_CLIENT_VERSION.test(trimmed)) return trimmed;
-  }
-  const agent = request.headers.get("user-agent") ?? "";
-  const match = /(?:HololiveTheProphecy|GodotEngine)\/([A-Za-z0-9._+-]{1,32})/i.exec(agent);
-  return match === null ? "" : match[1];
-};
-
-/** The outcome of reading a capped request body. */
-type BodyResult =
-  | { ok: true; bytes: Uint8Array }
-  | { ok: false; reason: "too_large" | "unreadable" };
-
-/**
- * Reads the request body while counting *bytes*, so a hostile streamed body - one sent with
- * `Transfer-Encoding: chunked` and no `Content-Length` - cannot be buffered past
- * MAX_BODY_BYTES before it is refused. `request.text()` would read the whole payload into
- * memory first, which is the cost this cap exists to avoid; the Edge Function's handler.ts
- * uses the same cap, so the two layers agree on where "too large" is.
- *
- * The bytes are returned *undecoded*, so the gateway forwards the body it received. That is
- * what keeps a `Content-Encoding: gzip` request intact: decoding it to text here would
- * corrupt the compressed stream before the function could decompress it. The compressed body
- * is what the cap bounds at the edge; the function bounds the decompressed size.
- */
-const readBodyCapped = async (request: Request): Promise<BodyResult> => {
+/** Reads the request body under the shared byte cap; bytes stay undecoded so gzip passes through. */
+const readBodyCapped = async (request: Request): Promise<StreamResult> => {
   const declared = Number(request.headers.get("content-length") ?? Number.NaN);
   if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
     return { ok: false, reason: "too_large" };
   }
   if (request.body === null) return { ok: true, bytes: new Uint8Array(0) };
-
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (!value) continue;
-      total += value.byteLength;
-      if (total > MAX_BODY_BYTES) {
-        await reader.cancel();
-        return { ok: false, reason: "too_large" };
-      }
-      chunks.push(value);
-    }
-  } catch {
-    return { ok: false, reason: "unreadable" };
-  }
-
-  const merged = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    merged.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return { ok: true, bytes: merged };
+  return readStreamCapped(request.body);
 };
 
 /**
@@ -311,22 +145,10 @@ const readBodyCapped = async (request: Request): Promise<BodyResult> => {
 const asRequestBody = (bytes: Uint8Array): ArrayBuffer =>
   bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 
-/**
- * The one-way key for a client address: a salted SHA-256 of the normalised address.
- *
- * The raw address is never stored - neither KV nor the native limiter holds anything but a
- * hash, so nothing there names a player (Server/README.md, "Privacy"). The salt is what makes
- * that hash one-way in practice, which is why `spendEdgeWindow` refuses to count without one
- * instead of calling this with an empty salt.
- */
+/** Salted SHA-256 of the client address; the raw address is never stored or logged. */
 export const clientHash = async (address: string, salt: string): Promise<string> => {
   const material = `${salt}:${address.trim().toLowerCase()}`;
-  const digest = await globalThis.crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(material),
-  );
-  const hex = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
-  return `rl:${hex}`;
+  return `rl:${await sha256Hex(material)}`;
 };
 
 /**
@@ -339,19 +161,7 @@ export const clientBucketKey = async (
   windowIndex: number,
 ): Promise<string> => `${await clientHash(address, salt)}:${windowIndex}`;
 
-/**
- * Spends one request against the edge rate limit, answering `429` when the client is over it
- * and `null` when the request may proceed.
- *
- * The counter runs on Cloudflare's native Rate Limiting binding when one is bound (atomic,
- * no per-key write limit), and on the `RATE_LIMIT` KV namespace otherwise. A salt is what
- * makes the counter key one-way, so without one this returns `null` without counting at all:
- * the key would be a bare SHA-256 of an address, and the whole IPv4 space is small enough to
- * enumerate, so not counting is the lesser evil. The misconfiguration is logged rather than
- * passed over silently, and everything that does not depend on the address still runs - the
- * stateless guards in `createGateway`, and the two layers below it (the function's own
- * window, the database counter in migration 010).
- */
+/** Spends one request against the edge limit; 429 when over, null when it may proceed. */
 const spendEdgeWindow = async (
   env: GatewayEnv,
   deps: GatewayDeps,
@@ -370,16 +180,7 @@ const spendEdgeWindow = async (
   return null;
 };
 
-/**
- * The preferred counter: Cloudflare's native Rate Limiting binding.
- *
- * The window and the limit are configured on the binding (`[[ratelimits]]` in
- * wrangler.toml), so this only keys the request and reads the verdict. The binding is atomic
- * per edge location and imposes no per-key write limit, which is what keeps it counting
- * through a flood - the exact case a KV counter gives up on (one write per second per key,
- * then a throw and a fail-open). A binding error fails *open* (logged), the same posture as
- * the KV path, because the authoritative limits live in the function and the database.
- */
+/** Cloudflare's native Rate Limiting binding: atomic per edge location, no per-key write limit. */
 const spendNativeWindow = async (
   env: GatewayEnv,
   deps: GatewayDeps,
@@ -412,14 +213,7 @@ const spendNativeWindow = async (
   );
 };
 
-/**
- * The fallback counter: an approximate per-IP fixed window in the `RATE_LIMIT` KV namespace.
- *
- * KV allows roughly one write per second per key, so a flood can make the `put` throw and
- * this path then fails open - which is why the native binding above is preferred wherever a
- * deployment can bind one. Where it cannot, this still sheds a script's traffic, and the
- * function's own window and the database counter remain the authoritative limits.
- */
+/** KV fallback counter: approximate, expires each window, fails open when KV rejects a write. */
 const spendKvWindow = async (
   env: GatewayEnv,
   deps: GatewayDeps,
@@ -475,17 +269,7 @@ const spendKvWindow = async (
   return null;
 };
 
-/**
- * Builds the request handler from its bindings and seams.
- *
- * The counter is a fixed window keyed by a hash of the address plus the window index, so
- * it needs no cleanup - the KV entry expires (`expirationTtl`) once the window and a grace
- * window have passed. KV is only eventually consistent, so this is an *approximate*
- * filter: it reliably stops a script, and the exact limits are enforced again inside the
- * function (migration 010). That trade is deliberate - the edge exists to shed volume, not
- * to be the source of truth. The window is also the only salted part: with no
- * `RATE_LIMIT_SALT` the request is forwarded uncounted (see `spendEdgeWindow`).
- */
+/** Request handler built from bindings and seams; the edge filter is approximate, not the source of truth. */
 export const createGateway =
   (env: GatewayEnv, deps: GatewayDeps) =>
   async (request: Request): Promise<Response> => {
@@ -498,10 +282,8 @@ export const createGateway =
       return json({ error: "unsupported media type" }, 415);
     }
 
-    // A coding the function would refuse anyway is refused here first, so it costs no Supabase
-    // invocation: the game sends plain JSON or gzip and nothing else.
-    const encoding = (request.headers.get("content-encoding") ?? "").trim().toLowerCase();
-    if (encoding !== "" && encoding !== "identity" && encoding !== "gzip") {
+    // A coding the function would refuse anyway is refused here first, before a Supabase call.
+    if (!isSupportedContentEncoding(request.headers.get("content-encoding"))) {
       return json({ error: "unsupported content-encoding" }, 415);
     }
 
@@ -542,17 +324,8 @@ export const createGateway =
     }
     const body = read.bytes;
 
-    // An allowlist, not a denylist: only the headers the Edge Function reads (and the two the
-    // Supabase gateway needs to verify the JWT) are forwarded, so a hop-by-hop header, a
-    // request-smuggling vector or a client-invented `x-*` cannot ride along by default. The
-    // gateway's own proof of origin is then always rebuilt from this deployment's
-    // configuration, and `host` never survives to name the upstream.
-    //
-    // The client address is captured from the inbound request before the headers are rebuilt
-    // and re-stamped as `x-client-ip`: Cloudflare rewrites `cf-connecting-ip` on a Worker's
-    // subrequest, so the Edge Function cannot recover the original from it and would bucket
-    // every player behind this PoP together. The function trusts `x-client-ip` only when the
-    // gateway secret verified, and a caller-supplied one is simply not forwarded.
+    // Headers are rebuilt from an allowlist; the client address is captured before the
+    // subrequest (Cloudflare rewrites cf-connecting-ip) and re-stamped as x-client-ip.
     const clientIp = clientKeyOf(request);
     const headers = new Headers();
     for (const name of FORWARDED_HEADERS) {
@@ -566,14 +339,8 @@ export const createGateway =
     // value and an incident can be followed across both.
     headers.set("x-request-id", requestId);
 
-    // A hung or failing upstream must not hang the client: the wait is bounded
-    // (UPSTREAM_TIMEOUT_MS, applied in the default export's fetch) and a rejection is turned
-    // into a status the client reads as transient and retries. The two rejections are kept
-    // apart, because they mean different things to whoever reads the logs: `504` is "the
-    // upstream never answered" (a slow or wedged invocation) and `502` is "the upstream could
-    // not be reached" (DNS, a bad SUPABASE_INGEST_URL, a refused connection). Either way one
-    // line records what happened and how long it took, so a latency regression is visible
-    // before the client's own timeout starts firing.
+    // A bounded upstream wait turns a hung Supabase invocation into 504 (timeout) or 502
+    // (unreachable); both are transient to the client and retried.
     const forwardStarted = deps.now();
     try {
       const upstream = await deps.fetch(
@@ -604,17 +371,7 @@ export const createGateway =
     }
   };
 
-/**
- * The runtime's own `fetch`, with the wait bounded and its rejection normalised.
- *
- * `AbortSignal.timeout` rejects with a `DOMException` named `TimeoutError`, which is a detail of
- * the Cloudflare/`AbortSignal` implementation rather than of this gateway - so it is translated
- * here into `UpstreamTimeout` and the handler never has to know the runtime's error shape. The
- * name is matched rather than `instanceof` because that `DOMException` comes from the runtime's
- * own realm, where `instanceof` across realms is unreliable. `AbortError` is included because a
- * Worker torn down mid-request surfaces the same way, and "the wait was cut short" is the same
- * answer to the client either way.
- */
+/** Runtime fetch with a bounded wait; DOMException's name is matched because instanceof fails across realms. */
 const timeoutAwareFetch = async (outbound: Request): Promise<Response> => {
   try {
     return await fetch(outbound, { signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) });

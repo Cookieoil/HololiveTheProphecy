@@ -1,23 +1,8 @@
 // HTTP handler for the telemetry-ingest Edge Function.
 //
-// index.ts is only the Deno entrypoint: it owns `Deno.serve` and the Supabase client
-// import. Every rule - the status codes, the body cap and the envelope validation - lives
-// here, behind a three-method dependency seam, while the write order and the write-once
-// rule live in the database (migration 009, `public.ingest_telemetry_batch`):
-//
-//   getEnv(name)        -> string | undefined   (Deno.env.get in production)
-//   createDb(url, key)  -> DbClient             (createClient in production)
-//   log(event)          -> void                 (console.log in production; optional)
-//
-// A database error is logged with its real message through that seam and answered with
-// a generic 500, so a Postgres/PostgREST message never reaches a client that is holding
-// the public anon key.
-//
-// The seam is what lets handler.test.ts drive the real request/response path with
-// `node --test`: every status code, the body cap, and a stateful fake that replays two
-// batches of one run to prove neither half erases the other. No Deno, no network, no
-// database.
-//
+// Everything transport-level lives behind an injectable seam (getEnv / createDb / log /
+// now); the write order and the write-once rule live in the database (migration 009,
+// `public.ingest_telemetry_batch`). Tests drive it offline:
 //   node --test "Server/supabase/functions/telemetry-ingest/*.test.ts"
 //   deno check  Server/supabase/functions/telemetry-ingest/index.ts
 
@@ -29,6 +14,16 @@ import {
   gatewaySecretOk,
   loadRateLimitConfig,
 } from "./rate_limit.ts";
+import {
+  MAX_BODY_BYTES,
+  clientVersionFromHeaders,
+  isSupportedContentEncoding,
+  json,
+  readStreamCapped,
+  sanitizedRequestId,
+} from "../_shared/telemetry_http.ts";
+
+export { MAX_BODY_BYTES };
 
 /**
  * The one method of `SupabaseClient` this function uses, so a test can pass an
@@ -61,61 +56,10 @@ export type IngestDeps = {
 /** The batch size the Edge function accepts, re-exported so a test can pin it. */
 export const MAX_BATCH: number = MAX_EVENTS;
 
-/**
- * The largest request body the function will read, in UTF-8 bytes of JSON text.
- *
- * The anon key ships inside the client, so the endpoint is reachable by anyone. A batch
- * of 500 events is a few hundred KB at the very most, so a body past this bound is
- * refused before it is parsed - a multi-megabyte body cannot be turned into rows, and
- * reading it only to reject it is the thing the cap exists to avoid.
- */
-export const MAX_BODY_BYTES: number = 1_048_576;
-
 /** The outcome of reading a request body, once `Content-Encoding` is honoured. */
 type BodyResult =
   | { ok: true; text: string }
   | { ok: false; reason: "too_large" | "unreadable" | "unsupported_encoding" };
-
-/** The outcome of draining a byte stream under MAX_BODY_BYTES. */
-type StreamResult =
-  | { ok: true; bytes: Uint8Array }
-  | { ok: false; reason: "too_large" | "unreadable" };
-
-/**
- * Drains a byte stream while counting *bytes*, so a hostile streamed body - one sent
- * with `Transfer-Encoding: chunked` and no `Content-Length` - cannot be buffered past
- * MAX_BODY_BYTES before it is refused. `request.text()` would read the whole payload
- * into memory first, which is the cost this cap exists to avoid. The same reader caps a
- * *decompressed* stream, so a gzip bomb stops at the bound it would have had without gzip.
- */
-const readStreamCapped = async (stream: ReadableStream<Uint8Array>): Promise<StreamResult> => {
-  const reader = stream.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (!value) continue;
-      total += value.byteLength;
-      if (total > MAX_BODY_BYTES) {
-        await reader.cancel();
-        return { ok: false, reason: "too_large" };
-      }
-      chunks.push(value);
-    }
-  } catch {
-    return { ok: false, reason: "unreadable" };
-  }
-
-  const merged = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    merged.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return { ok: true, bytes: merged };
-};
 
 /** Feeds one in-memory buffer into a stream, so a decompressor can read it. */
 const streamOf = (bytes: Uint8Array): ReadableStream<Uint8Array> =>
@@ -126,12 +70,7 @@ const streamOf = (bytes: Uint8Array): ReadableStream<Uint8Array> =>
     },
   });
 
-/**
- * Gunzips a capped buffer through a byte-capped reader, so a small compressed payload that
- * expands past MAX_BODY_BYTES (a zip bomb) is refused at the same bound rather than decoded
- * into memory. A corrupt or truncated stream surfaces as `unreadable` when the decompressor
- * errors mid-read.
- */
+/** Gunzips through the capped reader so a zip bomb stops at MAX_BODY_BYTES. */
 const gunzipCapped = async (compressed: Uint8Array): Promise<BodyResult> => {
   let decompressed: ReadableStream<Uint8Array>;
   try {
@@ -150,19 +89,10 @@ const gunzipCapped = async (compressed: Uint8Array): Promise<BodyResult> => {
   return { ok: true, text: new TextDecoder().decode(result.bytes) };
 };
 
-/**
- * Reads the request body under the byte cap, honouring `Content-Encoding: gzip`.
- *
- * A plain or `identity` body is drained and decoded directly. A `gzip` body is drained to
- * its *compressed* cap first, then gunzipped through the *same* cap, so compression cannot
- * smuggle a payload past MAX_BODY_BYTES. Any other coding (`br`, `deflate`, a chain) is
- * refused as `unsupported_encoding`: the client is the game, which sends plain JSON or gzip,
- * so an unexpected coding is a bug to surface rather than guess at. A `Content-Length`
- * header, when present, is the cheap fast path before any stream is touched.
- */
+/** Reads the request body under the shared byte cap, honouring Content-Encoding: gzip. */
 const readBody = async (request: Request): Promise<BodyResult> => {
   const encoding = (request.headers.get("content-encoding") ?? "").trim().toLowerCase();
-  if (encoding !== "" && encoding !== "identity" && encoding !== "gzip") {
+  if (!isSupportedContentEncoding(encoding)) {
     return { ok: false, reason: "unsupported_encoding" };
   }
   const declared = Number(request.headers.get("content-length") ?? Number.NaN);
@@ -177,88 +107,14 @@ const readBody = async (request: Request): Promise<BodyResult> => {
   return { ok: true, text: new TextDecoder().decode(raw.bytes) };
 };
 
-/**
- * The one JSON response shape. Every response carries `cache-control: no-store` (a telemetry
- * answer is per-request and must never be cached by an intermediary) and
- * `x-content-type-options: nosniff` (the type is declared here, so a browser must not
- * re-sniff it). The caller's own headers win, so a `429` keeps its `Retry-After`.
- */
-const json = (body: unknown, status = 200, headers: Record<string, string> = {}): Response =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      "content-type": "application/json",
-      "cache-control": "no-store",
-      "x-content-type-options": "nosniff",
-      ...headers,
-    },
-  });
-
-/**
- * The correlation id the edge gateway stamped, or "" when the request arrived without one.
- *
- * The gateway forwards its own `cf-ray` as `x-request-id` (Server/gateway/worker.ts), so a
- * request that came through it can be followed across both log streams; a direct hit on the
- * *.supabase.co URL carries neither and logs without an id.
- */
-/**
- * The shape a correlation id may take. The value ends up in a log line, so a hostile header
- * could otherwise bloat it, or inject a newline that forges a second line; anything that is
- * not this shape is discarded in favour of the next candidate (or a fresh uuid).
- */
-const SAFE_REQUEST_ID = /^[A-Za-z0-9._-]{1,64}$/;
-
-const requestIdOf = (headers: Headers): string => {
-  const given = headers.get("x-request-id");
-  if (given && SAFE_REQUEST_ID.test(given.trim())) return given.trim();
-  const ray = headers.get("cf-ray");
-  return ray && SAFE_REQUEST_ID.test(ray.trim()) ? ray.trim() : "";
-};
-
-/**
- * The shape a client version may take: a token, not free text. It reaches a log line, so the cap
- * and the character class are what stop a hostile header bloating that line or injecting a
- * newline into it. The same pattern the edge gateway applies (Server/gateway/worker.ts), so both
- * layers agree on what a build string is.
- */
-const SAFE_CLIENT_VERSION = /^[A-Za-z0-9._+-]{1,32}$/;
-
-/**
- * The build that sent the batch, so a `stored` line answers "which client version is this?"
- * without anyone parsing an event body.
- *
- * `x-client-version` is preferred - Managers/TelemetryUploader.gd sets it, and through the edge
- * gateway it is already the sanitised value that gateway rebuilt - and the token inside a
- * `User-Agent` (`HololiveTheProphecy/<version>`, or Godot's own `GodotEngine/4.x`) is the
- * fallback for a direct hit on the *.supabase.co URL. An absent or unsafe value yields `""`,
- * which the log simply omits: this is a diagnostic, never a gate, so a batch is never refused
- * because of it.
- */
-const clientVersionOf = (headers: Headers): string => {
-  const declared = headers.get("x-client-version");
-  if (declared) {
-    const trimmed = declared.trim();
-    if (SAFE_CLIENT_VERSION.test(trimmed)) return trimmed;
-  }
-  const agent = headers.get("user-agent") ?? "";
-  const match = /(?:HololiveTheProphecy|GodotEngine)\/([A-Za-z0-9._+-]{1,32})/i.exec(agent);
-  return match === null ? "" : match[1];
-};
+/** Correlation id the edge gateway stamped (x-request-id first, then cf-ray), else "". */
+const requestIdOf = (headers: Headers): string =>
+  sanitizedRequestId(headers.get("x-request-id")) || sanitizedRequestId(headers.get("cf-ray"));
 
 /** The RPC the Edge Function calls. Its write order and write-once rule live in 009. */
 export const INGEST_RPC = "ingest_telemetry_batch";
 
-/**
- * The seven row groups `collectBatch` produces, keyed by the names the RPC reads.
- *
- * Each key is exactly one section of the batch, so the SQL owns the write order and the
- * "this half is already sealed" rule without knowing anything about the event shapes.
- * The split matters: a batch can hold only one part of a record (a run split across the
- * MAX_EVENTS boundary, or a file whose first line was truncated), so `run_skeletons`
- * guarantees a parent for a turn/decision, `run_starts` / `turn_starts` fill the start
- * columns and `run_ends` / `turn_ends` the result columns, and each update touches only
- * its own half.
- */
+/** The seven row groups `collectBatch` produces, keyed by the names the ingest RPC reads. */
 export const payloadFor = (rows: ReturnType<typeof collectBatch>): Record<string, Row[]> => ({
   balance_versions: rows.balance,
   run_skeletons: rows.runSkeletons,
@@ -284,12 +140,7 @@ export const STORED_KEYS = [
 const zeroStored = (): Record<string, number> =>
   Object.fromEntries(STORED_KEYS.map((key) => [key, 0] as const)) as Record<string, number>;
 
-/**
- * The drop counters worth logging: only the non-zero ones, so a clean batch's `stored` line
- * stays byte-for-byte what it was before this existed. A non-empty result is the signal an
- * operator alerts on - a client whose events the server cannot use, which otherwise reads
- * as a perfectly healthy `200 OK`.
- */
+/** Only the non-zero drop counters, so a clean batch's `stored` line stays unchanged. */
 const droppedFields = (dropped: DroppedEvents): Record<string, number> => {
   const fields: Record<string, number> = {};
   if (dropped.malformed > 0) fields.dropped_malformed = dropped.malformed;
@@ -300,11 +151,7 @@ const droppedFields = (dropped: DroppedEvents): Record<string, number> => {
   return fields;
 };
 
-/**
- * The count to report per section: what the RPC actually wrote (its `GET DIAGNOSTICS
- * ROW_COUNT` per statement, so a replayed batch reads back as zeros), falling back to the
- * number of rows submitted when the RPC answered with something else.
- */
+/** What the RPC actually wrote per section (its ROW_COUNTs), else the submitted row count. */
 const storedCounts = (
   batch: Record<string, Row[]>,
   data: unknown,
@@ -318,13 +165,7 @@ const storedCounts = (
   ) as Record<string, number>;
 };
 
-/**
- * Builds the request handler: validate the envelope, materialise the rows the SQL views
- * need, and hand the whole batch to one RPC. The database writes every section in one
- * transaction, so a failure rolls the batch back instead of leaving it half-applied; the
- * client keeps the file queued and retries it, which is safe because every write is
- * idempotent (and, for each half of a record, write-once).
- */
+/** Validates the envelope, builds the rows and hands the whole batch to one transactional RPC. */
 export const createIngestHandler =
   (deps: IngestDeps) =>
   async (request: Request): Promise<Response> => {
@@ -333,9 +174,8 @@ export const createIngestHandler =
     // Every log line for this request carries the gateway's correlation id, when it sent
     // one, so an operator can join a Worker line to the function line for the same request.
     const requestId = requestIdOf(request.headers);
-    // Resolved once and attached to every line this request logs, so the `stored` line can be
-    // filtered by build without anyone parsing an event body (see clientVersionOf).
-    const clientVersion = clientVersionOf(request.headers);
+    // Resolved once for the whole request and attached to every line this request logs.
+    const clientVersion = clientVersionFromHeaders(request.headers);
     // The clock is read once at the start, so a completion line's `duration_ms` measures the
     // whole request (validation, rate limit and the ingest RPC) rather than just the RPC.
     const now = deps.now ?? (() => Date.now());

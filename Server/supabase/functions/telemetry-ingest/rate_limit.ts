@@ -1,29 +1,12 @@
-// Rate limiting for the telemetry-ingest Edge Function.
+// Rate limiting for the telemetry-ingest Edge Function: a per-IP fixed window plus a
+// global circuit breaker, decided atomically in one database round-trip (migration 017,
+// public.check_ingest_rate_limits). The client address is salted and hashed here; only the
+// hash reaches the database or a log line. The edge gateway is the first layer - when
+// INGEST_GATEWAY_SECRET is set, a direct hit on *.supabase.co is refused 403.
 //
-// The anon key ships inside the game client, so the endpoint is reachable by anyone who
-// extracts it. handler.ts already bounds the *size* of a request; this module bounds the
-// *volume* of them, before the (much heavier) ingest RPC is called:
-//
-//   * a per-IP fixed window (`RATE_LIMIT_MAX_REQUESTS` requests / `RATE_LIMIT_MAX_EVENTS`
-//     events per `RATE_LIMIT_WINDOW_SECONDS`), so one abusive client is stopped first;
-//   * a global circuit breaker, so a distributed flood still cannot burn database quota.
-//
-// The counting itself is atomic and lives in the database (migration 017,
-// `public.check_ingest_rate_limits`), so two concurrent requests cannot both read "under
-// the limit" - and both windows are decided in one round-trip, not two. This file only
-// decides *what* to count and *how* to answer, which keeps it pure and testable with
-// `node --test`, exactly like rows.ts:
-//
-//   node --test "Server/supabase/functions/telemetry-ingest/*.test.ts"
-//
-// Privacy: the game never collects an IP address (Server/README.md, "Privacy"). The raw
-// address never reaches the database or a log line - it is salted and hashed here, and
-// only the hash is ever sent or recorded.
-//
-// The layer above this one is the edge gateway (Server/gateway/), which stops the bulk of
-// a flood before it reaches Supabase at all and stamps `X-Gateway-Secret`. When
-// `INGEST_GATEWAY_SECRET` is set, a request that does not carry the matching header is
-// refused, so traffic cannot bypass the gateway by hitting the *.supabase.co URL directly.
+// Tests drive it offline:  node --test "Server/supabase/functions/telemetry-ingest/*.test.ts"
+
+import { sha256Hex } from "../_shared/telemetry_http.ts";
 
 /**
  * The one method of `SupabaseClient` the limiter uses, so a test can pass an in-memory
@@ -81,17 +64,7 @@ export const DEFAULT_MAX_EVENTS = 6000;
 export const DEFAULT_GLOBAL_MAX_REQUESTS = 2000;
 export const DEFAULT_GLOBAL_MAX_EVENTS = 400000;
 
-/**
- * How many buckets the global circuit breaker is spread across.
- *
- * One (the default) keeps every request contending on the single `global` row in
- * `telemetry_rate_limits`, which is correct and cheap at indie traffic but serialises every
- * concurrent ingest on one Postgres row under a burst that gets past the edge. Raising this
- * shards the breaker across N keys (`global`, `global:1` … `global:N-1`), each capped at
- * `ceil(max / N)`, so the total ceiling is unchanged while the row contention divides by N.
- * The cost is precision: a shard is picked at random per request, so the effective limit can
- * sit up to about one shard below the ceiling rather than exactly on it.
- */
+/** How many buckets the global breaker is spread across; sharding trades precision for less row contention. */
 export const DEFAULT_GLOBAL_SHARDS = 1;
 export const MAX_GLOBAL_SHARDS = 64;
 
@@ -111,14 +84,7 @@ export type RateLimitConfig = {
   globalShards: number;
   /** When non-empty, requests must carry `X-Gateway-Secret` matching it or the previous one. */
   gatewaySecret: string;
-  /**
-   * The gateway secret being rotated *out*, still accepted while it is set.
-   *
-   * A rotation is a two-sided change - the gateway stamps one value and the function checks
-   * it - so without a grace value every request in the window between the two deploys is
-   * refused `403`. Set the new value as `INGEST_GATEWAY_SECRET`, move the old one here,
-   * redeploy the gateway and the function, then clear it. See Server/OPS_RUNBOOK.md §3c.
-   */
+  /** The gateway secret being rotated out; accepted alongside the current one during a rotation. */
   gatewaySecretPrevious: string;
 };
 
@@ -245,18 +211,10 @@ export const clientIpFrom = (headers: Headers, trustedGateway = false): string =
   return "";
 };
 
-/**
- * The bucket key for a client address: a salted SHA-256 of the normalised address, so the
- * stored key never reveals the address and two launches of the same address still bucket
- * together for the retention window. An empty address hashes to a fixed key rather than
- * throwing - the caller decides whether to use it.
- */
+/** The bucket key for a client address: a salted SHA-256, so the raw address is never stored. */
 export const hashedClientKey = async (ip: string, salt: string): Promise<string> => {
   const material = `${salt}:${ip.trim().toLowerCase()}`;
-  const bytes = new TextEncoder().encode(material);
-  const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
-  const hex = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
-  return `ip:${hex}`;
+  return `ip:${await sha256Hex(material)}`;
 };
 
 /**
@@ -272,14 +230,7 @@ const constantTimeEqual = (provided: string, expected: string): boolean => {
   return diff === 0;
 };
 
-/**
- * Whether the request carries the gateway secret the function expects.
- *
- * `previous` is the secret being rotated out: while it is set, a request matching either
- * value is accepted, so the gateway and the function can be redeployed one side at a time
- * without a window of `403`s. An unset `expected` means "no gateway configured", so nothing
- * is checked at all.
- */
+/** Whether the request carries the gateway secret (or the previous one during a rotation). */
 export const gatewaySecretOk = (headers: Headers, expected: string, previous = ""): boolean => {
   if (expected === "") return true;
   const provided = headers.get("x-gateway-secret") ?? "";
@@ -304,13 +255,7 @@ const decisionOf = (data: unknown): Decision | null => {
   return { allowed: false, scope: record.scope === "global" ? "global" : "ip", remaining, retryAfter };
 };
 
-/**
- * One atomic check of both windows, or null when the database could not be reached.
- *
- * The per-IP key is empty for a caller that presented no address, and the RPC then skips
- * that bucket and lets the breaker alone decide; `GLOBAL_BUCKET` names the one bucket every
- * caller shares.
- */
+/** One atomic check of both windows, or null when the database could not be reached. */
 const checkBuckets = async (
   db: RateLimitDb,
   ipKey: string,
@@ -356,18 +301,9 @@ const blocked = (scope: "ip" | "global", limit: number, decision: Refusal): Rate
 });
 
 /**
- * Checks a request against the per-IP window and the global breaker, in one round-trip.
- *
- * The database decides both windows in a single transaction, in this order: the per-IP
- * bucket first (the tighter limit, and the one that identifies an abusive client), and the
- * shared breaker only once that bucket is under its cap - so a request already over its own
- * window never advances the breaker. With no client header there is no address to bucket
- * on, so an empty key is passed and the breaker alone bounds the request rather than
- * penalising every header-less caller through one shared per-IP key.
- *
- * A database error fails *open* (logged, then allowed): a transient counter failure must
- * not reject real telemetry, and the ingest RPC it guards would fail on the same blip, so
- * failing closed would only convert a database blip into data loss.
+ * Checks the per-IP window and global breaker in one round-trip. The database checks the
+ * per-IP bucket first and only touches the breaker when under it; a counter error logs
+ * and fails open, so a database blip never drops real telemetry.
  */
 export const enforceRateLimit = async (
   db: RateLimitDb,

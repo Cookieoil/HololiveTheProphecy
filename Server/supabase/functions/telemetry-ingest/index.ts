@@ -1,18 +1,11 @@
 // Supabase Edge Function: telemetry batch ingest.
 //
-// The Godot client (Core/Telemetry/HttpBatchSink.gd, Stage 2) POSTs the batches
-// it spooled locally:
-//
+// The Godot client (Core/Telemetry/HttpBatchSink.gd) POSTs spooled batches:
 //   POST /functions/v1/telemetry-ingest
 //   { "events": [ { "type": "run_started", ... }, ... ] }
 //
-// This file is only the Deno entrypoint. The HTTP rules and the write order live in
-// ./handler.ts and the row shapes in ./rows.ts, so both can be exercised offline with
-// no Deno, no network and no database:
-//
-//   node --test "Server/supabase/functions/telemetry-ingest/*.test.ts"  # behaviour
-//   deno check  Server/supabase/functions/telemetry-ingest/index.ts     # types
-//
+// This file is only the Deno entrypoint; transport rules live in handler.ts and row shapes
+// in rows.ts. Tests: node --test "Server/supabase/functions/telemetry-ingest/*.test.ts"
 // Deploy:  supabase functions deploy telemetry-ingest
 
 // Pinned to an exact version rather than a floating `@2`: the function is deployed from
