@@ -3,7 +3,7 @@ extends RefCounted
 ## The battle scene's `CanvasLayer` bands, low to high, as one table.
 ##
 ## Every window mounts on a band named here instead of a literal, so z-order has one
-## place to read and change. The scene-owned layers (`Hud` 2, `DebugLayer` 20,
+## place to read and change. The scene-owned layers (`HUD` 2, `DebugLayer` 20,
 ## `HudTooltipLayer` 38) live in `BattleScene.tscn` and must match these values.
 
 #region Constants

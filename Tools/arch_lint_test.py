@@ -251,6 +251,14 @@ scene({"Scenes/HUD/Bar.gd": "const HINT: Color = HudTooltip.TITLE_COLOR\n"})
 code, output = run()
 check("a view borrowing an ink off the tooltip slab fails", code == 1, output)
 
+scene({"Scenes/HUD/Bar.gd": "const BODY: Color = HudTooltip.BODY_COLOR\n"})
+code, output = run()
+check(
+    "the tooltip body name is pointed at the readout token it aliases",
+    code == 1 and "UiPalette.READOUT_COLOR" in output and "UiPalette.BODY_COLOR" not in output,
+    output,
+)
+
 scene({"Scenes/HUD/Bar.gd": "const WIDTH: int = HotkeysTabView.KEYCAP_BORDER_WIDTH\n"})
 code, output = run()
 check("geometry borrowed from the bindings page is not a colour token", code == 0, output)
@@ -289,6 +297,16 @@ check(
     "this repository passes its own gate",
     arch_lint.lint(REPO_ROOT) == 0,
     "run `python Tools/arch_lint.py` for the detail",
+)
+palette_source = (REPO_ROOT / "Scenes/HUD/UiPalette.gd").read_text(encoding="utf-8")
+suggested = {
+    arch_lint.PALETTE_TOKEN_TARGETS.get(name, name) for name in arch_lint.PALETTE_TOKEN_NAMES
+}
+missing = sorted(name for name in suggested if f"const {name}:" not in palette_source)
+check(
+    "every token the palette fix names exists in UiPalette.gd",
+    not missing,
+    ", ".join(missing),
 )
 
 

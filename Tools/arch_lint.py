@@ -115,6 +115,8 @@ PALETTE_TOKEN_NAMES = (
     "SECTION_COLOR",
     "TITLE_COLOR",
 )
+## The palette token a borrowed name maps to, where the widget's own name differs.
+PALETTE_TOKEN_TARGETS: dict[str, str] = {"BODY_COLOR": "READOUT_COLOR"}
 BORROWED_PALETTE_TOKEN = re.compile(
     r"""\b("""
     + "|".join(PALETTE_TOKEN_OWNERS)
@@ -244,10 +246,11 @@ def _check_borrowed_palette(
         match = BORROWED_PALETTE_TOKEN.search(line)
         if not match or path.stem == match.group(1):
             continue
+        target = PALETTE_TOKEN_TARGETS.get(match.group(2), match.group(2))
         errors.append(
             f"{rel}:{line_no}: ERROR: `{match.group(0)}` borrows a shared colour token off "
             f"{match.group(1)}, so shipped UI depends on that widget's surface.\n"
-            f"  FIX: read `UiPalette.{match.group(2)}` from `{PALETTE_TABLE_SCRIPT}` instead."
+            f"  FIX: read `UiPalette.{target}` from `{PALETTE_TABLE_SCRIPT}` instead."
         )
 
 
