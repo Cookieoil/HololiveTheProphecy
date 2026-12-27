@@ -59,6 +59,42 @@ func _weakened_test_fixture() -> String:
 	])
 
 
+func _fake_click_fixture() -> String:
+	return "\n".join([
+		"diff --git a/GDTest/ThingTest.gd b/GDTest/ThingTest.gd",
+		"--- a/GDTest/ThingTest.gd",
+		"+++ b/GDTest/ThingTest.gd",
+		"@@ -1,1 +1,2 @@ func test_thing() -> void:",
+		" pass",
+		"+\tbutton.pressed.emit()",
+		"",
+	])
+
+
+func _gate_fixture() -> String:
+	return "\n".join([
+		"diff --git a/Tools/ruff.toml b/Tools/ruff.toml",
+		"--- a/Tools/ruff.toml",
+		"+++ b/Tools/ruff.toml",
+		"@@ -1,1 +1,2 @@",
+		" target-version = \"py39\"",
+		"+max-complexity = 39",
+		"",
+	])
+
+
+func _workflow_fixture() -> String:
+	return "\n".join([
+		"diff --git a/.github/workflows/validate_game_data.yml b/.github/workflows/validate_game_data.yml",
+		"--- a/.github/workflows/validate_game_data.yml",
+		"+++ b/.github/workflows/validate_game_data.yml",
+		"@@ -1,1 +1,2 @@",
+		" name: validate",
+		"+  timeout-minutes: 5",
+		"",
+	])
+
+
 func test_a_trunk_change_asks_for_a_fresh_ai_review() -> void:
 	var report: String = DiffReviewFormatter.format_markdown(_review(_trunk_fixture()))
 	assert_bool(report.contains("FRESH AI REVIEW REQUIRED")).is_true()
@@ -99,6 +135,38 @@ func test_a_feature_gated_change_names_the_kill_switch() -> void:
 		"changed_paths": PackedStringArray(["Data/json/features.json"]),
 	})
 	assert_bool(report.contains("flip the staged flag")).is_true()
+
+
+func test_a_faked_ui_click_blocks_under_strict_and_says_so() -> void:
+	var result: Dictionary = _review(_fake_click_fixture(), true)
+	assert_int(DiffReviewParser.exit_code(result)).is_equal(1)
+	var report: String = DiffReviewFormatter.format_markdown(result)
+	assert_bool(report.contains("FIX BEFORE MERGE")).is_true()
+	assert_bool(report.contains("fakes a click")).is_true()
+
+
+func test_a_safety_gate_change_asks_for_a_fresh_review() -> void:
+	var result: Dictionary = _review(_gate_fixture())
+	var report: String = DiffReviewFormatter.format_markdown(result)
+	assert_bool(report.contains("GATE CHANGE")).is_true()
+	assert_bool(report.contains("Safety gates changed: yes")).is_true()
+	var text: String = DiffReviewFormatter.format_text(result)
+	assert_bool(text.contains("solo_gates: changed")).is_true()
+
+
+func test_a_ci_workflow_edit_counts_as_a_safety_gate_change() -> void:
+	var result: Dictionary = _review(_workflow_fixture())
+	var report: String = DiffReviewFormatter.format_markdown(result)
+	assert_bool(report.contains("Safety gates changed: yes")).is_true()
+	assert_bool(report.contains("FRESH AI REVIEW REQUIRED")).is_true()
+
+
+func test_an_ordinary_leaf_change_does_not_claim_a_gate_change() -> void:
+	var result: Dictionary = _review(_leaf_fixture())
+	var report: String = DiffReviewFormatter.format_markdown(result)
+	assert_bool(report.contains("Safety gates changed: no")).is_true()
+	var text: String = DiffReviewFormatter.format_text(result)
+	assert_bool(text.contains("solo_gates: unchanged")).is_true()
 
 
 func test_an_empty_report_still_gets_a_verdict() -> void:

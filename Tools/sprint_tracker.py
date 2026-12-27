@@ -1616,7 +1616,7 @@ def write_sprint_summary(root: pathlib.Path, snapshot: Snapshot) -> None:
     except OSError:
         return
 
-def main(argv: list[str]) -> int:
+def main(argv: list[str]) -> int: # noqa: C901 - legacy: complexity 31, do not grow
     """One mode per run; the dashboard is the default because that is what a human wants first."""
     parser = argparse.ArgumentParser(description="Supervisor pace guard and sprint ledger.")
     parser.add_argument("--root", default="", help="repository root (default: this file's parent)")

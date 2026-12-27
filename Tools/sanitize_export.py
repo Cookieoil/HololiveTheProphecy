@@ -568,7 +568,7 @@ def collect_godot_references(entries: list[PckEntry]) -> set[str]:
     return references
 
 
-def scrub_entries(pack: Pck) -> tuple[Pck, list[str]]:
+def scrub_entries(pack: Pck) -> tuple[Pck, list[str]]: # noqa: C901 - legacy: complexity 24, do not grow
     """Returns a cleaned copy of ``pack`` plus one-line notes about what changed."""
     kept: list[PckEntry] = []
     dropped = 0
@@ -690,7 +690,7 @@ def _audit_feature_flags(entry: PckEntry, problems: list[str]) -> None:
             problems.append(f"{entry.path}: flag {name!r} canary is not '-'")
 
 
-def audit_pack(pack: Pck) -> list[str]:
+def audit_pack(pack: Pck) -> list[str]: # noqa: C901 - legacy: complexity 32, do not grow
     """Every leak an unpacker could read out of ``pack``; empty means clean."""
     problems: list[str] = []
     retained = {entry.path for entry in pack.entries}

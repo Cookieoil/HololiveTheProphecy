@@ -18,6 +18,22 @@ const MAX_REPORTED_FINDINGS: int = 30
 ## rasterises nothing, so a review that touches one of these needs the rendered snapshot
 ## as its proof rather than just a green gate.
 const UI_PREFIXES: Array[String] = ["Scenes/", "Shaders/"]
+## Paths that *are* the guardrails: the CI pipeline and hooks, and the anti-slop lint,
+## the second-pass rules and the Python lint config they run. A change here can make
+## every other check green by weakening the check itself, so the owner summary names
+## it instead of leaving it in the `low` tier where "the gates are the reviewer".
+const SAFETY_GATE_PREFIXES: Array[String] = [".github/workflows/", ".githooks/"]
+const SAFETY_GATE_FILES: Array[String] = [
+	"Tools/line_godot_slop.py",
+	"Tools/slop_baseline.json",
+	"Tools/DiffReviewParser.gd",
+	"Tools/DiffReviewFormatter.gd",
+	"Tools/WeakenedAssertionRule.gd",
+	"Tools/review_diff.gd",
+	"Tools/ruff.toml",
+	"Tools/preflight.ps1",
+	"Tools/verify_done.ps1",
+]
 ## The adversarial pass attacks invariants the linter cannot see. Style, typing and naming
 ## conventions are deliberately absent: the gates own them, so re-raising them only adds
 ## noise and buries the one thing that matters. Domain vocabulary is the exception - it is
@@ -144,6 +160,7 @@ static func needs_ui_proof(changed: PackedStringArray) -> bool:
 static func _solo_owner_lines(result: Dictionary) -> PackedStringArray:
 	var out: PackedStringArray = PackedStringArray()
 	out.append("solo_verdict: %s" % _solo_verdict(result))
+	out.append("solo_gates: %s" % _solo_gate_state(result))
 	out.append("solo_undo: %s" % _solo_undo(result))
 	return out
 
@@ -153,6 +170,7 @@ static func _solo_owner_section(result: Dictionary) -> PackedStringArray:
 	out.append("**Plain-English owner check: %s**" % _solo_verdict(result))
 	out.append("- Tests weakened or missing an assertion: %s" % _solo_test_line(result))
 	out.append("- Screen or shader changed: %s" % _solo_ui_line(result))
+	out.append("- Safety gates changed: %s" % _solo_gate_line(result))
 	out.append("- Undo if you dislike it: %s" % _solo_undo(result))
 	out.append("")
 	return out
@@ -166,9 +184,31 @@ static func _solo_verdict(result: Dictionary) -> String:
 	var radius: String = CodeIndexParser.dict_string(result, "blast_radius")
 	if radius == DiffReviewParser.RADIUS_HIGH:
 		return "FRESH AI REVIEW REQUIRED — high-impact code"
+	if _has_safety_gate_change(result):
+		return "GATE CHANGE — a check that guards the repo was edited; get a fresh AI review before merging"
 	if radius == DiffReviewParser.RADIUS_MEDIUM:
 		return "LEAF CHANGE — safe when CI is green; play it in Godot if a screen changed"
 	return "LOW RISK — CI is the reviewer"
+
+
+static func _solo_gate_line(result: Dictionary) -> String:
+	if _has_safety_gate_change(result):
+		return "yes — a check that guards the repo was edited; confirm the fresh AI review says no rule was weakened"
+	return "no — no CI workflow, hook or repo check was touched"
+
+
+static func _solo_gate_state(result: Dictionary) -> String:
+	return "changed" if _has_safety_gate_change(result) else "unchanged"
+
+
+static func _has_safety_gate_change(result: Dictionary) -> bool:
+	for path_value: String in CodeIndexParser.dict_string_array(result, "changed_paths"):
+		if SAFETY_GATE_FILES.has(path_value):
+			return true
+		for prefix: String in SAFETY_GATE_PREFIXES:
+			if path_value.begins_with(prefix):
+				return true
+	return false
 
 
 static func _solo_test_line(result: Dictionary) -> String:

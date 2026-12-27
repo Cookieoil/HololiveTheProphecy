@@ -567,10 +567,11 @@ jobs:
   # Second-pass review: a diff-scoped report posted on the pull request, so the first
   # look at a change is a summary plus a short list of review-worthy items instead of a
   # raw diff. `--strict` promotes the high-signal rules (undocumented API, Core/ purity,
-  # assertionless or weakened tests) to blocking, so a pull request that weakens its own
-  # proof fails here; the upload and comment steps still run on `always()` so the report
-  # is posted even when the check is red. It never fails a fork build's token use, which
-  # only gets a read-only token.
+  # assertionless or weakened tests, faked UI clicks) to blocking, so a pull request that
+  # weakens its own proof fails here; the upload and comment steps still run on `always()`
+  # so the report is posted even when the check is red. A change to a gate itself is
+  # named in the plain-English owner summary at the top of that report. It never fails a
+  # fork build's token use, which only gets a read-only token.
   review:
     name: Second-pass review
     if: github.event_name == 'pull_request'
