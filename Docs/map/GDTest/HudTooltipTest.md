@@ -72,7 +72,7 @@ Private:
 - L678-681 `_make_stack`
 - L803-808 `_card_box`
 
-Uses: AccessibilityProfile, AccessibilitySettings, AudioSettings, BattleScene, BattleSpeedProfile, ControllerSettings, ControllerTabView, DebugMenuPopup, DisplayRevertDialog, GraphicsSettings, HotkeySettings, HudTooltip, HudTooltipOverlay, InventoryBinding, InventoryBodyView, InventoryItemVisuals, KeywordTooltipStack, SettingsPopup, SkillTooltipPopup, SteamInputDetector, UiInteractionDriver
+Uses: AccessibilityProfile, AccessibilitySettings, AudioSettings, BattleScene, BattleSpeedProfile, ControllerSettings, ControllerTabView, DebugMenuPopup, DisplayRevertDialog, GraphicsSettings, HotkeySettings, HudTooltip, HudTooltipOverlay, InventoryBinding, InventoryItemVisuals, InventoryPopup, KeywordTooltipStack, SettingsPopup, SkillTooltipPopup, SteamInputDetector, UiInteractionDriver
 Used by: —
 Loads: res://Scenes/BattleScene/BattleScene.tscn, res://Scenes/HUD/HudTooltip.gd, res://Scenes/HUD/UiTheme.tres
 

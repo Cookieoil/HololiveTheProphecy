@@ -462,9 +462,9 @@ func _inventory_payloads() -> Array[Dictionary]:
 		"payload": InventoryBinding.SOURCE_BUTTON_TOOLTIP_UNBOUND,
 	})
 	out.append({
-		"where": "InventoryBodyView.SOURCE_ROTATE_HINT",
+		"where": "InventoryPopup.SOURCE_ROTATE_HINT",
 		"payload": InventoryItemVisuals.copy(
-			InventoryBodyView.KEY_ROTATE_HINT, InventoryBodyView.SOURCE_ROTATE_HINT
+			InventoryPopup.KEY_ROTATE_HINT, InventoryPopup.SOURCE_ROTATE_HINT
 		),
 	})
 	return out

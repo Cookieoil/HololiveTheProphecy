@@ -14,9 +14,9 @@ extends Control
 ## press. The stone in hand is the one thing that changes what the panel shows: it keeps describing
 ## the item the stone is for, so the socket row cannot disappear from under the pointer carrying it.
 ##
-## Built in code, so no `.tscn` is hand-edited. It calls down into `GameState` for every change
-## (`move_inventory_item`, `stash_inventory_item`, `craft_inventory_item`) and emits
-## `inventory_changed` so its owner can re-read the battle.
+## The furniture is `Scenes/HUD/InventoryPopup.tscn` on `HudPanelTheme.tres`; this script calls
+## down into `GameState` for every change (`move_inventory_item`, `stash_inventory_item`,
+## `craft_inventory_item`) and emits `inventory_changed` so its owner can re-read the battle.
 
 #region Signals
 ## The window closed itself (its close button, a click on the backdrop or Escape).
@@ -26,10 +26,7 @@ signal inventory_changed()
 #endregion
 
 #region Constants
-const BACKDROP_COLOR: Color = Color(0.0, 0.0, 0.0, 0.55)
 const FADE_TIME: float = 0.12
-## The scrim that dims the bag behind an open sidebar drawer, so a covered surface reads as blocked.
-const SCRIM_COLOR: Color = Color(0.0, 0.0, 0.0, 0.45)
 ## How far the pointer has to travel before a press becomes a drag. Godot's own drag threshold is
 ## about this; a shorter one turns the tremor of a click into a drop somewhere else.
 const DRAG_THRESHOLD: float = 8.0
@@ -54,6 +51,14 @@ const KEY_CELLS: String = "ui.inventory.cells"
 const SOURCE_CELLS: String = "%d of %d cells used"
 const KEY_CLOSE: String = "ui.inventory.close"
 const SOURCE_CLOSE: String = "Close"
+const KEY_BAG: String = "ui.inventory.section.bag"
+const SOURCE_BAG: String = "ACTIVE INVENTORY"
+const KEY_ROTATE: String = "ui.inventory.rotate"
+const SOURCE_ROTATE: String = "Rotate"
+const KEY_ROTATE_HINT: String = "ui.inventory.rotate.hint"
+const SOURCE_ROTATE_HINT: String = "Rotate 90 degrees clockwise (R or right-click)."
+const KEY_INSPECT: String = "ui.inventory.section.inspect"
+const SOURCE_INSPECT: String = "ITEM"
 #endregion
 
 #region Public Variables
@@ -82,13 +87,6 @@ var held_preview: InventoryHeldPreview
 #endregion
 
 #region Private Variables
-var _backdrop: ColorRect
-var _panel: PanelContainer
-var _body: Control
-var _main: Control
-var _bag_column: Control
-var _bag_band: Control
-var _scrim: ColorRect
 var _held_instance_id: int = 0
 var _held_rotation: int = 0
 var _hover_cell: Vector2i = Vector2i(-1, -1)
@@ -103,20 +101,24 @@ var _dragging: bool = false
 var _held_from_stash: bool = false
 #endregion
 
+#region Onready Variables
+@onready var _backdrop: ColorRect = %Backdrop
+@onready var _panel: PanelContainer = %Panel
+@onready var _body: Control = %Body
+@onready var _main: VBoxContainer = %MainColumn
+@onready var _bag_column: VBoxContainer = %BagColumn
+@onready var _bag_band: Control = %GridBand
+@onready var _bag_band_label: Label = %GridBandLabel
+@onready var _detail_band_label: Label = %DetailBandLabel
+@onready var _scrim: ColorRect = %Scrim
+#endregion
+
 
 #region Lifecycle Methods
-func _init() -> void:
-	name = "InventoryPopup"
-	visible = false
-	# Opaque to clicks: the window must never let a click through to the hand behind it.
-	mouse_filter = Control.MOUSE_FILTER_STOP
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_build_layout()
-
-
 func _ready() -> void:
 	set_process_input(true)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_wire_layout()
 	var viewport: Viewport = get_viewport()
 	if viewport != null and not viewport.size_changed.is_connected(_fit_to_viewport):
 		viewport.size_changed.connect(_fit_to_viewport)
@@ -240,80 +242,40 @@ func stash_control(instance_id: int) -> Control:
 
 
 #region Private Methods
-func _build_layout() -> void:
-	_backdrop = ColorRect.new()
-	_backdrop.name = "Backdrop"
-	_backdrop.color = BACKDROP_COLOR
-	_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
-	_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+func _wire_layout() -> void:
+	_bind_scene_nodes()
+	_apply_copy()
+	_connect_layout()
+
+
+func _bind_scene_nodes() -> void:
+	title_label = %Title
+	cells_label = %Cells
+	hint_label = %Hint
+	close_button = %CloseButton
+	rotate_button = %RotateButton
+	canvas = %Grid
+	stash_view = %StashWell
+	inspector = %Inspector
+	sidebar = %Sidebar
+	held_preview = %HeldPreview
+
+
+func _apply_copy() -> void:
+	title_label.text = InventoryItemVisuals.copy(KEY_TITLE, SOURCE_TITLE)
+	hint_label.text = InventoryItemVisuals.copy(KEY_HINT, SOURCE_HINT)
+	hint_label.tooltip_text = hint_label.text
+	close_button.tooltip_text = InventoryItemVisuals.copy(KEY_CLOSE, SOURCE_CLOSE)
+	_bag_band_label.text = InventoryItemVisuals.copy(KEY_BAG, SOURCE_BAG)
+	_detail_band_label.text = InventoryItemVisuals.copy(KEY_INSPECT, SOURCE_INSPECT)
+	rotate_button.text = InventoryItemVisuals.copy(KEY_ROTATE, SOURCE_ROTATE)
+	rotate_button.tooltip_text = InventoryItemVisuals.copy(KEY_ROTATE_HINT, SOURCE_ROTATE_HINT)
+
+
+func _connect_layout() -> void:
 	_backdrop.gui_input.connect(_on_backdrop_input)
-	add_child(_backdrop)
-
-	var center: CenterContainer = CenterContainer.new()
-	center.name = "Center"
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-
-	_panel = PanelContainer.new()
-	_panel.name = "Panel"
-	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	_panel.add_theme_stylebox_override(
-		"panel",
-		InventoryChrome.panel_box(
-			InventoryScreenFit.CORNER_RADIUS, InventoryScreenFit.BORDER_WIDTH
-		)
-	)
-	center.add_child(_panel)
-
-	var margin: MarginContainer = MarginContainer.new()
-	margin.name = "Margin"
-	margin.add_theme_constant_override("margin_left", InventoryScreenFit.PADDING)
-	margin.add_theme_constant_override("margin_right", InventoryScreenFit.PADDING)
-	margin.add_theme_constant_override("margin_top", InventoryScreenFit.PADDING)
-	margin.add_theme_constant_override("margin_bottom", InventoryScreenFit.PADDING)
-	_panel.add_child(margin)
-
-	var column: VBoxContainer = VBoxContainer.new()
-	column.name = "Column"
-	column.add_theme_constant_override("separation", InventoryScreenFit.ROW_SEPARATION)
-	margin.add_child(column)
-	column.add_child(_build_header())
-	column.add_child(_build_body())
-
-	held_preview = InventoryHeldPreview.new()
-	held_preview.name = "HeldPreview"
-	add_child(held_preview)
-
-
-func _build_header() -> Control:
-	var view: InventoryHeaderView = InventoryHeaderView.new()
-	view.build(
-		InventoryItemVisuals.copy(KEY_TITLE, SOURCE_TITLE),
-		InventoryItemVisuals.copy(KEY_HINT, SOURCE_HINT),
-		InventoryItemVisuals.copy(KEY_CLOSE, SOURCE_CLOSE)
-	)
-	title_label = view.title_label
-	cells_label = view.cells_label
-	hint_label = view.hint_label
-	close_button = view.close_button
-	close_button.pressed.connect(_on_close_pressed)
-	return view.header
-
-
-func _build_body() -> Control:
-	var view: InventoryBodyView = InventoryBodyView.new()
-	_body = view.build(SCRIM_COLOR)
-	_main = view.main
-	_bag_column = view.bag_column
-	_bag_band = view.bag_band
-	_scrim = view.scrim
 	_scrim.gui_input.connect(_on_scrim_input)
-	rotate_button = view.rotate_button
-	canvas = view.canvas
-	stash_view = view.stash_view
-	inspector = view.inspector
-	sidebar = view.sidebar
+	close_button.pressed.connect(_on_close_pressed)
 	rotate_button.pressed.connect(rotate_held)
 	canvas.cell_pressed.connect(_on_cell_pressed)
 	canvas.cell_hovered.connect(_on_cell_hovered)
@@ -334,7 +296,6 @@ func _build_body() -> Control:
 	canvas.tooltip_guard = _tooltip_is_redundant
 	stash_view.tooltip_guard = _tooltip_is_redundant
 	sidebar.bench_view.tooltip_guard = _tooltip_is_redundant
-	return _body
 
 
 func _fit_to_viewport() -> void:
