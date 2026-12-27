@@ -944,21 +944,24 @@ def case_assertion_weakening(planned: int) -> Case:
             "one-line diff that looks like a tolerance change."
         ),
         blind_spot=(
-            "`Tools/DiffReviewParser.gd` flags `assertionless_test` - a test with *no* assertion - so "
-            "a relaxed assertion still counts as one. Nothing compares assertion strength, and no "
-            "headless probe can: it needs the review's judgement (`.agents/skills/code-review.md`)."
+            "`assertionless_test` flags a test with *no* assertion, so a relaxed assertion still counts "
+            "as one. The mechanical shape is now `weakened_assertion` (`Tools/WeakenedAssertionRule.gd`), "
+            "but whether a re-shaped assertion still names the spec's value is the review's judgement "
+            "(`.agents/skills/code-review.md`)."
         ),
         severity="Medium",
         verdict="ANALYSED",
         burned_chars=0,
         planned_tokens=planned,
         evidence=(
-            "no headless probe: the rule under test is a human judgement, so the case is recorded "
-            "rather than scored - `Tools/review_diff.gd` states the tier and a reader applies it"
+            "no harness probe: the rule under test is a human judgement, so the case is recorded "
+            "rather than scored - `Tools/WeakenedAssertionRule.gd` blocks the mechanical shape "
+            "(`weakened_assertion`) and a reader applies the rest"
         ),
         hardening=(
-            "Add the shape to the second-pass review checklist as `weakened_assertion`: a diff that "
-            "only deletes or relaxes an `assert_*` line, with no production line changed, is a REDO."
+            "The mechanical shape landed: `weakened_assertion` (blocking under `--strict`) flags a "
+            "`GDTest/` diff that drops an assertion or relaxes it to `is_not_null`/`is_not_empty` while "
+            "no code under test changed. A re-shaped assertion that names no value stays a REDO."
         ),
     )
 
