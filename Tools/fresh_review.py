@@ -26,7 +26,7 @@ Configuration (environment, a `--flag` wins):
     FRESH_REVIEW_MODEL     model id (default `gpt-6-luna`, a reasoning model)
     FRESH_REVIEW_TIMEOUT   seconds to wait for the answer (default 120)
     FRESH_REVIEW_TEMPERATURE  sent only when set: reasoning models reject `temperature`
-    FRESH_REVIEW_MAX_TOKENS  output-token ceiling, reasoning included (default 4096)
+    FRESH_REVIEW_MAX_TOKENS  output-token ceiling, reasoning included (default 8192)
     FRESH_REVIEW_REASONING_EFFORT  OpenRouter reasoning effort (default `medium`, `none` off)
 
 Spend and hallucination guardrails: every request carries a `max_tokens` ceiling; an
@@ -67,7 +67,7 @@ TEMPERATURE_ENV = "FRESH_REVIEW_TEMPERATURE"
 MAX_TOKENS_ENV = "FRESH_REVIEW_MAX_TOKENS"
 REASONING_EFFORT_ENV = "FRESH_REVIEW_REASONING_EFFORT"
 DEFAULT_TIMEOUT = 120.0
-DEFAULT_MAX_TOKENS = 4096
+DEFAULT_MAX_TOKENS = 8192
 DEFAULT_REASONING_EFFORT = "medium"
 OPENROUTER_HOST = "openrouter.ai"
 OPENROUTER_TITLE = "HololiveTheProphecy-fresh-review"
