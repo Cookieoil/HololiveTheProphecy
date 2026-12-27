@@ -18,19 +18,35 @@ const MAX_REPORTED_FINDINGS: int = 30
 ## rasterises nothing, so a review that touches one of these needs the rendered snapshot
 ## as its proof rather than just a green gate.
 const UI_PREFIXES: Array[String] = ["Scenes/", "Shaders/"]
-## Paths that *are* the guardrails: the CI pipeline and hooks, and the anti-slop lint,
-## the second-pass rules and the Python lint config they run. A change here can make
-## every other check green by weakening the check itself, so the owner summary names
-## it instead of leaving it in the `low` tier where "the gates are the reviewer".
+## Paths that *are* the guardrails: the CI pipeline and hooks, the script behind each
+## gate the runbook lists (`.agents/runbooks/gates.md`), the second-pass rules and the
+## two sweeps that run them. A change here can make every other check green by weakening
+## the check itself, so the owner summary names it instead of leaving it in the `low`
+## tier where "the gates are the reviewer"; the owner-summary suite fails if an entry
+## stops resolving, so a rename cannot drop a gate out of the callout.
 const SAFETY_GATE_PREFIXES: Array[String] = [".github/workflows/", ".githooks/"]
 const SAFETY_GATE_FILES: Array[String] = [
+	"Tools/validate_gameData.gd",
+	"Tools/check_scripts.gd",
+	"Tools/check_navigation.gd",
+	"Tools/gen_code_index.gd",
 	"Tools/line_godot_slop.py",
 	"Tools/slop_baseline.json",
+	"Tools/arch_lint.py",
+	"Tools/pwsh_lint.py",
+	"Tools/ruff.toml",
+	"Tools/audit_entropy.py",
+	"Tools/extract_localization.py",
+	"Tools/validate_localization.py",
+	"Tools/simulate_runs.gd",
+	"Server/supabase/tests/migrations_test.sql",
+	"Tools/PlaytestRunner.gd",
+	"Tools/UiInteractionDriver.gd",
+	"Tools/doc_links.py",
 	"Tools/DiffReviewParser.gd",
 	"Tools/DiffReviewFormatter.gd",
 	"Tools/WeakenedAssertionRule.gd",
 	"Tools/review_diff.gd",
-	"Tools/ruff.toml",
 	"Tools/preflight.ps1",
 	"Tools/verify_done.ps1",
 ]
@@ -215,7 +231,7 @@ static func _solo_test_line(result: Dictionary) -> String:
 	if _has_rule(result, "weakened_assertion") or _has_rule(result, "assertionless_test"):
 		return "yes — a test was weakened or has no assertion; do not merge until fixed"
 	if _has_rule(result, "synthetic_ui_bypass"):
-		return "possible — a test fakes a click instead of pushing real input"
+		return "yes — a test fakes a click instead of pushing real input; do not merge until fixed"
 	return "no test weakening detected by the reviewer"
 
 
