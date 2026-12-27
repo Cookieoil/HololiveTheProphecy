@@ -70,26 +70,26 @@ var _skill_hud_active: bool = false
 
 var unit: Unit
 
-@onready var v_box: VBoxContainer = $VBox
-@onready var intent_label: Label = $VBox/IntentLabel
-@onready var status_section: VBoxContainer = $VBox/StatusSection
-@onready var status_icons_grid: GridContainer = $VBox/StatusSection/StatusIconsGrid
-@onready var skill_preview_box: VBoxContainer = $VBox/StatusSection/SkillPreview
-@onready var skill_1_row: HBoxContainer = $VBox/StatusSection/SkillPreview/Skill1Row
-@onready var skill_1_icons: HBoxContainer = $VBox/StatusSection/SkillPreview/Skill1Row/Icons
-@onready var skill_2_row: HBoxContainer = $VBox/StatusSection/SkillPreview/Skill2Row
-@onready var skill_2_icons: HBoxContainer = $VBox/StatusSection/SkillPreview/Skill2Row/Icons
+@onready var v_box: VBoxContainer = %VBox
+@onready var intent_label: Label = %IntentLabel
+@onready var status_section: VBoxContainer = %StatusSection
+@onready var status_icons_grid: GridContainer = %StatusIconsGrid
+@onready var skill_preview_box: VBoxContainer = %SkillPreview
+@onready var skill_1_row: HBoxContainer = %Skill1Row
+@onready var skill_1_icons: HBoxContainer = %Skill1Icons
+@onready var skill_2_row: HBoxContainer = %Skill2Row
+@onready var skill_2_icons: HBoxContainer = %Skill2Icons
 
-@onready var health_bar_canvas: Control = $VBox/HealthShieldContainer/BarCanvas
-@onready var health_shield_container: Control = $VBox/HealthShieldContainer
-@onready var hp_readout: Control = $VBox/HealthShieldContainer/HpReadout
-@onready var hp_label: Label = $VBox/HealthShieldContainer/HpReadout/HpLabel
-@onready var shield_label: Label = $VBox/HealthShieldContainer/HpReadout/ShieldLabel
+@onready var health_bar_canvas: Control = %BarCanvas
+@onready var health_shield_container: Control = %HealthShieldContainer
+@onready var hp_readout: Control = %HpReadout
+@onready var hp_label: Label = %HpLabel
+@onready var shield_label: Label = %ShieldLabel
 
-@onready var oval_body: PanelContainer = $VBox/OvalBody
-@onready var sprite: Control = $VBox/OvalBody/BodyVBox/CharacterSprite
-@onready var name_label: Label = $VBox/OvalBody/BodyVBox/NameLabel
-@onready var hover_glow: Panel = $HoverGlow
+@onready var oval_body: PanelContainer = %OvalBody
+@onready var sprite: Control = %CharacterSprite
+@onready var name_label: Label = %NameLabel
+@onready var hover_glow: Panel = %HoverGlow
 
 var _stagger_style: StyleBoxEmpty
 var _is_target_highlighted: bool = false
@@ -97,7 +97,6 @@ var _is_drag_hovering: bool = false
 var _is_orb_linked_highlighted: bool = false
 var _is_inspected_highlighted: bool = false
 var _hovered_drag_card: Card = null
-var _intent_style: StyleBoxEmpty
 var _glow: OutlineGlow
 var _ult_warning_active: bool = false
 
@@ -120,7 +119,6 @@ func _ready() -> void:
 		_glow = OutlineGlow.attach_to(sprite, 8.0, 15.0)
 	else:
 		_glow = OutlineGlow.attach_to(self, 8.0, 15.0)
-	_ignore_mouse_recursively(self)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	intent_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	intent_label.mouse_entered.connect(_on_intent_mouse_entered)
@@ -133,13 +131,9 @@ func _ready() -> void:
 	_stagger_style = StyleBoxEmpty.new()
 	add_theme_stylebox_override("panel", _stagger_style)
 
-	oval_body.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	name_label.visible = false
-	skill_preview_box.visible = false
 	status_icons_grid.visible = SHOW_STATUS_ICONS
 	status_section.visible = SHOW_STATUS_ICONS or SHOW_SKILL_PREVIEW_STRIP
 
-	_setup_glow_style()
 	if health_bar_canvas:
 		health_bar_canvas.draw.connect(_draw_health_bar)
 	_build_combat_text_layer()
@@ -234,10 +228,6 @@ func set_staggered(is_lower: bool) -> void:
 #region Intent Label
 
 func _setup_intent_badge_style(ult_warning: bool) -> void:
-	if _intent_style == null:
-		_intent_style = StyleBoxEmpty.new()
-
-	intent_label.add_theme_stylebox_override("normal", _intent_style)
 	var high_contrast: bool = AccessibilityProfile.high_contrast_text
 	var ink: Color = INTENT_WARNING_CONTRAST if high_contrast else INTENT_WARNING_COLOR
 	if not ult_warning:
@@ -340,21 +330,6 @@ func _kill_intent_tween() -> void:
 
 
 #region Outline Glow & Highlights
-
-func _setup_glow_style() -> void:
-	var glow_style := StyleBoxFlat.new()
-	glow_style.bg_color = Color(1.0, 1.0, 1.0, 0.05)
-	glow_style.border_width_left = 2
-	glow_style.border_width_top = 2
-	glow_style.border_width_right = 2
-	glow_style.border_width_bottom = 2
-	glow_style.border_color = Color(1.0, 0.9, 0.4, 0.95)
-	glow_style.corner_radius_top_left = 8
-	glow_style.corner_radius_top_right = 8
-	glow_style.corner_radius_bottom_left = 8
-	glow_style.corner_radius_bottom_right = 8
-	hover_glow.add_theme_stylebox_override("panel", glow_style)
-
 
 func set_target_highlight(highlight: bool) -> void:
 	_is_target_highlighted = highlight
@@ -889,12 +864,5 @@ func _apply_sample_texture(texture_rect: TextureRect, display_name: String) -> v
 					return
 		file_name = dir.get_next()
 	dir.list_dir_end()
-
-
-func _ignore_mouse_recursively(node: Node) -> void:
-	for child in node.get_children():
-		if child is Control:
-			(child as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_ignore_mouse_recursively(child)
 
 #endregion
