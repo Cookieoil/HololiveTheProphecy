@@ -26,6 +26,17 @@ Configuration (environment, a `--flag` wins):
     FRESH_REVIEW_MODEL     model id (default `gpt-6-luna`, a reasoning model)
     FRESH_REVIEW_TIMEOUT   seconds to wait for the answer (default 120)
     FRESH_REVIEW_TEMPERATURE  sent only when set: reasoning models reject `temperature`
+    FRESH_REVIEW_MAX_TOKENS  output-token ceiling, reasoning included (default 4096)
+    FRESH_REVIEW_REASONING_EFFORT  OpenRouter reasoning effort (default `medium`, `none` off)
+
+Spend and hallucination guardrails: every request carries a `max_tokens` ceiling; an
+OpenRouter endpoint additionally gets a strict `response_format` JSON Schema, a reasoning
+effort cap with `reasoning.exclude` (thinking text never returns), and `provider` with
+`require_parameters` plus `data_collection: deny` so only providers that honour the schema
+and do not train on the diff are routed to. A finding naming a file absent from the diff
+is dropped, and a `high` finding with no evidence is downgraded to advisory (`medium`),
+because an unsupported claim must never block a merge. Every answer prints its token and
+dollar usage.
 
 Exit codes: 0 no high-confidence finding (or the review could not run), 1 at least
 one `high` finding: the merge should wait for it to be fixed or shown false. A
@@ -53,7 +64,13 @@ API_URL_ENV = "FRESH_REVIEW_API_URL"
 MODEL_ENV = "FRESH_REVIEW_MODEL"
 TIMEOUT_ENV = "FRESH_REVIEW_TIMEOUT"
 TEMPERATURE_ENV = "FRESH_REVIEW_TEMPERATURE"
+MAX_TOKENS_ENV = "FRESH_REVIEW_MAX_TOKENS"
+REASONING_EFFORT_ENV = "FRESH_REVIEW_REASONING_EFFORT"
 DEFAULT_TIMEOUT = 120.0
+DEFAULT_MAX_TOKENS = 4096
+DEFAULT_REASONING_EFFORT = "medium"
+OPENROUTER_HOST = "openrouter.ai"
+OPENROUTER_TITLE = "HololiveTheProphecy-fresh-review"
 USER_AGENT = "HololiveTheProphecy-fresh-review/1.0"
 MAX_ERROR_CHARS = 240
 REPORT_HEADING = "#### Fresh review (second model"
@@ -73,6 +90,29 @@ CATEGORIES: tuple[tuple[str, str], ...] = (
 )
 CATEGORY_IDS = tuple(category for category, _ in CATEGORIES)
 FENCED_BLOCK = re.compile(r"```(?:json)?\s*\n(.*?)```", re.DOTALL)
+DIFF_HEADER = re.compile(r"^diff --git a/(.+?) b/(.+)$", re.MULTILINE)
+FINDING_SCHEMA: dict[str, object] = {
+    "type": "object",
+    "properties": {
+        "category": {"type": "string", "enum": list(CATEGORY_IDS)},
+        "confidence": {"type": "string", "enum": list(CONFIDENCES)},
+        "file": {"type": "string"},
+        "line": {"type": "integer"},
+        "claim": {"type": "string"},
+        "evidence": {"type": "string"},
+        "fix": {"type": "string"},
+    },
+    "required": ["category", "confidence", "file", "line", "claim", "evidence", "fix"],
+    "additionalProperties": False,
+}
+ANSWER_SCHEMA: dict[str, object] = {
+    "type": "object",
+    "properties": {
+        "findings": {"type": "array", "items": FINDING_SCHEMA, "maxItems": MAX_FINDINGS},
+    },
+    "required": ["findings"],
+    "additionalProperties": False,
+}
 Transport = Callable[[str, dict[str, str], dict[str, object], float], str]
 
 
@@ -158,6 +198,11 @@ def user_prompt(title: str, body: str, review_text: str, diff_text: str) -> str:
     )
 
 
+def is_openrouter(api_url: str) -> bool:
+    """True when the endpoint is OpenRouter, whose routing and guardrail parameters we send."""
+    return OPENROUTER_HOST in api_url.lower()
+
+
 def build_payload(
     model: str,
     title: str,
@@ -165,10 +210,14 @@ def build_payload(
     review_text: str,
     diff_text: str,
     temperature: float | None = None,
+    max_tokens: int = 0,
+    openrouter: bool = False,
+    reasoning_effort: str = "",
 ) -> dict[str, object]:
-    """The chat-completions request: the three inputs cut to their budgets, `temperature` only if set."""
+    """The chat-completions request: inputs cut to budget, output capped, OpenRouter guarded."""
     payload: dict[str, object] = {
         "model": model,
+        "max_tokens": max_tokens if max_tokens > 0 else DEFAULT_MAX_TOKENS,
         "messages": [
             {"role": "system", "content": system_prompt()},
             {
@@ -184,6 +233,14 @@ def build_payload(
     }
     if temperature is not None:
         payload["temperature"] = temperature
+    if openrouter:
+        effort = reasoning_effort.strip() or DEFAULT_REASONING_EFFORT
+        payload["reasoning"] = {"effort": effort, "exclude": True}
+        payload["response_format"] = {
+            "type": "json_schema",
+            "json_schema": {"name": "fresh_review", "strict": True, "schema": ANSWER_SCHEMA},
+        }
+        payload["provider"] = {"require_parameters": True, "data_collection": "deny"}
     return payload
 
 
@@ -217,8 +274,8 @@ def post_json(url: str, headers: dict[str, str], payload: dict[str, object], tim
 TRANSPORT: Transport = post_json
 
 
-def extract_content(response_text: str) -> str:
-    """The assistant text from a chat-completions response body, or a TransportError."""
+def extract_completion(response_text: str) -> dict[str, object]:
+    """The assistant content, finish reason and usage from a chat-completions body."""
     try:
         document = json.loads(response_text)
     except (ValueError, TypeError) as error:
@@ -228,13 +285,26 @@ def extract_content(response_text: str) -> str:
     choices = document.get("choices")
     if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
         raise TransportError("response had no choices")
-    message = choices[0].get("message")
+    choice = choices[0]
+    message = choice.get("message")
     if not isinstance(message, dict):
         raise TransportError("response choice had no message")
     content = message.get("content")
     if not isinstance(content, str):
         raise TransportError("response message had no text content")
-    return content
+    finish_reason = choice.get("finish_reason")
+    usage = document.get("usage")
+    return {
+        "content": content,
+        "finish_reason": finish_reason if isinstance(finish_reason, str) else "",
+        "usage": usage if isinstance(usage, dict) else {},
+    }
+
+
+def extract_content(response_text: str) -> str:
+    """The assistant text from a chat-completions response body, or a TransportError."""
+    content = extract_completion(response_text)["content"]
+    return content if isinstance(content, str) else ""
 
 
 def parse_json_answer(content: str) -> object | None:
@@ -314,12 +384,64 @@ def extract_findings(content: str) -> tuple[list[dict[str, object]], bool]:
     return findings, True
 
 
+def changed_files(diff_text: str) -> set[str]:
+    """The `b/` paths named by a unified diff's headers, normalized."""
+    files: set[str] = set()
+    for match in DIFF_HEADER.finditer(diff_text):
+        path = _normalize_path(match.group(2))
+        if path:
+            files.add(path)
+    return files
+
+
+def _normalize_path(path: str) -> str:
+    text = path.strip().replace("\\", "/")
+    while text.startswith("./"):
+        text = text[2:]
+    for prefix in ("a/", "b/"):
+        if text.startswith(prefix) and len(text) > len(prefix):
+            return text[len(prefix):]
+    return text
+
+
+def ground_findings(
+    findings: list[dict[str, object]], diff_text: str
+) -> tuple[list[dict[str, object]], int, int]:
+    """Drop findings naming files outside the diff and downgrade evidence-less `high` ones.
+
+    Returns (kept, dropped, downgraded). An invented file is a hallucination, and a `high`
+    finding with no evidence cannot name a failing scenario, so it becomes advisory.
+    """
+    files = changed_files(diff_text)
+    kept: list[dict[str, object]] = []
+    dropped = 0
+    downgraded = 0
+    for finding in findings:
+        named = _normalize_path(_text(finding.get("file")))
+        if files and named not in files:
+            dropped += 1
+            continue
+        if finding.get("confidence") == BLOCKING_CONFIDENCE and not _text(finding.get("evidence")):
+            downgraded_finding = dict(finding)
+            downgraded_finding["confidence"] = DEFAULT_CONFIDENCE
+            kept.append(downgraded_finding)
+            downgraded += 1
+            continue
+        kept.append(finding)
+    return kept, dropped, downgraded
+
+
 def blocking(findings: list[dict[str, object]]) -> list[dict[str, object]]:
     """The findings that fail the merge: only `high` confidence blocks."""
     return [finding for finding in findings if finding["confidence"] == BLOCKING_CONFIDENCE]
 
 
-def render(model: str, findings: list[dict[str, object]]) -> str:
+def render(
+    model: str,
+    findings: list[dict[str, object]],
+    notes: list[str] | None = None,
+    usage: str = "",
+) -> str:
     """The markdown section: blocking line first, then one table row per finding and its evidence."""
     blockers = blocking(findings)
     lines = [f"{REPORT_HEADING}: `{_inline(model)}`)", ""]
@@ -354,6 +476,12 @@ def render(model: str, findings: list[dict[str, object]]) -> str:
         if details:
             lines.append("")
             lines.extend(details)
+    if notes:
+        lines.append("")
+        lines.extend(f"_{note}_" for note in notes)
+    if usage:
+        lines.append("")
+        lines.append(usage)
     return "\n".join(lines)
 
 
@@ -397,6 +525,39 @@ def _line_number(value: object) -> int:
     return 0
 
 
+def _usage_int(value: object) -> int:
+    if isinstance(value, bool):
+        return 0
+    if isinstance(value, int):
+        return max(value, 0)
+    if isinstance(value, float) and value.is_integer():
+        return max(int(value), 0)
+    return 0
+
+
+def format_usage(usage: object) -> str:
+    """One markdown line naming tokens, reasoning tokens and dollar cost, or '' when absent."""
+    if not isinstance(usage, dict):
+        return ""
+    prompt = _usage_int(usage.get("prompt_tokens"))
+    completion = _usage_int(usage.get("completion_tokens"))
+    details = usage.get("completion_tokens_details")
+    reasoning = _usage_int(details.get("reasoning_tokens")) if isinstance(details, dict) else 0
+    cost_value = usage.get("cost")
+    cost = float(cost_value) if isinstance(cost_value, (int, float)) and not isinstance(cost_value, bool) else None
+    parts: list[str] = []
+    if prompt or completion:
+        text = f"{prompt:,} in / {completion:,} out"
+        if reasoning:
+            text += f" ({reasoning:,} reasoning)"
+        parts.append(text + " tokens")
+    if cost is not None:
+        parts.append(f"${cost:.4f}")
+    if not parts:
+        return ""
+    return "_Usage: " + " - ".join(parts) + "_"
+
+
 def run(
     *,
     review_text: str,
@@ -408,6 +569,8 @@ def run(
     api_key: str = "",
     timeout: float = DEFAULT_TIMEOUT,
     temperature: float | None = None,
+    max_tokens: int = 0,
+    reasoning_effort: str = "",
     transport: Transport | None = None,
 ) -> tuple[int, str]:
     """(exit code, markdown report) for one fresh review; never raises on a model failure."""
@@ -416,23 +579,50 @@ def run(
     if not diff_text.strip():
         return 0, render_skipped("there is no diff to review")
     sender = transport or TRANSPORT
+    openrouter = is_openrouter(api_url)
     headers = {
         "Authorization": f"Bearer {api_key.strip()}",
         "Content-Type": "application/json",
         "Accept": "application/json",
         "User-Agent": USER_AGENT,
     }
-    payload = build_payload(model, title, body, review_text, diff_text, temperature)
+    if openrouter:
+        headers["X-Title"] = OPENROUTER_TITLE
+    payload = build_payload(
+        model,
+        title,
+        body,
+        review_text,
+        diff_text,
+        temperature=temperature,
+        max_tokens=max_tokens,
+        openrouter=openrouter,
+        reasoning_effort=reasoning_effort,
+    )
     try:
-        content = extract_content(sender(api_url, headers, payload, timeout))
+        completion = extract_completion(sender(api_url, headers, payload, timeout))
     except TransportError as error:
         return 0, render_skipped(f"the endpoint did not answer ({error})")
-    findings, readable = extract_findings(content)
+    usage_line = format_usage(completion.get("usage"))
+    content = completion.get("content")
+    findings, readable = extract_findings(content if isinstance(content, str) else "")
     if not readable:
-        return 0, render_skipped(
-            f"the model `{_inline(model)}` answered outside the JSON contract, so no finding was read"
-        )
-    return (1 if blocking(findings) else 0), render(model, findings)
+        if completion.get("finish_reason") == "length":
+            limit = max_tokens if max_tokens > 0 else DEFAULT_MAX_TOKENS
+            reason = f"the model `{_inline(model)}` hit the output limit (max_tokens={limit}) before answering"
+        else:
+            reason = f"the model `{_inline(model)}` answered outside the JSON contract, so no finding was read"
+        report = render_skipped(reason)
+        if usage_line:
+            report = report + "\n\n" + usage_line
+        return 0, report
+    findings, dropped, downgraded = ground_findings(findings, diff_text)
+    notes: list[str] = []
+    if dropped:
+        notes.append(f"Filtered {dropped} finding(s) naming a file outside the diff.")
+    if downgraded:
+        notes.append(f"Downgraded {downgraded} high finding(s) with no evidence to advisory.")
+    return (1 if blocking(findings) else 0), render(model, findings, notes, usage_line)
 
 
 def write_report(path: pathlib.Path, report: str) -> None:
@@ -493,6 +683,19 @@ def _env_temperature() -> float | None:
         return None
 
 
+def _env_max_tokens() -> int:
+    raw = os.environ.get(MAX_TOKENS_ENV, "").strip()
+    try:
+        value = int(raw)
+    except ValueError:
+        return DEFAULT_MAX_TOKENS
+    return value if value > 0 else DEFAULT_MAX_TOKENS
+
+
+def _env_reasoning_effort() -> str:
+    return os.environ.get(REASONING_EFFORT_ENV, "").strip()
+
+
 def _read(path: pathlib.Path | None) -> str:
     if path is None or not path.is_file():
         return ""
@@ -519,6 +722,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--timeout", type=float, default=0.0, help="Overrides FRESH_REVIEW_TIMEOUT.")
     parser.add_argument("--temperature", type=float, default=None,
                         help="Overrides FRESH_REVIEW_TEMPERATURE; omitted unless set.")
+    parser.add_argument("--max-tokens", type=int, default=0,
+                        help="Overrides FRESH_REVIEW_MAX_TOKENS; caps reasoning plus output.")
+    parser.add_argument("--reasoning-effort", default="",
+                        help="Overrides FRESH_REVIEW_REASONING_EFFORT (OpenRouter endpoints only).")
     args = parser.parse_args(argv)
     event = read_event(args.event)
     title = args.title or event["title"]
@@ -534,6 +741,8 @@ def main(argv: list[str] | None = None) -> int:
         api_key=os.environ.get(API_KEY_ENV, ""),
         timeout=args.timeout if args.timeout > 0 else _env_timeout(),
         temperature=temperature,
+        max_tokens=args.max_tokens if args.max_tokens > 0 else _env_max_tokens(),
+        reasoning_effort=args.reasoning_effort or _env_reasoning_effort(),
     )
     write_report(args.out, report)
     if args.append_to is not None:

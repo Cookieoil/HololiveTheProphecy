@@ -46,16 +46,30 @@ def check(name: str, condition: bool, detail: str = "") -> None:
 class FakeTransport:
     """Stands in for `post_json`: records the request, then returns or raises a canned answer."""
 
-    def __init__(self, content: str = "", error: Exception | None = None) -> None:
+    def __init__(
+        self,
+        content: str = "",
+        error: Exception | None = None,
+        usage: dict[str, object] | None = None,
+        finish_reason: str = "",
+    ) -> None:
         self.calls: list[dict[str, object]] = []
         self.content = content
         self.error = error
+        self.usage = usage
+        self.finish_reason = finish_reason
 
     def __call__(self, url: str, headers: dict[str, str], payload: dict[str, object], timeout: float) -> str:
         self.calls.append({"url": url, "headers": headers, "payload": payload, "timeout": timeout})
         if self.error is not None:
             raise self.error
-        return json.dumps({"choices": [{"message": {"content": self.content}}]})
+        choice: dict[str, object] = {"message": {"content": self.content}}
+        if self.finish_reason:
+            choice["finish_reason"] = self.finish_reason
+        body: dict[str, object] = {"choices": [choice]}
+        if self.usage is not None:
+            body["usage"] = self.usage
+        return json.dumps(body)
 
 
 def answer(*findings: dict[str, object]) -> str:
@@ -152,7 +166,14 @@ check(
 )
 
 medium = FakeTransport(
-    answer({"category": "spec_drift", "confidence": "medium", "claim": "may skip an empty deck"})
+    answer(
+        {
+            "category": "spec_drift",
+            "confidence": "medium",
+            "file": "Core/Deck.gd",
+            "claim": "may skip an empty deck",
+        }
+    )
 )
 code, report = fresh_review.run(review_text="", diff_text=DIFF, api_key="k-test", transport=medium)
 check(
@@ -315,12 +336,14 @@ check(
 )
 
 
+HOSTILE_PATH = "Core/Deck|`x`.gd"
+HOSTILE_DIFF = f"diff --git a/{HOSTILE_PATH} b/{HOSTILE_PATH}\n@@ -1,1 +1,2 @@\n+draws too many\n"
 hostile = FakeTransport(
     answer(
         {
             "category": "semantic_bug",
             "confidence": "high",
-            "file": "Core/Deck.gd\n| `x`",
+            "file": HOSTILE_PATH,
             "line": 3,
             "claim": "a | b",
             "evidence": "line one\nline two",
@@ -328,7 +351,7 @@ hostile = FakeTransport(
         }
     )
 )
-code, report = fresh_review.run(review_text="", diff_text=DIFF, api_key="k-test", transport=hostile)
+code, report = fresh_review.run(review_text="", diff_text=HOSTILE_DIFF, api_key="k-test", transport=hostile)
 row = next((line for line in report.splitlines() if line.startswith("| `semantic_bug`")), "")
 check(
     "a hostile finding cannot break the markdown table row",
@@ -338,6 +361,132 @@ check(
 check(
     "...and its evidence stays on one bullet line without stray backticks",
     "Evidence: line one line two Fix: do 'this'" in report,
+    report,
+)
+
+
+capped = fresh_review.build_payload("m", "t", "b", "r", "d")
+check(
+    "every request carries an output-token ceiling",
+    capped["max_tokens"] == fresh_review.DEFAULT_MAX_TOKENS,
+    str(capped.keys()),
+)
+capped_tight = fresh_review.build_payload("m", "t", "b", "r", "d", max_tokens=900)
+check("...which a caller can tighten", capped_tight["max_tokens"] == 900, str(capped_tight.keys()))
+check(
+    "a non-OpenRouter endpoint is sent no provider, reasoning or schema parameters",
+    "provider" not in capped and "reasoning" not in capped and "response_format" not in capped,
+    str(capped.keys()),
+)
+guarded = fresh_review.build_payload(
+    "openai/gpt-6.2-sol", "t", "b", "r", "d", openrouter=True, reasoning_effort="low"
+)
+provider = guarded.get("provider")
+reasoning = guarded.get("reasoning")
+format_block = guarded.get("response_format")
+check(
+    "an OpenRouter request denies data collection and requires schema support",
+    isinstance(provider, dict)
+    and provider.get("data_collection") == "deny"
+    and provider.get("require_parameters") is True,
+    str(provider),
+)
+check(
+    "...caps reasoning and excludes the thinking text",
+    reasoning == {"effort": "low", "exclude": True},
+    str(reasoning),
+)
+schema = format_block.get("json_schema", {}) if isinstance(format_block, dict) else {}
+check(
+    "...and demands the strict findings schema",
+    isinstance(format_block, dict)
+    and format_block.get("type") == "json_schema"
+    and isinstance(schema, dict)
+    and schema.get("strict") is True
+    and schema.get("name") == "fresh_review",
+    str(format_block),
+)
+
+openrouter_transport = FakeTransport(answer(high_finding()))
+code, report = fresh_review.run(
+    review_text="",
+    diff_text=DIFF,
+    api_key="k-or",
+    api_url="https://openrouter.ai/api/v1/chat/completions",
+    model="openai/gpt-6.2-sol",
+    transport=openrouter_transport,
+)
+or_request = openrouter_transport.calls[0]
+check(
+    "an OpenRouter run tags the request with X-Title and the guard parameters",
+    or_request["headers"].get("X-Title") == fresh_review.OPENROUTER_TITLE
+    and isinstance(or_request["payload"].get("provider"), dict),
+    str(or_request["headers"]),
+)
+
+ungrounded = FakeTransport(
+    answer(
+        {
+            "category": "semantic_bug",
+            "confidence": "high",
+            "file": "Core/Invented.gd",
+            "line": 7,
+            "claim": "invented bug",
+            "evidence": "no such file",
+            "fix": "none",
+        }
+    )
+)
+code, report = fresh_review.run(review_text="", diff_text=DIFF, api_key="k-test", transport=ungrounded)
+check(
+    "a finding naming a file outside the diff cannot block the merge",
+    code == 0 and "no semantic finding" in report and "Filtered 1 finding" in report,
+    report,
+)
+
+unsupported = FakeTransport(
+    answer(
+        {
+            "category": "semantic_bug",
+            "confidence": "high",
+            "file": "Core/Deck.gd",
+            "line": 4,
+            "claim": "draws too many",
+            "evidence": "",
+            "fix": "clamp it",
+        }
+    )
+)
+code, report = fresh_review.run(review_text="", diff_text=DIFF, api_key="k-test", transport=unsupported)
+check(
+    "a high finding with no evidence is downgraded to advisory",
+    code == 0 and "advisory only" in report and "Downgraded 1 high finding" in report,
+    report,
+)
+
+metred = FakeTransport(
+    answer(),
+    usage={
+        "prompt_tokens": 1200,
+        "completion_tokens": 340,
+        "completion_tokens_details": {"reasoning_tokens": 120},
+        "cost": 0.0124,
+    },
+)
+code, report = fresh_review.run(review_text="", diff_text=DIFF, api_key="k-test", transport=metred)
+check(
+    "the report prints the answer's tokens and dollar cost",
+    "1,200 in / 340 out (120 reasoning) tokens - $0.0124" in report,
+    report,
+)
+
+truncated = FakeTransport("", finish_reason="length")
+code, report = fresh_review.run(
+    review_text="", diff_text=DIFF, api_key="k-test", max_tokens=2048, transport=truncated
+)
+check(
+    "a length-truncated answer is named as an output-limit hit, not a clean pass",
+    code == 0 and "output limit (max_tokens=2048)" in report and "no semantic finding" not in report,
     report,
 )
 
