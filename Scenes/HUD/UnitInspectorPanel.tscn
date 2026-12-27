@@ -1,0 +1,107 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scenes/HUD/UnitInspectorPanel.gd" id="1_inspector"]
+[ext_resource type="Theme" path="res://Scenes/HUD/HudPanelTheme.tres" id="2_hudtheme"]
+[ext_resource type="Script" path="res://Scenes/HUD/UnitInspectorVitals.gd" id="3_vitals"]
+
+[node name="UnitInspectorPanel" type="Control"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme = ExtResource("2_hudtheme")
+script = ExtResource("1_inspector")
+
+[node name="Panel" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 0
+mouse_filter = 0
+theme_type_variation = &"HudInspectorPanel"
+
+[node name="Column" type="VBoxContainer" parent="Panel"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Header" type="HBoxContainer" parent="Panel/Column"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="PortraitFrame" type="PanelContainer" parent="Panel/Column/Header"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(56, 56)
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"HudInspectorPortrait"
+
+[node name="Portrait" type="TextureRect" parent="Panel/Column/Header/PortraitFrame"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(56, 56)
+layout_mode = 2
+mouse_filter = 2
+texture_filter = 4
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Titles" type="VBoxContainer" parent="Panel/Column/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 5
+
+[node name="TitleRow" type="HBoxContainer" parent="Panel/Column/Header/Titles"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="UnitName" type="Label" parent="Panel/Column/Header/Titles/TitleRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_type_variation = &"HudInspectorTitle"
+vertical_alignment = 1
+
+[node name="CloseButton" type="Button" parent="Panel/Column/Header/Titles/TitleRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(20, 20)
+layout_mode = 2
+size_flags_horizontal = 8
+size_flags_vertical = 0
+focus_mode = 2
+theme_type_variation = &"HudInspectorCloseButton"
+text = "×"
+alignment = 2
+
+[node name="Vitals" type="VBoxContainer" parent="Panel/Column/Header/Titles"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("3_vitals")
+
+[node name="StatusMargin" type="MarginContainer" parent="Panel/Column"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+mouse_filter = 2
+
+[node name="StatusChips" type="HFlowContainer" parent="Panel/Column/StatusMargin"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+mouse_filter = 1
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 4
+
+[node name="Skills" type="VBoxContainer" parent="Panel/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 5
+
+[node name="TopAccent" type="Panel" parent="."]
+unique_name_in_owner = true
+layout_mode = 0
+mouse_filter = 2
+theme_type_variation = &"HudInspectorAccentAlly"
