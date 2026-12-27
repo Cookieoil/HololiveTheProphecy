@@ -16,7 +16,10 @@ on:
   # No `paths:` filter on purpose: the `validate` job is a *required* status
   # check on main, and a required check that never runs would leave every pull
   # request stuck on "Expected — Waiting for status to be reported".
+  # `ready_for_review` is listed because a draft skips the paid fresh review, and
+  # without it clicking "Ready for review" would leave the draft run's green check.
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
   workflow_dispatch:
@@ -576,10 +579,15 @@ jobs:
   # so the report is posted even when the check is red. A change to a gate itself is
   # named in the plain-English owner summary at the top of that report. It never fails a
   # fork build's token use, which only gets a read-only token.
+  #
+  # It waits for `validate` so the paid model call is held back on a pull request that already
+  # failed the deterministic gates, but the job itself still runs even then (`!cancelled()`)
+  # because the free deterministic report and the safety-gate owner summary are what a failing
+  # pull request most needs to read; only the fresh-review step checks `needs.validate.result`.
   review:
     name: Second-pass review
-    if: github.event_name == 'pull_request'
-    needs: version
+    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+    needs: [version, validate]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -614,30 +622,51 @@ jobs:
       # The same brief handed to a second model that never saw the authoring conversation:
       # the gates above prove the mechanical shapes, and nothing else reads the diff with fresh
       # eyes (`Tools/fresh_review.py`). The secret is the switch - without `FRESH_REVIEW_API_KEY`
-      # the step exits 0 before touching `review.md` and the required check is unaffected, and a
-      # fork pull request gets no secret either. The guard lives in `run:` because a step's `if:`
-      # is evaluated before that step's own `env:` block, so `env.FRESH_REVIEW_API_KEY` there
-      # would always read empty. A `high`-confidence semantic finding exits 1, which fails this
-      # required check before merge; a missing diff or an unreachable endpoint exits 0 and says
-      # so in the report instead of passing silently. The URL, model and temperature are optional
-      # repository variables (any OpenAI-compatible chat-completions endpoint).
+      # the step exits 0 and writes a did-not-run note into `review.md` so the required check is
+      # unaffected and the comment says why nothing was read; a fork pull request gets no secret
+      # either. The guard lives in `run:` because a step's `if:` is evaluated before that step's
+      # own `env:` block, so `env.FRESH_REVIEW_API_KEY` there would always read empty. A
+      # `high`-confidence semantic finding exits 1, which fails this required check before merge;
+      # a missing diff or an unreachable endpoint exits 0 and says so in the report instead of
+      # passing silently. The URL, model, temperature, output cap and reasoning effort are
+      # optional repository variables (any OpenAI-compatible chat-completions endpoint; OpenRouter
+      # gets structured outputs, a reasoning cap and `data_collection: deny`). Draft pull requests
+      # and a failed `validate` are skipped with a note so neither spends model tokens; the job
+      # itself still runs so the deterministic report is posted.
       #
-      # The generated index (`Docs/`) and the `.po` catalogs are excluded from the diff: git
-      # emits paths alphabetically, so a regenerated `Docs/symbols.tsv` would sit in front of
-      # every script and spend the whole diff budget before the code the PR actually changed.
+      # The generated index (`Docs/`), the `.po` catalogs and lockfiles/import metadata are
+      # excluded from the diff: git emits paths alphabetically, so a regenerated `Docs/symbols.tsv`
+      # would sit in front of every script and spend the whole diff budget before the code the
+      # PR actually changed. `core.quotepath=false` keeps non-ASCII paths unquoted so the
+      # grounding filter matches them.
       - name: Fresh review (second model)
         env:
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
+          VALIDATE_RESULT: ${{ needs.validate.result }}
           FRESH_REVIEW_API_KEY: ${{ secrets.FRESH_REVIEW_API_KEY }}
           FRESH_REVIEW_API_URL: ${{ vars.FRESH_REVIEW_API_URL }}
           FRESH_REVIEW_MODEL: ${{ vars.FRESH_REVIEW_MODEL }}
           FRESH_REVIEW_TEMPERATURE: ${{ vars.FRESH_REVIEW_TEMPERATURE }}
+          FRESH_REVIEW_MAX_TOKENS: ${{ vars.FRESH_REVIEW_MAX_TOKENS }}
+          FRESH_REVIEW_REASONING_EFFORT: ${{ vars.FRESH_REVIEW_REASONING_EFFORT }}
         timeout-minutes: 5
         run: |
-          if [ -z "${FRESH_REVIEW_API_KEY:-}" ]; then
-            echo "FRESH_REVIEW_API_KEY is unset; skipping fresh review."
+          if [ "${PR_DRAFT:-false}" = "true" ]; then
+            python3 Tools/fresh_review.py --skip-reason "draft pull request" \
+              --out fresh_review.md --append-to review.md
             exit 0
           fi
-          git diff -U3 ${{ github.event.pull_request.base.sha }}...HEAD -- . ':!Docs/' ':!*.po' > pr.diff
+          if [ "${VALIDATE_RESULT:-}" != "success" ]; then
+            python3 Tools/fresh_review.py --skip-reason "the validate job did not pass" \
+              --out fresh_review.md --append-to review.md
+            exit 0
+          fi
+          if [ -z "${FRESH_REVIEW_API_KEY:-}" ]; then
+            python3 Tools/fresh_review.py --skip-reason "the FRESH_REVIEW_API_KEY secret is unset" \
+              --out fresh_review.md --append-to review.md
+            exit 0
+          fi
+          git -c core.quotepath=false diff -U3 ${{ github.event.pull_request.base.sha }}...HEAD -- . ':!Docs/' ':!*.po' ':!*.lock' ':!*.import' > pr.diff
           python3 Tools/fresh_review.py --review review.md --diff pr.diff \
             --event "$GITHUB_EVENT_PATH" --out fresh_review.md --append-to review.md
 

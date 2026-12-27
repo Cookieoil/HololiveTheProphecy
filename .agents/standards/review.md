@@ -104,13 +104,21 @@ shortcuts it took; a fresh reader has nothing to defend. Pair the report with th
 CI runs that handoff in the `review` job when the repository secret `FRESH_REVIEW_API_KEY` is
 configured: `Tools/fresh_review.py` sends the brief, the pull request title and body (the spec) and
 the diff to a second model (`FRESH_REVIEW_API_URL` and `FRESH_REVIEW_MODEL` are optional variables
-for any OpenAI-compatible chat-completions endpoint) and appends its section to the pull-request
-comment. Only `semantic_bug`, `spec_drift`, `tautological_test`, `hidden_fallback` and
-`invariant_missing` are accepted and style is refused in the prompt, so the answer cannot become a
-second linter; a `high`-confidence finding fails the required `Second-pass review` check, and a
-missing secret, an unreadable answer or an unreachable endpoint is written down as "did not run"
-rather than read as a pass. The manual pass stays for a one-way door and a trunk change no model
-was asked about.
+for any OpenAI-compatible chat-completions endpoint; `FRESH_REVIEW_MAX_TOKENS` and
+`FRESH_REVIEW_REASONING_EFFORT` cap the spend) and appends its section to the pull-request
+comment. The fresh-review step calls the model only when `validate` passed and the pull request is
+not a draft, and it writes a "did not run" note naming the reason otherwise, so a broken or
+work-in-progress push never spends model tokens while the free deterministic report still posts;
+`ready_for_review` re-triggers the workflow so marking a draft ready is reviewed. Only
+`semantic_bug`, `spec_drift`, `tautological_test`, `hidden_fallback` and `invariant_missing` are
+accepted and style is refused in the prompt, so the answer cannot become a second linter; a finding
+naming a file outside the diff is dropped (the report names its claim), and a `high` finding with
+no evidence or no named file is downgraded to advisory. A `high`-confidence finding fails the
+required `Second-pass review` check, and a missing secret, an unreadable answer or an unreachable
+endpoint is written down as "did not run" rather than read as a pass. An OpenRouter endpoint also
+gets a strict JSON Schema, a reasoning-effort cap, `provider.data_collection: deny` and the answer's
+token/cost line in the comment. The manual pass stays for a one-way door and a trunk change no
+model was asked about.
 
 One case used to have no headless probe and is named here instead (RT-14 in
 `runbooks/guardrail-redteam-cases.md`): a diff that only deletes or relaxes an `assert_*` line while
