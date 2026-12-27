@@ -49,7 +49,7 @@ ACTION_STATUS	const	Core/Inventory/StoneEffect.gd:59-59	: String = "status"
 ACTION_TITLES	const	Core/Input/ControllerSettings.gd:101-101	: Dictionary = {
 ACTION_TITLES	const	Core/Input/HotkeySettings.gd:109-109	: Dictionary = {
 ACTION_ULTIMATE	const	Core/Input/ControllerSettings.gd:23-23	: String = "ultimate"
-ADVERSARIAL_QUESTIONS	const	Tools/DiffReviewFormatter.gd:57-57	: Array[String] = [
+ADVERSARIAL_QUESTIONS	const	Tools/DiffReviewFormatter.gd:58-58	: Array[String] = [
 AIM_SLACK	const	GDTest/BattleStagePlaytestTest.gd:41-41	: float = 8.0
 ALLIES_FILE	const	Tools/dataBuilder.gd:29-29	: String = "allies.json"
 ALLIES_PATH	const	Core/DataLoader.gd:16-16	: String = "res://Data/json/allies.json"
@@ -3667,7 +3667,7 @@ _canvas_group	var	Scenes/HUD/OutlineGlow.gd:31-31	: CanvasGroup
 _canvas_scale	func	GDTest/DisplayDebugPlaytestTest.gd:251-256	(display: DisplayOptionBinding) -> float
 _canvas_writable	func	Scenes/BattleScene/DisplayOptionBinding.gd:455-458	() -> bool
 _capacity	func	Tools/ItemRules.gd:665-667	static (config: Dictionary) -> int
-_capped	func	Tools/DiffReviewFormatter.gd:361-364	static (findings: Array) -> Array
+_capped	func	Tools/DiffReviewFormatter.gd:362-365	static (findings: Array) -> Array
 _caption	func	Scenes/HUD/UnitInspectorVitals.gd:279-289	(node_name: String, key: String, source: String) -> Label
 _capture	func	Tools/SnapshotRunner.gd:111-175	() -> void
 _capture_accessibility_tab	func	Tools/SnapshotRunner.gd:237-242	(scene: BattleScene) -> void
@@ -4077,7 +4077,7 @@ _detached_face	func	Scenes/Cards/CardFace.gd:173-187	static () -> Control
 _detail_band_label	onready	Scenes/HUD/InventoryPopup.gd:112-112	: Label
 _detect	func	GDTest/SteamInputDetectorTest.gd:36-37	(overrides: Dictionary) -> Dictionary
 _dict	func	GDTest/OneWayDoorReviewTest.gd:26-30	(raw: Variant) -> Dictionary
-_dict	func	Tools/DiffReviewFormatter.gd:367-371	static (raw: Variant) -> Dictionary
+_dict	func	Tools/DiffReviewFormatter.gd:368-372	static (raw: Variant) -> Dictionary
 _dict	func	Tools/DiffReviewParser.gd:512-516	static (raw: Variant) -> Dictionary
 _dict	func	Tools/OneWayDoorClassifier.gd:130-134	static (raw: Variant) -> Dictionary
 _dict	func	Tools/TriageParser.gd:429-433	static (raw: Variant) -> Dictionary
@@ -4546,7 +4546,7 @@ _gameplay_group	var	Scenes/HUD/GeneralTabView.gd:69-69	: VBoxContainer
 _gameplay_snapshot	var	Scenes/BattleScene/GeneralOptionBinding.gd:50-50	: Dictionary = {}
 _gameplay_visible	var	Scenes/HUD/GeneralTabView.gd:72-72	: bool = true
 _gate_fixture	func	GDTest/DiffReviewOwnerSummaryTest.gd:74-83	() -> String
-_gate_line	func	Tools/DiffReviewFormatter.gd:299-302	static (feature_gated: bool) -> String
+_gate_line	func	Tools/DiffReviewFormatter.gd:300-303	static (feature_gated: bool) -> String
 _gate_ratio	func	Tools/FontProbe.gd:218-223	() -> float
 _gated_buttons	var	Scenes/HUD/DebugMenuPopup.gd:140-140	: Array[Button] = []
 _get_animation_duration	func	Scenes/BattleUnit/SpinePortrait.gd:665-685	(anim_name: StringName) -> float
@@ -4649,8 +4649,8 @@ _has_portrait	var	Scenes/HUD/MoxieOrbUI.gd:87-87	: bool = false
 _has_ratio	func	Tools/PlaytestActions.gd:322-325	static (step: Dictionary) -> bool
 _has_reference	func	GDTest/EventBusContractTest.gd:62-69	(needle: String, texts: Dictionary) -> bool
 _has_remaining_waves	func	Managers/GameManager.gd:712-713	() -> bool
-_has_rule	func	Tools/DiffReviewFormatter.gd:257-263	static (result: Dictionary, rule: String) -> bool
-_has_safety_gate_change	func	Tools/DiffReviewFormatter.gd:220-227	static (result: Dictionary) -> bool
+_has_rule	func	Tools/DiffReviewFormatter.gd:258-264	static (result: Dictionary, rule: String) -> bool
+_has_safety_gate_change	func	Tools/DiffReviewFormatter.gd:221-228	static (result: Dictionary) -> bool
 _has_stone	func	Core/Hooks/InventoryLoadout.gd:51-55	static (stones: Array[ItemDefinition]) -> bool
 _has_unspaced_script	func	Scenes/HUD/TooltipIconCatalog.gd:308-312	static (text: String) -> bool
 _has_unspaced_script	func	Skills/KeywordGlossary.gd:435-439	static (text: String) -> bool
@@ -4889,7 +4889,7 @@ _is_merging	var	Scenes/Cards/CardAnimator.gd:78-78	: bool = false
 _is_name_char	func	Tools/PlaytestActions.gd:220-227	static (character: String) -> bool
 _is_navigation_event	func	Scenes/HUD/SettingsPopup.gd:462-466	(event: InputEvent) -> bool
 _is_offensive	func	Core/Stage/CameraChoreography.gd:232-241	static (skill: SkillData, is_merged: bool) -> bool
-_is_one_way	func	Tools/DiffReviewFormatter.gd:252-254	static (result: Dictionary) -> bool
+_is_one_way	func	Tools/DiffReviewFormatter.gd:253-255	static (result: Dictionary) -> bool
 _is_orb_linked_highlighted	var	Scenes/BattleUnit/UnitUI.gd:97-97	: bool = false
 _is_panel_color	func	Tools/FontProbe.gd:338-343	(color: Color) -> bool
 _is_pressed	var	Scenes/HUD/BattleResultPrompt.gd:53-53	: bool = false
@@ -5175,7 +5175,7 @@ _mark	var	Scenes/HUD/BattleResultOverlay.gd:94-94	: VBoxContainer
 _mark_inspected	func	Scenes/BattleScene/UnitInspectorBinding.gd:253-258	(uui: UnitUI) -> void
 _mark_slider_focus	func	Scenes/HUD/HotkeysTabView.gd:367-378	static (slider: Range, focused: bool) -> void
 _markdown_files	func	GDTest/AgentReferenceLibraryTest.gd:95-99	() -> PackedStringArray
-_markdown_section	func	Tools/DiffReviewFormatter.gd:339-358	static (title: String, findings: Array) -> PackedStringArray
+_markdown_section	func	Tools/DiffReviewFormatter.gd:340-359	static (title: String, findings: Array) -> PackedStringArray
 _marker_tasks	func	Tools/TriageParser.gd:319-334	static (markers: Array[Dictionary]) -> Array[Dictionary]
 _mat	var	Scenes/HUD/OutlineGlow.gd:30-30	: ShaderMaterial
 _match	func	GDTest/AgentReferenceLibraryTest.gd:86-92	(text: String, pattern: String) -> PackedStringArray
@@ -5869,9 +5869,9 @@ _quick_cast_for	func	Tools/PlaytestRunner.gd:695-698	(action_id: String) -> Cont
 _quits	var	GDTest/PauseMenuPlaytestTest.gd:32-32	: int = 0
 _quoted_at	func	Tools/DiffReviewParser.gd:682-696	static (text: String, index: int) -> bool
 _radius	func	Tools/DiffReviewParser.gd:324-330	static (changed: PackedStringArray, trunk: PackedStringArray) -> String
-_radius_hint	func	Tools/DiffReviewFormatter.gd:331-336	static (radius: String) -> String
-_radius_lines	func	Tools/DiffReviewFormatter.gd:284-296	static (result: Dictionary) -> PackedStringArray
-_radius_section	func	Tools/DiffReviewFormatter.gd:266-281	static (result: Dictionary) -> PackedStringArray
+_radius_hint	func	Tools/DiffReviewFormatter.gd:332-337	static (radius: String) -> String
+_radius_lines	func	Tools/DiffReviewFormatter.gd:285-297	static (result: Dictionary) -> PackedStringArray
+_radius_section	func	Tools/DiffReviewFormatter.gd:267-282	static (result: Dictionary) -> PackedStringArray
 _rail	var	Scenes/HUD/InventorySidebar.gd:52-52	: PanelContainer
 _raise_caps	func	Core/Inventory/StoneEffect.gd:406-415	static (effect: Dictionary, percent: int) -> void
 _raise_max_hp	func	Skills/EffectBlock.gd:576-585	(ctx: SkillContext, targets: Array[Unit], value: int) -> void
@@ -5963,7 +5963,7 @@ _ready_lit	var	Scenes/HUD/EndTurnButton.gd:52-52	: bool = false
 _reapply_canvas_contract	func	Scenes/BattleScene/DisplayOptionBinding.gd:482-488	() -> void
 _reason	func	GDTest/TurnLoopTest.gd:348-349	(sink: MemorySink) -> String
 _reason	func	Scenes/HUD/ControllerTabView.gd:340-346	() -> String
-_reason_strings	func	Tools/DiffReviewFormatter.gd:320-328	static (rev: Dictionary) -> PackedStringArray
+_reason_strings	func	Tools/DiffReviewFormatter.gd:321-329	static (rev: Dictionary) -> PackedStringArray
 _reasons	func	Tools/OneWayDoorClassifier.gd:47-59	static (file: Dictionary) -> Array[Dictionary]
 _rebind_uis	func	Scenes/HUD/BattleOverlayController.gd:265-270	(uis: Array[UnitUI]) -> void
 _rebuild_category_icons	func	Scenes/HUD/SkillTooltipPopup.gd:332-350	(categories: PackedStringArray) -> void
@@ -6171,8 +6171,8 @@ _return_layer	var	Scenes/Cards/CardUI.gd:91-91	: CanvasLayer
 _return_tween	var	Scenes/Cards/CardUI.gd:90-90	: Tween
 _return_tween	var	Scenes/HUD/InventoryHeldPreview.gd:43-43	: Tween = null
 _reveal_in_stash	func	Scenes/HUD/InventoryPopup.gd:725-727	(item_id: String) -> void
-_reversibility_markdown	func	Tools/DiffReviewFormatter.gd:305-310	static (result: Dictionary) -> String
-_reversibility_text	func	Tools/DiffReviewFormatter.gd:313-317	static (result: Dictionary) -> String
+_reversibility_markdown	func	Tools/DiffReviewFormatter.gd:306-311	static (result: Dictionary) -> String
+_reversibility_text	func	Tools/DiffReviewFormatter.gd:314-318	static (result: Dictionary) -> String
 _review	func	GDTest/DiffReviewAssertionTest.gd:32-33	(fixture: String, strict: bool = false) -> Dictionary
 _review	func	GDTest/DiffReviewCommentTest.gd:33-34	(fixture: String, strict: bool = false) -> Dictionary
 _review	func	GDTest/DiffReviewOwnerSummaryTest.gd:9-10	(fixture: String, strict: bool = false) -> Dictionary
@@ -6526,14 +6526,14 @@ _socket_pips	func	Scenes/HUD/InventoryGridCanvas.gd:372-405	(instance: PlacedIte
 _socket_row	func	Scenes/HUD/InventoryTooltipBuilder.gd:170-177	static (definition: ItemDefinition, stones: Array[ItemDefinition]) -> Control
 _socketed	var	Core/Inventory/GridInventory.gd:35-35	: Dictionary = {}
 _sockets	var	Scenes/HUD/InventoryInspector.gd:89-89	: HBoxContainer
-_solo_gate_line	func	Tools/DiffReviewFormatter.gd:210-213	static (result: Dictionary) -> String
-_solo_gate_state	func	Tools/DiffReviewFormatter.gd:216-217	static (result: Dictionary) -> String
-_solo_owner_lines	func	Tools/DiffReviewFormatter.gd:176-181	static (result: Dictionary) -> PackedStringArray
-_solo_owner_section	func	Tools/DiffReviewFormatter.gd:184-192	static (result: Dictionary) -> PackedStringArray
-_solo_test_line	func	Tools/DiffReviewFormatter.gd:230-235	static (result: Dictionary) -> String
-_solo_ui_line	func	Tools/DiffReviewFormatter.gd:238-241	static (result: Dictionary) -> String
-_solo_undo	func	Tools/DiffReviewFormatter.gd:244-249	static (result: Dictionary) -> String
-_solo_verdict	func	Tools/DiffReviewFormatter.gd:195-207	static (result: Dictionary) -> String
+_solo_gate_line	func	Tools/DiffReviewFormatter.gd:211-214	static (result: Dictionary) -> String
+_solo_gate_state	func	Tools/DiffReviewFormatter.gd:217-218	static (result: Dictionary) -> String
+_solo_owner_lines	func	Tools/DiffReviewFormatter.gd:177-182	static (result: Dictionary) -> PackedStringArray
+_solo_owner_section	func	Tools/DiffReviewFormatter.gd:185-193	static (result: Dictionary) -> PackedStringArray
+_solo_test_line	func	Tools/DiffReviewFormatter.gd:231-236	static (result: Dictionary) -> String
+_solo_ui_line	func	Tools/DiffReviewFormatter.gd:239-242	static (result: Dictionary) -> String
+_solo_undo	func	Tools/DiffReviewFormatter.gd:245-250	static (result: Dictionary) -> String
+_solo_verdict	func	Tools/DiffReviewFormatter.gd:196-208	static (result: Dictionary) -> String
 _sort_box	func	Scenes/HUD/PileViewerPopup.gd:582-594	static (lit: bool, hovered: bool) -> StyleBoxFlat
 _sort_directions	var	Scenes/HUD/PileViewerPopup.gd:161-161	: Dictionary = {
 _sort_focus_box	func	Scenes/HUD/PileViewerPopup.gd:597-602	static () -> StyleBoxFlat
@@ -7189,7 +7189,7 @@ add_title	func	Scenes/HUD/UnitInspectorSkillRow.gd:56-61	(text: String, ink: Col
 advance	func	Core/Stage/BattleCameraRig.gd:150-159	(delta: float) -> void
 advance	func	Scenes/HUD/DisplayRevertDialog.gd:137-143	(delta: float) -> void
 advance_id_counter_past	func	Core/Card.gd:25-26	static (highest_id: int) -> void
-adversarial_section	func	Tools/DiffReviewFormatter.gd:131-162	static (result: Dictionary, collapsible: bool = false) -> String
+adversarial_section	func	Tools/DiffReviewFormatter.gd:132-163	static (result: Dictionary, collapsible: bool = false) -> String
 after	func	GDTest/AccessibilitySettingsTest.gd:16-19	() -> void
 after	func	GDTest/AudioSystemTest.gd:30-32	() -> void
 after	func	GDTest/ControllerSettingsTest.gd:30-32	() -> void
@@ -7949,8 +7949,8 @@ for_scene	func	Tools/UiInteractionDriver.gd:44-47	static (node: Node) -> UiInter
 format_button	func	Core/Input/ControllerSettings.gd:300-307	static (button: JoyButton) -> String
 format_description	func	Scenes/HUD/TooltipIconCatalog.gd:92-97	(text: String, icon_size: int = 0) -> String
 format_keycode	func	Core/Input/HotkeySettings.gd:335-349	static (keycode: Key) -> String
-format_markdown	func	Tools/DiffReviewFormatter.gd:73-93	static (result: Dictionary) -> String
-format_text	func	Tools/DiffReviewFormatter.gd:98-120	static (result: Dictionary) -> String
+format_markdown	func	Tools/DiffReviewFormatter.gd:74-94	static (result: Dictionary) -> String
+format_text	func	Tools/DiffReviewFormatter.gd:99-121	static (result: Dictionary) -> String
 format_value	func	Core/Card.gd:38-39	(value: int) -> String
 fps_label	var	Scenes/HUD/GraphicsTabView.gd:65-65	: Label
 fps_limit	var	Core/Graphics/GraphicsSettings.gd:86-86	: int = DEFAULT_FPS_LIMIT
@@ -8519,7 +8519,7 @@ nav_action_for_axis	func	Core/Input/ControllerSettings.gd:218-234	(event: InputE
 nearest	export	Core/Stage/StageLayerDef.gd:44-44	: bool = true
 needed_copies	func	Core/Stage/StageLayerDef.gd:74-81	(viewport: Vector2, travel: float) -> int
 needs_prompt	func	Core/Telemetry/TelemetryConsent.gd:78-79	() -> bool
-needs_ui_proof	func	Tools/DiffReviewFormatter.gd:167-172	static (changed: PackedStringArray) -> bool
+needs_ui_proof	func	Tools/DiffReviewFormatter.gd:168-173	static (changed: PackedStringArray) -> bool
 needs_windowed_hop	var	Core/Graphics/DisplayModePlan.gd:49-49	: bool = false
 negate_condition	export	Skills/EffectBlock.gd:83-83	: bool = false
 new_id	func	Core/Telemetry/TelemetrySchema.gd:22-32	static () -> String

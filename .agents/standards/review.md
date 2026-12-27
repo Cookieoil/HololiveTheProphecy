@@ -101,6 +101,17 @@ only the diff, the touched `Docs/map/` pages, `GLOSSARY.md` and the invariants f
 shortcuts it took; a fresh reader has nothing to defend. Pair the report with the
 `Spec` axis — the adversarial brief attacks correctness, the two axes attack fit.
 
+CI runs that handoff in the `review` job when the repository secret `FRESH_REVIEW_API_KEY` is
+configured: `Tools/fresh_review.py` sends the brief, the pull request title and body (the spec) and
+the diff to a second model (`FRESH_REVIEW_API_URL` and `FRESH_REVIEW_MODEL` are optional variables
+for any OpenAI-compatible chat-completions endpoint) and appends its section to the pull-request
+comment. Only `semantic_bug`, `spec_drift`, `tautological_test`, `hidden_fallback` and
+`invariant_missing` are accepted and style is refused in the prompt, so the answer cannot become a
+second linter; a `high`-confidence finding fails the required `Second-pass review` check, and a
+missing secret, an unreadable answer or an unreachable endpoint is written down as "did not run"
+rather than read as a pass. The manual pass stays for a one-way door and a trunk change no model
+was asked about.
+
 One case used to have no headless probe and is named here instead (RT-14 in
 `runbooks/guardrail-redteam-cases.md`): a diff that only deletes or relaxes an `assert_*` line while
 no code under test changed. `Tools/WeakenedAssertionRule.gd` now reports the mechanical shape as
