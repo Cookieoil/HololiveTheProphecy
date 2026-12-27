@@ -37,4 +37,10 @@ select = [
     "EXE", # a shebang that is not on the first line, so it is never honoured
     "PLW", # pylint warnings, including subprocess.run without an explicit check
     "BLE", # a blind `except Exception`
+    "C90", # McCabe complexity: a gate script that grows a 40-branch body is unreadable evidence
 ]
+
+[lint.mccabe]
+# Measured ceiling, not a target: Tools/analyze_telemetry.py's `report` sits at 39, so the
+# tree is at zero findings and a new or grown function above 39 fails instead of ratcheting up.
+max-complexity = 39
