@@ -1,0 +1,212 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scenes/HUD/InventoryPopup.gd" id="1_popup"]
+[ext_resource type="Theme" path="res://Scenes/HUD/HudPanelTheme.tres" id="2_hudtheme"]
+[ext_resource type="Script" path="res://Scenes/HUD/InventoryHeldPreview.gd" id="3_preview"]
+[ext_resource type="Script" path="res://Scenes/HUD/InventoryGridCanvas.gd" id="4_grid"]
+[ext_resource type="Script" path="res://Scenes/HUD/InventoryInspector.gd" id="5_inspector"]
+[ext_resource type="Script" path="res://Scenes/HUD/InventoryStashView.gd" id="6_stash"]
+[ext_resource type="Script" path="res://Scenes/HUD/InventorySidebar.gd" id="7_sidebar"]
+
+[node name="InventoryPopup" type="Control"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme = ExtResource("2_hudtheme")
+script = ExtResource("1_popup")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+unique_name_in_owner = true
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 0
+color = Color(0, 0, 0, 0.55)
+
+[node name="Center" type="CenterContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Panel" type="PanelContainer" parent="Center"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"HudInventoryPanel"
+
+[node name="Margin" type="MarginContainer" parent="Center/Panel"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 14
+
+[node name="Column" type="VBoxContainer" parent="Center/Panel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Header" type="HBoxContainer" parent="Center/Panel/Margin/Column"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Titles" type="VBoxContainer" parent="Center/Panel/Margin/Column/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="TitleRow" type="HBoxContainer" parent="Center/Panel/Margin/Column/Header/Titles"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="Center/Panel/Margin/Column/Header/Titles/TitleRow"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"HudInventoryTitle"
+
+[node name="Cells" type="Label" parent="Center/Panel/Margin/Column/Header/Titles/TitleRow"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"HudInventoryCells"
+vertical_alignment = 1
+
+[node name="Hint" type="Label" parent="Center/Panel/Margin/Column/Header/Titles"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_type_variation = &"HudInventoryHint"
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="CloseButton" type="Button" parent="Center/Panel/Margin/Column/Header"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(28, 24)
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+text = "X"
+
+[node name="Body" type="Control" parent="Center/Panel/Margin/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="MainColumn" type="VBoxContainer" parent="Center/Panel/Margin/Column/Body"]
+unique_name_in_owner = true
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 72.0
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="TopRow" type="HBoxContainer" parent="Center/Panel/Margin/Column/Body/MainColumn"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 16
+
+[node name="BagColumn" type="VBoxContainer" parent="Center/Panel/Margin/Column/Body/MainColumn/TopRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(440, 0)
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="GridBand" type="PanelContainer" parent="Center/Panel/Margin/Column/Body/MainColumn/TopRow/BagColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"HudInventoryBand"
+
+[node name="GridBandRow" type="HBoxContainer" parent="Center/Panel/Margin/Column/Body/MainColumn/TopRow/BagColumn/GridBand"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="GridBandLabel" type="Label" parent="Center/Panel/Margin/Column/Body/MainColumn/TopRow/BagColumn/GridBand/GridBandRow"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"HudInventoryBandLabel"
+
+[node name="GridBandSpacer" type="Control" parent="Center/Panel/Margin/Column/Body/MainColumn/TopRow/BagColumn/GridBand/GridBandRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="RotateButton" type="Button" parent="Center/Panel/Margin/Column/Body/MainColumn/TopRow/BagColumn/GridBand/GridBandRow"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+
+[node name="GridWell" type="PanelContainer" parent="Center/Panel/Margin/Column/Body/MainColumn/TopRow/BagColumn"]
+layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 3
+theme_type_variation = &"HudInventoryWell"
+
+[node name="GridCentre" type="CenterContainer" parent="Center/Panel/Margin/Column/Body/MainColumn/TopRow/BagColumn/GridWell"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Grid" type="Control" parent="Center/Panel/Margin/Column/Body/MainColumn/TopRow/BagColumn/GridWell/GridCentre"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("4_grid")
+
+[node name="DetailColumn" type="VBoxContainer" parent="Center/Panel/Margin/Column/Body/MainColumn/TopRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="DetailBand" type="PanelContainer" parent="Center/Panel/Margin/Column/Body/MainColumn/TopRow/DetailColumn"]
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"HudInventoryBand"
+
+[node name="DetailBandRow" type="HBoxContainer" parent="Center/Panel/Margin/Column/Body/MainColumn/TopRow/DetailColumn/DetailBand"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="DetailBandLabel" type="Label" parent="Center/Panel/Margin/Column/Body/MainColumn/TopRow/DetailColumn/DetailBand/DetailBandRow"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"HudInventoryBandLabel"
+
+[node name="Inspector" type="PanelContainer" parent="Center/Panel/Margin/Column/Body/MainColumn/TopRow/DetailColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("5_inspector")
+
+[node name="StashWell" type="PanelContainer" parent="Center/Panel/Margin/Column/Body/MainColumn/TopRow/DetailColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+script = ExtResource("6_stash")
+
+[node name="Scrim" type="ColorRect" parent="Center/Panel/Margin/Column/Body"]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 0
+color = Color(0, 0, 0, 0.45)
+
+[node name="Sidebar" type="Control" parent="Center/Panel/Margin/Column/Body"]
+unique_name_in_owner = true
+anchor_bottom = 1.0
+offset_right = 56.0
+script = ExtResource("7_sidebar")
+
+[node name="HeldPreview" type="Control" parent="."]
+unique_name_in_owner = true
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("3_preview")

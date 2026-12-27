@@ -1,16 +1,13 @@
 class_name InventoryChrome
 extends RefCounted
-## The boxes the shared inventory draws its surfaces with: the panel that holds the window, the well a
-## grid, an inspector or a stash tray sits in, and the chip a stash entry wears.
+## The boxes the shared inventory's views draw their surfaces with: the well a grid, an inspector or
+## a stash tray sits in, the sidebar rail and its drawer, the segment switch and the stash chip.
 ##
-## Kept out of `Scenes/HUD/InventoryPopup.gd` because the window is already at its size ceiling and
-## because the palette is one set of numbers - a well in the bag column and a well in the detail
-## column have to be the same well, and a second copy of these margins is how they stop being one.
+## Kept out of the views themselves because the palette is one set of numbers - a well in the bag
+## column and a well in the detail column have to be the same well, and a second copy of these
+## margins is how they stop being one.
 
 #region Constants
-## The palette the pile viewer and the debug palette share, so the panels are one chrome.
-const PANEL_BG: Color = UiPalette.PANEL_BG
-const PANEL_BORDER: Color = UiPalette.PANEL_BORDER
 ## The recessed surface the grid, the inspector and the stash tray sit in: one step below the panel.
 const WELL_BG: Color = Color(0.055, 0.065, 0.085, 1.0)
 const WELL_BORDER: Color = Color(0.20, 0.25, 0.32, 1.0)
@@ -24,30 +21,12 @@ const DRAWER_BG: Color = Color(0.086, 0.102, 0.128, 1.0)
 const SEGMENT_BG: Color = Color(0.075, 0.090, 0.115, 1.0)
 const SEGMENT_SELECTED_BG: Color = Color(0.130, 0.180, 0.240, 1.0)
 const SEGMENT_BORDER: Color = Color(0.20, 0.25, 0.32, 1.0)
-const ACCENT: Color = UiPalette.KEYCAP_BORDER
 const ACCENT_BRIGHT: Color = UiPalette.KEYCAP_ACTIVE_BORDER
 ## The frame an item wears while it is locked in the viewer for socketing.
 const LOCK_ACCENT: Color = Color(0.96, 0.78, 0.34, 0.95)
-## The heading band above the grid and the tray, at the options window's band tones.
-const BAND_BG: Color = Color(0.13, 0.19, 0.26, 1.0)
-const BAND_TEXT: Color = Color(0.74, 0.86, 0.97)
-const BAND_FONT_SIZE: int = 13
-const BAND_WIDTH: int = 2
-const BAND_PAD_H: float = 6.0
-const BAND_PAD_V: float = 2.0
 #endregion
 
 #region Public Methods
-## The window's own surface.
-static func panel_box(radius: int, border_width: int) -> StyleBoxFlat:
-	var box: StyleBoxFlat = StyleBoxFlat.new()
-	box.bg_color = PANEL_BG
-	box.border_color = PANEL_BORDER
-	box.set_border_width_all(border_width)
-	box.set_corner_radius_all(radius)
-	return box
-
-
 ## A recessed surface with the same padding on every edge.
 static func well_box(pad: int, radius: int, border_width: int) -> StyleBoxFlat:
 	var box: StyleBoxFlat = StyleBoxFlat.new()
@@ -127,40 +106,4 @@ static func locked_well_box(pad: int) -> StyleBoxFlat:
 	var box: StyleBoxFlat = well_box(pad, 0, 2)
 	box.border_color = LOCK_ACCENT
 	return box
-
-
-## The heading band above the grid and the tray, matching the options window's bands.
-static func band_box() -> StyleBoxFlat:
-	var box: StyleBoxFlat = StyleBoxFlat.new()
-	box.bg_color = BAND_BG
-	box.border_color = ACCENT
-	box.border_width_bottom = BAND_WIDTH
-	box.set_corner_radius_all(0)
-	box.content_margin_left = BAND_PAD_H
-	box.content_margin_right = BAND_PAD_H
-	box.content_margin_top = BAND_PAD_V
-	box.content_margin_bottom = BAND_PAD_V
-	return box
-
-
-## Opens a heading band on `page` and returns the row inside it, so a caller can put a control - the
-## rotate button - on the same line as the title.
-static func add_band(page: VBoxContainer, band_name: String, text: String) -> HBoxContainer:
-	var band: PanelContainer = PanelContainer.new()
-	band.name = band_name
-	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	band.add_theme_stylebox_override("panel", band_box())
-	page.add_child(band)
-	var row: HBoxContainer = HBoxContainer.new()
-	row.name = band_name + "Row"
-	row.add_theme_constant_override("separation", 8)
-	band.add_child(row)
-	var label: Label = Label.new()
-	label.name = "BandLabel"
-	label.text = text
-	label.add_theme_font_size_override("font_size", BAND_FONT_SIZE)
-	label.add_theme_color_override("font_color", BAND_TEXT)
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(label)
-	return row
 #endregion

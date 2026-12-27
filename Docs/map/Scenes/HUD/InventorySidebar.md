@@ -63,6 +63,6 @@ Private:
 - L231-237 `_refresh_title`
 
 Uses: GameState, InventoryBenchView, InventoryBonusView, InventoryChrome, InventoryItemVisuals
-Used by: GDTest/InventoryPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, Scenes/HUD/InventoryBodyView.gd, Scenes/HUD/InventoryPopup.gd, Scenes/HUD/InventoryScreenFit.gd
+Used by: GDTest/InventoryPlaytestTest.gd, GDTest/InventoryStyleTest.gd, GDTest/InventoryWindowPlaytestTest.gd, Scenes/HUD/InventoryPopup.gd, Scenes/HUD/InventoryScreenFit.gd
 Loads: —
 

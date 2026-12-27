@@ -20,6 +20,9 @@ const FLAG_NAME: String = "grid_inventory"
 ## window the player opened on purpose still covers it.
 const LAYER: int = UiLayers.COMBAT_WINDOW
 const POPUP_NAME: String = "InventoryPopup"
+## The surface this binding mounts: the window's fixed furniture lives in the scene on the shared
+## `Scenes/HUD/HudPanelTheme.tres`, so `InventoryPopup.gd` keeps the state and the handlers only.
+const POPUP_SCENE: PackedScene = preload("res://Scenes/HUD/InventoryPopup.tscn")
 ## Where the button goes: the bar's right group, before the Settings icon.
 const BUTTON_PARENT_PATH: String = "HUD/TopBar/Margin/HBox/RightGroup"
 const BUTTON_NAME: String = "InventoryButton"
@@ -66,7 +69,7 @@ func setup(root: Node) -> void:
 	layer.layer = LAYER
 	root.add_child(layer)
 
-	popup = InventoryPopup.new()
+	popup = POPUP_SCENE.instantiate() as InventoryPopup
 	popup.name = POPUP_NAME
 	popup.tooltip_overlay = root.get_node_or_null(TOOLTIP_OVERLAY_PATH) as HudTooltipOverlay
 	layer.add_child(popup)

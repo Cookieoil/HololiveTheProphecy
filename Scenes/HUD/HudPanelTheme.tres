@@ -112,6 +112,35 @@ content_margin_right = 0.0
 content_margin_bottom = 0.0
 bg_color = Color(0.96, 0.97, 1, 0.22)
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hud_inventory_panel"]
+bg_color = Color(0.07, 0.08, 0.11, 0.97)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.45, 0.78, 0.95, 0.5)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hud_inventory_well"]
+content_margin_left = 8.0
+content_margin_top = 8.0
+content_margin_right = 8.0
+content_margin_bottom = 8.0
+bg_color = Color(0.055, 0.065, 0.085, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.2, 0.25, 0.32, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hud_inventory_band"]
+content_margin_left = 6.0
+content_margin_top = 2.0
+content_margin_right = 6.0
+content_margin_bottom = 2.0
+bg_color = Color(0.13, 0.19, 0.26, 1)
+border_width_bottom = 2
+border_color = Color(0.34, 0.62, 0.8, 0.9)
+
 [resource]
 HudBody/base_type = &"Label"
 HudBody/colors/font_color = Color(0.8, 0.85, 0.93, 1)
@@ -154,6 +183,24 @@ HudInspectorPortrait/styles/panel = SubResource("StyleBoxFlat_hud_inspector_port
 HudInspectorTitle/base_type = &"Label"
 HudInspectorTitle/colors/font_color = Color(0.96, 0.97, 1, 1)
 HudInspectorTitle/font_sizes/font_size = 16
+HudInventoryBand/base_type = &"PanelContainer"
+HudInventoryBand/styles/panel = SubResource("StyleBoxFlat_hud_inventory_band")
+HudInventoryBandLabel/base_type = &"Label"
+HudInventoryBandLabel/colors/font_color = Color(0.74, 0.86, 0.97, 1)
+HudInventoryBandLabel/font_sizes/font_size = 13
+HudInventoryCells/base_type = &"Label"
+HudInventoryCells/colors/font_color = Color(0.62, 0.72, 0.85, 1)
+HudInventoryCells/font_sizes/font_size = 10
+HudInventoryHint/base_type = &"Label"
+HudInventoryHint/colors/font_color = Color(0.62, 0.72, 0.85, 1)
+HudInventoryHint/font_sizes/font_size = 12
+HudInventoryPanel/base_type = &"PanelContainer"
+HudInventoryPanel/styles/panel = SubResource("StyleBoxFlat_hud_inventory_panel")
+HudInventoryTitle/base_type = &"Label"
+HudInventoryTitle/colors/font_color = Color(0.55, 0.86, 1, 1)
+HudInventoryTitle/font_sizes/font_size = 14
+HudInventoryWell/base_type = &"PanelContainer"
+HudInventoryWell/styles/panel = SubResource("StyleBoxFlat_hud_inventory_well")
 HudPanel/base_type = &"PanelContainer"
 HudPanel/styles/panel = SubResource("StyleBoxFlat_hud_panel")
 HudTitle/base_type = &"Label"
