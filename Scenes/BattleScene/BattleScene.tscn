@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://cpq72wwlumlsu"]
 
-[ext_resource type="Script" path="res://Scenes/HUD/BattleOverlayController.gd" id="5_ovl"]
+[ext_resource type="PackedScene" path="res://Scenes/HUD/BattleOverlayController.tscn" id="5_ovl"]
 [ext_resource type="Script" uid="uid://38y8iydpwyb8" path="res://Scenes/BattleScene/BattleScene.gd" id="1_cb2vx"]
 [ext_resource type="Resource" uid="uid://bdor57tkqj1yu" path="res://Scenes/BattleScene/Assets/IconTest.tres" id="2_hqvvd"]
 [ext_resource type="Script" uid="uid://d31cx2a0p2aw3" path="res://Scenes/Cards/HandBar.gd" id="3_m4kqq"]
@@ -358,8 +358,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("10_hudtip_overlay")
 
-[node name="BattleOverlay" type="Node" parent="."]
-script = ExtResource("5_ovl")
+[node name="BattleOverlay" parent="." instance=ExtResource("5_ovl")]
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1553560504]
 environment = SubResource("Environment_hqvvd")

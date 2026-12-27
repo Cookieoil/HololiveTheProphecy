@@ -30,4 +30,4 @@ The overview is deliberately small. Each table it needs is its own generated fil
 
 ---
 
-Indexed 320 script(s) (197 game, 123 test), 10 scene(s), 7 data file(s).
+Indexed 320 script(s) (197 game, 123 test), 11 scene(s), 7 data file(s).

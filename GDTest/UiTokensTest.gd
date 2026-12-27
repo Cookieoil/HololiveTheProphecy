@@ -1,10 +1,11 @@
 class_name UiTokensTest
 extends GdUnitTestSuite
 ## Pins the two UI tables so the promise each one makes in prose cannot drift: the band order
-## `UiLayers` documents, the three scene-owned CanvasLayers that have to match it, and the
+## `UiLayers` documents, the scene-owned CanvasLayers that have to match it, and the
 ## palette aliases the older widgets still carry for `GDTest/`.
 
 const SCENE_PATH: String = "res://Scenes/BattleScene/BattleScene.tscn"
+const OVERLAY_SCENE_PATH: String = "res://Scenes/HUD/BattleOverlayController.tscn"
 
 
 func test_the_band_table_is_strictly_ordered() -> void:
@@ -37,6 +38,15 @@ func test_the_scene_layers_match_the_band_table() -> void:
 	assert_int(
 		(scene.get_node("HudTooltipLayer") as CanvasLayer).layer
 	).is_equal(UiLayers.HUD_TOOLTIP)
+
+
+func test_the_overlay_scene_layers_match_the_band_table() -> void:
+	var packed: PackedScene = load(OVERLAY_SCENE_PATH) as PackedScene
+	var overlay: Node = auto_free(packed.instantiate())
+	var rails_layer: CanvasLayer = overlay.get_node("MoxieRailsLayer") as CanvasLayer
+	var tooltip_layer: CanvasLayer = overlay.get_node("TooltipLayer") as CanvasLayer
+	assert_int(rails_layer.layer).is_equal(UiLayers.MOXIE_RAILS)
+	assert_int(tooltip_layer.layer).is_equal(UiLayers.SKILL_TOOLTIP)
 
 
 func test_the_debug_palette_aliases_match_the_table() -> void:

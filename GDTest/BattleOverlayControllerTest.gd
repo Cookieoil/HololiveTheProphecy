@@ -9,6 +9,8 @@ extends GdUnitTestSuite
 ## merely contains the controller does not get to decide which rows the battle binds, so
 ## the rows are resolved from an owned scene root or not at all.
 
+const OVERLAY_SCENE_PATH: String = "res://Scenes/HUD/BattleOverlayController.tscn"
+
 
 func _make_scene_root() -> Node:
 	var root: Node = Node.new()
@@ -23,8 +25,13 @@ func _make_scene_root() -> Node:
 	return root
 
 
+func _instantiate_controller() -> BattleOverlayController:
+	var packed: PackedScene = load(OVERLAY_SCENE_PATH) as PackedScene
+	return packed.instantiate() as BattleOverlayController
+
+
 func _make_controller() -> BattleOverlayController:
-	var controller: BattleOverlayController = BattleOverlayController.new()
+	var controller: BattleOverlayController = _instantiate_controller()
 	add_child(controller)
 	return controller
 
@@ -125,10 +132,41 @@ func test_injected_scene_root_binds_both_entity_rows() -> void:
 ## never from the parent a node happens to be dropped under.
 func test_an_unowned_parent_does_not_supply_the_rows() -> void:
 	var host: Node = _make_scene_root()
-	var controller: BattleOverlayController = BattleOverlayController.new()
+	var controller: BattleOverlayController = _instantiate_controller()
 	host.add_child(controller)
 
 	controller._auto_bind_scene_rows()
 
 	assert_object(controller._allies_row).is_null()
 	assert_object(controller._enemies_row).is_null()
+
+
+## The rails, both orb rails and the tooltip widgets are the overlay scene, so the rail geometry
+## and the `%` bindings cannot drift back into code.
+func test_the_scene_owns_both_rails_and_the_tooltip_widgets() -> void:
+	var controller: BattleOverlayController = _make_controller()
+	var rails_layer: CanvasLayer = controller.get_node("MoxieRailsLayer") as CanvasLayer
+	var tooltip_layer: CanvasLayer = controller.get_node("TooltipLayer") as CanvasLayer
+	assert_object(rails_layer).is_not_null()
+	assert_object(tooltip_layer).is_not_null()
+	if rails_layer == null or tooltip_layer == null:
+		return
+	var enemy_rail: VBoxContainer = rails_layer.get_node("EnemyMoxieRail") as VBoxContainer
+	var ally_rail: VBoxContainer = rails_layer.get_node("AllyMoxieRail") as VBoxContainer
+	assert_object(enemy_rail).is_equal(controller._enemy_rail)
+	assert_object(ally_rail).is_equal(controller._ally_rail)
+	for rail: VBoxContainer in [enemy_rail, ally_rail]:
+		assert_int(rail.mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
+		assert_int(rail.alignment).is_equal(BoxContainer.ALIGNMENT_CENTER)
+		assert_float(rail.offset_right - rail.offset_left).is_greater_equal(
+			MoxieOrbUI.MEDALLION_SIZE.x
+		)
+	assert_float(enemy_rail.anchor_left).is_equal_approx(0.0, 0.001)
+	assert_float(ally_rail.anchor_left).is_equal_approx(1.0, 0.001)
+	assert_float(ally_rail.offset_right).is_equal_approx(-enemy_rail.offset_left, 0.01)
+	assert_object(controller.get_skill_tooltip()).is_equal(
+		tooltip_layer.get_node("SkillTooltipPopup")
+	)
+	assert_object(controller.get_keyword_stack()).is_equal(
+		tooltip_layer.get_node("KeywordTooltipStack")
+	)
