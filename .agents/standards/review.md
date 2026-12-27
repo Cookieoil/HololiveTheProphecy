@@ -52,9 +52,20 @@ one-way door as "a person approves this", not "skim it".
 The 900-line ratchet in `Tools/line_godot_slop.py` is a legacy ceiling, not a target: `--diff`
 refuses a new `Core/`/`Managers/`/`Scenes/`/`Skills/` script over 450 lines, and a new `Scenes/`
 script that hand-builds 15+ `Control.new()`-family nodes. Aim a new script at ~400 lines and split
-by responsibility, not by line count. A `*Binding`/`*Helper` file created only to move code off a
-900-line file is not a split: extract a domain collaborator (`ModalStack`, `StoragePaths`) or
-author the screen as a `.tscn` scene + a shared `Theme`.
+by responsibility, not by line count.
+
+**Shallow slicing is a REDO.** A `*Binding`/`*Helper` file created only to move code off a 900-line
+file is not a split: the ratchet turns green while the interface grows wider, because the new file's
+public surface is as large as the code it absorbed. Extract a domain collaborator (`ModalStack`,
+`StoragePaths`) or author the screen as a `.tscn` scene + a shared `Theme` instead. Judge whether the
+interface shrank or the ownership got clearer - never whether the line count fell.
+
+**Imperative styling is a REDO on a screen the change touches.** `StyleBoxFlat.new()`, per-node
+`add_theme_stylebox_override()` and `add_theme_color_override()` for the shared HUD chrome belong in
+`Scenes/HUD/HudPanelTheme.tres` (`HudPanel`, `HudButton`, `HudDangerButton`, `HudTitle`, `HudBody`),
+which a scene attaches once. The reference screen is `Scenes/HUD/PauseMenuOverlay.tscn` with
+`Scenes/HUD/PauseMenuOverlay.gd`: the shade, both cards and every row live in the scene, the script
+keeps the view state and the signal wiring, and no geometry or palette constant is retyped in code.
 
 ## Fowler smell baseline (judgement calls, always)
 

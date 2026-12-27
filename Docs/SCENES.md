@@ -4,13 +4,14 @@
 [back to the codebase map](CODEBASE_MAP.md)
 
 Node trees live on each scene's page.
-## Every scene (8)
+## Every scene (9)
 
 | scene | root | nodes | script |
 | --- | --- | --- | --- |
 | [`Scenes/BattleScene/BattleScene.tscn`](map/Scenes/BattleScene/BattleScene.scene.md) | Main `Node` | 50 | `Scenes/BattleScene/BattleScene.gd` |
 | [`Scenes/BattleUnit/UnitUI.tscn`](map/Scenes/BattleUnit/UnitUI.scene.md) | UnitUI `PanelContainer` | 20 | `Scenes/BattleUnit/UnitUI.gd` |
 | [`Scenes/Cards/CardUI.tscn`](map/Scenes/Cards/CardUI.scene.md) | CardUI `PanelContainer` | 9 | `Scenes/Cards/CardUI.gd` |
+| [`Scenes/HUD/PauseMenuOverlay.tscn`](map/Scenes/HUD/PauseMenuOverlay.scene.md) | PauseMenuOverlay `Control` | 18 | `Scenes/HUD/PauseMenuOverlay.gd` |
 | [`Tools/font_probe.tscn`](map/Tools/font_probe.scene.md) | FontProbe `Node` | 1 | `Tools/FontProbe.gd` |
 | [`Tools/playtest_runner.tscn`](map/Tools/playtest_runner.scene.md) | PlaytestRunner `Node` | 1 | `Tools/PlaytestRunner.gd` |
 | [`Tools/simulate_runs.tscn`](map/Tools/simulate_runs.scene.md) | SimulateRuns `Node` | 1 | `Tools/simulate_runs.gd` |
