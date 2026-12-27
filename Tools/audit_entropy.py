@@ -122,7 +122,7 @@ def _share(entry: dict) -> int:
         return -1
 
 
-def check(root: pathlib.Path) -> tuple[list[str], list[str], dict[str, int]]:
+def check(root: pathlib.Path) -> tuple[list[str], list[str], dict[str, int]]: # noqa: C901 - legacy: complexity 21, do not grow
     """Findings (which fail the gate), notes (which do not), and what was actually read.
 
     The counts are what keep a gate that has stopped seeing anything from reporting a

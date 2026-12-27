@@ -25,9 +25,9 @@ The overview is deliberately small. Each table it needs is its own generated fil
 | `Managers` | 8 | global managers (EventBus, GameManager) plus ColorUtils |
 | `Scenes` | 89 | all UI, one level deep (BattleScene, BattleUnit, Cards, HUD, Textures) |
 | `Skills` | 7 | skill and effect logic |
-| `Tools` | 30 | editor and CI tooling (validator, simulator, index generator, playtest driver) |
-| `GDTest` | 121 | gdUnit4 suites (the tests) |
+| `Tools` | 31 | editor and CI tooling (validator, simulator, index generator, playtest driver) |
+| `GDTest` | 123 | gdUnit4 suites (the tests) |
 
 ---
 
-Indexed 317 script(s) (196 game, 121 test), 10 scene(s), 7 data file(s).
+Indexed 320 script(s) (197 game, 123 test), 10 scene(s), 7 data file(s).

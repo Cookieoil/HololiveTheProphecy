@@ -128,6 +128,15 @@ jobs:
         timeout-minutes: 2
         run: python3 Tools/line_godot_slop.py --strict
 
+      # The whole-tree ratchet above only holds a total, so a file with slack can absorb a
+      # narrated comment, a >450-line new game script or an imperative UI screen. This is the
+      # added-line rule against the pull request's base commit: the same check the pre-commit
+      # hook runs locally, made unbypassable. Pull requests only - a push to main has no base.
+      - name: Anti-slop diff (pull request)
+        if: github.event_name == 'pull_request'
+        timeout-minutes: 2
+        run: python3 Tools/line_godot_slop.py --diff --base ${{ github.event.pull_request.base.sha }}
+
       # The layer direction AGENTS.md and ADR 0001 promise: Core/ and Skills/ name no
       # manager, scene or shader, Managers/ names no scene or shader, and no shipped script
       # hardcodes a `/root/...` tree path. The anti-slop lint bans a Core/ script that
@@ -557,8 +566,12 @@ jobs:
 
   # Second-pass review: a diff-scoped report posted on the pull request, so the first
   # look at a change is a summary plus a short list of review-worthy items instead of a
-  # raw diff. Advisory by design - the hard gates (`validate`, `Scripts and tests`) are
-  # the blockers - and it never fails a fork build, which only gets a read-only token.
+  # raw diff. `--strict` promotes the high-signal rules (undocumented API, Core/ purity,
+  # assertionless or weakened tests, faked UI clicks) to blocking, so a pull request that
+  # weakens its own proof fails here; the upload and comment steps still run on `always()`
+  # so the report is posted even when the check is red. A change to a gate itself is
+  # named in the plain-English owner summary at the top of that report. It never fails a
+  # fork build's token use, which only gets a read-only token.
   review:
     name: Second-pass review
     if: github.event_name == 'pull_request'
@@ -592,7 +605,7 @@ jobs:
         run: |
           godot --headless --path . --script res://Tools/review_diff.gd -- \
             --base ${{ github.event.pull_request.base.sha }} \
-            --format markdown --adversarial --output review.md
+            --format markdown --adversarial --strict --output review.md
 
       - name: Upload the review
         if: always()
@@ -605,6 +618,7 @@ jobs:
 
       # One sticky comment: edited in place on each push instead of spamming the thread.
       - name: Comment on the pull request
+        if: always()
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}

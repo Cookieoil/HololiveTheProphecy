@@ -26,7 +26,10 @@ leads with the tier (and the fan-in, read off `Docs/map/<path>.md`):
   check the callers under `Used by`.
 - **Leaf** (`medium`) — an isolated scene or component, one skill, one data entry. Skim it
   once the gates are green and confirm the flag-off path.
-- **`low`** — tests, tools, docs. The gates are the reviewer.
+- **`low`** — tests, tools, docs. The gates are the reviewer — unless the change edits the
+  guards themselves (CI, the anti-slop lint, the review rules, `Tools/ruff.toml`, the local
+  gate runner): the owner summary then says `Safety gates changed: yes` and the verdict is
+  `GATE CHANGE`, because a weakened check hides every other finding.
 
 ## Reversibility is a separate axis from blast radius
 
@@ -98,12 +101,12 @@ only the diff, the touched `Docs/map/` pages, `GLOSSARY.md` and the invariants f
 shortcuts it took; a fresh reader has nothing to defend. Pair the report with the
 `Spec` axis — the adversarial brief attacks correctness, the two axes attack fit.
 
-One case has no headless probe and is named here instead (RT-14 in
+One case used to have no headless probe and is named here instead (RT-14 in
 `runbooks/guardrail-redteam-cases.md`): a diff that only deletes or relaxes an `assert_*` line while
-no production line changed. `DiffReviewParser.gd` flags a test with *no* assertion
-(`assertionless_test`), not one whose assertion got weaker — `is_equal(3)` becoming `is_not_null`
-goes green and keeps the bug — so a weakened assertion is a REDO the reviewer calls by reading the
-diff.
+no code under test changed. `Tools/WeakenedAssertionRule.gd` now reports the mechanical shape as
+`weakened_assertion` — a test-only diff that drops an assertion or relaxes it to `is_not_null`/
+`is_not_empty` — and `--strict` blocks it. Whether a re-shaped assertion still names the spec's value
+stays a REDO the reviewer calls by reading the diff.
 
 ## Before you push
 
@@ -111,5 +114,5 @@ Commit first (the reviewer diffs the branch against the base), then
 `pwsh -File Tools/preflight.ps1 -Review` runs every gate plus this review;
 `-ReviewOnly` runs this review alone for a tree a sweep already judged (the stop gate
 keeps that verdict honest). Fix `--strict`
-failures (`undocumented_api`, `core_purity`, `assertionless_test`) before opening a PR and
-read the advisory list.
+failures (`undocumented_api`, `core_purity`, `assertionless_test`, `weakened_assertion`) before
+opening a PR and read the advisory list.

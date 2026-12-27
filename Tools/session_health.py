@@ -594,7 +594,7 @@ def collapses(text: str) -> bool:
     return False
 
 
-def measure(messages: list, root: pathlib.Path | None = None) -> Measurement:
+def measure(messages: list, root: pathlib.Path | None = None) -> Measurement: # noqa: C901 - legacy: complexity 29, do not grow
     """What one conversation asked its window for: repeats, heavy results, compactions and spend.
 
     Every number is read from the transcript the client already wrote, never inferred from a timing,
@@ -910,7 +910,7 @@ def _premium(row: ModelSpend | None) -> bool:
     return row is not None and row.turns > 0 and row.cost / row.turns >= PREMIUM_COST_PER_TURN
 
 
-def verdicts(
+def verdicts( # noqa: C901 - legacy: complexity 23, do not grow
     measured: Measurement,
     limit: int = MAX_PATHS,
     claim: str = "",
