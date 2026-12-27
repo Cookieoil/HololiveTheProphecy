@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/check_navigation.gd` extends `SceneTree`
 
-`759` lines · [back to the map](../../CODEBASE_MAP.md)
+`762` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Test harness for the generated navigation set in Docs/. Two jobs: 1. Verify the committed artifacts against the sources with independent scans (coverage, ranges…
 
@@ -61,27 +61,27 @@ Private:
 - L372-400 `_check_links`
 - L403-418 `_extract_links`
 - L421-429 `_resolve_relative`
-- L432-449 `_check_scenes`
-- L452-461 `_scan_node_names`
-- L464-487 `_check_signal_table`
-- L490-494 `_signal_row`
-- L497-522 `_check_data_table`
-- L525-552 `_run_isolated_generation_tests`
-- L555-568 `_expect_generator`
-- L571-572 `_project_dir`
-- L575-581 `_first_page`
-- L584-585 `_append_text`
-- L588-597 `_write_text`
-- L600-611 `_remove_dir`
-- L614-626 `_collect_dirs`
-- L629-631 `_check_committed_docs_untouched`
-- L634-656 `_run_benchmark`
-- L659-700 `_benchmark_tasks`
-- L703-704 `_whole`
-- L707-708 `_grep`
-- L711-719 `_row_range`
-- L722-732 `_used_by_files`
-- L735-757 `_measure`
+- L432-452 `_check_scenes`
+- L455-464 `_scan_node_names`
+- L467-490 `_check_signal_table`
+- L493-497 `_signal_row`
+- L500-525 `_check_data_table`
+- L528-555 `_run_isolated_generation_tests`
+- L558-571 `_expect_generator`
+- L574-575 `_project_dir`
+- L578-584 `_first_page`
+- L587-588 `_append_text`
+- L591-600 `_write_text`
+- L603-614 `_remove_dir`
+- L617-629 `_collect_dirs`
+- L632-634 `_check_committed_docs_untouched`
+- L637-659 `_run_benchmark`
+- L662-703 `_benchmark_tasks`
+- L706-707 `_whole`
+- L710-711 `_grep`
+- L714-722 `_row_range`
+- L725-735 `_used_by_files`
+- L738-760 `_measure`
 
 Uses: CodeIndexParser
 Used by: —

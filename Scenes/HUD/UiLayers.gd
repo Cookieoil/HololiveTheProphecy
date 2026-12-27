@@ -4,7 +4,8 @@ extends RefCounted
 ##
 ## Every window mounts on a band named here instead of a literal, so z-order has one
 ## place to read and change. The scene-owned layers (`HUD` 2, `DebugLayer` 20,
-## `HudTooltipLayer` 38) live in `BattleScene.tscn` and must match these values.
+## `HudTooltipLayer` 38) live in `BattleScene.tscn`, and `MOXIE_RAILS` / `SKILL_TOOLTIP` in
+## `Scenes/HUD/BattleOverlayController.tscn`; both scenes must match these values.
 
 #region Constants
 ## The stage's flat backdrop planes, behind the unit row.

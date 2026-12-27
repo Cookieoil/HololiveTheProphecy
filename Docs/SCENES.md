@@ -4,13 +4,14 @@
 [back to the codebase map](CODEBASE_MAP.md)
 
 Node trees live on each scene's page.
-## Every scene (10)
+## Every scene (11)
 
 | scene | root | nodes | script |
 | --- | --- | --- | --- |
 | [`Scenes/BattleScene/BattleScene.tscn`](map/Scenes/BattleScene/BattleScene.scene.md) | Main `Node` | 50 | `Scenes/BattleScene/BattleScene.gd` |
 | [`Scenes/BattleUnit/UnitUI.tscn`](map/Scenes/BattleUnit/UnitUI.scene.md) | UnitUI `PanelContainer` | 20 | `Scenes/BattleUnit/UnitUI.gd` |
 | [`Scenes/Cards/CardUI.tscn`](map/Scenes/Cards/CardUI.scene.md) | CardUI `PanelContainer` | 9 | `Scenes/Cards/CardUI.gd` |
+| [`Scenes/HUD/BattleOverlayController.tscn`](map/Scenes/HUD/BattleOverlayController.scene.md) | BattleOverlayController `Node` | 7 | `Scenes/HUD/BattleOverlayController.gd` |
 | [`Scenes/HUD/PauseMenuOverlay.tscn`](map/Scenes/HUD/PauseMenuOverlay.scene.md) | PauseMenuOverlay `Control` | 18 | `Scenes/HUD/PauseMenuOverlay.gd` |
 | [`Scenes/HUD/UnitInspectorPanel.tscn`](map/Scenes/HUD/UnitInspectorPanel.scene.md) | UnitInspectorPanel `Control` | 15 | `Scenes/HUD/UnitInspectorPanel.gd` |
 | [`Tools/font_probe.tscn`](map/Tools/font_probe.scene.md) | FontProbe `Node` | 1 | `Tools/FontProbe.gd` |

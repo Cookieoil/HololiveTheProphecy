@@ -55,5 +55,5 @@ Root script: `Scenes/BattleScene/BattleScene.gd`
     - DebugButton `Button` — script `Scenes/HUD/HudTooltip.gd`
   - HudTooltipLayer `CanvasLayer`
     - HudTooltipOverlay `Control` — script `Scenes/HUD/HudTooltipOverlay.gd`
-  - BattleOverlay `Node` — script `Scenes/HUD/BattleOverlayController.gd`
+  - BattleOverlay instance of `Scenes/HUD/BattleOverlayController.tscn`
   - WorldEnvironment `WorldEnvironment`
