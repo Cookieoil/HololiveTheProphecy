@@ -27,9 +27,9 @@ leads with the tier (and the fan-in, read off `Docs/map/<path>.md`):
 - **Leaf** (`medium`) — an isolated scene or component, one skill, one data entry. Skim it
   once the gates are green and confirm the flag-off path.
 - **`low`** — tests, tools, docs. The gates are the reviewer — unless the change edits the
-  guards themselves (CI, the anti-slop lint, the review rules, `Tools/ruff.toml`, the local
-  gate runner): the owner summary then says `Safety gates changed: yes` and the verdict is
-  `GATE CHANGE`, because a weakened check hides every other finding.
+  guards themselves (CI, the hooks, a gate script the runbook names, the review rules, the
+  sweeps that run them): the owner summary then says `Safety gates changed: yes` and the
+  verdict is `GATE CHANGE`, because a weakened check hides every other finding.
 
 ## Reversibility is a separate axis from blast radius
 
@@ -114,5 +114,5 @@ Commit first (the reviewer diffs the branch against the base), then
 `pwsh -File Tools/preflight.ps1 -Review` runs every gate plus this review;
 `-ReviewOnly` runs this review alone for a tree a sweep already judged (the stop gate
 keeps that verdict honest). Fix `--strict`
-failures (`undocumented_api`, `core_purity`, `assertionless_test`, `weakened_assertion`) before
-opening a PR and read the advisory list.
+failures (`undocumented_api`, `core_purity`, `assertionless_test`, `weakened_assertion`,
+`junk_comment`, `synthetic_ui_bypass`) before opening a PR and read the advisory list.

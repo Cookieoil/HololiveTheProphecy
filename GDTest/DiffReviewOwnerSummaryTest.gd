@@ -95,6 +95,24 @@ func _workflow_fixture() -> String:
 	])
 
 
+func _arch_lint_fixture() -> String:
+	return "\n".join([
+		"diff --git a/Tools/arch_lint.py b/Tools/arch_lint.py",
+		"--- a/Tools/arch_lint.py",
+		"+++ b/Tools/arch_lint.py",
+		"@@ -1,1 +1,2 @@",
+		" PASS",
+		"+    problems = []",
+		"",
+	])
+
+
+func _exists(path_value: String) -> bool:
+	if FileAccess.file_exists(path_value):
+		return true
+	return DirAccess.open(path_value) != null
+
+
 func test_a_trunk_change_asks_for_a_fresh_ai_review() -> void:
 	var report: String = DiffReviewFormatter.format_markdown(_review(_trunk_fixture()))
 	assert_bool(report.contains("FRESH AI REVIEW REQUIRED")).is_true()
@@ -143,6 +161,7 @@ func test_a_faked_ui_click_blocks_under_strict_and_says_so() -> void:
 	var report: String = DiffReviewFormatter.format_markdown(result)
 	assert_bool(report.contains("FIX BEFORE MERGE")).is_true()
 	assert_bool(report.contains("fakes a click")).is_true()
+	assert_bool(report.contains("do not merge until fixed")).is_true()
 
 
 func test_a_safety_gate_change_asks_for_a_fresh_review() -> void:
@@ -159,6 +178,13 @@ func test_a_ci_workflow_edit_counts_as_a_safety_gate_change() -> void:
 	var report: String = DiffReviewFormatter.format_markdown(result)
 	assert_bool(report.contains("Safety gates changed: yes")).is_true()
 	assert_bool(report.contains("FRESH AI REVIEW REQUIRED")).is_true()
+
+
+func test_gate_scripts_the_runbook_names_count_as_safety_gates() -> void:
+	var result: Dictionary = _review(_arch_lint_fixture())
+	var report: String = DiffReviewFormatter.format_markdown(result)
+	assert_bool(report.contains("GATE CHANGE")).is_true()
+	assert_bool(report.contains("Safety gates changed: yes")).is_true()
 
 
 func test_an_ordinary_leaf_change_does_not_claim_a_gate_change() -> void:
@@ -180,3 +206,15 @@ func test_an_empty_report_still_gets_a_verdict() -> void:
 		"changed_paths": PackedStringArray(),
 	})
 	assert_bool(report.contains("LOW RISK")).is_true()
+
+
+func test_every_listed_safety_gate_resolves_to_a_real_path() -> void:
+	for gate_path: String in DiffReviewFormatter.SAFETY_GATE_FILES:
+		assert_bool(_exists("res://" + gate_path)).override_failure_message(
+			"%s is listed as a safety gate but no such file exists, so a rename has" % gate_path
+			+ " dropped a gate out of the owner callout."
+		).is_true()
+	for prefix: String in DiffReviewFormatter.SAFETY_GATE_PREFIXES:
+		assert_bool(_exists("res://" + prefix)).override_failure_message(
+			"%s is listed as a safety-gate prefix but is not a directory in this tree." % prefix
+		).is_true()

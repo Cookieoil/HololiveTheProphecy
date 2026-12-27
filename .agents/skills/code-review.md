@@ -17,9 +17,10 @@ this skill is the procedure.
    `godot --headless --path . --script res://Tools/review_diff.gd -- --base <fixed-point> --strict`
    — it prints the blast radius, the **reversibility** (`one_way` vs. `two_way`), the staged-flag
    status, and the blocking/advisory findings. Fix the `--strict` failures (`undocumented_api`,
-   `core_purity`, `assertionless_test`, `weakened_assertion`) before a human reads it. Reversibility is a different
-   question from blast radius: a one-file deploy workflow or a destructive migration is a
-   one-way door even when the diff is tiny, and a large trunk refactor behind a flag is not.
+   `core_purity`, `assertionless_test`, `weakened_assertion`, `junk_comment`,
+   `synthetic_ui_bypass`) before a human reads it. Reversibility is a different question from
+   blast radius: a one-file deploy workflow or a destructive migration is a one-way door even
+   when the diff is tiny, and a large trunk refactor behind a flag is not.
 
 3. **Standards axis.** Does the diff conform to `AGENTS.md`, `.agents/standards/` and the
    ADRs? Cite the rule for each finding. Then apply the smell baseline — each is a labelled
