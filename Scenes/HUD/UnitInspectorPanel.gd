@@ -11,8 +11,8 @@ extends Control
 ## it describes. It flips and clamps at the screen edges and clears the top bar, the hand strip
 ## and both Moxie rails, so inspecting a unit never disables casting an Ultimate.
 ##
-## Built in code like the pile viewer, so no `.tscn` is hand-edited, and view-only: it reads a
-## unit, the run, the rolled intents and the anchor rect it is handed, and asks for nothing.
+## The surface is `Scenes/HUD/UnitInspectorPanel.tscn` on `HudPanelTheme.tres`; view-only, so it
+## reads a unit, the run, the rolled intents and the anchor rect it is handed, and asks for nothing.
 
 #region Signals
 ## The frame closed itself (its close button).
@@ -88,18 +88,7 @@ const SOURCE_NO_SKILL: String = "No description."
 
 
 #region Private Variables
-var _panel: PanelContainer
-var _column: VBoxContainer
-var _top_accent: Panel
 var _beak: DirectionalBeak
-var _portrait_frame: PanelContainer
-var _portrait: TextureRect
-var _name_label: Label
-var _close_button: Button
-var _vitals: UnitInspectorVitals
-var _statuses_margin: MarginContainer
-var _statuses_row: HFlowContainer
-var _skills_box: VBoxContainer
 
 var _card_catalog: CardIconCatalog
 var _status_catalog: StatusIconCatalog
@@ -123,17 +112,34 @@ var _fitting: bool = false
 #endregion
 
 
+#region Onready Variables
+@onready var _panel: PanelContainer = %Panel
+@onready var _column: VBoxContainer = %Column
+@onready var _top_accent: Panel = %TopAccent
+@onready var _portrait: TextureRect = %Portrait
+@onready var _name_label: Label = %UnitName
+@onready var _close_button: Button = %CloseButton
+@onready var _vitals: UnitInspectorVitals = %Vitals
+@onready var _statuses_margin: MarginContainer = %StatusMargin
+@onready var _statuses_row: HFlowContainer = %StatusChips
+@onready var _skills_box: VBoxContainer = %Skills
+#endregion
+
+
 #region Lifecycle Methods
-func _init() -> void:
-	name = "UnitInspectorPanel"
-	visible = false
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_build_layout()
-
-
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_close_button.tooltip_text = "%s\n%s" % [
+		_copy(KEY_CLOSE, SOURCE_CLOSE),
+		_copy("ui.unit_inspector.close_body", "Close this unit's frame."),
+	]
+	_close_button.pressed.connect(close_panel)
+	_vitals.set_icon_catalog(_tooltip_catalog)
+	_skills_box.minimum_size_changed.connect(_fit_to_viewport)
+	_beak = DirectionalBeak.new()
+	_beak.name = "Beak"
+	_beak.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_beak)
 	var viewport: Viewport = get_viewport()
 	if viewport != null and not viewport.size_changed.is_connected(_fit_to_viewport):
 		viewport.size_changed.connect(_fit_to_viewport)
@@ -292,116 +298,6 @@ func refresh_accessibility() -> void:
 
 
 #region Private Methods
-func _build_layout() -> void:
-	_panel = PanelContainer.new()
-	_panel.name = "Panel"
-	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	_panel.add_theme_stylebox_override("panel", UnitInspectorChrome.panel_box())
-	add_child(_panel)
-
-	_column = VBoxContainer.new()
-	_column.name = "Column"
-	_column.add_theme_constant_override("separation", SECTION_SEPARATION)
-	_panel.add_child(_column)
-
-	_build_header()
-	_build_statuses()
-	_build_skills()
-
-	_top_accent = Panel.new()
-	_top_accent.name = "TopAccent"
-	_top_accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_top_accent.add_theme_stylebox_override("panel", UnitInspectorChrome.accent_bar(true))
-	add_child(_top_accent)
-
-	_beak = DirectionalBeak.new()
-	_beak.name = "Beak"
-	_beak.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_beak)
-
-
-func _build_header() -> void:
-	var row: HBoxContainer = HBoxContainer.new()
-	row.name = "Header"
-	row.add_theme_constant_override("separation", 12)
-	_column.add_child(row)
-
-	_portrait_frame = PanelContainer.new()
-	_portrait_frame.name = "PortraitFrame"
-	_portrait_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_portrait_frame.custom_minimum_size = Vector2(PORTRAIT_SIZE, PORTRAIT_SIZE)
-	_portrait_frame.add_theme_stylebox_override("panel", UnitInspectorChrome.portrait_box())
-	row.add_child(_portrait_frame)
-
-	_portrait = TextureRect.new()
-	_portrait.name = "Portrait"
-	_portrait.custom_minimum_size = Vector2(PORTRAIT_SIZE, PORTRAIT_SIZE)
-	_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_portrait.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_portrait_frame.add_child(_portrait)
-
-	var titles: VBoxContainer = VBoxContainer.new()
-	titles.name = "Titles"
-	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	titles.add_theme_constant_override("separation", 5)
-	row.add_child(titles)
-
-	var title_row: HBoxContainer = HBoxContainer.new()
-	title_row.name = "TitleRow"
-	title_row.add_theme_constant_override("separation", 8)
-	titles.add_child(title_row)
-
-	_name_label = UnitInspectorChrome.label(TITLE_FONT_SIZE, UnitInspectorChrome.TITLE_COLOR)
-	_name_label.name = "UnitName"
-	_name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	title_row.add_child(_name_label)
-
-	_close_button = Button.new()
-	_close_button.name = "CloseButton"
-	_close_button.text = "×"
-	_close_button.tooltip_text = "%s\n%s" % [
-		_copy(KEY_CLOSE, SOURCE_CLOSE),
-		_copy("ui.unit_inspector.close_body", "Close this unit's frame."),
-	]
-	_close_button.focus_mode = Control.FOCUS_ALL
-	_close_button.pressed.connect(close_panel)
-	UnitInspectorChrome.style_close_button(_close_button)
-	title_row.add_child(_close_button)
-
-	_vitals = UnitInspectorVitals.new()
-	_vitals.set_icon_catalog(_tooltip_catalog)
-	titles.add_child(_vitals)
-
-
-func _build_statuses() -> void:
-	var margin: MarginContainer = MarginContainer.new()
-	margin.name = "StatusMargin"
-	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	margin.visible = false
-	_column.add_child(margin)
-	_statuses_margin = margin
-
-	_statuses_row = HFlowContainer.new()
-	_statuses_row.name = "StatusChips"
-	_statuses_row.add_theme_constant_override("h_separation", 6)
-	_statuses_row.add_theme_constant_override("v_separation", 4)
-	_statuses_row.mouse_filter = Control.MOUSE_FILTER_PASS
-	_statuses_row.visible = false
-	margin.add_child(_statuses_row)
-
-
-func _build_skills() -> void:
-	_skills_box = VBoxContainer.new()
-	_skills_box.name = "Skills"
-	_skills_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_skills_box.add_theme_constant_override("separation", 5)
-	_skills_box.minimum_size_changed.connect(_fit_to_viewport)
-	_column.add_child(_skills_box)
-
-
 func _render_all() -> void:
 	_kit = SkillPreviewFormatter.build_unit_kit(_selected, _state, _tooltip_catalog)
 	_render_header()
@@ -412,10 +308,8 @@ func _render_all() -> void:
 
 func _render_header() -> void:
 	var ally: bool = _selected == null or _selected.is_ally
-	_panel.add_theme_stylebox_override("panel", UnitInspectorChrome.panel_box())
-	_top_accent.add_theme_stylebox_override("panel", UnitInspectorChrome.accent_bar(ally))
+	_top_accent.theme_type_variation = &"HudInspectorAccentAlly" if ally else &"HudInspectorAccentEnemy"
 	_beak.ink = UnitInspectorChrome.PANEL_BG
-	_portrait_frame.add_theme_stylebox_override("panel", UnitInspectorChrome.portrait_box())
 	var name_line: String = _name_of(_selected)
 	_name_label.text = name_line if not name_line.is_empty() else _copy(KEY_TITLE, SOURCE_TITLE)
 	_portrait.texture = UnitInspectorChrome.portrait_of(_selected, _portraits)

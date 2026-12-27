@@ -7,6 +7,10 @@ extends GdUnitTestSuite
 ## Nothing here mounts the battle scene - these are the chrome factories and the two widgets the
 ## frame is built from - so a radius, an inset or a linked term cannot drift back silently.
 
+const HUD_THEME: Theme = preload("res://Scenes/HUD/HudPanelTheme.tres")
+const FRAME_SCENE_PATH: String = "res://Scenes/HUD/UnitInspectorPanel.tscn"
+
+
 #region Helpers
 func _max_radius(box: StyleBox) -> int:
 	var flat: StyleBoxFlat = box as StyleBoxFlat
@@ -29,6 +33,40 @@ func _row() -> UnitInspectorSkillRow:
 	auto_free(row)
 	row.setup(UnitInspectorPanel.SLOT_SKILL_1, false, false)
 	return row
+
+
+func _same_box(a: StyleBoxFlat, b: StyleBoxFlat) -> bool:
+	if a == null or b == null:
+		return false
+	if not a.bg_color.is_equal_approx(b.bg_color):
+		return false
+	if not a.border_color.is_equal_approx(b.border_color):
+		return false
+	if a.border_width_left != b.border_width_left or a.border_width_top != b.border_width_top:
+		return false
+	if a.border_width_right != b.border_width_right or a.border_width_bottom != b.border_width_bottom:
+		return false
+	if _max_radius(a) != _max_radius(b):
+		return false
+	if not a.shadow_color.is_equal_approx(b.shadow_color) or a.shadow_size != b.shadow_size:
+		return false
+	if not a.shadow_offset.is_equal_approx(b.shadow_offset):
+		return false
+	for side: Side in [
+		SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM
+	]:
+		if not is_equal_approx(a.get_content_margin(side), b.get_content_margin(side)):
+			return false
+	return true
+
+
+func _frame() -> Control:
+	var packed: PackedScene = load(FRAME_SCENE_PATH) as PackedScene
+	if packed == null:
+		return null
+	var frame: Control = auto_free(packed.instantiate())
+	assert_object(frame).is_not_null()
+	return frame
 #endregion
 
 
@@ -52,6 +90,79 @@ func test_every_inspector_surface_is_square() -> void:
 		assert_int(_max_radius(surface)).is_equal(0)
 
 
+## The frame's fixed surfaces now come from `HudPanelTheme.tres`, and every one of them is square
+## like the rest of the HUD: the frame cannot read as a guest panel beside `PauseMenuOverlay`.
+func test_the_inspector_theme_variations_are_square() -> void:
+	var theme: Theme = HUD_THEME
+	assert_object(theme).is_not_null()
+	if theme == null:
+		return
+	var boxes: Array[StyleBox] = [
+		theme.get_stylebox("panel", "HudInspectorPanel"),
+		theme.get_stylebox("panel", "HudInspectorPortrait"),
+		theme.get_stylebox("panel", "HudInspectorAccentAlly"),
+		theme.get_stylebox("panel", "HudInspectorAccentEnemy"),
+		theme.get_stylebox("hover", "HudInspectorCloseButton"),
+		theme.get_stylebox("pressed", "HudInspectorCloseButton"),
+		theme.get_stylebox("hover_pressed", "HudInspectorCloseButton"),
+	]
+	for box: StyleBox in boxes:
+		assert_object(box).is_not_null()
+		assert_int(_max_radius(box)).is_equal(0)
+
+
+## The variations paint what the retired factories painted: the frame, its faction accent, the
+## portrait well and the close glyph's tint all read from one theme as they did from
+## `UnitInspectorChrome`.
+func test_the_theme_variations_match_the_chrome_factories() -> void:
+	var theme: Theme = HUD_THEME
+	assert_object(theme).is_not_null()
+	if theme == null:
+		return
+	var panel: StyleBoxFlat = theme.get_stylebox("panel", "HudInspectorPanel") as StyleBoxFlat
+	var portrait: StyleBoxFlat = theme.get_stylebox("panel", "HudInspectorPortrait") as StyleBoxFlat
+	var ally: StyleBoxFlat = theme.get_stylebox("panel", "HudInspectorAccentAlly") as StyleBoxFlat
+	var enemy: StyleBoxFlat = theme.get_stylebox("panel", "HudInspectorAccentEnemy") as StyleBoxFlat
+	var hover: StyleBoxFlat = theme.get_stylebox("hover", "HudInspectorCloseButton") as StyleBoxFlat
+	var pressed: StyleBoxFlat = theme.get_stylebox("pressed", "HudInspectorCloseButton") as StyleBoxFlat
+	assert_bool(_same_box(panel, UnitInspectorChrome.panel_box())).is_true()
+	assert_bool(_same_box(portrait, UnitInspectorChrome.portrait_box())).is_true()
+	assert_bool(_same_box(ally, UnitInspectorChrome.accent_bar(true))).is_true()
+	assert_bool(_same_box(enemy, UnitInspectorChrome.accent_bar(false))).is_true()
+	assert_bool(
+		_same_box(hover, UnitInspectorChrome.glyph_tint(UnitInspectorChrome.SECTION_COLOR, 0.16))
+	).is_true()
+	assert_bool(
+		_same_box(pressed, UnitInspectorChrome.glyph_tint(UnitInspectorChrome.TITLE_COLOR, 0.22))
+	).is_true()
+
+
+## The close glyph is the frame's bare hit target, never the bordered `HudButton` slab: no fill at
+## rest, no focus ring, a 14 px glyph in the section ink and a white one under the pointer.
+func test_the_close_variation_is_a_bare_glyph() -> void:
+	var theme: Theme = HUD_THEME
+	assert_object(theme).is_not_null()
+	if theme == null:
+		return
+	assert_bool(
+		theme.get_stylebox("normal", "HudInspectorCloseButton") is StyleBoxEmpty
+	).is_true()
+	assert_bool(
+		theme.get_stylebox("focus", "HudInspectorCloseButton") is StyleBoxEmpty
+	).is_true()
+	assert_int(theme.get_font_size("font_size", "HudInspectorCloseButton")).is_equal(14)
+	var idle: Color = theme.get_color("font_color", "HudInspectorCloseButton")
+	assert_bool(idle.is_equal_approx(UnitInspectorChrome.SECTION_COLOR)).is_true()
+	assert_bool(
+		theme.get_color("font_hover_color", "HudInspectorCloseButton").is_equal_approx(Color.WHITE)
+	).is_true()
+	assert_int(theme.get_font_size("font_size", "HudInspectorTitle")).is_equal(
+		UnitInspectorPanel.TITLE_FONT_SIZE
+	)
+	var title: Color = theme.get_color("font_color", "HudInspectorTitle")
+	assert_bool(title.is_equal_approx(UnitInspectorChrome.TITLE_COLOR)).is_true()
+
+
 ## A chained glossary card wears the same square material as the frame that opened it, and marks
 ## its term with a stripe down one edge instead of a rim on all four.
 func test_a_glossary_card_is_square_and_marks_its_term_with_a_stripe() -> void:
@@ -64,6 +175,92 @@ func test_a_glossary_card_is_square_and_marks_its_term_with_a_stripe() -> void:
 	assert_int(box.border_width_top).is_equal(0)
 	assert_int(box.border_width_right).is_equal(0)
 	assert_int(box.border_width_bottom).is_equal(0)
+#endregion
+
+
+#region Frame scene
+## Every node the script binds is a `unique_name_in_owner` node of
+## `Scenes/HUD/UnitInspectorPanel.tscn`, so a `%Name` cannot drift back into code.
+func test_the_frame_scene_carries_every_bound_node() -> void:
+	var frame: Control = _frame()
+	assert_object(frame).is_not_null()
+	if frame == null:
+		return
+	var bound: Array[String] = [
+		"Panel",
+		"Panel/Column",
+		"TopAccent",
+		"Panel/Column/Header/PortraitFrame",
+		"Panel/Column/Header/PortraitFrame/Portrait",
+		"Panel/Column/Header/Titles/TitleRow/UnitName",
+		"Panel/Column/Header/Titles/TitleRow/CloseButton",
+		"Panel/Column/Header/Titles/Vitals",
+		"Panel/Column/StatusMargin",
+		"Panel/Column/StatusMargin/StatusChips",
+		"Panel/Column/Skills",
+	]
+	for path: String in bound:
+		var node: Node = frame.get_node_or_null(path)
+		assert_object(node).is_not_null()
+		if node == null:
+			continue
+		assert_bool(node.unique_name_in_owner).is_true()
+	assert_bool(frame.get_node("Panel/Column/Header/Titles/Vitals") is UnitInspectorVitals).is_true()
+	var roots: Array[String] = []
+	for child: Node in frame.get_children():
+		roots.append(String(child.name))
+	assert_array(roots).contains_exactly(["Panel", "TopAccent"])
+	var column: VBoxContainer = frame.get_node("Panel/Column") as VBoxContainer
+	var sections: Array[String] = []
+	for child: Node in column.get_children():
+		sections.append(String(child.name))
+	assert_array(sections).contains_exactly(["Header", "StatusMargin", "Skills"])
+
+
+## The scene wears the shared theme on every fixed surface, so a node that loses its variation or
+## its portrait size fails here instead of drifting silently.
+func test_the_frame_scene_wears_the_shared_theme() -> void:
+	var frame: Control = _frame()
+	assert_object(frame).is_not_null()
+	if frame == null:
+		return
+	assert_object(frame.theme).is_not_null()
+	assert_bool(frame.visible).is_false()
+	assert_int(frame.mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
+	var panel: PanelContainer = frame.get_node("Panel") as PanelContainer
+	assert_bool(panel.theme_type_variation == &"HudInspectorPanel").is_true()
+	var accent: Panel = frame.get_node("TopAccent") as Panel
+	assert_bool(accent.theme_type_variation == &"HudInspectorAccentAlly").is_true()
+	var portrait_frame: PanelContainer = frame.get_node(
+		"Panel/Column/Header/PortraitFrame"
+	) as PanelContainer
+	assert_bool(portrait_frame.theme_type_variation == &"HudInspectorPortrait").is_true()
+	assert_bool(
+		portrait_frame.custom_minimum_size.is_equal_approx(
+			Vector2(UnitInspectorPanel.PORTRAIT_SIZE, UnitInspectorPanel.PORTRAIT_SIZE)
+		)
+	).is_true()
+	var portrait: TextureRect = frame.get_node(
+		"Panel/Column/Header/PortraitFrame/Portrait"
+	) as TextureRect
+	assert_int(portrait.expand_mode).is_equal(TextureRect.EXPAND_IGNORE_SIZE)
+	assert_int(portrait.stretch_mode).is_equal(TextureRect.STRETCH_KEEP_ASPECT_CENTERED)
+	assert_int(portrait.texture_filter).is_equal(CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS)
+	var name_label: Label = frame.get_node(
+		"Panel/Column/Header/Titles/TitleRow/UnitName"
+	) as Label
+	assert_bool(name_label.theme_type_variation == &"HudInspectorTitle").is_true()
+	assert_int(name_label.vertical_alignment).is_equal(VERTICAL_ALIGNMENT_CENTER)
+	var close: Button = frame.get_node(
+		"Panel/Column/Header/Titles/TitleRow/CloseButton"
+	) as Button
+	assert_bool(close.theme_type_variation == &"HudInspectorCloseButton").is_true()
+	assert_str(close.text).is_equal("×")
+	assert_int(close.focus_mode).is_equal(Control.FOCUS_ALL)
+	assert_int(close.alignment).is_equal(HORIZONTAL_ALIGNMENT_RIGHT)
+	assert_float(close.custom_minimum_size.x).is_equal_approx(
+		UnitInspectorChrome.CLOSE_BUTTON_SIZE.x, 0.01
+	)
 #endregion
 
 
