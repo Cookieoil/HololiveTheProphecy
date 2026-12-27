@@ -608,6 +608,40 @@ for label, file_value in (
         report,
     )
 
+res_named = FakeTransport(answer(dict(high_finding(), file="res://Core/Deck.gd")))
+code, report = fresh_review.run(review_text="", diff_text=DIFF, api_key="k-test", transport=res_named)
+check(
+    "a finding naming its changed file in res:// form still grounds",
+    code == 1 and "Filtered" not in report,
+    report,
+)
+
+RENAME_DIFF = (
+    "diff --git a/Core/Old.gd b/Core/New.gd\n"
+    "similarity index 90%\n"
+    "rename from Core/Old.gd\n"
+    "rename to Core/New.gd\n"
+    "@@ -1,1 +1,2 @@\n+draws too many\n"
+)
+check(
+    "changed_files names both sides of a rename",
+    fresh_review.changed_files(RENAME_DIFF) == {"Core/Old.gd", "Core/New.gd"},
+    str(fresh_review.changed_files(RENAME_DIFF)),
+)
+for label, file_value in (
+    ("the pre-rename path", "Core/Old.gd"),
+    ("the post-rename path", "Core/New.gd"),
+):
+    rename_transport = FakeTransport(answer(dict(high_finding(), file=file_value)))
+    code, report = fresh_review.run(
+        review_text="", diff_text=RENAME_DIFF, api_key="k-test", transport=rename_transport
+    )
+    check(
+        f"a finding naming {label} of a renamed file still grounds",
+        code == 1 and "Filtered" not in report,
+        report,
+    )
+
 nameless = FakeTransport(
     answer(
         {

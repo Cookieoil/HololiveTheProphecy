@@ -94,7 +94,7 @@ CATEGORIES: tuple[tuple[str, str], ...] = (
 CATEGORY_IDS = tuple(category for category, _ in CATEGORIES)
 FENCED_BLOCK = re.compile(r"```(?:json)?\s*\n(.*?)```", re.DOTALL)
 DIFF_HEADER = re.compile(
-    r'^diff --git (?:"a/(?:[^"\\]|\\.)*"|a/.+?) (?:"b/((?:[^"\\]|\\.)*)"|b/(.+))$',
+    r'^diff --git (?:"a/((?:[^"\\]|\\.)*)"|a/(.+?)) (?:"b/((?:[^"\\]|\\.)*)"|b/(.+))$',
     re.MULTILINE,
 )
 LINE_SUFFIX = re.compile(r"(?:#L\d+(?:-L?\d+)?|:\d+(?::\d+|-L?\d+)?)$")
@@ -416,14 +416,14 @@ def extract_findings(content: str) -> tuple[list[dict[str, object]], bool]:
 
 
 def changed_files(diff_text: str) -> set[str]:
-    """The `b/` paths named by a unified diff's headers, normalized and unquoted."""
+    """The `a/` and `b/` paths named by a unified diff's headers, normalized and unquoted."""
     files: set[str] = set()
     for match in DIFF_HEADER.finditer(diff_text):
-        quoted = match.group(1)
-        raw = f'"{quoted}"' if quoted is not None else (match.group(2) or "")
-        path = _normalize_path(_unquote_git_path(raw))
-        if path:
-            files.add(path)
+        for quoted, plain in ((match.group(1), match.group(2)), (match.group(3), match.group(4))):
+            raw = f'"{quoted}"' if quoted is not None else (plain or "")
+            path = _normalize_path(_unquote_git_path(raw))
+            if path:
+                files.add(path)
     return files
 
 
@@ -460,6 +460,8 @@ def _unquote_git_path(text: str) -> str:
 
 def _normalize_path(path: str) -> str:
     text = path.strip().replace("\\", "/")
+    if text.startswith("res://"):
+        text = text[len("res://"):]
     while text.startswith("./"):
         text = text[2:]
     for prefix in ("a/", "b/"):
