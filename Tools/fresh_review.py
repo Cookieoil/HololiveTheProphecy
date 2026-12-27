@@ -78,6 +78,7 @@ BLOCKING_CONFIDENCE = "high"
 DEFAULT_CONFIDENCE = "medium"
 CONFIDENCES = ("high", "medium", "low")
 MAX_FINDINGS = 12
+MAX_NOTE_CLAIM_CHARS = 120
 MAX_DIFF_CHARS = 60_000
 MAX_REVIEW_CHARS = 20_000
 MAX_BODY_CHARS = 6_000
@@ -90,7 +91,22 @@ CATEGORIES: tuple[tuple[str, str], ...] = (
 )
 CATEGORY_IDS = tuple(category for category, _ in CATEGORIES)
 FENCED_BLOCK = re.compile(r"```(?:json)?\s*\n(.*?)```", re.DOTALL)
-DIFF_HEADER = re.compile(r"^diff --git a/(.+?) b/(.+)$", re.MULTILINE)
+DIFF_HEADER = re.compile(
+    r'^diff --git (?:"a/(?:[^"\\]|\\.)*"|a/.+?) (?:"b/((?:[^"\\]|\\.)*)"|b/(.+))$',
+    re.MULTILINE,
+)
+LINE_SUFFIX = re.compile(r":\d+(?::\d+)?$")
+ESCAPED_BYTES: dict[str, int] = {
+    "a": 7,
+    "b": 8,
+    "t": 9,
+    "n": 10,
+    "v": 11,
+    "f": 12,
+    "r": 13,
+    '"': 34,
+    "\\": 92,
+}
 FINDING_SCHEMA: dict[str, object] = {
     "type": "object",
     "properties": {
@@ -108,7 +124,7 @@ FINDING_SCHEMA: dict[str, object] = {
 ANSWER_SCHEMA: dict[str, object] = {
     "type": "object",
     "properties": {
-        "findings": {"type": "array", "items": FINDING_SCHEMA, "maxItems": MAX_FINDINGS},
+        "findings": {"type": "array", "items": FINDING_SCHEMA},
     },
     "required": ["findings"],
     "additionalProperties": False,
@@ -385,13 +401,46 @@ def extract_findings(content: str) -> tuple[list[dict[str, object]], bool]:
 
 
 def changed_files(diff_text: str) -> set[str]:
-    """The `b/` paths named by a unified diff's headers, normalized."""
+    """The `b/` paths named by a unified diff's headers, normalized and unquoted."""
     files: set[str] = set()
     for match in DIFF_HEADER.finditer(diff_text):
-        path = _normalize_path(match.group(2))
+        quoted = match.group(1)
+        raw = f'"{quoted}"' if quoted is not None else (match.group(2) or "")
+        path = _normalize_path(_unquote_git_path(raw))
         if path:
             files.add(path)
     return files
+
+
+def _unquote_git_path(text: str) -> str:
+    """Decode git's C-style quoted path (e.g. a non-ASCII name) back into text."""
+    if len(text) < 2 or not text.startswith('"') or not text.endswith('"'):
+        return text
+    body = text[1:-1]
+    out = bytearray()
+    index = 0
+    while index < len(body):
+        char = body[index]
+        if char != "\\" or index + 1 >= len(body):
+            out.extend(char.encode("utf-8"))
+            index += 1
+            continue
+        following = body[index + 1]
+        escaped = ESCAPED_BYTES.get(following)
+        if escaped is not None:
+            out.append(escaped)
+            index += 2
+            continue
+        octal = body[index + 1 : index + 4]
+        if len(octal) == 3 and all(digit in "01234567" for digit in octal):
+            value = int(octal, 8)
+            if value <= 255:
+                out.append(value)
+                index += 4
+                continue
+        out.extend(following.encode("utf-8"))
+        index += 2
+    return out.decode("utf-8", errors="replace")
 
 
 def _normalize_path(path: str) -> str:
@@ -406,29 +455,34 @@ def _normalize_path(path: str) -> str:
 
 def ground_findings(
     findings: list[dict[str, object]], diff_text: str
-) -> tuple[list[dict[str, object]], int, int]:
-    """Drop findings naming files outside the diff and downgrade evidence-less `high` ones.
+) -> tuple[list[dict[str, object]], list[str], int]:
+    """Drop findings naming files outside the diff and downgrade ungrounded `high` ones.
 
-    Returns (kept, dropped, downgraded). An invented file is a hallucination, and a `high`
-    finding with no evidence cannot name a failing scenario, so it becomes advisory.
+    Returns (kept, dropped_claims, downgraded). A finding naming a file the diff does not
+    touch is a hallucination, and a `high` finding with no evidence or no named file cannot
+    name a failing scenario, so it becomes advisory. The dropped claims travel back so the
+    report can say what was hidden instead of only counting it.
     """
     files = changed_files(diff_text)
     kept: list[dict[str, object]] = []
-    dropped = 0
+    dropped_claims: list[str] = []
     downgraded = 0
     for finding in findings:
-        named = _normalize_path(_text(finding.get("file")))
-        if files and named not in files:
-            dropped += 1
+        named = _normalize_path(LINE_SUFFIX.sub("", _text(finding.get("file"))))
+        if files and named and named not in files:
+            dropped_claims.append(_text(finding.get("claim")))
             continue
-        if finding.get("confidence") == BLOCKING_CONFIDENCE and not _text(finding.get("evidence")):
+        ungrounded = finding.get("confidence") == BLOCKING_CONFIDENCE and (
+            not _text(finding.get("evidence")) or not named
+        )
+        if ungrounded:
             downgraded_finding = dict(finding)
             downgraded_finding["confidence"] = DEFAULT_CONFIDENCE
             kept.append(downgraded_finding)
             downgraded += 1
             continue
         kept.append(finding)
-    return kept, dropped, downgraded
+    return kept, dropped_claims, downgraded
 
 
 def blocking(findings: list[dict[str, object]]) -> list[dict[str, object]]:
@@ -616,12 +670,15 @@ def run(
         if usage_line:
             report = report + "\n\n" + usage_line
         return 0, report
-    findings, dropped, downgraded = ground_findings(findings, diff_text)
+    findings, dropped_claims, downgraded = ground_findings(findings, diff_text)
     notes: list[str] = []
-    if dropped:
-        notes.append(f"Filtered {dropped} finding(s) naming a file outside the diff.")
+    if dropped_claims:
+        hidden = ", ".join(f'"{_inline(claim)[:MAX_NOTE_CLAIM_CHARS]}"' for claim in dropped_claims)
+        notes.append(f"Filtered {len(dropped_claims)} finding(s) naming a file outside the diff: {hidden}.")
     if downgraded:
-        notes.append(f"Downgraded {downgraded} high finding(s) with no evidence to advisory.")
+        notes.append(
+            f"Downgraded {downgraded} high finding(s) with no evidence or named file to advisory."
+        )
     return (1 if blocking(findings) else 0), render(model, findings, notes, usage_line)
 
 
@@ -717,6 +774,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="Where the fresh-review markdown section is written.")
     parser.add_argument("--append-to", type=pathlib.Path, default=None,
                         help="Also append the section to this file (the sticky PR comment body).")
+    parser.add_argument("--skip-reason", default="",
+                        help="Write a did-not-run section naming this reason instead of calling the model.")
     parser.add_argument("--api-url", default="", help="Overrides FRESH_REVIEW_API_URL.")
     parser.add_argument("--model", default="", help="Overrides FRESH_REVIEW_MODEL.")
     parser.add_argument("--timeout", type=float, default=0.0, help="Overrides FRESH_REVIEW_TIMEOUT.")
@@ -727,6 +786,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--reasoning-effort", default="",
                         help="Overrides FRESH_REVIEW_REASONING_EFFORT (OpenRouter endpoints only).")
     args = parser.parse_args(argv)
+    if args.skip_reason.strip():
+        report = render_skipped(_inline(args.skip_reason))
+        write_report(args.out, report)
+        if args.append_to is not None:
+            append_report(args.append_to, report)
+        print(report)
+        return 0
     event = read_event(args.event)
     title = args.title or event["title"]
     body = _read(args.body_file) if args.body_file is not None else event["body"]

@@ -106,11 +106,14 @@ configured: `Tools/fresh_review.py` sends the brief, the pull request title and 
 the diff to a second model (`FRESH_REVIEW_API_URL` and `FRESH_REVIEW_MODEL` are optional variables
 for any OpenAI-compatible chat-completions endpoint; `FRESH_REVIEW_MAX_TOKENS` and
 `FRESH_REVIEW_REASONING_EFFORT` cap the spend) and appends its section to the pull-request
-comment. The job waits for `validate` and skips draft pull requests, so a broken or work-in-progress
-push never spends model tokens. Only `semantic_bug`, `spec_drift`, `tautological_test`,
-`hidden_fallback` and `invariant_missing` are accepted and style is refused in the prompt, so the
-answer cannot become a second linter; findings naming a file outside the diff are dropped and a
-`high` finding with no evidence is downgraded to advisory. A `high`-confidence finding fails the
+comment. The fresh-review step calls the model only when `validate` passed and the pull request is
+not a draft, and it writes a "did not run" note naming the reason otherwise, so a broken or
+work-in-progress push never spends model tokens while the free deterministic report still posts;
+`ready_for_review` re-triggers the workflow so marking a draft ready is reviewed. Only
+`semantic_bug`, `spec_drift`, `tautological_test`, `hidden_fallback` and `invariant_missing` are
+accepted and style is refused in the prompt, so the answer cannot become a second linter; a finding
+naming a file outside the diff is dropped (the report names its claim), and a `high` finding with
+no evidence or no named file is downgraded to advisory. A `high`-confidence finding fails the
 required `Second-pass review` check, and a missing secret, an unreadable answer or an unreachable
 endpoint is written down as "did not run" rather than read as a pass. An OpenRouter endpoint also
 gets a strict JSON Schema, a reasoning-effort cap, `provider.data_collection: deny` and the answer's

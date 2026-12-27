@@ -440,7 +440,10 @@ ungrounded = FakeTransport(
 code, report = fresh_review.run(review_text="", diff_text=DIFF, api_key="k-test", transport=ungrounded)
 check(
     "a finding naming a file outside the diff cannot block the merge",
-    code == 0 and "no semantic finding" in report and "Filtered 1 finding" in report,
+    code == 0
+    and "no semantic finding" in report
+    and "Filtered 1 finding" in report
+    and "invented bug" in report,
     report,
 )
 
@@ -488,6 +491,93 @@ check(
     "a length-truncated answer is named as an output-limit hit, not a clean pass",
     code == 0 and "output limit (max_tokens=2048)" in report and "no semantic finding" not in report,
     report,
+)
+
+schema_text = json.dumps(fresh_review.ANSWER_SCHEMA)
+check(
+    "the strict schema avoids provider-rejected array constraints",
+    "maxItems" not in schema_text and "minItems" not in schema_text,
+    schema_text,
+)
+
+QUOTED_PATH = "Core/と.gd"
+QUOTED_DIFF = (
+    'diff --git "a/Core/\\343\\201\\250.gd" "b/Core/\\343\\201\\250.gd"\n'
+    "@@ -1,1 +1,2 @@\n+draws too many\n"
+)
+quoted = FakeTransport(
+    answer(
+        {
+            "category": "semantic_bug",
+            "confidence": "high",
+            "file": QUOTED_PATH,
+            "line": 2,
+            "claim": "draws too many",
+            "evidence": "the deck grows past its limit",
+            "fix": "clamp it",
+        }
+    )
+)
+code, report = fresh_review.run(review_text="", diff_text=QUOTED_DIFF, api_key="k-test", transport=quoted)
+check(
+    "a git-quoted non-ASCII diff header still grounds its finding",
+    code == 1 and "draws too many" in report and "Filtered" not in report,
+    report,
+)
+
+lined = FakeTransport(
+    answer(
+        {
+            "category": "semantic_bug",
+            "confidence": "high",
+            "file": "Core/Deck.gd:4",
+            "line": 4,
+            "claim": "draws too many",
+            "evidence": "the deck grows past its limit",
+            "fix": "clamp it",
+        }
+    )
+)
+code, report = fresh_review.run(review_text="", diff_text=DIFF, api_key="k-test", transport=lined)
+check(
+    "a finding whose file carries a :line suffix still grounds",
+    code == 1 and "Filtered" not in report,
+    report,
+)
+
+nameless = FakeTransport(
+    answer(
+        {
+            "category": "spec_drift",
+            "confidence": "high",
+            "file": "",
+            "line": 0,
+            "claim": "the diff drops half the request",
+            "evidence": "the PR asks for both handlers",
+            "fix": "add the second handler",
+        }
+    )
+)
+code, report = fresh_review.run(review_text="", diff_text=DIFF, api_key="k-test", transport=nameless)
+check(
+    "a finding with no file is kept but cannot block the merge",
+    code == 0 and "advisory only" in report and "the diff drops half the request" in report,
+    report,
+)
+
+skip_target = WORK / "review-skip.md"
+skip_out = WORK / "fresh-skip.md"
+skip_target.write_text("existing report\n", encoding="utf-8")
+skip_code = fresh_review.main(
+    ["--skip-reason", "draft pull request", "--out", str(skip_out), "--append-to", str(skip_target)]
+)
+skip_text = skip_target.read_text(encoding="utf-8")
+check(
+    "a skipped run writes the reason into the comment body",
+    skip_code == 0
+    and "Fresh review did not run: draft pull request." in skip_text
+    and skip_text.startswith("existing report"),
+    skip_text,
 )
 
 
