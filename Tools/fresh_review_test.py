@@ -48,7 +48,7 @@ class FakeTransport:
 
     def __init__(
         self,
-        content: str = "",
+        content: str | None = "",
         error: Exception | None = None,
         usage: dict[str, object] | None = None,
         finish_reason: str = "",
@@ -407,6 +407,20 @@ check(
     str(format_block),
 )
 
+openai_payload = fresh_review.build_payload("gpt-6-luna", "t", "b", "r", "d", openai=True)
+check(
+    "an OpenAI request sends max_completion_tokens, which its reasoning models require",
+    openai_payload.get("max_completion_tokens") == fresh_review.DEFAULT_MAX_TOKENS
+    and "max_tokens" not in openai_payload,
+    str(openai_payload.keys()),
+)
+check(
+    "the default endpoint is OpenAI and an OpenRouter URL is not",
+    fresh_review.is_openai(fresh_review.DEFAULT_API_URL)
+    and not fresh_review.is_openai("https://openrouter.ai/api/v1/chat/completions"),
+    fresh_review.DEFAULT_API_URL,
+)
+
 openrouter_transport = FakeTransport(answer(high_finding()))
 code, report = fresh_review.run(
     review_text="",
@@ -422,6 +436,20 @@ check(
     or_request["headers"].get("X-Title") == fresh_review.OPENROUTER_TITLE
     and isinstance(or_request["payload"].get("provider"), dict),
     str(or_request["headers"]),
+)
+check(
+    "an OpenRouter request keeps max_tokens, not the OpenAI-only parameter",
+    "max_tokens" in or_request["payload"] and "max_completion_tokens" not in or_request["payload"],
+    str(or_request["payload"].keys()),
+)
+
+openai_transport = FakeTransport(answer())
+fresh_review.run(review_text="", diff_text=DIFF, api_key="k-openai", transport=openai_transport)
+check(
+    "the default OpenAI run sends max_completion_tokens",
+    "max_completion_tokens" in openai_transport.calls[0]["payload"]
+    and "max_tokens" not in openai_transport.calls[0]["payload"],
+    str(openai_transport.calls[0]["payload"].keys()),
 )
 
 ungrounded = FakeTransport(
@@ -493,6 +521,23 @@ check(
     report,
 )
 
+null_content = FakeTransport(
+    None,
+    finish_reason="length",
+    usage={"prompt_tokens": 15000, "completion_tokens": 8192, "cost": 0.11},
+)
+code, report = fresh_review.run(
+    review_text="", diff_text=DIFF, api_key="k-test", transport=null_content
+)
+check(
+    "a length-truncated reply with null content still names the output limit and prints usage",
+    code == 0
+    and "output limit (max_tokens=8192)" in report
+    and "15,000 in / 8,192 out" in report
+    and "did not answer" not in report,
+    report,
+)
+
 schema_text = json.dumps(fresh_review.ANSWER_SCHEMA)
 check(
     "the strict schema avoids provider-rejected array constraints",
@@ -544,6 +589,24 @@ check(
     code == 1 and "Filtered" not in report,
     report,
 )
+
+for label, file_value in (
+    ("a :start-end range", "Core/Deck.gd:4-9"),
+    ("a #L anchor", "Core/Deck.gd#L4-L9"),
+    ("backticks", "`Core/Deck.gd`"),
+    ("quotes", '"Core/Deck.gd"'),
+):
+    variant = dict(high_finding())
+    variant["file"] = file_value
+    variant_transport = FakeTransport(answer(variant))
+    code, report = fresh_review.run(
+        review_text="", diff_text=DIFF, api_key="k-test", transport=variant_transport
+    )
+    check(
+        f"a finding whose file carries {label} still grounds",
+        code == 1 and "Filtered" not in report,
+        report,
+    )
 
 nameless = FakeTransport(
     answer(

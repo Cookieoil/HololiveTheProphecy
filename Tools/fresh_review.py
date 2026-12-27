@@ -29,14 +29,15 @@ Configuration (environment, a `--flag` wins):
     FRESH_REVIEW_MAX_TOKENS  output-token ceiling, reasoning included (default 8192)
     FRESH_REVIEW_REASONING_EFFORT  OpenRouter reasoning effort (default `medium`, `none` off)
 
-Spend and hallucination guardrails: every request carries a `max_tokens` ceiling; an
-OpenRouter endpoint additionally gets a strict `response_format` JSON Schema, a reasoning
-effort cap with `reasoning.exclude` (thinking text never returns), and `provider` with
-`require_parameters` plus `data_collection: deny` so only providers that honour the schema
-and do not train on the diff are routed to. A finding naming a file absent from the diff
-is dropped, and a `high` finding with no evidence is downgraded to advisory (`medium`),
-because an unsupported claim must never block a merge. Every answer prints its token and
-dollar usage.
+Spend and hallucination guardrails: every request carries an output-token ceiling
+(`max_completion_tokens` on OpenAI itself, whose reasoning models reject `max_tokens`;
+`max_tokens` elsewhere), and an OpenRouter endpoint additionally gets a strict
+`response_format` JSON Schema, a reasoning effort cap with `reasoning.exclude` (thinking
+text never returns), and `provider` with `require_parameters` plus `data_collection: deny`
+so only providers that honour the schema and do not train on the diff are routed to. A
+finding naming a file absent from the diff is dropped, and a `high` finding with no
+evidence or no named file is downgraded to advisory (`medium`), because an unsupported
+claim must never block a merge. Every answer prints its token and dollar usage.
 
 Exit codes: 0 no high-confidence finding (or the review could not run), 1 at least
 one `high` finding: the merge should wait for it to be fixed or shown false. A
@@ -70,6 +71,7 @@ DEFAULT_TIMEOUT = 120.0
 DEFAULT_MAX_TOKENS = 8192
 DEFAULT_REASONING_EFFORT = "medium"
 OPENROUTER_HOST = "openrouter.ai"
+OPENAI_HOST = "api.openai.com"
 OPENROUTER_TITLE = "HololiveTheProphecy-fresh-review"
 USER_AGENT = "HololiveTheProphecy-fresh-review/1.0"
 MAX_ERROR_CHARS = 240
@@ -95,7 +97,7 @@ DIFF_HEADER = re.compile(
     r'^diff --git (?:"a/(?:[^"\\]|\\.)*"|a/.+?) (?:"b/((?:[^"\\]|\\.)*)"|b/(.+))$',
     re.MULTILINE,
 )
-LINE_SUFFIX = re.compile(r":\d+(?::\d+)?$")
+LINE_SUFFIX = re.compile(r"(?:#L\d+(?:-L?\d+)?|:\d+(?::\d+|-L?\d+)?)$")
 ESCAPED_BYTES: dict[str, int] = {
     "a": 7,
     "b": 8,
@@ -219,6 +221,11 @@ def is_openrouter(api_url: str) -> bool:
     return OPENROUTER_HOST in api_url.lower()
 
 
+def is_openai(api_url: str) -> bool:
+    """True when the endpoint is OpenAI itself, whose reasoning models reject `max_tokens`."""
+    return OPENAI_HOST in api_url.lower()
+
+
 def build_payload(
     model: str,
     title: str,
@@ -229,11 +236,13 @@ def build_payload(
     max_tokens: int = 0,
     openrouter: bool = False,
     reasoning_effort: str = "",
+    openai: bool = False,
 ) -> dict[str, object]:
     """The chat-completions request: inputs cut to budget, output capped, OpenRouter guarded."""
+    token_field = "max_completion_tokens" if openai else "max_tokens"
     payload: dict[str, object] = {
         "model": model,
-        "max_tokens": max_tokens if max_tokens > 0 else DEFAULT_MAX_TOKENS,
+        token_field: max_tokens if max_tokens > 0 else DEFAULT_MAX_TOKENS,
         "messages": [
             {"role": "system", "content": system_prompt()},
             {
@@ -291,7 +300,11 @@ TRANSPORT: Transport = post_json
 
 
 def extract_completion(response_text: str) -> dict[str, object]:
-    """The assistant content, finish reason and usage from a chat-completions body."""
+    """The assistant content, finish reason and usage from a chat-completions body.
+
+    A length-truncated reasoning reply can arrive with `content: null`; it becomes an empty
+    string so `run` still reaches the output-limit branch and prints the spent usage.
+    """
     try:
         document = json.loads(response_text)
     except (ValueError, TypeError) as error:
@@ -306,10 +319,12 @@ def extract_completion(response_text: str) -> dict[str, object]:
     if not isinstance(message, dict):
         raise TransportError("response choice had no message")
     content = message.get("content")
-    if not isinstance(content, str):
-        raise TransportError("response message had no text content")
     finish_reason = choice.get("finish_reason")
     usage = document.get("usage")
+    if content is None and (isinstance(finish_reason, str) or isinstance(usage, dict)):
+        content = ""
+    if not isinstance(content, str):
+        raise TransportError("response message had no text content")
     return {
         "content": content,
         "finish_reason": finish_reason if isinstance(finish_reason, str) else "",
@@ -453,6 +468,12 @@ def _normalize_path(path: str) -> str:
     return text
 
 
+def _file_reference(value: object) -> str:
+    """The path a finding names: line suffix, backticks and quotes stripped."""
+    text = _text(value).strip("`\"' ")
+    return LINE_SUFFIX.sub("", text).strip("`\"' ")
+
+
 def ground_findings(
     findings: list[dict[str, object]], diff_text: str
 ) -> tuple[list[dict[str, object]], list[str], int]:
@@ -468,7 +489,7 @@ def ground_findings(
     dropped_claims: list[str] = []
     downgraded = 0
     for finding in findings:
-        named = _normalize_path(LINE_SUFFIX.sub("", _text(finding.get("file"))))
+        named = _normalize_path(_file_reference(finding.get("file")))
         if files and named and named not in files:
             dropped_claims.append(_text(finding.get("claim")))
             continue
@@ -652,6 +673,7 @@ def run(
         max_tokens=max_tokens,
         openrouter=openrouter,
         reasoning_effort=reasoning_effort,
+        openai=is_openai(api_url),
     )
     try:
         completion = extract_completion(sender(api_url, headers, payload, timeout))
