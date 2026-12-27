@@ -265,7 +265,6 @@ BOARD	const	GDTest/KanbanPluginTest.gd:10-10
 BODY_COLOR	const	Scenes/HUD/DisplayRevertDialog.gd:57-57	: Color = UiPalette.READOUT_COLOR
 BODY_COLOR	const	Scenes/HUD/HudTooltip.gd:40-40	: Color = UiPalette.READOUT_COLOR
 BODY_COLOR	const	Scenes/HUD/KeywordTooltipStack.gd:68-68	: Color = UiPalette.READOUT_COLOR
-BODY_COLOR	const	Scenes/HUD/PauseMenuOverlay.gd:89-89	: Color = UiPalette.READOUT_COLOR
 BODY_COLOR	const	Scenes/HUD/ResumeRunPrompt.gd:38-38	: Color = Color(0.80, 0.84, 0.90, 1.0)
 BODY_COLOR	const	Scenes/HUD/UnitInspectorPanel.gd:65-65	: Color = Color(0.86, 0.90, 0.97)
 BODY_COLOR_CONTRAST	const	Scenes/HUD/HudTooltip.gd:44-44	: Color = Color(1.0, 1.0, 1.0)
@@ -276,7 +275,6 @@ BODY_FONT_SIZE	const	Scenes/HUD/HudTooltip.gd:25-25	: int = 12
 BODY_FONT_SIZE	const	Scenes/HUD/InventoryBenchView.gd:21-21	: int = 11
 BODY_FONT_SIZE	const	Scenes/HUD/InventoryTooltipBuilder.gd:13-13	: int = 11
 BODY_FONT_SIZE	const	Scenes/HUD/KeywordTooltipStack.gd:45-45	: int = 12
-BODY_FONT_SIZE	const	Scenes/HUD/PauseMenuOverlay.gd:71-71	: int = 15
 BODY_FONT_SIZE	const	Scenes/HUD/ResumeRunPrompt.gd:31-31	: int = 18
 BODY_FONT_SIZE	const	Scenes/HUD/UnitInspectorSkillRow.gd:15-15	: int = 13
 BODY_TEXT	const	GDTest/ConvertButtonTest.gd:32-32	: String = "Spend 1 action to gain 1 merge."
@@ -306,7 +304,6 @@ BORDER_WIDTH	const	Scenes/HUD/EndTurnButton.gd:26-26	: int = 2
 BORDER_WIDTH	const	Scenes/HUD/InventoryBenchView.gd:24-24	: int = 2
 BORDER_WIDTH	const	Scenes/HUD/InventoryScreenFit.gd:26-26	: int = 2
 BORDER_WIDTH	const	Scenes/HUD/InventoryStashView.gd:31-31	: int = 1
-BORDER_WIDTH	const	Scenes/HUD/PauseMenuOverlay.gd:77-77	: int = 2
 BORDER_WIDTH	const	Scenes/HUD/PileViewerPopup.gd:47-47	: int = 2
 BORDER_WIDTH	const	Scenes/HUD/SettingsPopup.gd:81-81	: int = 2
 BORDER_WIDTH	const	Scenes/HUD/SettingsRowChrome.gd:30-30	: int = 1
@@ -335,10 +332,8 @@ BUS_UI	const	Core/Audio/AudioSettings.gd:23-23	: String = "UI"
 BUS_UI	const	GDTest/AudioSystemTest.gd:17-17	: String = AudioSettings.BUS_UI
 BUS_VOICE	const	Core/Audio/AudioSettings.gd:22-22	: String = "Voice"
 BUS_VOICE	const	GDTest/AudioSystemTest.gd:16-16	: String = AudioSettings.BUS_VOICE
-BUTTON_FONT_SIZE	const	Scenes/HUD/PauseMenuOverlay.gd:72-72	: int = 20
 BUTTON_FONT_SIZE	const	Scenes/HUD/ResumeRunPrompt.gd:32-32	: int = 20
 BUTTON_FONT_SIZE	const	Scenes/HUD/TelemetryConsentPopup.gd:30-30	: int = 21
-BUTTON_HEIGHT	const	Scenes/HUD/PauseMenuOverlay.gd:67-67	: float = 56.0
 BUTTON_ICON	const	Scenes/BattleScene/InventoryBinding.gd:31-31	: Texture2D
 BUTTON_INK	const	Scenes/HUD/TelemetryConsentPopup.gd:62-62	: Color = Color(0.09, 0.11, 0.10, 1.0)
 BUTTON_LABELS	const	Core/Input/ControllerSettings.gd:82-82	: Dictionary = {
@@ -562,16 +557,14 @@ CONFIG_FILE	const	Tools/dataBuilder.gd:32-32	: String = "config.json"
 CONFIG_PATH	const	Core/DataLoader.gd:19-19	: String = "res://Data/json/config.json"
 CONFIG_PATH	const	Tools/validate_gameData.gd:28-28	: String = JSON_DIR + "/config.json"
 CONFIRM	const	GDTest/ControllerSettingsTest.gd:17-17	: String = ControllerSettings.ACTION_CONFIRM
-CONFIRM_BODY_KEY	const	Scenes/HUD/PauseMenuOverlay.gd:46-46	: String = "ui.pause.confirm.body"
-CONFIRM_BODY_TEXT	const	Scenes/HUD/PauseMenuOverlay.gd:47-47	: String
-CONFIRM_NAME	const	Scenes/HUD/PauseMenuOverlay.gd:55-55	: String = "PauseMenuConfirm"
-CONFIRM_NO_KEY	const	Scenes/HUD/PauseMenuOverlay.gd:48-48	: String = "ui.pause.confirm.no"
-CONFIRM_NO_TEXT	const	Scenes/HUD/PauseMenuOverlay.gd:49-49	: String = "No"
-CONFIRM_TITLE_KEY	const	Scenes/HUD/PauseMenuOverlay.gd:44-44	: String = "ui.pause.confirm.title"
-CONFIRM_TITLE_TEXT	const	Scenes/HUD/PauseMenuOverlay.gd:45-45	: String = "Are you sure?"
-CONFIRM_WIDTH	const	Scenes/HUD/PauseMenuOverlay.gd:64-64	: float = 260.0
-CONFIRM_YES_KEY	const	Scenes/HUD/PauseMenuOverlay.gd:50-50	: String = "ui.pause.confirm.yes"
-CONFIRM_YES_TEXT	const	Scenes/HUD/PauseMenuOverlay.gd:51-51	: String = "Yes"
+CONFIRM_BODY_KEY	const	Scenes/HUD/PauseMenuOverlay.gd:41-41	: String = "ui.pause.confirm.body"
+CONFIRM_BODY_TEXT	const	Scenes/HUD/PauseMenuOverlay.gd:42-42	: String
+CONFIRM_NO_KEY	const	Scenes/HUD/PauseMenuOverlay.gd:43-43	: String = "ui.pause.confirm.no"
+CONFIRM_NO_TEXT	const	Scenes/HUD/PauseMenuOverlay.gd:44-44	: String = "No"
+CONFIRM_TITLE_KEY	const	Scenes/HUD/PauseMenuOverlay.gd:39-39	: String = "ui.pause.confirm.title"
+CONFIRM_TITLE_TEXT	const	Scenes/HUD/PauseMenuOverlay.gd:40-40	: String = "Are you sure?"
+CONFIRM_YES_KEY	const	Scenes/HUD/PauseMenuOverlay.gd:45-45	: String = "ui.pause.confirm.yes"
+CONFIRM_YES_TEXT	const	Scenes/HUD/PauseMenuOverlay.gd:46-46	: String = "Yes"
 CONSENT_FILE_NAME	const	Tools/PlaytestRunner.gd:28-28	: String = "_playtest_consent.json"
 CONSENT_FILE_NAME	const	Tools/SnapshotRunner.gd:35-35	: String = "_snapshot_consent.json"
 CONSENT_GATE	const	Scenes/HUD/UiLayers.gd:33-33	: int = 35
@@ -637,7 +630,6 @@ CORNER_RADIUS	const	Scenes/HUD/HotkeysTabView.gd:31-31	: int = 0
 CORNER_RADIUS	const	Scenes/HUD/InventoryBenchView.gd:25-25	: int = 0
 CORNER_RADIUS	const	Scenes/HUD/InventoryScreenFit.gd:25-25	: int = 0
 CORNER_RADIUS	const	Scenes/HUD/InventoryStashView.gd:32-32	: int = 0
-CORNER_RADIUS	const	Scenes/HUD/PauseMenuOverlay.gd:75-75	: int = 0
 CORNER_RADIUS	const	Scenes/HUD/PileViewerPopup.gd:45-45	: int = 0
 CORNER_RADIUS	const	Scenes/HUD/SettingsPopup.gd:79-79	: int = 0
 CORNER_RADIUS	const	Scenes/HUD/SettingsRowChrome.gd:29-29	: int = 0
@@ -707,7 +699,6 @@ DAMAGE	const	Core/Hooks/ModifierQuery.gd:17-17	: StringName = &"damage"
 DAMAGE_COLOR	const	Scenes/BattleUnit/FloatingCombatText.gd:27-27	: Color = Color(1.0, 0.44, 0.38, 1.0)
 DAMAGE_HIT	const	Core/Audio/SoundBank.gd:21-21	: StringName = &"damage_hit"
 DAMAGE_STEP	const	Scenes/HUD/DebugMenuPopup.gd:78-78	: int = 5
-DANGER_COLOR	const	Scenes/HUD/PauseMenuOverlay.gd:90-90	: Color = UiPalette.OVERFLOW_COLOR
 DATA_BUILDER_PATH	const	Tools/export_xlsx_to_json.gd:12-12	: String = "res://Tools/dataBuilder.gd"
 DATA_BUILDER_PATH	const	Tools/validate_gameData.gd:32-32	: String = "res://Tools/dataBuilder.gd"
 DATA_DIR	const	Tools/DiffReviewParser.gd:29-29	: String = "Data/"
@@ -816,7 +807,6 @@ DIALOGUE_AUTOLOAD	const	GDTest/VendoredPluginsSmokeTest.gd:20-20	: String = "/ro
 DIALOGUE_SCRIPT	const	GDTest/VendoredPluginsSmokeTest.gd:31-31	: String = "~ start\nBot: Hello\n=> END\n"
 DICE_VALUE	const	Core/Hooks/ModifierQuery.gd:22-22	: StringName = &"dice_value"
 DIM_COLOR	const	Scenes/HUD/DisplayRevertDialog.gd:61-61	: Color = Color(0.0, 0.0, 0.0, 0.6)
-DIM_COLOR	const	Scenes/HUD/PauseMenuOverlay.gd:93-93	: Color = Color(0.0, 0.0, 0.0, 0.6)
 DIM_COLOR	const	Scenes/HUD/ResumeRunPrompt.gd:34-34	: Color = Color(0.0, 0.0, 0.0, 0.62)
 DIM_COLOR	const	Scenes/HUD/TelemetryConsentPopup.gd:43-43	: Color = Color(0.0, 0.0, 0.0, 0.6)
 DISABLED_PROMPT	const	Scenes/HUD/ControllerTabView.gd:37-37	: String
@@ -1142,8 +1132,8 @@ GHOST_IN_TIME	const	Scenes/HUD/BattleResultOverlay.gd:49-49	: float = 0.22
 GHOST_PEAK_ALPHA	const	Scenes/HUD/BattleResultOverlay.gd:47-47	: float = 0.12
 GHOST_SCALE	const	Scenes/HUD/BattleResultOverlay.gd:48-48	: float = 1.04
 GIT_FAILED	const	Tools/review_diff.gd:44-44	: int = 2
-GIVE_UP_KEY	const	Scenes/HUD/PauseMenuOverlay.gd:40-40	: String = "ui.pause.give_up"
-GIVE_UP_TEXT	const	Scenes/HUD/PauseMenuOverlay.gd:41-41	: String = "Give Up"
+GIVE_UP_KEY	const	Scenes/HUD/PauseMenuOverlay.gd:35-35	: String = "ui.pause.give_up"
+GIVE_UP_TEXT	const	Scenes/HUD/PauseMenuOverlay.gd:36-36	: String = "Give Up"
 GLOBAL_RNG_ALLOWED	const	GDTest/DeterminismTest.gd:33-33	: Dictionary = {}
 GLOBAL_RNG_PATTERN	const	GDTest/DeterminismTest.gd:35-35	: String
 GLOOM_BODY	const	GDTest/UnitHudPlaytestTest.gd:25-25	: String
@@ -1209,7 +1199,7 @@ HEADER_COLOR	const	Scenes/HUD/TelemetryConsentPopup.gd:50-50	: Color = Color(0.9
 HEADER_CONTENT_ENCODING	const	Managers/TelemetryUploader.gd:41-41	: String = "Content-Encoding: gzip"
 HEADER_FONT_SIZE	const	Scenes/HUD/ResumeRunPrompt.gd:30-30	: int = 28
 HEADER_FONT_SIZE	const	Scenes/HUD/TelemetryConsentPopup.gd:27-27	: int = 30
-HEADER_KEY	const	Scenes/HUD/PauseMenuOverlay.gd:34-34	: String = "ui.pause.title"
+HEADER_KEY	const	Scenes/HUD/PauseMenuOverlay.gd:29-29	: String = "ui.pause.title"
 HEADER_KEY	const	Scenes/HUD/ResumeRunPrompt.gd:21-21	: String = "ui.resume_run.title"
 HEADER_LINES	const	Tools/gen_ui_theme.gd:28-28	: PackedStringArray = [
 HEADER_PAD_X	const	Scenes/HUD/TelemetryConsentPopup.gd:33-33	: int = 46
@@ -1217,7 +1207,7 @@ HEADER_PAD_Y	const	Scenes/HUD/TelemetryConsentPopup.gd:34-34	: int = 12
 HEADER_RESERVE	const	Scenes/HUD/InventoryScreenFit.gd:36-36	: float = 44.0
 HEADER_SCAN_LINES	const	Tools/CodeIndexParser.gd:26-26	: int = 40
 HEADER_SCAN_ROWS	const	Tools/dataBuilder.gd:25-25	: int = 10
-HEADER_TEXT	const	Scenes/HUD/PauseMenuOverlay.gd:35-35	: String = "PAUSED"
+HEADER_TEXT	const	Scenes/HUD/PauseMenuOverlay.gd:30-30	: String = "PAUSED"
 HEADER_TEXT	const	Scenes/HUD/ResumeRunPrompt.gd:22-22	: String = "Continue Run"
 HEADER_TEXT	const	Scenes/HUD/TelemetryConsentPopup.gd:17-17	: String = "Data Consent"
 HEADLESS_DRIVER	const	Scenes/BattleScene/DisplayWindowBackend.gd:16-16	: String = "headless"
@@ -1336,7 +1326,6 @@ INK_DISABLED	const	Scenes/HUD/EndTurnButton.gd:46-46	: Color = UiPalette.CAPTION
 INK_HOVER	const	Scenes/HUD/ConvertButton.gd:44-44	: Color = UiPalette.TITLE_COLOR
 INK_HOVER	const	Scenes/HUD/EndTurnButton.gd:45-45	: Color = UiPalette.OVERFLOW_COLOR
 INK_LEVEL	const	Tools/FontProbe.gd:76-76	: float = 0.5
-INK_STATES	const	Scenes/HUD/PauseMenuOverlay.gd:79-79	: Array[String] = [
 INNER_KEYLINE_WIDTH	const	Scenes/BattleUnit/UnitHealthBar.gd:58-58	: float = 1.0
 INNER_RADIUS	const	Scenes/HUD/MoxieOrbUI.gd:12-12	: float = 18.0 * ORB_SCALE
 INPUT_TYPE_CONTROLLER	const	GDTest/VendoredPluginsSmokeTest.gd:27-27	: int = 1
@@ -1887,13 +1876,13 @@ OUTPUT_DIR	const	Tools/SnapshotRunner.gd:32-32	: String = "res://reports/ui-snap
 OVERFLOW_COLOR	const	Scenes/HUD/DebugMenuPopup.gd:109-109	: Color = UiPalette.OVERFLOW_COLOR
 OVERFLOW_COLOR	const	Scenes/HUD/UiPalette.gd:19-19	: Color = Color(1.0, 0.55, 0.45)
 OVERLAY_LAYER_PATH	const	GDTest/HudTooltipOverlayPlaytestTest.gd:17-17	: String = "HudTooltipLayer"
-OVERLAY_NAME	const	Scenes/HUD/PauseMenuOverlay.gd:53-53	: String = "PauseMenuOverlay"
 OVERLAY_PATH	const	GDTest/ConvertButtonTest.gd:14-14	: String = "HudTooltipLayer/HudTooltipOverlay"
 OVERLAY_PATH	const	GDTest/EndTurnButtonTest.gd:13-13	: String = "HudTooltipLayer/HudTooltipOverlay"
 OVERLAY_PATH	const	GDTest/HudTooltipOverlayPlaytestTest.gd:15-15	: String = "HudTooltipLayer/HudTooltipOverlay"
 OVERLAY_PATH	const	GDTest/InventoryWindowPlaytestTest.gd:29-29	: String = "HudTooltipLayer/HudTooltipOverlay"
 OVERLAY_PATH	const	GDTest/UnitHudPlaytestTest.gd:12-12	: String = "HudTooltipLayer/HudTooltipOverlay"
 OVERLAY_PATH	const	Scenes/BattleScene/StageBinding.gd:29-29	: String = "EntityOverlay"
+OVERLAY_SCENE	const	Scenes/BattleScene/PauseMenuBinding.gd:27-27	: PackedScene
 OVERSAMPLING_TITLES	const	Scenes/HUD/DebugMenuPopup.gd:75-75	: Dictionary
 OVERSHOOT	const	Scenes/Cards/CardDrawMotion.gd:54-54	: float = 0.011
 OVERSHOOT_FROM	const	Scenes/Cards/CardDrawMotion.gd:55-55	: float = 0.52
@@ -1927,7 +1916,6 @@ PANEL_ALPHA_HIGH_CONTRAST	const	Scenes/HUD/SkillTooltipPopup.gd:29-29	: float = 
 PANEL_BG	const	Scenes/HUD/DebugMenuPopup.gd:104-104	: Color = UiPalette.PANEL_BG
 PANEL_BG	const	Scenes/HUD/DisplayRevertDialog.gd:54-54	: Color = UiPalette.PANEL_BG
 PANEL_BG	const	Scenes/HUD/InventoryChrome.gd:12-12	: Color = UiPalette.PANEL_BG
-PANEL_BG	const	Scenes/HUD/PauseMenuOverlay.gd:86-86	: Color = UiPalette.PANEL_BG
 PANEL_BG	const	Scenes/HUD/PileViewerPopup.gd:53-53	: Color = UiPalette.PANEL_BG
 PANEL_BG	const	Scenes/HUD/SettingsPopup.gd:94-94	: Color = UiPalette.PANEL_BG
 PANEL_BG	const	Scenes/HUD/UiPalette.gd:9-9	: Color = Color(0.07, 0.08, 0.11, 0.97)
@@ -1935,7 +1923,6 @@ PANEL_BG	const	Scenes/HUD/UnitInspectorChrome.gd:35-35	: Color = Color(0.078, 0.
 PANEL_BORDER	const	Scenes/HUD/DebugMenuPopup.gd:105-105	: Color = UiPalette.PANEL_BORDER
 PANEL_BORDER	const	Scenes/HUD/DisplayRevertDialog.gd:55-55	: Color = UiPalette.PANEL_BORDER
 PANEL_BORDER	const	Scenes/HUD/InventoryChrome.gd:13-13	: Color = UiPalette.PANEL_BORDER
-PANEL_BORDER	const	Scenes/HUD/PauseMenuOverlay.gd:87-87	: Color = UiPalette.PANEL_BORDER
 PANEL_BORDER	const	Scenes/HUD/PileViewerPopup.gd:54-54	: Color = UiPalette.PANEL_BORDER
 PANEL_BORDER	const	Scenes/HUD/SettingsPopup.gd:95-95	: Color = UiPalette.PANEL_BORDER
 PANEL_BORDER	const	Scenes/HUD/UiPalette.gd:11-11	: Color = Color(0.45, 0.78, 0.95, 0.5)
@@ -1948,7 +1935,6 @@ PANEL_HEIGHT	const	Scenes/HUD/SettingsPopup.gd:74-74	: float = 536.0
 PANEL_MAX_HEIGHT	const	Scenes/HUD/UnitInspectorPanel.gd:36-36	: float = 480.0
 PANEL_MIN_HEIGHT	const	Scenes/HUD/UnitInspectorPanel.gd:37-37	: float = 96.0
 PANEL_PADDING	const	Scenes/HUD/DisplayRevertDialog.gd:38-38	: int = 18
-PANEL_PADDING	const	Scenes/HUD/PauseMenuOverlay.gd:65-65	: int = 26
 PANEL_RIM	const	Scenes/HUD/UnitInspectorChrome.gd:36-36	: Color = Color(1.0, 1.0, 1.0, 0.13)
 PANEL_SHADOW	const	Scenes/HUD/UnitInspectorChrome.gd:37-37	: Color = Color(0.0, 0.0, 0.0, 0.42)
 PANEL_SIZE	const	Tools/FontProbe.gd:66-66	: Vector2 = Vector2(520.0, 300.0)
@@ -1956,7 +1942,6 @@ PANEL_TOLERANCE	const	Tools/FontProbe.gd:69-69	: float = 0.02
 PANEL_WIDTH	const	Scenes/HUD/DebugMenuPopup.gd:84-84	: float = 336.0
 PANEL_WIDTH	const	Scenes/HUD/DisplayRevertDialog.gd:37-37	: float = 460.0
 PANEL_WIDTH	const	Scenes/HUD/InventoryScreenFit.gd:30-30	: float = 1000.0
-PANEL_WIDTH	const	Scenes/HUD/PauseMenuOverlay.gd:61-61	: float = 320.0
 PANEL_WIDTH	const	Scenes/HUD/PileViewerPopup.gd:38-38	: float = 760.0
 PANEL_WIDTH	const	Scenes/HUD/ResumeRunPrompt.gd:29-29	: float = 620.0
 PANEL_WIDTH	const	Scenes/HUD/SettingsPopup.gd:69-69	: float = 560.0
@@ -2128,10 +2113,10 @@ RESULT_CUTSCENE	const	Scenes/HUD/UiLayers.gd:31-31	: int = 30
 RESULT_DEFEAT	const	Managers/DebugCommandRunner.gd:44-44	: int = 2
 RESULT_NONE	const	Managers/DebugCommandRunner.gd:42-42	: int = 0
 RESULT_VICTORY	const	Managers/DebugCommandRunner.gd:43-43	: int = 1
-RESUME_KEY	const	Scenes/HUD/PauseMenuOverlay.gd:36-36	: String = "ui.pause.resume"
+RESUME_KEY	const	Scenes/HUD/PauseMenuOverlay.gd:31-31	: String = "ui.pause.resume"
 RESUME_KEY	const	Scenes/HUD/ResumeRunPrompt.gd:25-25	: String = "ui.resume_run.resume"
 RESUME_OFFER	const	Scenes/HUD/UiLayers.gd:27-27	: int = 26
-RESUME_TEXT	const	Scenes/HUD/PauseMenuOverlay.gd:37-37	: String = "Resume"
+RESUME_TEXT	const	Scenes/HUD/PauseMenuOverlay.gd:32-32	: String = "Resume"
 RESUME_TEXT	const	Scenes/HUD/ResumeRunPrompt.gd:26-26	: String = "Resume"
 RES_SCHEME	const	Tools/CodeIndexParser.gd:15-15	: String = "res://"
 RETRYABLE_CODES	const	GDTest/TelemetryUploaderTest.gd:24-24	: Array[int] = [
@@ -2189,7 +2174,6 @@ ROW_SEPARATION	const	Scenes/HUD/HotkeysTabView.gd:37-37	: int = 6
 ROW_SEPARATION	const	Scenes/HUD/InventoryBenchView.gd:22-22	: int = 12
 ROW_SEPARATION	const	Scenes/HUD/InventoryBonusView.gd:17-17	: int = 4
 ROW_SEPARATION	const	Scenes/HUD/InventoryScreenFit.gd:23-23	: int = 8
-ROW_SEPARATION	const	Scenes/HUD/PauseMenuOverlay.gd:66-66	: int = 12
 ROW_SEPARATION	const	Scenes/HUD/PileViewerPopup.gd:43-43	: int = 8
 ROW_SEPARATION	const	Scenes/HUD/SettingsPopup.gd:82-82	: int = 8
 ROW_SEPARATION	const	Scenes/HUD/SettingsRowChrome.gd:28-28	: int = 6
@@ -2230,8 +2214,8 @@ SANITY_MAX_TARGET_COUNT	const	Tools/GameDataValidator.gd:47-47	: int = 10
 SANITY_MIN_HP	const	Tools/GameDataValidator.gd:50-50	: int = 1
 SAVE_FILE_NAME	const	Tools/SnapshotRunner.gd:47-47	: String = "_snapshot_run_save.json"
 SAVE_NAME	const	GDTest/RunSaveCheckpointTest.gd:15-15	: String = "run_save.json"
-SAVE_QUIT_KEY	const	Scenes/HUD/PauseMenuOverlay.gd:42-42	: String = "ui.pause.save_and_quit"
-SAVE_QUIT_TEXT	const	Scenes/HUD/PauseMenuOverlay.gd:43-43	: String = "Save and Quit"
+SAVE_QUIT_KEY	const	Scenes/HUD/PauseMenuOverlay.gd:37-37	: String = "ui.pause.save_and_quit"
+SAVE_QUIT_TEXT	const	Scenes/HUD/PauseMenuOverlay.gd:38-38	: String = "Save and Quit"
 SCALES	const	GDTest/InventoryViewportPlaytestTest.gd:19-19	: Array[float] = [1.15, 1.3, 1.5]
 SCALE_CHOICES	const	Core/Accessibility/AccessibilitySettings.gd:38-38	: Array[int] = [100, 115, 130, 150]
 SCENES_FILE_NAME	const	Tools/gen_code_index.gd:47-47	: String = "SCENES.md"
@@ -2380,8 +2364,8 @@ SENTENCE_ENDS	const	Skills/KitProseFormatter.gd:18-18	: String = ".\n。！？"
 SETTINGS	const	Scenes/HUD/UiLayers.gd:25-25	: int = 25
 SETTINGS_BUTTON_PATH	const	GDTest/HudTooltipOverlayPlaytestTest.gd:33-33	: String
 SETTINGS_DROPDOWN	const	Scenes/HUD/UiLayers.gd:29-29	: int = 27
-SETTINGS_KEY	const	Scenes/HUD/PauseMenuOverlay.gd:38-38	: String = "ui.pause.settings"
-SETTINGS_TEXT	const	Scenes/HUD/PauseMenuOverlay.gd:39-39	: String = "Settings"
+SETTINGS_KEY	const	Scenes/HUD/PauseMenuOverlay.gd:33-33	: String = "ui.pause.settings"
+SETTINGS_TEXT	const	Scenes/HUD/PauseMenuOverlay.gd:34-34	: String = "Settings"
 SETTLED	const	GDTest/StageCameraRigTest.gd:20-20	: float = 10.0
 SETTLE_FRAMES	const	GDTest/AccessibilityPlaytestTest.gd:16-16	: int = 24
 SETTLE_FRAMES	const	GDTest/BattleControllerPlaytestTest.gd:18-18	: int = 24
@@ -2637,7 +2621,6 @@ SPRITE_PATH	const	GDTest/UnitHealthBarTest.gd:23-23	: String = "VBox/OvalBody/Bo
 STACK_CALLOUT	const	GDTest/HudTooltipTest.gd:671-671	: Rect2
 STACK_CARDS	const	GDTest/HudTooltipTest.gd:672-672	: Array = [
 STACK_NAME	const	Scenes/BattleScene/UnitInspectorBinding.gd:22-22	: String = "UnitInspectorKeywordStack"
-STACK_NAME	const	Scenes/HUD/PauseMenuOverlay.gd:54-54	: String = "PauseMenuStack"
 STAGE	const	GDTest/KanbanPluginTest.gd:12-12	
 STAGE_BACK	const	Scenes/HUD/UiLayers.gd:11-11	: int = 0
 STAGE_BACK_NAME	const	GDTest/BattleStagePlaytestTest.gd:33-33	: String = "StageBack"
@@ -2909,7 +2892,6 @@ TITLE_COLOR	const	Scenes/HUD/HudTooltip.gd:39-39	: Color = UiPalette.TITLE_COLOR
 TITLE_COLOR	const	Scenes/HUD/InventoryHeaderView.gd:11-11	: Color = UiPalette.TITLE_COLOR
 TITLE_COLOR	const	Scenes/HUD/InventoryItemVisuals.gd:35-35	: Color = UiPalette.TITLE_COLOR
 TITLE_COLOR	const	Scenes/HUD/KeywordTooltipStack.gd:67-67	: Color = Color(0.86, 0.92, 1.0)
-TITLE_COLOR	const	Scenes/HUD/PauseMenuOverlay.gd:88-88	: Color = UiPalette.TITLE_COLOR
 TITLE_COLOR	const	Scenes/HUD/PileViewerPopup.gd:55-55	: Color = UiPalette.TITLE_COLOR
 TITLE_COLOR	const	Scenes/HUD/SettingsPopup.gd:96-96	: Color = UiPalette.TITLE_COLOR
 TITLE_COLOR	const	Scenes/HUD/UiPalette.gd:13-13	: Color = Color(0.55, 0.86, 1.0)
@@ -2922,7 +2904,6 @@ TITLE_FONT_SIZE	const	Scenes/HUD/HudTooltip.gd:24-24	: int = 13
 TITLE_FONT_SIZE	const	Scenes/HUD/InventoryHeaderView.gd:13-13	: int = 14
 TITLE_FONT_SIZE	const	Scenes/HUD/InventorySidebar.gd:28-28	: int = 13
 TITLE_FONT_SIZE	const	Scenes/HUD/KeywordTooltipStack.gd:44-44	: int = 13
-TITLE_FONT_SIZE	const	Scenes/HUD/PauseMenuOverlay.gd:70-70	: int = 20
 TITLE_FONT_SIZE	const	Scenes/HUD/PileViewerPopup.gd:59-59	: int = 14
 TITLE_FONT_SIZE	const	Scenes/HUD/UnitInspectorPanel.gd:62-62	: int = 16
 TITLE_FONT_SIZE	const	Scenes/HUD/UnitInspectorSkillRow.gd:14-14	: int = 13
@@ -3190,9 +3171,7 @@ _active_status	var	Managers/TelemetryManager.gd:86-86	: String = ""
 _add_bonus	func	Skills/EffectBlock.gd:419-425	(ctx: SkillContext, value: int) -> void
 _add_default_entry	func	Scenes/HUD/TooltipIconCatalog.gd:101-113	(status_id: String, label: String, texture: Texture2D, keyword_color: Color) -> void
 _add_effects	func	Core/DataLoader.gd:294-308	static (skill: SkillData, entry: Dictionary, skill_id: String) -> void
-_add_frame	func	Scenes/HUD/PauseMenuOverlay.gd:284-297	(centre: Control, width: float) -> VBoxContainer
 _add_plane	func	Scenes/BattleScene/BattleStage.gd:502-533	(layer: StageLayerDef, canvas: CanvasLayer) -> void
-_add_row	func	Scenes/HUD/PauseMenuOverlay.gd:310-322	(parent: BoxContainer, node_name: String, text: String, danger: bool) -> Button
 _added_texts	func	Tools/DiffReviewParser.gd:362-368	static (file: Dictionary) -> PackedStringArray
 _advance_batch	func	Managers/TelemetryUploader.gd:533-543	() -> void
 _advance_fallback_action	func	Scenes/BattleUnit/SpinePortrait.gd:276-286	(delta: float) -> void
@@ -3546,7 +3525,6 @@ _build_colorblind_row	func	Scenes/HUD/AccessibilityTabView.gd:84-92	() -> void
 _build_combat_text_layer	func	Scenes/BattleUnit/UnitUI.gd:734-740	() -> void
 _build_config	func	Core/DataLoader.gd:492-509	static (config_json: Dictionary, units: Dictionary, items: Dictionary) -> Dictionary
 _build_config_allies	func	Core/DataLoader.gd:540-552	static (config_json: Dictionary, units: Dictionary) -> Array
-_build_confirm	func	Scenes/HUD/PauseMenuOverlay.gd:244-273	() -> Control
 _build_controller_tab	func	Scenes/HUD/SettingsPopup.gd:621-626	(tabs: TabContainer) -> void
 _build_custom	func	Scenes/HUD/HudTooltipOverlay.gd:195-203	(builder: Callable) -> Control
 _build_debug_targets	func	Scenes/BattleScene/BattleScene.gd:847-856	(state: GameState) -> Array[Dictionary]
@@ -3635,7 +3613,6 @@ _build_slab	func	Scenes/HUD/HudTooltipOverlay.gd:176-184	() -> void
 _build_sort_bar	func	Scenes/HUD/PileViewerPopup.gd:447-457	(page: VBoxContainer, tab: String) -> void
 _build_sound_tab	func	Scenes/HUD/SettingsPopup.gd:590-596	(tabs: TabContainer) -> void
 _build_speed_row	func	Scenes/HUD/GeneralTabView.gd:149-155	() -> void
-_build_stack	func	Scenes/HUD/PauseMenuOverlay.gd:225-241	() -> Control
 _build_stash_area	func	Scenes/HUD/InventoryBodyView.gd:123-125	() -> Control
 _build_status_fallback_entry	func	Scenes/HUD/TooltipIconCatalog.gd:123-139	(key: String) -> TooltipIconEntry
 _build_statuses	func	Scenes/HUD/UnitInspectorPanel.gd:379-393	() -> void
@@ -3653,7 +3630,6 @@ _build_title_row	func	Scenes/HUD/KeywordTooltipStack.gd:215-240	(card: Dictionar
 _build_tooltip	func	Scenes/HUD/BattleOverlayController.gd:561-580	() -> void
 _build_ui	func	Scenes/HUD/BattleResultOverlay.gd:180-211	() -> void
 _build_ui	func	Scenes/HUD/DisplayRevertDialog.gd:201-230	() -> void
-_build_ui	func	Scenes/HUD/PauseMenuOverlay.gd:210-222	() -> void
 _build_ui	func	Scenes/HUD/ResumeRunPrompt.gd:122-177	() -> void
 _build_ui	func	Scenes/HUD/SkillTooltipPopup.gd:58-77	() -> void
 _build_ui	func	Scenes/HUD/TelemetryConsentPopup.gd:163-189	() -> void
@@ -3964,8 +3940,8 @@ _config_without	func	GDTest/DataLoaderTest.gd:33-36	(key: String) -> Dictionary
 _config_without_all	func	GDTest/DataLoaderTest.gd:39-43	(keys: PackedStringArray) -> Dictionary
 _configure	func	Scenes/HUD/BattleResultOverlay.gd:261-276	(victory: bool) -> void
 _confirm	func	Scenes/BattleScene/BattleControllerInput.gd:205-217	() -> void
-_confirm_shown	var	Scenes/HUD/PauseMenuOverlay.gd:112-112	: bool = false
-_confirm_view	var	Scenes/HUD/PauseMenuOverlay.gd:111-111	: Control
+_confirm_shown	var	Scenes/HUD/PauseMenuOverlay.gd:50-50	: bool = false
+_confirm_view	onready	Scenes/HUD/PauseMenuOverlay.gd:65-65	: Control
 _connect_bus	func	Managers/TelemetryManager.gd:623-635	() -> void
 _connect_event_bus	func	Managers/AudioManager.gd:342-354	() -> void
 _connected	var	Managers/TelemetryManager.gd:71-71	: bool = false
@@ -4508,7 +4484,6 @@ _format_json_object	func	Tools/dataBuilder.gd:770-779	(source: Dictionary, inden
 _format_json_value	func	Tools/dataBuilder.gd:760-767	(value: Variant, indent_level: int) -> String
 _fraction	func	Skills/KitProseFormatter.gd:148-151	static (divisor: String) -> String
 _frame	var	Scenes/HUD/DisplayRevertDialog.gd:77-77	: PanelContainer
-_frame_box	func	Scenes/HUD/PauseMenuOverlay.gd:325-335	() -> StyleBoxFlat
 _frame_state_pinned	var	Scenes/BattleUnit/UnitHealthBar.gd:161-161	: bool = false
 _frame_width	func	Scenes/HUD/UnitInspectorPanel.gd:735-739	() -> float
 _frame_width	var	Scenes/HUD/InventoryInspector.gd:94-94	: float = 0.0
@@ -5081,7 +5056,6 @@ _make_card_tile	func	Scenes/HUD/PileViewerPopup.gd:489-499	(card: Card) -> Contr
 _make_card_ui	func	GDTest/AccessibilityProfileCoverageTest.gd:41-47	(card_value: int) -> CardUI
 _make_card_ui	func	GDTest/CardDrawAnimationTest.gd:49-55	(card: Card) -> CardUI
 _make_card_ui	func	GDTest/CardUITest.gd:14-20	(card: Card) -> CardUI
-_make_centre	func	Scenes/HUD/PauseMenuOverlay.gd:276-281	(node_name: String) -> Control
 _make_check	func	Scenes/HUD/ControllerTabView.gd:260-266	(text: String) -> CheckBox
 _make_check	func	Scenes/HUD/HotkeysTabView.gd:390-395	(text: String) -> CheckBox
 _make_check	func	Scenes/HUD/SoundTabView.gd:164-169	(text: String, tooltip: String) -> CheckBox
@@ -5161,7 +5135,6 @@ _make_state	func	GDTest/TelemetryConsentTest.gd:70-77	() -> GameState
 _make_status_chip	func	Scenes/HUD/UnitInspectorPanel.gd:439-469	(entry: Dictionary) -> Control
 _make_stream	func	GDTest/AudioSystemTest.gd:57-65	() -> AudioStream
 _make_tab	func	Scenes/HUD/DebugMenuPopup.gd:615-620	(tabs: TabContainer, title: String) -> VBoxContainer
-_make_title	func	Scenes/HUD/PauseMenuOverlay.gd:300-307	(node_name: String, text: String) -> Label
 _make_tool_button	func	Scenes/HUD/DebugMenuPopup.gd:668-675	(label: String, command: String, args: Dictionary = {}) -> Button
 _make_ui	func	GDTest/SkillContextFactoryTest.gd:67-70	() -> PromptUI
 _make_unit	func	GDTest/EffectBlockMessageTest.gd:19-25	(display_name: String, is_enemy: bool) -> Unit
@@ -5403,7 +5376,7 @@ _on_fullscreen_toggled	func	Scenes/HUD/GraphicsTabView.gd:335-340	(pressed: bool
 _on_game_over	func	Managers/AudioManager.gd:411-412	(victory: bool) -> void
 _on_game_over	func	Scenes/BattleScene/ConsentGateBinding.gd:85-86	(_victory: bool) -> void
 _on_game_over	func	Scenes/HUD/BattleOverlayController.gd:814-824	(_victory: bool) -> void
-_on_give_up_confirmed	func	Scenes/BattleScene/PauseMenuBinding.gd:129-132	() -> void
+_on_give_up_confirmed	func	Scenes/BattleScene/PauseMenuBinding.gd:133-136	() -> void
 _on_graphics_changed	func	Scenes/BattleScene/DisplayOptionBinding.gd:570-580	(snapshot: Dictionary) -> void
 _on_graphics_changed	func	Scenes/HUD/SettingsPopup.gd:788-790	(snapshot: Dictionary) -> void
 _on_header_gui_input	func	Scenes/HUD/DebugMenuPopup.gd:770-777	(event: InputEvent) -> void
@@ -5478,7 +5451,7 @@ _on_restore_defaults	func	Scenes/BattleScene/DisplayOptionBinding.gd:597-598	() 
 _on_restore_defaults	func	Scenes/BattleScene/GeneralOptionBinding.gd:209-214	() -> void
 _on_restore_pressed	func	Scenes/HUD/SettingsPopup.gd:732-734	() -> void
 _on_resume_pressed	func	Scenes/HUD/ResumeRunPrompt.gd:210-211	() -> void
-_on_resume_requested	func	Scenes/BattleScene/PauseMenuBinding.gd:118-119	() -> void
+_on_resume_requested	func	Scenes/BattleScene/PauseMenuBinding.gd:122-123	() -> void
 _on_return_finished	func	Scenes/Cards/CardUI.gd:618-628	(layer: CanvasLayer) -> void
 _on_return_finished	func	Scenes/HUD/InventoryHeldPreview.gd:241-245	(on_arrived: Callable) -> void
 _on_revert_kept	func	Scenes/BattleScene/DisplayOptionBinding.gd:601-603	() -> void
@@ -5486,7 +5459,7 @@ _on_revert_pressed	func	Scenes/HUD/DisplayRevertDialog.gd:290-291	() -> void
 _on_revert_reverted	func	Scenes/BattleScene/DisplayOptionBinding.gd:606-614	() -> void
 _on_row_children_changed	func	Scenes/HUD/BattleOverlayController.gd:477-478	(_node: Node) -> void
 _on_row_pressed	func	Scenes/HUD/CanvasDropdown.gd:363-364	(index: int) -> void
-_on_save_and_quit_requested	func	Scenes/BattleScene/PauseMenuBinding.gd:135-138	() -> void
+_on_save_and_quit_requested	func	Scenes/BattleScene/PauseMenuBinding.gd:139-142	() -> void
 _on_scale_next	func	Scenes/HUD/AccessibilityTabView.gd:224-225	() -> void
 _on_scale_prev	func	Scenes/HUD/AccessibilityTabView.gd:220-221	() -> void
 _on_scene_exited	func	Scenes/BattleScene/GeneralOptionBinding.gd:221-223	() -> void
@@ -5502,7 +5475,7 @@ _on_settings_hotkey_quick_cast_toggled	func	Scenes/BattleScene/BattleScene.gd:72
 _on_settings_hotkey_switch_on_press_toggled	func	Scenes/BattleScene/BattleScene.gd:734-735	(enabled: bool) -> void
 _on_settings_mute_all_toggled	func	Scenes/BattleScene/BattleScene.gd:677-679	(muted: bool) -> void
 _on_settings_mute_unfocused_toggled	func	Scenes/BattleScene/BattleScene.gd:682-684	(muted: bool) -> void
-_on_settings_requested	func	Scenes/BattleScene/PauseMenuBinding.gd:122-126	() -> void
+_on_settings_requested	func	Scenes/BattleScene/PauseMenuBinding.gd:126-130	() -> void
 _on_settings_restore_defaults	func	Scenes/BattleScene/BattleScene.gd:687-693	() -> void
 _on_settings_volume_changed	func	Scenes/BattleScene/BattleScene.gd:667-669	(bus: String, linear: float) -> void
 _on_shield_gained	func	Managers/AudioManager.gd:383-384	(_target: Unit, _amount: int) -> void
@@ -5954,7 +5927,7 @@ _ready	func	Scenes/HUD/InventoryPopup.gd:117-123	() -> void
 _ready	func	Scenes/HUD/InventorySidebar.gd:67-69	() -> void
 _ready	func	Scenes/HUD/MoxieOrbUI.gd:115-119	() -> void
 _ready	func	Scenes/HUD/OutlineGlow.gd:96-110	() -> void
-_ready	func	Scenes/HUD/PauseMenuOverlay.gd:116-124	() -> void
+_ready	func	Scenes/HUD/PauseMenuOverlay.gd:69-76	() -> void
 _ready	func	Scenes/HUD/PileViewerPopup.gd:182-188	() -> void
 _ready	func	Scenes/HUD/ResumeRunPrompt.gd:63-70	() -> void
 _ready	func	Scenes/HUD/SettingsPopup.gd:156-160	() -> void
@@ -6310,7 +6283,7 @@ _scene	var	Scenes/BattleScene/BattleHotkeyController.gd:17-17	: BattleScene
 _scene	var	Scenes/BattleScene/ControllerOptionBinding.gd:26-26	: BattleScene
 _scene	var	Scenes/BattleScene/DisplayOptionBinding.gd:57-57	: BattleScene
 _scene	var	Scenes/BattleScene/GeneralOptionBinding.gd:47-47	: BattleScene
-_scene	var	Scenes/BattleScene/PauseMenuBinding.gd:37-37	: BattleScene
+_scene	var	Scenes/BattleScene/PauseMenuBinding.gd:40-40	: BattleScene
 _scene	var	Tools/PlaytestRunner.gd:60-60	: BattleScene
 _scene_fixture	func	GDTest/CodeIndexTest.gd:75-92	() -> String
 _scene_page_path	func	Tools/gen_code_index.gd:268-269	(repo_path_value: String) -> String
@@ -6562,7 +6535,7 @@ _spool_dir	var	Managers/TelemetryManager.gd:66-66	: String = DEFAULT_SPOOL_DIR
 _sprite_rect	func	GDTest/BattleStagePlaytestTest.gd:173-179	(sprite: Sprite2D) -> Rect2
 _sprite_texture	func	Scenes/HUD/BattleOverlayController.gd:669-682	(sprite: Sprite2D) -> Texture2D
 _sql_code_part	func	Tools/OneWayDoorClassifier.gd:123-127	static (text: String) -> String
-_stack_view	var	Scenes/HUD/PauseMenuOverlay.gd:110-110	: Control
+_stack_view	onready	Scenes/HUD/PauseMenuOverlay.gd:64-64	: Control
 _stage	func	GDTest/BattleStagePlaytestTest.gd:161-162	() -> BattleStage
 _stagger_style	var	Scenes/BattleUnit/UnitUI.gd:94-94	: StyleBoxEmpty
 _start_bank	func	Scenes/Cards/CardDrawMotion.gd:299-300	static (index: int) -> float
@@ -6714,7 +6687,6 @@ _sync_sort_buttons	func	Scenes/HUD/PileViewerPopup.gd:545-562	() -> void
 _sync_stash_drop	func	Scenes/HUD/InventoryPopup.gd:676-687	() -> void
 _sync_tab_titles	func	Scenes/HUD/PileViewerPopup.gd:633-639	() -> void
 _sync_to_viewport	func	Scenes/HUD/DisplayRevertDialog.gd:190-198	() -> void
-_sync_to_viewport	func	Scenes/HUD/PauseMenuOverlay.gd:339-340	() -> void
 _sync_to_viewport	func	Scenes/HUD/ResumeRunPrompt.gd:199-205	() -> void
 _sync_to_viewport	func	Scenes/HUD/TelemetryConsentPopup.gd:156-160	() -> void
 _sync_unit_row	func	Scenes/BattleScene/BattleScene.gd:491-521	(container: HBoxContainer, units: Array[Unit], is_ally: bool) -> void
@@ -7331,8 +7303,8 @@ attribute	func	Tools/CodeIndexParser.gd:633-634	static (line: String, attribute_
 audio_manager	var	Scenes/BattleScene/BattleScene.gd:87-87	: AudioManager
 audio_settings_path_override	export	Scenes/BattleScene/BattleScene.gd:28-28	: String = ""
 audit_interactables	func	Tools/UiInteractionDriver.gd:354-364	(root: Node) -> Array[Dictionary]
-back	func	Scenes/BattleScene/PauseMenuBinding.gd:100-102	() -> void
-back	func	Scenes/HUD/PauseMenuOverlay.gd:179-183	() -> void
+back	func	Scenes/BattleScene/PauseMenuBinding.gd:104-106	() -> void
+back	func	Scenes/HUD/PauseMenuOverlay.gd:124-128	() -> void
 back_layers	func	Core/Stage/StageTheme.gd:45-50	() -> Array[StageLayerDef]
 badge_code	var	Scenes/HUD/MoxieOrbUI.gd:72-72	: String = "A1"
 bag_band	var	Scenes/HUD/InventoryBodyView.gd:23-23	: Control
@@ -7617,9 +7589,9 @@ click_tab	func	Tools/UiInteractionDriver.gd:306-322	(tabs: TabContainer, title: 
 close	func	Core/Telemetry/HttpBatchSink.gd:31-46	() -> void
 close	func	Core/Telemetry/JsonlFileSink.gd:64-67	() -> void
 close	func	Core/Telemetry/TelemetrySink.gd:23-24	() -> void
-close	func	Scenes/BattleScene/PauseMenuBinding.gd:86-88	() -> void
+close	func	Scenes/BattleScene/PauseMenuBinding.gd:90-92	() -> void
 close	func	Scenes/HUD/CanvasDropdown.gd:189-194	() -> void
-close	func	Scenes/HUD/PauseMenuOverlay.gd:140-141	() -> void
+close	func	Scenes/HUD/PauseMenuOverlay.gd:90-91	() -> void
 close_button	var	Scenes/HUD/InventoryHeaderView.gd:27-27	: Button
 close_button	var	Scenes/HUD/InventoryPopup.gd:67-67	: Button
 close_button	var	Scenes/HUD/InventorySidebar.gd:44-44	: Button
@@ -7660,10 +7632,10 @@ configure_bank	func	Managers/AudioManager.gd:115-117	(sound_bank: SoundBank) -> 
 configure_draw_light	func	Scenes/Cards/CardAnimator.gd:125-138	() -> void
 configure_from_unit	func	Scenes/BattleUnit/SpinePortrait.gd:160-162	(_display_name: String, is_enemy: bool) -> void
 configure_storage_path	func	Managers/AudioManager.gd:108-111	(path: String) -> void
-confirm_body_label	var	Scenes/HUD/PauseMenuOverlay.gd:106-106	: Label
-confirm_label	var	Scenes/HUD/PauseMenuOverlay.gd:105-105	: Label
-confirm_no_button	var	Scenes/HUD/PauseMenuOverlay.gd:102-102	: Button
-confirm_yes_button	var	Scenes/HUD/PauseMenuOverlay.gd:103-103	: Button
+confirm_body_label	onready	Scenes/HUD/PauseMenuOverlay.gd:63-63	: Label
+confirm_label	onready	Scenes/HUD/PauseMenuOverlay.gd:62-62	: Label
+confirm_no_button	onready	Scenes/HUD/PauseMenuOverlay.gd:59-59	: Button
+confirm_yes_button	onready	Scenes/HUD/PauseMenuOverlay.gd:60-60	: Button
 consent	var	Managers/TelemetryManager.gd:50-50	: TelemetryConsent
 consent	var	Scenes/HUD/TelemetryConsentPopup.gd:72-72	: TelemetryConsent = TelemetryConsent.load_from()
 consent_gate	var	Scenes/BattleScene/BattleScene.gd:84-84	: ConsentGateBinding = ConsentGateBinding.new()
@@ -8016,8 +7988,8 @@ get_top_n_cards	func	Core/GameState.gd:401-409	(n: int) -> Array[Card]
 get_unit	func	Data/gameDatabase.gd:28-32	(id: String) -> UnitData
 get_volume	func	Core/Audio/AudioSettings.gd:87-88	(bus: String) -> float
 get_volume_percent	func	Core/Audio/AudioSettings.gd:99-101	(bus: String) -> int
-give_up_button	var	Scenes/HUD/PauseMenuOverlay.gd:100-100	: Button
-give_up_confirmed	signal	Scenes/HUD/PauseMenuOverlay.gd:26-26	
+give_up_button	onready	Scenes/HUD/PauseMenuOverlay.gd:57-57	: Button
+give_up_confirmed	signal	Scenes/HUD/PauseMenuOverlay.gd:21-21	
 glow_bleed	var	Scenes/HUD/OutlineGlow.gd:21-21	: float = 15.0
 glowing_ally	func	Scenes/BattleScene/BattleControllerInput.gd:74-75	() -> Unit
 glyph_tint	func	Scenes/HUD/UnitInspectorChrome.gd:171-176	static (ink: Color, alpha: float) -> StyleBoxFlat
@@ -8063,7 +8035,7 @@ header	var	Scenes/HUD/DebugMenuPopup.gd:138-138	: HBoxContainer
 header	var	Scenes/HUD/InventoryHeaderView.gd:21-21	: HBoxContainer
 header	var	Scenes/HUD/SettingsPopup.gd:112-112	: HBoxContainer
 header_end_index	func	Tools/CodeIndexParser.gd:541-553	static (lines: PackedStringArray) -> int
-header_label	var	Scenes/HUD/PauseMenuOverlay.gd:104-104	: Label
+header_label	onready	Scenes/HUD/PauseMenuOverlay.gd:61-61	: Label
 header_label	var	Scenes/HUD/ResumeRunPrompt.gd:52-52	: Label
 header_label	var	Scenes/HUD/TelemetryConsentPopup.gd:77-77	: Label
 header_rect	func	Scenes/HUD/InventoryStashView.gd:221-222	() -> Rect2
@@ -8203,7 +8175,7 @@ is_bus_muted	func	Core/Audio/AudioSettings.gd:111-112	(bus: String) -> bool
 is_capturing	func	Scenes/HUD/ControllerTabView.gd:114-115	() -> bool
 is_capturing	func	Scenes/HUD/HotkeysTabView.gd:147-148	() -> bool
 is_chip_mode	func	Scenes/HUD/InventoryHeldPreview.gd:92-93	() -> bool
-is_confirm_shown	func	Scenes/HUD/PauseMenuOverlay.gd:150-151	() -> bool
+is_confirm_shown	func	Scenes/HUD/PauseMenuOverlay.gd:100-101	() -> bool
 is_consumed	func	Scenes/Cards/CardUI.gd:218-219	() -> bool
 is_cutting	func	Core/Stage/BattleCameraRig.gd:265-266	() -> bool
 is_cutting	func	Scenes/BattleScene/BattleStage.gd:331-332	() -> bool
@@ -8225,7 +8197,7 @@ is_embedded	func	Scenes/BattleScene/DisplayWindowBackend.gd:34-35	() -> bool
 is_empty	func	Core/Inventory/CompiledItemEffect.gd:50-51	() -> bool
 is_enabled	func	Managers/TelemetryUploader.gd:164-171	() -> bool
 is_enabled	func	Scenes/BattleScene/CinematicChrome.gd:56-57	() -> bool
-is_enabled	func	Scenes/BattleScene/PauseMenuBinding.gd:67-73	() -> bool
+is_enabled	func	Scenes/BattleScene/PauseMenuBinding.gd:71-77	() -> bool
 is_enemy	export	Core/UnitData.gd:16-16	: bool = false
 is_fullscreen	func	Scenes/BattleScene/DisplayWindowBackend.gd:114-118	() -> bool
 is_granted	func	Core/Telemetry/TelemetryConsent.gd:83-84	() -> bool
@@ -8253,7 +8225,7 @@ is_op	func	Core/Inventory/StoneEffect.gd:110-111	static (op: String) -> bool
 is_open	func	Core/Telemetry/JsonlFileSink.gd:70-71	() -> bool
 is_open	func	Core/Telemetry/TelemetrySink.gd:28-29	() -> bool
 is_open	func	Scenes/BattleScene/InventoryBinding.gd:111-112	() -> bool
-is_open	func	Scenes/BattleScene/PauseMenuBinding.gd:60-61	() -> bool
+is_open	func	Scenes/BattleScene/PauseMenuBinding.gd:64-65	() -> bool
 is_open	func	Scenes/BattleScene/PileViewerBinding.gd:129-130	() -> bool
 is_open	func	Scenes/BattleScene/UnitInspectorBinding.gd:197-198	() -> bool
 is_open	func	Scenes/HUD/CanvasDropdown.gd:198-199	() -> bool
@@ -8262,7 +8234,7 @@ is_open	func	Scenes/HUD/DisplayRevertDialog.gd:126-127	() -> bool
 is_open	func	Scenes/HUD/HudTooltipOverlay.gd:160-161	() -> bool
 is_open	func	Scenes/HUD/InventoryPopup.gd:207-208	() -> bool
 is_open	func	Scenes/HUD/KeywordTooltipStack.gd:147-148	() -> bool
-is_open	func	Scenes/HUD/PauseMenuOverlay.gd:145-146	() -> bool
+is_open	func	Scenes/HUD/PauseMenuOverlay.gd:95-96	() -> bool
 is_open	func	Scenes/HUD/PileViewerPopup.gd:306-307	() -> bool
 is_open	func	Scenes/HUD/ResumeRunPrompt.gd:94-95	() -> bool
 is_open	func	Scenes/HUD/SettingsPopup.gd:296-297	() -> bool
@@ -8361,7 +8333,7 @@ layer	func	Core/Hooks/StatusModifierAdapter.gd:32-33	() -> int
 layer	func	Core/Hooks/UnitValueModifier.gd:21-22	() -> int
 layer	var	Scenes/BattleScene/ConsentGateBinding.gd:29-29	: CanvasLayer
 layer	var	Scenes/BattleScene/InventoryBinding.gd:48-48	: CanvasLayer
-layer	var	Scenes/BattleScene/PauseMenuBinding.gd:30-30	: CanvasLayer
+layer	var	Scenes/BattleScene/PauseMenuBinding.gd:33-33	: CanvasLayer
 layer	var	Scenes/BattleScene/PileViewerBinding.gd:49-49	: CanvasLayer
 layer	var	Scenes/BattleScene/RunSaveBinding.gd:40-40	: CanvasLayer
 layer	var	Scenes/BattleScene/UnitInspectorBinding.gd:30-30	: CanvasLayer
@@ -8576,11 +8548,11 @@ open	func	Core/Telemetry/TelemetrySink.gd:19-20	(_run_id: String) -> void
 open	func	Scenes/BattleScene/ControllerOptionBinding.gd:65-67	() -> void
 open	func	Scenes/BattleScene/DisplayOptionBinding.gd:103-107	() -> void
 open	func	Scenes/BattleScene/InventoryBinding.gd:82-89	() -> bool
-open	func	Scenes/BattleScene/PauseMenuBinding.gd:78-82	() -> bool
+open	func	Scenes/BattleScene/PauseMenuBinding.gd:82-86	() -> bool
 open	func	Scenes/BattleScene/PileViewerBinding.gd:110-116	(tab: String) -> bool
 open	func	Scenes/HUD/CanvasDropdown.gd:174-185	() -> void
 open	func	Scenes/HUD/DisplayRevertDialog.gd:113-122	(duration: float = DEFAULT_DURATION) -> void
-open	func	Scenes/HUD/PauseMenuOverlay.gd:130-136	() -> void
+open	func	Scenes/HUD/PauseMenuOverlay.gd:82-86	() -> void
 open	func	Scenes/HUD/ResumeRunPrompt.gd:76-90	(detail: String, warning: String = "") -> void
 open	func	Scenes/HUD/TelemetryConsentPopup.gd:119-125	() -> void
 open_at	func	Scenes/BattleScene/UnitInspectorBinding.gd:155-175	(point: Vector2, units: Dictionary[Unit, UnitUI]) -> bool
@@ -8612,7 +8584,7 @@ outline_width	var	Scenes/HUD/ItemShapeIcon.gd:30-30	: float = OUTLINE_WIDTH
 oval_body	onready	Scenes/BattleUnit/UnitUI.gd:89-89	: PanelContainer
 overlay	func	Tools/PlaytestTooltips.gd:12-16	static (root: Node) -> HudTooltipOverlay
 overlay	var	Scenes/BattleScene/DisplayOptionBinding.gd:37-37	: ColorblindOverlay
-overlay	var	Scenes/BattleScene/PauseMenuBinding.gd:29-29	: PauseMenuOverlay
+overlay	var	Scenes/BattleScene/PauseMenuBinding.gd:32-32	: PauseMenuOverlay
 override_spine_data	export	Scenes/BattleUnit/UnitUI.gd:35-35	: Resource
 overrides_are_authoritative	var	Managers/TelemetryUploader.gd:112-112	: bool = false
 oversampling_buttons	var	Scenes/HUD/DebugMenuPopup.gd:123-123	: Dictionary = {}
@@ -8741,8 +8713,8 @@ quick_cast_buttons	var	Scenes/HUD/HotkeysTabView.gd:108-108	: Dictionary = {}
 quick_cast_change_requested	signal	Scenes/HUD/HotkeysTabView.gd:20-20	(action_id: String, enabled: bool)
 quick_cast_for	func	Scenes/HUD/HotkeysTabView.gd:178-183	(action_id: String) -> Button
 quit_code	func	Core/DataLoader.gd:145-151	static (code: int) -> void
-quit_game	func	Scenes/BattleScene/PauseMenuBinding.gd:106-114	() -> void
-quit_handler	var	Scenes/BattleScene/PauseMenuBinding.gd:33-33	: Callable = Callable()
+quit_game	func	Scenes/BattleScene/PauseMenuBinding.gd:110-118	() -> void
+quit_handler	var	Scenes/BattleScene/PauseMenuBinding.gd:36-36	: Callable = Callable()
 rail_box	func	Scenes/HUD/InventoryChrome.gd:83-89	static () -> StyleBoxFlat
 raise_max_hp	func	Core/Unit.gd:223-226	(new_max: int) -> void
 rate_at	func	Scenes/Cards/CardDrawMotion.gd:220-221	static (t: float) -> float
@@ -8826,7 +8798,7 @@ refresh_motion	func	Scenes/HUD/OutlineGlow.gd:88-93	() -> void
 refresh_staged_flags	func	Scenes/BattleScene/GeneralOptionBinding.gd:103-109	() -> void
 refresh_text	func	Scenes/HUD/ConvertButton.gd:122-123	() -> void
 refresh_text	func	Scenes/HUD/EndTurnButton.gd:124-125	() -> void
-refresh_text	func	Scenes/HUD/PauseMenuOverlay.gd:188-206	() -> void
+refresh_text	func	Scenes/HUD/PauseMenuOverlay.gd:133-142	() -> void
 register_default_entries	func	Scenes/HUD/TooltipIconCatalog.gd:65-67	() -> void
 register_default_icons	func	Scenes/BattleUnit/StatusIconCatalog.gd:65-69	() -> void
 rejected_keep	var	Managers/TelemetryUploader.gd:95-95	: int = REJECTED_KEEP
@@ -8903,10 +8875,10 @@ result_back_buffer	var	Scenes/BattleScene/BattleScene.gd:80-80	: BackBufferCopy
 result_layer	var	Scenes/BattleScene/BattleScene.gd:76-76	: CanvasLayer
 result_overlay	var	Scenes/BattleScene/BattleScene.gd:75-75	: BattleResultOverlay
 result_request	var	Managers/DebugCommandRunner.gd:50-50	: int = RESULT_NONE
-resume_button	var	Scenes/HUD/PauseMenuOverlay.gd:98-98	: Button
+resume_button	onready	Scenes/HUD/PauseMenuOverlay.gd:55-55	: Button
 resume_button	var	Scenes/HUD/ResumeRunPrompt.gd:50-50	: Button
 resume_game	func	Managers/GameManager.gd:94-110	(snapshot: Dictionary, db: GameDatabase, p_ui: GameUI, config: Dictionary = {}) -> bool
-resume_requested	signal	Scenes/HUD/PauseMenuOverlay.gd:22-22	
+resume_requested	signal	Scenes/HUD/PauseMenuOverlay.gd:17-17	
 resync	func	Scenes/BattleScene/DisplayOptionBinding.gd:170-185	() -> void
 resync_requested	signal	Scenes/BattleScene/DisplayScaleKeeper.gd:23-23	
 retarget_draw_batch	func	Scenes/Cards/CardAnimator.gd:318-327	(batch_total: int) -> void
@@ -8954,8 +8926,8 @@ samples_for	func	Core/Localization/LanguageSettings.gd:144-150	static (value: St
 save	func	Scenes/BattleScene/ControllerOptionBinding.gd:82-83	() -> void
 save	func	Scenes/BattleScene/DisplayOptionBinding.gd:131-134	() -> void
 save_and_quit	func	Scenes/BattleScene/BattleScene.gd:592-596	() -> void
-save_and_quit_button	var	Scenes/HUD/PauseMenuOverlay.gd:101-101	: Button
-save_and_quit_requested	signal	Scenes/HUD/PauseMenuOverlay.gd:28-28	
+save_and_quit_button	onready	Scenes/HUD/PauseMenuOverlay.gd:58-58	: Button
+save_and_quit_requested	signal	Scenes/HUD/PauseMenuOverlay.gd:23-23	
 save_snapshot	func	Core/Save/RunSaveStore.gd:70-83	(payload: Dictionary) -> bool
 save_to_path	func	Core/Accessibility/AccessibilitySettings.gd:187-196	(path: String = "") -> bool
 save_to_path	func	Core/Audio/AudioSettings.gd:207-216	(path: String = "") -> bool
@@ -9105,12 +9077,12 @@ settings	var	Scenes/BattleScene/ControllerOptionBinding.gd:18-18	: ControllerSet
 settings	var	Scenes/BattleScene/DisplayOptionBinding.gd:33-33	: GraphicsSettings
 settings	var	Scenes/BattleScene/GeneralOptionBinding.gd:40-40	: LanguageSettings
 settings_button	onready	Scenes/BattleScene/BattleScene.gd:65-65	: Button
-settings_button	var	Scenes/HUD/PauseMenuOverlay.gd:99-99	: Button
+settings_button	onready	Scenes/HUD/PauseMenuOverlay.gd:56-56	: Button
 settings_changed	signal	Scenes/HUD/AccessibilityTabView.gd:18-18	(snapshot: Dictionary)
 settings_changed	signal	Scenes/HUD/GraphicsTabView.gd:23-23	(snapshot: Dictionary)
 settings_layer	var	Scenes/BattleScene/BattleScene.gd:112-112	: CanvasLayer
 settings_popup	var	Scenes/BattleScene/BattleScene.gd:111-111	: SettingsPopup
-settings_requested	signal	Scenes/HUD/PauseMenuOverlay.gd:24-24	
+settings_requested	signal	Scenes/HUD/PauseMenuOverlay.gd:19-19	
 settle_now	func	Core/Stage/BattleCameraRig.gd:240-247	() -> void
 settle_now	func	Scenes/BattleScene/BattleStage.gd:305-309	() -> void
 settle_now	func	Scenes/BattleScene/StageBinding.gd:182-184	() -> void
@@ -9123,7 +9095,7 @@ setup	func	Scenes/BattleScene/ControllerOptionBinding.gd:34-48	(scene: BattleSce
 setup	func	Scenes/BattleScene/DisplayOptionBinding.gd:76-97	(scene: BattleScene, popup: SettingsPopup, scratch_dir: String) -> void
 setup	func	Scenes/BattleScene/GeneralOptionBinding.gd:61-83	(scene: BattleScene, popup: SettingsPopup, path_override: String) -> void
 setup	func	Scenes/BattleScene/InventoryBinding.gd:62-76	(root: Node) -> void
-setup	func	Scenes/BattleScene/PauseMenuBinding.gd:42-56	(scene: BattleScene) -> void
+setup	func	Scenes/BattleScene/PauseMenuBinding.gd:45-60	(scene: BattleScene) -> void
 setup	func	Scenes/BattleScene/PileViewerBinding.gd:71-102	(root: Node) -> void
 setup	func	Scenes/BattleScene/StageBinding.gd:48-58	(root: Node) -> void
 setup	func	Scenes/BattleScene/UnitInspectorBinding.gd:50-84	(root: Node, card_catalog: CardIconCatalog, tooltip_catalog: TooltipIconCatalog, status_catalog: StatusIconCatalog = null) -> void
@@ -9169,7 +9141,7 @@ show_battle_result	func	Core/GameUI.gd:85-86	(_victory: bool) -> void
 show_battle_result	func	Scenes/BattleScene/BattleScene.gd:211-224	(victory: bool) -> void
 show_callout	func	Scenes/HUD/SkillTooltipPopup.gd:174-235	(data: Dictionary, anchor_rect: Rect2) -> void
 show_cast_indicator	var	Core/Input/HotkeySettings.gd:166-166	: bool = true
-show_confirm	func	Scenes/HUD/PauseMenuOverlay.gd:167-174	() -> void
+show_confirm	func	Scenes/HUD/PauseMenuOverlay.gd:115-119	() -> void
 show_enemy_intents	func	Core/GameUI.gd:16-18	(_intents: Array[EnemyIntent]) -> void
 show_enemy_intents	func	Scenes/BattleScene/BattleScene.gd:297-308	(intents: Array[EnemyIntent]) -> void
 show_for	func	Scenes/HUD/HudTooltipOverlay.gd:91-119	(anchor: Control) -> void
@@ -9182,7 +9154,7 @@ show_item	func	Scenes/HUD/InventoryHeldPreview.gd:59-75	(p_canvas: InventoryGrid
 show_keywords	func	Scenes/HUD/KeywordTooltipStack.gd:112-136	(cards: Array, callout_rect: Rect2, callout_on_right: bool) -> int
 show_message	func	Core/GameUI.gd:12-14	(_msg: String) -> void
 show_message	func	Scenes/BattleScene/BattleScene.gd:248-255	(msg: String) -> void
-show_stack	func	Scenes/HUD/PauseMenuOverlay.gd:155-162	() -> void
+show_stack	func	Scenes/HUD/PauseMenuOverlay.gd:105-110	() -> void
 show_tab	func	Scenes/HUD/DebugMenuPopup.gd:230-241	(title: String) -> bool
 show_tab	func	Scenes/HUD/PileViewerPopup.gd:284-294	(tab: String) -> bool
 show_tab	func	Scenes/HUD/SettingsPopup.gd:327-334	(title: String) -> bool
@@ -11020,7 +10992,7 @@ to_dict	func	Core/Localization/LanguageSettings.gd:159-160	() -> Dictionary
 to_int	func	Core/Telemetry/TelemetrySchema.gd:295-311	static (value: Variant, fallback: int = 0) -> int
 to_rows	func	Core/Inventory/ItemShape.gd:99-107	() -> PackedStringArray
 toggle	func	Scenes/BattleScene/InventoryBinding.gd:95-98	() -> void
-toggle	func	Scenes/BattleScene/PauseMenuBinding.gd:92-96	() -> void
+toggle	func	Scenes/BattleScene/PauseMenuBinding.gd:96-100	() -> void
 toggle	func	Scenes/HUD/CanvasDropdown.gd:210-214	() -> void
 toggle_menu	func	Scenes/HUD/DebugMenuPopup.gd:221-225	() -> void
 toggle_section	func	Scenes/HUD/InventorySidebar.gd:88-89	(section: int) -> void

@@ -71,6 +71,12 @@ signal <name>(<argument>: <Type>)
 func <name>(<argument>: <Type>) -> <ReturnType>
 ```
 
+### Architecture & Deletion
+
+- **Engine primitive:** <the Godot-native thing that owns this — `.tscn`, `Theme`, `AnimationPlayer`, `Resource`, a node lifecycle — instead of imperative GDScript, or `none` for pure logic>
+- **Single source of truth:** <the object that owns the state and the view enum it moves through; no ad-hoc boolean bags>
+- **Deletion or consolidation:** <what existing code, wrapper or chrome helper this removes or simplifies, or `none`>
+
 ### Edge Cases
 
 | State | Trigger | Guard | Next state | Side effect |
