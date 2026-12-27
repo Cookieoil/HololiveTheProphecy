@@ -940,7 +940,11 @@ else {
         # digest that names no file sends the next turn looking, a transcript with invented stamps
         # cites a lie. The strip, the caption pick, the three transcript shapes and the write are
         # pinned offline - the suite fetches nothing, so a red gate is this tool and not the network.
-        @{ Name = 'Research ingest'; Script = 'Tools/fetch_research_test.py' }
+        @{ Name = 'Research ingest'; Script = 'Tools/fetch_research_test.py' },
+        # The fresh review is the one gate whose answer comes from a model, so its prompt
+        # contract, its parser and its block-only-on-high threshold are pinned offline - the
+        # suite never opens a socket, so a red gate here is this tool and not the network.
+        @{ Name = 'Fresh review contract'; Script = 'Tools/fresh_review_test.py' }
     )
     if ($script:scopeDomains -contains 'tools') {
         if ($SequentialPython) {

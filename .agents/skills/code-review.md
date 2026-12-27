@@ -38,10 +38,11 @@ this skill is the procedure.
 
 6. **Adversarial pass for a trunk change or a one-way door.** Add `-- --adversarial` and hand a
    fresh reviewer only the brief, the diff, the touched map pages and `GLOSSARY.md`, asking it
-   to break the change. A one-way door (`reversibility: one_way` — a destructive migration, a
-   deploy workflow, a live external surface, a removed kill switch) needs this pass and an
-   explicit human sign-off **whatever its blast radius**, because a revert does not undo it.
-   See `standards/review.md`.
+   to break the change. CI does that handoff on its own for every pull request when
+   `FRESH_REVIEW_API_KEY` is set (`Tools/fresh_review.py`, `standards/review.md`). A one-way
+   door (`reversibility: one_way` — a destructive migration, a deploy workflow, a live external
+   surface, a removed kill switch) needs this pass and an explicit human sign-off **whatever
+   its blast radius**, because a revert does not undo it. See `standards/review.md`.
 
 ## Architecture gate (four questions)
 

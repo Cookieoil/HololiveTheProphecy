@@ -47,6 +47,7 @@ const SAFETY_GATE_FILES: Array[String] = [
 	"Tools/DiffReviewFormatter.gd",
 	"Tools/WeakenedAssertionRule.gd",
 	"Tools/review_diff.gd",
+	"Tools/fresh_review.py",
 	"Tools/preflight.ps1",
 	"Tools/verify_done.ps1",
 ]
