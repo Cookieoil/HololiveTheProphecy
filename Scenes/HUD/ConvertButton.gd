@@ -36,8 +36,8 @@ const FILL_HOVER: Color = UiPalette.KEYCAP_HOVER_BG
 const FILL_PRESSED: Color = UiPalette.KEYCAP_PRESSED_BG
 const EDGE: Color = UiPalette.KEYCAP_BORDER
 const EDGE_HOVER: Color = UiPalette.KEYCAP_ACTIVE_BORDER
-const FILL_DISABLED: Color = SettingsRowChrome.CONTROL_DISABLED_BG
-const EDGE_DISABLED: Color = SettingsRowChrome.CONTROL_DISABLED_BORDER
+const FILL_DISABLED: Color = UiPalette.KEYCAP_DISABLED_BG
+const EDGE_DISABLED: Color = UiPalette.KEYCAP_DISABLED_BORDER
 const INK: Color = UiPalette.READOUT_COLOR
 ## The accent tone a hover lifts the ink to. Not the End Turn plate's warning amber: this press
 ## spends an action rather than the whole turn.

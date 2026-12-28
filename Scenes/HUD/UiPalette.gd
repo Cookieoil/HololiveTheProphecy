@@ -31,6 +31,10 @@ const KEYCAP_PRESSED_BG: Color = Color(0.09, 0.13, 0.19, 1.0)
 const KEYCAP_BORDER: Color = Color(0.34, 0.62, 0.80, 0.9)
 ## The accent border of a focused or active keycap.
 const KEYCAP_ACTIVE_BORDER: Color = Color(0.62, 0.88, 1.0)
+## The fill of a keycap or control the current choice has taken out of play.
+const KEYCAP_DISABLED_BG: Color = Color(0.09, 0.10, 0.13, 1.0)
+## The border of a disabled keycap or control.
+const KEYCAP_DISABLED_BORDER: Color = Color(0.24, 0.27, 0.32, 0.9)
 ## The fill of a quick-cast bolt that is on.
 const BOLT_ON_BG: Color = Color(0.10, 0.26, 0.34, 1.0)
 ## The border of a quick-cast bolt that is on.

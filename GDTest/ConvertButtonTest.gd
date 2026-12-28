@@ -174,9 +174,9 @@ func test_the_plate_wears_the_end_turn_chrome() -> void:
 	var spent: StyleBoxFlat = plate.get_theme_stylebox("disabled") as StyleBoxFlat
 	assert_bool(spent != null).is_true()
 	if spent != null:
-		assert_bool(spent.bg_color.is_equal_approx(SettingsRowChrome.CONTROL_DISABLED_BG)).is_true()
+		assert_bool(spent.bg_color.is_equal_approx(UiPalette.KEYCAP_DISABLED_BG)).is_true()
 		assert_bool(spent.border_color.is_equal_approx(
-			SettingsRowChrome.CONTROL_DISABLED_BORDER)).is_true()
+			UiPalette.KEYCAP_DISABLED_BORDER)).is_true()
 
 	assert_bool(plate.get_theme_color("font_color").is_equal_approx(ConvertButton.INK)).is_true()
 	assert_bool(plate.get_theme_color("font_hover_color").is_equal_approx(

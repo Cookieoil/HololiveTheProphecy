@@ -23,8 +23,8 @@ Constants:
 - L36 `FILL_PRESSED: Color = UiPalette.KEYCAP_PRESSED_BG`
 - L37 `EDGE: Color = UiPalette.KEYCAP_BORDER`
 - L38 `EDGE_HOVER: Color = UiPalette.KEYCAP_ACTIVE_BORDER`
-- L39 `FILL_DISABLED: Color = SettingsRowChrome.CONTROL_DISABLED_BG`
-- L40 `EDGE_DISABLED: Color`
+- L39 `FILL_DISABLED: Color = UiPalette.KEYCAP_DISABLED_BG`
+- L40 `EDGE_DISABLED: Color = UiPalette.KEYCAP_DISABLED_BORDER`
 - L41 `INK: Color = UiPalette.READOUT_COLOR`
 - L44 `INK_HOVER: Color = UiPalette.TITLE_COLOR` — The accent tone a hover lifts the ink to. Not the End Turn plate's warning amber: this press spends an action rather than the whole turn.
 - L45 `INK_DISABLED: Color = UiPalette.CAPTION_COLOR`
@@ -55,7 +55,7 @@ Private:
 - L189-192 `_kill_fade`
 - L196-197 `_on_faded_out`
 
-Uses: AccessibilityProfile, SettingsRowChrome, TranslationLoader, UiPalette
+Uses: AccessibilityProfile, TranslationLoader, UiPalette
 Used by: GDTest/ConvertButtonTest.gd, Scenes/BattleScene/BattleScene.gd
 Loads: —
 
