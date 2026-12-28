@@ -240,6 +240,66 @@ expand_margin_top = 1.0
 expand_margin_right = 1.0
 expand_margin_bottom = 1.0
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hud_dropdown_normal"]
+content_margin_left = 4.0
+content_margin_top = 2.0
+content_margin_right = 16.0
+content_margin_bottom = 2.0
+bg_color = Color(0.11, 0.14, 0.2, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.34, 0.62, 0.8, 0.9)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hud_dropdown_hover"]
+content_margin_left = 4.0
+content_margin_top = 2.0
+content_margin_right = 16.0
+content_margin_bottom = 2.0
+bg_color = Color(0.16, 0.21, 0.29, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.62, 0.88, 1, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hud_dropdown_pressed"]
+content_margin_left = 4.0
+content_margin_top = 2.0
+content_margin_right = 16.0
+content_margin_bottom = 2.0
+bg_color = Color(0.09, 0.13, 0.19, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.62, 0.88, 1, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hud_dropdown_disabled"]
+content_margin_left = 4.0
+content_margin_top = 2.0
+content_margin_right = 16.0
+content_margin_bottom = 2.0
+bg_color = Color(0.09, 0.1, 0.13, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.24, 0.27, 0.32, 0.9)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hud_segment_pressed"]
+content_margin_left = 4.0
+content_margin_top = 2.0
+content_margin_right = 4.0
+content_margin_bottom = 2.0
+bg_color = Color(0.1, 0.26, 0.34, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.45, 0.95, 1, 1)
+
 [resource]
 HudBody/base_type = &"Label"
 HudBody/colors/font_color = Color(0.8, 0.85, 0.93, 1)
@@ -330,6 +390,54 @@ HudPileViewerSummary/font_sizes/font_size = 12
 HudPileViewerTitle/base_type = &"Label"
 HudPileViewerTitle/colors/font_color = Color(0.55, 0.86, 1, 1)
 HudPileViewerTitle/font_sizes/font_size = 14
+HudRowCaption/base_type = &"Label"
+HudRowCaption/colors/font_color = Color(0.58, 0.66, 0.78, 1)
+HudRowCaption/font_sizes/font_size = 12
+HudRowCheck/base_type = &"CheckBox"
+HudRowCheck/styles/disabled = SubResource("StyleBoxFlat_hud_button_disabled")
+HudRowCheck/styles/focus = SubResource("StyleBoxFlat_hud_button_focus")
+HudRowCheck/styles/hover = SubResource("StyleBoxFlat_hud_button_hover")
+HudRowCheck/styles/hover_pressed = SubResource("StyleBoxFlat_hud_button_pressed")
+HudRowCheck/styles/normal = SubResource("StyleBoxFlat_hud_button_normal")
+HudRowCheck/styles/pressed = SubResource("StyleBoxFlat_hud_button_pressed")
+HudRowControl/base_type = &"Button"
+HudRowControl/styles/disabled = SubResource("StyleBoxFlat_hud_button_disabled")
+HudRowControl/styles/focus = SubResource("StyleBoxFlat_hud_button_focus")
+HudRowControl/styles/hover = SubResource("StyleBoxFlat_hud_button_hover")
+HudRowControl/styles/hover_pressed = SubResource("StyleBoxFlat_hud_button_pressed")
+HudRowControl/styles/normal = SubResource("StyleBoxFlat_hud_button_normal")
+HudRowControl/styles/pressed = SubResource("StyleBoxFlat_hud_button_pressed")
+HudRowDropdown/base_type = &"Button"
+HudRowDropdown/styles/disabled = SubResource("StyleBoxFlat_hud_dropdown_disabled")
+HudRowDropdown/styles/focus = SubResource("StyleBoxFlat_hud_button_focus")
+HudRowDropdown/styles/hover = SubResource("StyleBoxFlat_hud_dropdown_hover")
+HudRowDropdown/styles/hover_pressed = SubResource("StyleBoxFlat_hud_dropdown_pressed")
+HudRowDropdown/styles/normal = SubResource("StyleBoxFlat_hud_dropdown_normal")
+HudRowDropdown/styles/pressed = SubResource("StyleBoxFlat_hud_dropdown_pressed")
+HudRowReadout/base_type = &"Label"
+HudRowReadout/colors/font_color = Color(0.8, 0.85, 0.93, 1)
+HudRowReadout/font_sizes/font_size = 12
+HudRowStepButton/base_type = &"HudRowControl"
+HudRowStepButton/font_sizes/font_size = 12
+HudSectionBand/base_type = &"PanelContainer"
+HudSectionBand/styles/panel = SubResource("StyleBoxFlat_hud_inventory_band")
+HudSectionLabel/base_type = &"Label"
+HudSectionLabel/colors/font_color = Color(0.74, 0.86, 0.97, 1)
+HudSectionLabel/font_sizes/font_size = 13
+HudSegmentButton/base_type = &"Button"
+HudSegmentButton/colors/font_color = Color(0.58, 0.66, 0.78, 1)
+HudSegmentButton/colors/font_disabled_color = Color(0.58, 0.66, 0.78, 1)
+HudSegmentButton/colors/font_focus_color = Color(0.8, 0.85, 0.93, 1)
+HudSegmentButton/colors/font_hover_color = Color(0.8, 0.85, 0.93, 1)
+HudSegmentButton/colors/font_hover_pressed_color = Color(0.45, 0.95, 1, 1)
+HudSegmentButton/colors/font_pressed_color = Color(0.45, 0.95, 1, 1)
+HudSegmentButton/font_sizes/font_size = 12
+HudSegmentButton/styles/disabled = SubResource("StyleBoxFlat_hud_button_disabled")
+HudSegmentButton/styles/focus = SubResource("StyleBoxFlat_hud_button_focus")
+HudSegmentButton/styles/hover = SubResource("StyleBoxFlat_hud_button_hover")
+HudSegmentButton/styles/hover_pressed = SubResource("StyleBoxFlat_hud_segment_pressed")
+HudSegmentButton/styles/normal = SubResource("StyleBoxFlat_hud_button_normal")
+HudSegmentButton/styles/pressed = SubResource("StyleBoxFlat_hud_segment_pressed")
 HudSettingsButton/base_type = &"Button"
 HudSettingsButton/styles/focus = SubResource("StyleBoxFlat_hud_settings_focus")
 HudSettingsPanel/base_type = &"PanelContainer"

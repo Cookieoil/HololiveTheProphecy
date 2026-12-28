@@ -44,6 +44,9 @@ const BUTTON_SIZE: Vector2 = Vector2(150.0, 30.0)
 const CORNER_RADIUS: int = 0
 ## Accent border width, shared with the options window and the debug palette.
 const BORDER_WIDTH: int = 2
+## The shared HUD theme: the dialog hangs off a CanvasLayer of its own, so it wears the theme
+## itself instead of inheriting one from the options window that opened it.
+const HUD_THEME: Theme = preload("res://Scenes/HUD/HudPanelTheme.tres")
 
 const TITLE_FONT_SIZE: int = 13
 const BODY_FONT_SIZE: int = 12
@@ -84,6 +87,7 @@ func _init() -> void:
 	set_process(false)
 	# CLICK: opaque; the window behind cannot take an edit the answer will undo.
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	theme = HUD_THEME
 	_build_ui()
 
 
@@ -253,7 +257,9 @@ func _make_button(node_name: String, text: String) -> Button:
 	button.name = node_name
 	button.text = text
 	button.custom_minimum_size = BUTTON_SIZE
-	SettingsRowChrome.style_control(button)
+	button.theme_type_variation = &"HudRowControl"
+	button.focus_mode = Control.FOCUS_ALL
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	return button
 
 

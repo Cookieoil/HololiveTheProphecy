@@ -27,6 +27,7 @@ signal settings_changed(snapshot: Dictionary)
 const TAB_TITLE: String = "Graphics"
 const DISPLAY_SECTION: String = "Display"
 const RENDERING_SECTION: String = "Rendering"
+const NOTICE_FONT_SIZE: int = 12
 const NONE_TEXT: String = "N/A"
 ## What the MSAA stepper reads when the renderer cannot anti-alias 2D - the GL Compatibility
 ## renderer this project ships on cannot.
@@ -132,8 +133,8 @@ func _build_editor_notice() -> void:
 	editor_notice = Label.new()
 	editor_notice.text = EDITOR_NOTICE_TEXT
 	editor_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	editor_notice.add_theme_font_size_override("font_size", SettingsRowChrome.CAPTION_SIZE)
-	editor_notice.add_theme_color_override("font_color", SettingsRowChrome.SECTION_COLOR)
+	editor_notice.add_theme_font_size_override("font_size", NOTICE_FONT_SIZE)
+	editor_notice.add_theme_color_override("font_color", UiPalette.SECTION_COLOR)
 	editor_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	editor_notice.visible = false
 	add_child(editor_notice)

@@ -1,53 +1,29 @@
 class_name SettingsRowChrome
 extends RefCounted
-## Shared row chrome for the record-backed options pages.
+## Shared row layout for the record-backed options pages.
 ##
-## Graphics and Accessibility are two pages of one window, so a setting on either page
-## has to be the same widget: a caption on the left, the control in a right-aligned
-## column, and a section heading above each group. Building that twice is how the two
-## pages drifted apart - their headings ended up smaller than their own row captions,
-## their steppers and dropdowns kept the theme's rounded corners against the panel's
-## square ones, and an unchecked switch was the same near-black as the panel, so an
-## option the player had not turned on looked like no option at all.
-##
-## The palette and the control chrome are borrowed rather than invented: the section
-## tones are the debug palette's, and the control fill is the Hotkeys page's keycap, so
-## a switch here reads as the same pressable thing as a keycap there.
+## Graphics and Accessibility are two pages of one window, so a setting on either page has to
+## be the same widget: a caption on the left, the control in a right-aligned column of one
+## width, and a section heading above each group. The look is the shared HUD theme's -
+## `HudSectionBand`, `HudSectionLabel`, `HudRowCaption`, `HudRowReadout`, `HudRowControl`,
+## `HudRowStepButton`, `HudRowCheck`, `HudRowDropdown` and `HudSegmentButton` - so a switch
+## here reads as the same pressable thing as a keycap on the Hotkeys page without a
+## `StyleBoxFlat` in code.
 
 #region Constants
 ## Every row's control column. One width for dropdowns, steppers and switches is what
 ## makes the right edge a single line instead of a ragged one.
 const CONTROL_WIDTH: float = 190.0
-const CAPTION_SIZE: int = 12
-const VALUE_SIZE: int = 12
 ## A switch tall enough to be a real pointer target beside a 12 px caption.
 const CHECK_SIZE: Vector2 = Vector2(22.0, 22.0)
 const STEP_BUTTON_SIZE: Vector2 = Vector2(26.0, 22.0)
 const STEP_SEPARATION: int = 4
 const READOUT_SEPARATION: int = 8
 const ROW_SEPARATION: int = 6
-const CORNER_RADIUS: int = 0
-const BORDER_WIDTH: int = 1
-const CONTROL_STATES: Array[String] = ["normal", "hover", "pressed", "hover_pressed", "disabled"]
-
-const CONTROL_BG: Color = UiPalette.KEYCAP_BG
-const CONTROL_HOVER_BG: Color = UiPalette.KEYCAP_HOVER_BG
-const CONTROL_PRESSED_BG: Color = UiPalette.KEYCAP_PRESSED_BG
-const CONTROL_BORDER: Color = UiPalette.KEYCAP_BORDER
-const CONTROL_ACTIVE_BORDER: Color = UiPalette.KEYCAP_ACTIVE_BORDER
-## An option the current choice has taken out of play reads as inert, not as broken.
-const CONTROL_DISABLED_BG: Color = UiPalette.KEYCAP_DISABLED_BG
-const CONTROL_DISABLED_BORDER: Color = UiPalette.KEYCAP_DISABLED_BORDER
-const SECTION_COLOR: Color = UiPalette.SECTION_COLOR
-const CAPTION_COLOR: Color = UiPalette.CAPTION_COLOR
-const VALUE_COLOR: Color = UiPalette.READOUT_COLOR
 ## How far a control that is waiting on another setting is dimmed.
 const INACTIVE_ALPHA: float = 0.4
 const STEP_PREV_TEXT: String = "<"
 const STEP_NEXT_TEXT: String = ">"
-## Room a dropdown keeps on its right for the arrow it draws, so a long entry elides before the
-## arrow instead of running underneath it.
-const ARROW_INSET: float = 16.0
 
 ## The gauge: a strip of mutually exclusive stops, one width each. Wider than a row's control
 ## column on purpose, because it is one control rather than five - five stops of the column's
@@ -61,12 +37,6 @@ const SEGMENT_HEIGHT: float = 22.0
 ## A hairline between two stops. Wider and the strip reads as five buttons; none and the stop
 ## beside the lit one looks like part of it.
 const SEGMENT_SEPARATION: int = 2
-const SEGMENT_FONT_SIZE: int = 12
-## A lit stop borrows the quick-cast chip's own "this toggle is on" tone, so a speed the player
-## picked reads as the same kind of lit chip they already met on the Hotkeys page.
-const SEGMENT_ON_BG: Color = UiPalette.BOLT_ON_BG
-const SEGMENT_ON_BORDER: Color = UiPalette.BOLT_ON_BORDER
-const SEGMENT_ON_COLOR: Color = UiPalette.QUICK_CAST_ON_COLOR
 #endregion
 
 #region Public Methods
@@ -90,8 +60,7 @@ static func add_row(page: VBoxContainer, caption: String, tooltip: String) -> HB
 	var label := Label.new()
 	label.text = caption
 	label.tooltip_text = tooltip
-	label.add_theme_font_size_override("font_size", CAPTION_SIZE)
-	label.add_theme_color_override("font_color", CAPTION_COLOR)
+	label.theme_type_variation = &"HudRowCaption"
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -110,7 +79,9 @@ static func make_check(tooltip: String) -> CheckBox:
 	box.tooltip_text = tooltip
 	box.custom_minimum_size = CHECK_SIZE
 	box.expand_icon = true
-	style_control(box)
+	box.theme_type_variation = &"HudRowCheck"
+	box.focus_mode = Control.FOCUS_ALL
+	box.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	return box
 
 
@@ -150,18 +121,9 @@ static func make_dropdown(tooltip: String) -> CanvasDropdown:
 	dropdown.tooltip_text = tooltip
 	dropdown.custom_minimum_size = Vector2(CONTROL_WIDTH, 0.0)
 	dropdown.size_flags_horizontal = Control.SIZE_SHRINK_END
-	style_dropdown(dropdown)
+	dropdown.theme_type_variation = &"HudRowDropdown"
+	dropdown.focus_mode = Control.FOCUS_ALL
 	return dropdown
-
-
-## The dropdown's chrome: the control box every other row uses, with the right margin widened so
-## the arrow `CanvasDropdown` draws has room of its own and a long entry elides before it.
-static func style_dropdown(dropdown: CanvasDropdown) -> void:
-	style_control(dropdown)
-	for state: String in CONTROL_STATES:
-		var box: StyleBoxFlat = _control_box(state)
-		box.content_margin_right = ARROW_INSET
-		dropdown.add_theme_stylebox_override(state, box)
 
 
 ## The `<` value `>` control every cyclic option uses, added to `row` and returned with
@@ -186,43 +148,32 @@ static func make_step_button(text: String, tooltip: String, handler: Callable) -
 	button.text = text
 	button.tooltip_text = tooltip
 	button.custom_minimum_size = STEP_BUTTON_SIZE
-	button.add_theme_font_size_override("font_size", VALUE_SIZE)
+	button.theme_type_variation = &"HudRowStepButton"
+	button.focus_mode = Control.FOCUS_ALL
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	button.pressed.connect(handler)
-	style_control(button)
 	return button
 
 
 ## A right-aligned value label, the same shape the Sound page gives its readouts.
 static func make_readout(width: float) -> Label:
 	var readout := Label.new()
-	readout.add_theme_font_size_override("font_size", VALUE_SIZE)
-	readout.add_theme_color_override("font_color", VALUE_COLOR)
+	readout.theme_type_variation = &"HudRowReadout"
 	readout.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	readout.custom_minimum_size = Vector2(width, 0.0)
 	readout.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return readout
 
 
-## Gives a button-shaped control the panel's chrome, so it is the same surface as a
-## keycap instead of a rounded widget from the built-in theme - and makes it a real Tab
-## stop, because a page a keyboard can see but cannot reach is not an option at all.
-static func style_control(control: Control) -> void:
-	control.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	for state: String in CONTROL_STATES:
-		control.add_theme_stylebox_override(state, _control_box(state))
-	attach_focus_ring(control)
-
-
-## Puts the window's focus ring on a control built outside this file - a slider, an icon
-## button, the window's own footer - so every focusable thing in the window is reachable
-## and says where the keyboard or pad is.
+## Puts the window's focus ring on a control built outside this file - a slider, the window's
+## own footer - so every focusable thing in the window is reachable and says where the
+## keyboard or pad is.
 static func attach_focus_ring(control: Control) -> void:
 	HotkeysTabView.attach_focus_ring(control)
 #endregion
 
 
 #region Private Methods
-# REUSE: toggle draws its lit state from the engine pressed box; no re-styling.
 static func _make_segment_stop(
 	tooltip: String, label: String, group: ButtonGroup, index: int, on_selected: Callable
 ) -> Button:
@@ -230,73 +181,21 @@ static func _make_segment_stop(
 	stop.name = "Stop" + str(index + 1)
 	stop.text = label
 	stop.tooltip_text = tooltip
+	stop.theme_type_variation = &"HudSegmentButton"
 	stop.toggle_mode = true
 	stop.button_group = group
 	stop.custom_minimum_size = Vector2(0.0, SEGMENT_HEIGHT)
 	stop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	stop.add_theme_font_size_override("font_size", SEGMENT_FONT_SIZE)
+	stop.focus_mode = Control.FOCUS_ALL
 	stop.pressed.connect(on_selected.bind(index))
-	_style_segment(stop)
 	return stop
-
-
-static func _style_segment(stop: Button) -> void:
-	for state: String in CONTROL_STATES:
-		stop.add_theme_stylebox_override(state, _segment_box(state))
-	stop.add_theme_color_override("font_color", CAPTION_COLOR)
-	stop.add_theme_color_override("font_hover_color", VALUE_COLOR)
-	stop.add_theme_color_override("font_focus_color", VALUE_COLOR)
-	stop.add_theme_color_override("font_pressed_color", SEGMENT_ON_COLOR)
-	stop.add_theme_color_override("font_hover_pressed_color", SEGMENT_ON_COLOR)
-	stop.add_theme_color_override("font_disabled_color", CAPTION_COLOR)
-	attach_focus_ring(stop)
-
-
-static func _segment_box(state: String) -> StyleBoxFlat:
-	var box: StyleBoxFlat = _control_box(state)
-	if state == "pressed" or state == "hover_pressed":
-		box.bg_color = SEGMENT_ON_BG
-		box.border_color = SEGMENT_ON_BORDER
-	return box
 
 
 static func _make_value_label() -> Label:
 	var value := Label.new()
-	value.add_theme_font_size_override("font_size", VALUE_SIZE)
-	value.add_theme_color_override("font_color", VALUE_COLOR)
+	value.theme_type_variation = &"HudRowReadout"
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	value.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return value
-
-
-static func _control_box(state: String) -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = _control_fill(state)
-	box.border_color = _control_edge(state)
-	box.set_border_width_all(BORDER_WIDTH)
-	box.set_corner_radius_all(CORNER_RADIUS)
-	box.content_margin_left = 4.0
-	box.content_margin_right = 4.0
-	box.content_margin_top = 2.0
-	box.content_margin_bottom = 2.0
-	return box
-
-
-static func _control_fill(state: String) -> Color:
-	if state == "disabled":
-		return CONTROL_DISABLED_BG
-	if state == "pressed" or state == "hover_pressed":
-		return CONTROL_PRESSED_BG
-	if state == "hover":
-		return CONTROL_HOVER_BG
-	return CONTROL_BG
-
-
-static func _control_edge(state: String) -> Color:
-	if state == "disabled":
-		return CONTROL_DISABLED_BORDER
-	if state == "hover" or state == "pressed" or state == "hover_pressed":
-		return CONTROL_ACTIVE_BORDER
-	return CONTROL_BORDER
 #endregion
