@@ -80,7 +80,7 @@ Private:
 - L396-397 `_on_msaa_prev`
 - L400-401 `_on_msaa_next`
 
-Uses: CanvasDropdown, GraphicsSettings, HudOptionsChrome, SettingsRowChrome, UiPalette
+Uses: CanvasDropdown, GraphicsSettings, SettingsRowChrome, UiPalette
 Used by: GDTest/BattleScenePlaytestTest.gd, GDTest/CanvasDropdownPlaytestTest.gd, GDTest/DisplayOptionBindingTest.gd, GDTest/DisplayRevertPlaytestTest.gd, Scenes/HUD/SettingsPopup.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
 Loads: —
 

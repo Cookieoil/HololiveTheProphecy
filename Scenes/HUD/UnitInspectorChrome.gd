@@ -3,14 +3,14 @@ extends RefCounted
 ## The flat chrome the unit frame draws: the square panel, its faction accent, one skill row,
 ## the parity pill, the chip, the close button and the palette they share.
 ##
-## Self-contained like `HudOptionsChrome`: the tones are literals lifted from the board palette
-## rather than a read through another panel, so the frame and that palette cannot form a cycle.
-## The faction ink is the one tone that changes per unit - emerald for an ally, coral for an
-## enemy - and it is spent on the frame's top accent and the skills' labels, never on a second
+## Self-contained like `SettingsRowChrome`'s rows: the tones are literals lifted from the board
+## palette rather than a read through another panel, so the frame and that palette cannot form a
+## cycle. The faction ink is the one tone that changes per unit - emerald for an ally, coral for
+## an enemy - and it is spent on the frame's top accent and the skills' labels, never on a second
 ## perimeter border: a box inside a box is what made the frame read as a console, not a card.
 ##
-## Every corner is square, like the rest of the HUD (`EndTurnButton`, `HudOptionsChrome`, the
-## tooltip slab): one geometry across the surface, so this frame cannot read as a guest panel.
+## Every corner is square, like the rest of the HUD (`EndTurnButton`, the tooltip slab): one
+## geometry across the surface, so this frame cannot read as a guest panel.
 
 #region Constants
 const PADDING: int = 16

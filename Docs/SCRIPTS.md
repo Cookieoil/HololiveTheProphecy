@@ -3,7 +3,7 @@
 
 [back to the codebase map](CODEBASE_MAP.md)
 
-## Game scripts at a glance (195)
+## Game scripts at a glance (194)
 
 | Script | class_name | lines | role |
 | --- | --- | --- | --- |
@@ -122,13 +122,12 @@
 | [`Scenes/HUD/ColorblindOverlay.gd`](map/Scenes/HUD/ColorblindOverlay.md) | `ColorblindOverlay` | 70 | Full-screen colour-blind correction, drawn above every other… |
 | [`Scenes/HUD/ControllerTabView.gd`](map/Scenes/HUD/ControllerTabView.md) | `ControllerTabView` | 440 | The Controller page of the options window: the on/off switch… |
 | [`Scenes/HUD/ConvertButton.gd`](map/Scenes/HUD/ConvertButton.md) | `ConvertButton` | 199 | The turn's second leaf control: one action traded for one me… |
-| [`Scenes/HUD/DebugMenuPopup.gd`](map/Scenes/HUD/DebugMenuPopup.md) | `DebugMenuPopup` | 809 | Tester-only tool palette for the battle scene. Every button… |
+| [`Scenes/HUD/DebugMenuPopup.gd`](map/Scenes/HUD/DebugMenuPopup.md) | `DebugMenuPopup` | 804 | Tester-only tool palette for the battle scene. Every button… |
 | [`Scenes/HUD/DisplayRevertDialog.gd`](map/Scenes/HUD/DisplayRevertDialog.md) | `DisplayRevertDialog` | 299 | Confirms a display-mode change before keeping it. Fullscreen… |
 | [`Scenes/HUD/EndTurnButton.gd`](map/Scenes/HUD/EndTurnButton.md) | `EndTurnButton` | 217 | The turn's own control: a slim bar in the bottom right corne… |
 | [`Scenes/HUD/GeneralTabView.gd`](map/Scenes/HUD/GeneralTabView.md) | `GeneralTabView` | 284 | The General page of the options window: interface language a… |
 | [`Scenes/HUD/GraphicsTabView.gd`](map/Scenes/HUD/GraphicsTabView.md) | `GraphicsTabView` | 403 | The Graphics page of the options window: fullscreen, monitor… |
 | [`Scenes/HUD/HotkeysTabView.gd`](map/Scenes/HUD/HotkeysTabView.md) | `HotkeysTabView` | 524 | The Hotkeys page of the options window: one keycap per actio… |
-| [`Scenes/HUD/HudOptionsChrome.gd`](map/Scenes/HUD/HudOptionsChrome.md) | `HudOptionsChrome` | 183 | The chrome the options surfaces share: the tab strip above a… |
 | [`Scenes/HUD/HudTooltip.gd`](map/Scenes/HUD/HudTooltip.md) | `HudTooltip` | 136 | Marks a top-bar widget (or the Debug button) as one that des… |
 | [`Scenes/HUD/HudTooltipOverlay.gd`](map/Scenes/HUD/HudTooltipOverlay.md) | `HudTooltipOverlay` | 227 | Draws every hover tooltip in the game on the board's own can… |
 | [`Scenes/HUD/InventoryBenchView.gd`](map/Scenes/HUD/InventoryBenchView.md) | `InventoryBenchView` | 260 | The crafting bench: one card per recipe, the ones the bag al… |
@@ -151,7 +150,7 @@
 | [`Scenes/HUD/PileViewerPopup.gd`](map/Scenes/HUD/PileViewerPopup.md) | `PileViewerPopup` | 607 | The Deck / Discard pile viewer, opened from the two top-bar… |
 | [`Scenes/HUD/ResumeRunPrompt.gd`](map/Scenes/HUD/ResumeRunPrompt.md) | `ResumeRunPrompt` | 217 | The launch-time offer to continue the run the player was in.… |
 | [`Scenes/HUD/SettingsPopup.gd`](map/Scenes/HUD/SettingsPopup.md) | `SettingsPopup` | 721 | The options window, opened from the top bar's Settings icon.… |
-| [`Scenes/HUD/SettingsRowChrome.gd`](map/Scenes/HUD/SettingsRowChrome.md) | `SettingsRowChrome` | 203 | Shared row layout for the record-backed options pages. Graph… |
+| [`Scenes/HUD/SettingsRowChrome.gd`](map/Scenes/HUD/SettingsRowChrome.md) | `SettingsRowChrome` | 287 | Shared row layout for the record-backed options pages. Graph… |
 | [`Scenes/HUD/SkillTooltipPopup.gd`](map/Scenes/HUD/SkillTooltipPopup.md) | `SkillTooltipPopup` | 413 | A term the player pointed at inside the body, so its card ca… |
 | [`Scenes/HUD/SoundTabView.gd`](map/Scenes/HUD/SoundTabView.md) | `SoundTabView` | 311 | The Sound page of the options window: one row per audio bus,… |
 | [`Scenes/HUD/TelemetryConsentPopup.gd`](map/Scenes/HUD/TelemetryConsentPopup.md) | `TelemetryConsentPopup` | 336 | First-launch disclosure for gameplay telemetry: a full-scree… |
@@ -203,7 +202,7 @@
 | [`Tools/validate_gameData.gd`](map/Tools/validate_gameData.md) | `GameDataValidatorRunner` | 363 | Headless, offline validator for the whole game-data pipeline… |
 | [`Tools/xlsx_reader.gd`](map/Tools/xlsx_reader.md) | `XlsxReader` | 172 | Reads an .xlsx workbook (a zip of XML parts) into { sheet_na… |
 
-## Tests at a glance (129)
+## Tests at a glance (130)
 
 | Script | class_name | lines | role |
 | --- | --- | --- | --- |
@@ -266,6 +265,7 @@
 | [`GDTest/HookPipelineTest.gd`](map/GDTest/HookPipelineTest.md) | `HookPipelineTest` | 467 | Locks the modifier pipeline in `Core/Hooks/`: the number it… |
 | [`GDTest/HotkeySettingsTest.gd`](map/GDTest/HotkeySettingsTest.md) | `HotkeySettingsTest` | 286 | Locks the keyboard-bindings model (Core/Input/HotkeySettings… |
 | [`GDTest/HudIntroFadeTest.gd`](map/GDTest/HudIntroFadeTest.md) | `HudIntroFadeTest` | 95 | Locks the opening fade (Scenes/BattleScene/HudIntroFade.gd):… |
+| [`GDTest/HudTabsStyleTest.gd`](map/GDTest/HudTabsStyleTest.md) | `HudTabsStyleTest` | 124 | Locks both tab strips to `HudPanelTheme.tres`: the options w… |
 | [`GDTest/HudTooltipOverlayPlaytestTest.gd`](map/GDTest/HudTooltipOverlayPlaytestTest.md) | `HudTooltipOverlayPlaytestTest` | 354 | Locks where a hovered top-bar widget's tooltip is drawn, thr… |
 | [`GDTest/HudTooltipTest.gd`](map/GDTest/HudTooltipTest.md) | `HudTooltipTest` | 813 | Locks the top-bar hover tooltips (HudTooltip) and the slab t… |
 | [`GDTest/ImpactPolicyTest.gd`](map/GDTest/ImpactPolicyTest.md) | `ImpactPolicyTest` | 116 | Locks what a landed hit is worth to the camera (Core/Stage/I… |
@@ -293,7 +293,7 @@
 | [`GDTest/PauseMenuPlaytestTest.gd`](map/GDTest/PauseMenuPlaytestTest.md) | `PauseMenuPlaytestTest` | 284 | Locks the player's own route through the pause menu: the top… |
 | [`GDTest/PileSummaryTest.gd`](map/GDTest/PileSummaryTest.md) | `PileSummaryTest` | 126 | Locks the read-only views the pile viewer renders (Core/Pile… |
 | [`GDTest/PileViewerPlaytestTest.gd`](map/GDTest/PileViewerPlaytestTest.md) | `PileViewerPlaytestTest` | 401 | Locks the player's own route into the Deck / Discard pile vi… |
-| [`GDTest/PileViewerStyleTest.gd`](map/GDTest/PileViewerStyleTest.md) | `PileViewerStyleTest` | 315 | Locks the pile viewer's furniture to its scene and the share… |
+| [`GDTest/PileViewerStyleTest.gd`](map/GDTest/PileViewerStyleTest.md) | `PileViewerStyleTest` | 273 | Locks the pile viewer's furniture to its scene and the share… |
 | [`GDTest/PlaytestActionsTest.gd`](map/GDTest/PlaytestActionsTest.md) | `PlaytestActionsTest` | 180 | Locks the playtest action-script parser (Tools/PlaytestActio… |
 | [`GDTest/PlaytestFlagsTest.gd`](map/GDTest/PlaytestFlagsTest.md) | `PlaytestFlagsTest` | 171 | Locks the `--flag` grammar a capture is configured with (Too… |
 | [`GDTest/PlaytestRecorderTest.gd`](map/GDTest/PlaytestRecorderTest.md) | `PlaytestRecorderTest` | 150 | Locks the trace row a `record` step writes (Tools/PlaytestRe… |

@@ -76,7 +76,7 @@ var _gameplay_visible: bool = true
 #region Lifecycle Methods
 func _init() -> void:
 	name = TAB_TITLE
-	add_theme_constant_override("separation", HudOptionsChrome.PAGE_SEPARATION)
+	add_theme_constant_override("separation", SettingsRowChrome.PAGE_SEPARATION)
 	_build_layout()
 #endregion
 
@@ -133,14 +133,14 @@ func _build_layout() -> void:
 func _make_group(title: String) -> VBoxContainer:
 	var group := VBoxContainer.new()
 	group.name = title
-	group.add_theme_constant_override("separation", HudOptionsChrome.PAGE_SEPARATION)
+	group.add_theme_constant_override("separation", SettingsRowChrome.PAGE_SEPARATION)
 	group.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	add_child(group)
 	return group
 
 
 func _build_gameplay_group() -> void:
-	_gameplay_gap = HudOptionsChrome.make_gap()
+	_gameplay_gap = SettingsRowChrome.make_gap()
 	add_child(_gameplay_gap)
 	_gameplay_group = _make_group(GAMEPLAY_SECTION)
 	SettingsRowChrome.add_section(_gameplay_group, GAMEPLAY_SECTION)

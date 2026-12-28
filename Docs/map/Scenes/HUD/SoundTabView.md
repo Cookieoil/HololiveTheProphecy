@@ -62,7 +62,7 @@ Private:
 - L300-303 `_on_mute_all_toggled`
 - L306-309 `_on_mute_unfocused_toggled`
 
-Uses: AudioSettings, HudOptionsChrome, SettingsRowChrome, UiPalette
+Uses: AudioSettings, SettingsRowChrome, UiPalette
 Used by: GDTest/AudioSystemTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, Scenes/HUD/SettingsPopup.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
 Loads: res://Scenes/BattleScene/Assets/icon.svg, res://Scenes/BattleScene/Assets/icon2.png
 

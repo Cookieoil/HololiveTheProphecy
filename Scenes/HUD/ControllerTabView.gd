@@ -86,7 +86,7 @@ var _syncing: bool = false
 #region Lifecycle Methods
 func _init() -> void:
 	name = TAB_TITLE
-	add_theme_constant_override("separation", HudOptionsChrome.PAGE_SEPARATION)
+	add_theme_constant_override("separation", SettingsRowChrome.PAGE_SEPARATION)
 	_build_layout()
 
 
@@ -161,7 +161,7 @@ func _build_layout() -> void:
 
 
 func _build_steam_row() -> void:
-	HudOptionsChrome.add_section(self, STEAM_TITLE)
+	SettingsRowChrome.add_section(self, STEAM_TITLE)
 	var row := HBoxContainer.new()
 	row.name = "SteamRow"
 	row.add_theme_constant_override("separation", ROW_SEPARATION)
@@ -191,9 +191,9 @@ func _actions_of(navigation: bool) -> PackedStringArray:
 
 
 func _build_group(title: String, actions: PackedStringArray) -> void:
-	HudOptionsChrome.add_section(self, title)
+	SettingsRowChrome.add_section(self, title)
 	var row := HFlowContainer.new()
-	row.name = "Group" + HudOptionsChrome.node_suffix(title)
+	row.name = "Group" + SettingsRowChrome.node_suffix(title)
 	row.add_theme_constant_override("h_separation", TILE_SEPARATION)
 	row.add_theme_constant_override("v_separation", TILE_SEPARATION)
 	add_child(row)

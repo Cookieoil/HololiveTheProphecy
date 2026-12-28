@@ -102,7 +102,7 @@ Private:
 - L431-434 `_on_enabled_toggled`
 - L437-438 `_on_steam_pressed`
 
-Uses: ControllerSettings, HotkeysTabView, HudOptionsChrome, SteamInputDetector, UiPalette
+Uses: ControllerSettings, HotkeysTabView, SettingsRowChrome, SteamInputDetector, UiPalette
 Used by: GDTest/BattleControllerPlaytestTest.gd, GDTest/HudTooltipTest.gd, GDTest/SettingsChromePlaytestTest.gd, Scenes/HUD/SettingsPopup.gd, Tools/SnapshotRunner.gd
 Loads: —
 

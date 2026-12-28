@@ -137,7 +137,7 @@ func _tabs_of(root: Node) -> TabContainer:
 
 
 func _has_band(root: Node, title: String) -> bool:
-	var band: Node = root.find_child("Section" + HudOptionsChrome.node_suffix(title), true, false)
+	var band: Node = root.find_child("Section" + SettingsRowChrome.node_suffix(title), true, false)
 	return band is PanelContainer
 
 
