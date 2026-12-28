@@ -32,7 +32,7 @@ Constants:
 - L57 `PREVIEW_BORDER_WIDTH: int = 2`
 - L58 `TILE_BORDER_WIDTH: int = 2`
 - L59 `TILE_CORNER_RADIUS: int = 0`
-- L61 `LOCK_BORDER_COLOR: Color = InventoryChrome.LOCK_ACCENT` — The outline the item the viewer is holding wears: the same accent the locked panel frames.
+- L61 `LOCK_BORDER_COLOR: Color = Color(0.96, 0.78, 0.34, 0.95)` — The outline the item the viewer is holding wears: the same accent the locked panel frames.
 - L62 `LOCK_BORDER_WIDTH: int = 3`
 - L65 `HELD_ALPHA: float = 0.22` — What an item in hand is drawn at: faint enough to read the grid through it, solid enough that the player still sees what they picked up and which way it will la…
 - L66 `TILE_PREFIX: String = "Tile_"`
@@ -101,7 +101,7 @@ Private:
 - L555-556 `_on_item_entered`
 - L559-566 `_on_item_input`
 
-Uses: GridInventory, HudTooltipOverlay, InventoryChrome, InventoryTooltipBuilder, ItemDefinition, ItemShapeIcon, PlacedItem, StoneEffect
+Uses: GridInventory, HudTooltipOverlay, InventoryTooltipBuilder, ItemDefinition, ItemShapeIcon, PlacedItem, StoneEffect
 Used by: GDTest/InventoryDragPlaytestTest.gd, GDTest/InventoryGuardPlaytestTest.gd, GDTest/InventoryPlaytestTest.gd, GDTest/InventoryScreenFitTest.gd, GDTest/InventoryViewportPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, GDTest/ItemShapeIconTest.gd, Scenes/HUD/InventoryHeldPreview.gd, Scenes/HUD/InventoryInspector.gd, Scenes/HUD/InventoryItemVisuals.gd, Scenes/HUD/InventoryPopup.gd, Scenes/HUD/InventoryScreenFit.gd, Scenes/HUD/InventoryTooltipBuilder.gd
 Loads: —
 

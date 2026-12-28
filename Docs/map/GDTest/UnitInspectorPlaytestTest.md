@@ -67,7 +67,7 @@ Private:
 - L619-624 `_horizontal_gap`
 - L629-630 `_copy`
 
-Uses: AccessibilityProfile, AllyKitHitTest, BattleScene, BattleSpeedProfile, CardFace, GameState, KeywordTooltipStack, SkillTooltipPopup, TelemetryConsent, TranslationLoader, UiInteractionDriver, Unit, UnitInspectorBinding, UnitInspectorChrome, UnitInspectorPanel, UnitInspectorVitals, UnitUI
+Uses: AccessibilityProfile, AllyKitHitTest, BattleScene, BattleSpeedProfile, CardFace, GameState, KeywordTooltipStack, SkillTooltipPopup, TelemetryConsent, TranslationLoader, UiInteractionDriver, Unit, UnitInspectorBinding, UnitInspectorPanel, UnitInspectorVitals, UnitUI
 Used by: —
 Loads: res://Scenes/BattleScene/BattleScene.tscn
 

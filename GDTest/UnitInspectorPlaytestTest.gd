@@ -412,7 +412,7 @@ func test_the_frame_ends_on_its_last_line() -> void:
 	if last_row == null:
 		return
 	assert_float(frame.end.y - last_row.get_global_rect().end.y).is_equal_approx(
-		float(UnitInspectorChrome.PADDING), 2.0
+		float(UnitInspectorPanel.PADDING), 2.0
 	)
 
 

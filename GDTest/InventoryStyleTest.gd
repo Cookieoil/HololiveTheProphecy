@@ -1,8 +1,9 @@
 class_name InventoryStyleTest
 extends GdUnitTestSuite
-## Locks the bag window's furniture to its scene and the shared HUD theme: the window panel, the grid
-## well and the two heading bands are `HudInventory*` variations on `HudPanelTheme.tres`, and the
-## numbers the screen fit reads come from the scene's own nodes.
+## Locks the bag window's furniture to its scene and the shared HUD theme: the window panel, the
+## wells, the rail, the drawer, the segment switch and the heading bands are `HudInventory*`
+## variations on `HudPanelTheme.tres`, and the numbers the screen fit reads come from the scene's
+## own nodes.
 ##
 ## Nothing here mounts the battle scene - the popup is instantiated on its own - so a variation, an
 ## inset or a band tone cannot drift back into code silently.
@@ -52,23 +53,12 @@ func _node(popup: Control, path: String) -> Control:
 	return found
 
 
-func _same_box(a: StyleBoxFlat, b: StyleBoxFlat) -> bool:
-	if a == null or b == null:
-		return false
-	if not a.bg_color.is_equal_approx(b.bg_color):
-		return false
-	if not a.border_color.is_equal_approx(b.border_color):
-		return false
-	if a.border_width_left != b.border_width_left or a.border_width_top != b.border_width_top:
-		return false
-	if a.border_width_right != b.border_width_right or a.border_width_bottom != b.border_width_bottom:
-		return false
-	if _max_radius(a) != _max_radius(b):
-		return false
-	for side: Side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
-		if not is_equal_approx(a.get_content_margin(side), b.get_content_margin(side)):
-			return false
-	return true
+func _box(style: String, variation: String) -> StyleBoxFlat:
+	var box: StyleBoxFlat = HUD_THEME.get_stylebox(style, variation) as StyleBoxFlat
+	assert_object(box).is_not_null()
+	if box != null:
+		assert_int(_max_radius(box)).is_equal(0)
+	return box
 #endregion
 
 
@@ -80,14 +70,30 @@ func test_every_inventory_surface_is_square() -> void:
 		HUD_THEME.get_stylebox("panel", "HudInventoryPanel"),
 		HUD_THEME.get_stylebox("panel", "HudInventoryWell"),
 		HUD_THEME.get_stylebox("panel", "HudInventoryBand"),
+		HUD_THEME.get_stylebox("panel", "HudInventoryRail"),
+		HUD_THEME.get_stylebox("panel", "HudInventoryDrawer"),
+		HUD_THEME.get_stylebox("panel", "HudInventoryInspectorWell"),
+		HUD_THEME.get_stylebox("panel", "HudInventoryInspectorWellLocked"),
+		HUD_THEME.get_stylebox("panel", "HudInventoryDropWell"),
+		HUD_THEME.get_stylebox("panel", "HudInventoryChipComponent"),
+		HUD_THEME.get_stylebox("panel", "HudInventoryChipFinished"),
+		HUD_THEME.get_stylebox("panel", "HudInventoryChipStone"),
+		HUD_THEME.get_stylebox("normal", "HudInventorySegment"),
+		HUD_THEME.get_stylebox("hover", "HudInventorySegment"),
+		HUD_THEME.get_stylebox("pressed", "HudInventorySegment"),
+		HUD_THEME.get_stylebox("disabled", "HudInventorySegment"),
+		HUD_THEME.get_stylebox("normal", "HudInventorySegmentSelected"),
+		HUD_THEME.get_stylebox("hover", "HudInventorySegmentSelected"),
+		HUD_THEME.get_stylebox("pressed", "HudInventorySegmentSelected"),
+		HUD_THEME.get_stylebox("disabled", "HudInventorySegmentSelected"),
 	]
 	for box: StyleBox in boxes:
 		assert_object(box).is_not_null()
 		assert_int(_max_radius(box)).is_equal(0)
 
 
-## The window's own slab still wears the palette token the retired `InventoryChrome.panel_box`
-## painted, at the border width the screen fit reserves for the frame.
+## The window's own slab still wears the shared panel palette token, at the border width the
+## screen fit reserves for the frame.
 func test_the_window_panel_matches_the_panel_tokens() -> void:
 	var box: StyleBoxFlat = HUD_THEME.get_stylebox(
 		"panel", "HudInventoryPanel"
@@ -102,18 +108,87 @@ func test_the_window_panel_matches_the_panel_tokens() -> void:
 	assert_int(_max_radius(box)).is_equal(InventoryScreenFit.CORNER_RADIUS)
 
 
-## The grid well still paints what `InventoryChrome.well_box` painted with the padding the grid
-## carries, so its cells keep the size the screen fit measured for them.
-func test_the_grid_well_matches_the_chrome_well_factory() -> void:
-	var box: StyleBoxFlat = HUD_THEME.get_stylebox("panel", "HudInventoryWell") as StyleBoxFlat
-	assert_bool(
-		_same_box(
-			box,
-			InventoryChrome.well_box(
-				InventoryScreenFit.GRID_PAD, InventoryScreenFit.CORNER_RADIUS, 1
-			)
-		)
-	).is_true()
+## The grid well keeps the fill, the border and the padding the grid carries, so its cells keep the
+## size the screen fit measured for them.
+func test_the_grid_well_keeps_its_tokens() -> void:
+	var box: StyleBoxFlat = _box("panel", "HudInventoryWell")
+	assert_bool(box.bg_color.is_equal_approx(Color(0.055, 0.065, 0.085, 1.0))).is_true()
+	assert_bool(box.border_color.is_equal_approx(Color(0.2, 0.25, 0.32, 1.0))).is_true()
+	assert_int(box.border_width_left).is_equal(1)
+	assert_int(box.border_width_bottom).is_equal(1)
+	assert_float(box.content_margin_left).is_equal_approx(
+		float(InventoryScreenFit.GRID_PAD), 0.01
+	)
+	assert_float(box.content_margin_top).is_equal_approx(
+		float(InventoryScreenFit.GRID_PAD), 0.01
+	)
+
+
+## Every box the inventory views wear keeps the tokens the retired chrome painted: the rail, the
+## drawer, the two inspector wells, the drop well, the segment switch and the tier chips.
+func test_the_inventory_boxes_keep_their_tokens() -> void:
+	var rail: StyleBoxFlat = _box("panel", "HudInventoryRail")
+	assert_bool(rail.bg_color.is_equal_approx(Color(0.075, 0.09, 0.115, 1.0))).is_true()
+	assert_bool(rail.border_color.is_equal_approx(Color(0.162, 0.204, 0.26, 1.0))).is_true()
+	assert_int(rail.border_width_right).is_equal(1)
+	assert_int(rail.border_width_left).is_equal(0)
+	var drawer: StyleBoxFlat = _box("panel", "HudInventoryDrawer")
+	assert_bool(drawer.bg_color.is_equal_approx(Color(0.086, 0.102, 0.128, 1.0))).is_true()
+	assert_int(drawer.border_width_top).is_equal(1)
+	assert_float(drawer.content_margin_left).is_equal_approx(10.0, 0.01)
+	var well: StyleBoxFlat = _box("panel", "HudInventoryInspectorWell")
+	assert_bool(well.bg_color.is_equal_approx(Color(0.055, 0.065, 0.085, 1.0))).is_true()
+	assert_bool(well.border_color.is_equal_approx(Color(0.2, 0.25, 0.32, 1.0))).is_true()
+	assert_int(well.border_width_left).is_equal(1)
+	assert_float(well.content_margin_left).is_equal_approx(10.0, 0.01)
+	var locked: StyleBoxFlat = _box("panel", "HudInventoryInspectorWellLocked")
+	assert_bool(locked.border_color.is_equal_approx(Color(0.96, 0.78, 0.34, 0.95))).is_true()
+	assert_int(locked.border_width_left).is_equal(2)
+	assert_float(locked.content_margin_bottom).is_equal_approx(10.0, 0.01)
+	var drop: StyleBoxFlat = _box("panel", "HudInventoryDropWell")
+	assert_bool(drop.bg_color.is_equal_approx(Color(0.055, 0.065, 0.085, 1.0))).is_true()
+	assert_bool(drop.border_color.is_equal_approx(Color.WHITE)).is_true()
+	assert_int(drop.border_width_bottom).is_equal(2)
+	assert_float(drop.content_margin_left).is_equal_approx(8.0, 0.01)
+	var idle: StyleBoxFlat = _box("normal", "HudInventorySegment")
+	assert_bool(idle.bg_color.is_equal_approx(Color(0.075, 0.09, 0.115, 1.0))).is_true()
+	assert_bool(idle.border_color.is_equal_approx(Color(0.2, 0.25, 0.32, 1.0))).is_true()
+	assert_int(idle.border_width_bottom).is_equal(1)
+	assert_float(idle.content_margin_left).is_equal_approx(8.0, 0.01)
+	assert_float(idle.content_margin_top).is_equal_approx(2.0, 0.01)
+	var idle_lit: StyleBoxFlat = _box("hover", "HudInventorySegment")
+	assert_bool(idle_lit.bg_color.is_equal_approx(Color(0.1675, 0.181, 0.2035, 1.0))).is_true()
+	assert_bool(idle_lit.border_color.is_equal_approx(Color(0.4, 0.4375, 0.49, 1.0))).is_true()
+	var selected: StyleBoxFlat = _box("normal", "HudInventorySegmentSelected")
+	assert_bool(selected.bg_color.is_equal_approx(Color(0.13, 0.18, 0.24, 1.0))).is_true()
+	assert_bool(selected.border_color.is_equal_approx(Color(0.62, 0.88, 1.0, 1.0))).is_true()
+	assert_int(selected.border_width_bottom).is_equal(2)
+	var selected_lit: StyleBoxFlat = _box("hover", "HudInventorySegmentSelected")
+	assert_bool(selected_lit.bg_color.is_equal_approx(Color(0.217, 0.262, 0.316, 1.0))).is_true()
+	assert_bool(selected_lit.border_color.is_equal_approx(Color(0.715, 0.91, 1.0, 1.0))).is_true()
+	assert_int(selected_lit.border_width_bottom).is_equal(2)
+	for variation: String in ["HudInventorySegment", "HudInventorySegmentSelected"]:
+		assert_bool(HUD_THEME.get_stylebox("focus", variation) is StyleBoxEmpty).is_true()
+		var disabled: StyleBoxFlat = _box("disabled", variation)
+		assert_float(disabled.content_margin_left).is_equal_approx(8.0, 0.01)
+	var chips: Dictionary[String, Color] = {
+		"HudInventoryChipComponent": Color(0.14, 0.2, 0.27, 0.18),
+		"HudInventoryChipFinished": Color(0.26, 0.18, 0.33, 0.18),
+		"HudInventoryChipStone": Color(0.36, 0.27, 0.1, 0.18),
+	}
+	for variation: String in chips:
+		var chip: StyleBoxFlat = _box("panel", variation)
+		var fill: Color = chips[variation]
+		assert_bool(chip.bg_color.is_equal_approx(fill)).is_true()
+		assert_int(chip.border_width_left).is_equal(1)
+		assert_float(chip.content_margin_left).is_equal_approx(8.0, 0.01)
+		assert_float(chip.content_margin_top).is_equal_approx(5.0, 0.01)
+	var component: StyleBoxFlat = _box("panel", "HudInventoryChipComponent")
+	assert_bool(component.border_color.is_equal_approx(Color(0.45, 0.78, 0.95, 0.75))).is_true()
+	var finished: StyleBoxFlat = _box("panel", "HudInventoryChipFinished")
+	assert_bool(finished.border_color.is_equal_approx(Color(0.45, 0.78, 0.95, 0.75))).is_true()
+	var stone: StyleBoxFlat = _box("panel", "HudInventoryChipStone")
+	assert_bool(stone.border_color.is_equal_approx(Color(0.96, 0.78, 0.34, 0.85))).is_true()
 
 
 ## The heading bands keep their fill, their bottom rule and their insets; the band's label keeps the

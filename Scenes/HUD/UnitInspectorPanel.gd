@@ -41,8 +41,7 @@ const TOP_BAR_CLEARANCE: float = 76.0
 const HAND_BAR_CLEARANCE: float = 207.0
 const SCREEN_MARGIN: float = 12.0
 ## The panel's own border and padding, added on top of the blocks it carries.
-const FRAME_INSET: float = float(UnitInspectorChrome.PADDING) * 2.0 \
-	+ float(UnitInspectorChrome.BORDER_WIDTH) * 2.0
+const FRAME_INSET: float = float(PADDING) * 2.0 + float(BORDER_WIDTH) * 2.0
 ## The Moxie orb rail sits on the screen edge and its ally orbs are clickable (the free
 ## Ultimate), so the frame stops short of it: inspecting a unit never disables casting one.
 const RAIL_CLEARANCE: float = 88.0
@@ -56,12 +55,25 @@ const BEAK_CORNER_MARGIN: float = 16.0
 const ROW_SEPARATION: int = 8
 const SECTION_SEPARATION: int = 10
 const FADE_TIME: float = 0.12
+const PADDING: int = 16
+const BORDER_WIDTH: int = 1
+const ACCENT_HEIGHT: float = 3.0
+const ROW_TEXT_INSET: float = 20.0
 
 const PORTRAIT_SIZE: float = 56.0
 const STATUS_ICON_SIZE: float = 16.0
 const TITLE_FONT_SIZE: int = 16
 const MUTED_FONT_SIZE: int = 12
 
+const PANEL_BG: Color = Color(0.078, 0.072, 0.102, 0.97)
+const PANEL_RIM: Color = Color(1, 1, 1, 0.13)
+const TITLE_COLOR: Color = Color(0.96, 0.97, 1)
+const SECTION_COLOR: Color = Color(0.66, 0.74, 0.88)
+const MUTED_COLOR: Color = Color(0.62, 0.68, 0.79)
+const THIS_TURN_INK: Color = Color(1, 0.78, 0.36)
+const ULTIMATE_INK: Color = Color(0.84, 0.72, 1)
+const SHIELD_INK: Color = Color(0.52, 0.76, 1)
+const ENEMY_INK: Color = Color(0.98, 0.55, 0.52)
 const BODY_COLOR: Color = Color(0.86, 0.90, 0.97)
 const BODY_COLOR_CONTRAST: Color = Color(1.0, 1.0, 1.0)
 
@@ -148,6 +160,16 @@ func _ready() -> void:
 
 
 #region Public Methods
+## A bare label the caller sizes and tints, never the theme, so a caption matches the card it
+## sits in rather than the global default.
+static func styled_label(font_size: int, color: Color) -> Label:
+	var text: Label = Label.new()
+	text.add_theme_font_size_override("font_size", font_size)
+	text.add_theme_color_override("font_color", color)
+	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return text
+
+
 ## Hands the panel the three catalogs its badges and inline icons resolve through.
 func set_catalogs(
 	card_catalog: CardIconCatalog,
@@ -298,6 +320,16 @@ func refresh_accessibility() -> void:
 
 
 #region Private Methods
+static func _portrait_of(unit: Unit, portraits: Dictionary[Unit, Texture2D]) -> Texture2D:
+	var raw: Variant = portraits.get(unit)
+	if raw is Texture2D:
+		var texture: Texture2D = raw
+		return texture
+	if unit != null and unit.data != null and unit.data.portrait != null:
+		return unit.data.portrait
+	return UnitUI.PLACEHOLDER_ICON
+
+
 func _render_all() -> void:
 	_kit = SkillPreviewFormatter.build_unit_kit(_selected, _state, _tooltip_catalog)
 	_render_header()
@@ -309,10 +341,10 @@ func _render_all() -> void:
 func _render_header() -> void:
 	var ally: bool = _selected == null or _selected.is_ally
 	_top_accent.theme_type_variation = &"HudInspectorAccentAlly" if ally else &"HudInspectorAccentEnemy"
-	_beak.ink = UnitInspectorChrome.PANEL_BG
+	_beak.ink = PANEL_BG
 	var name_line: String = _name_of(_selected)
 	_name_label.text = name_line if not name_line.is_empty() else _copy(KEY_TITLE, SOURCE_TITLE)
-	_portrait.texture = UnitInspectorChrome.portrait_of(_selected, _portraits)
+	_portrait.texture = _portrait_of(_selected, _portraits)
 
 
 func _render_statuses() -> void:
@@ -335,12 +367,12 @@ func _make_status_chip(entry: Dictionary) -> Control:
 	var count: int = _to_int(entry.get("count", 1))
 	var raw_debuff: Variant = entry.get("is_debuff", false)
 	var debuff: bool = raw_debuff == true
-	var ink: Color = UnitInspectorChrome.ENEMY_INK if debuff else UnitInspectorChrome.SHIELD_INK
+	var ink: Color = ENEMY_INK if debuff else SHIELD_INK
 	var chip: PanelContainer = PanelContainer.new()
 	chip.name = "Status" + id.capitalize()
 	chip.mouse_filter = Control.MOUSE_FILTER_PASS
 	chip.tooltip_text = UnitStatusStrip.tooltip_for(id, count)
-	chip.add_theme_stylebox_override("panel", UnitInspectorChrome.chip_box(ink))
+	chip.theme_type_variation = &"HudInspectorChipDebuff" if debuff else &"HudInspectorChipShield"
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 4)
 	chip.add_child(row)
@@ -357,7 +389,7 @@ func _make_status_chip(entry: Dictionary) -> Control:
 	var caption: String = _status_title(id)
 	if count > 1:
 		caption = "%s %s" % [caption, UnitStatusStrip.chip_count_text(id, count)]
-	var text: Label = UnitInspectorChrome.label(MUTED_FONT_SIZE, ink)
+	var text: Label = styled_label(MUTED_FONT_SIZE, ink)
 	text.text = caption
 	row.add_child(text)
 	return chip
@@ -390,23 +422,21 @@ func _make_skill_row(
 	row.setup(slot, intended, last)
 	var parity: String = _parity_tag(slot)
 	if not parity.is_empty():
-		row.add_parity(parity, _slot_ink(slot))
-	row.add_title(_skill_header(slot), UnitInspectorChrome.TITLE_COLOR)
+		row.add_parity(parity, _slot_ink(slot), _slot_pill(slot))
+	row.add_title(_skill_header(slot), TITLE_COLOR)
 	if intended:
 		row.add_badge(
 			_copy(KEY_THIS_TURN, SOURCE_THIS_TURN), "ThisTurnPill", "ThisTurn",
-			UnitInspectorChrome.THIS_TURN_INK
+			THIS_TURN_INK, &"HudInspectorPillThisTurn"
 		)
 	elif _ultimate_ready(slot):
 		row.add_badge(
 			_copy(KEY_READY, SOURCE_READY), "ReadyPill", "Ready",
-			UnitInspectorChrome.ULTIMATE_INK
+			ULTIMATE_INK, &"HudInspectorPillUltimate"
 		)
 	row.add_subtitle(_card_subtitle(intended))
 
-	var text_width: float = maxf(
-		120.0, _frame_width() - FRAME_INSET - UnitInspectorChrome.ROW_TEXT_INSET
-	)
+	var text_width: float = maxf(120.0, _frame_width() - FRAME_INSET - ROW_TEXT_INSET)
 	row.add_body(_card_body(entry, intended), text_width, _body_color())
 	var bonus: String = _card_bonus(entry, intended)
 	if not bonus.is_empty():
@@ -436,8 +466,14 @@ func _parity_tag(slot: String) -> String:
 
 func _slot_ink(slot: String) -> Color:
 	if slot == SLOT_ULTIMATE:
-		return UnitInspectorChrome.ULTIMATE_INK
+		return ULTIMATE_INK
 	return CardFace.TAG_ODD_COLOR if slot == SLOT_SKILL_1 else CardFace.TAG_EVEN_COLOR
+
+
+func _slot_pill(slot: String) -> StringName:
+	if slot == SLOT_ULTIMATE:
+		return &"HudInspectorPillUltimate"
+	return &"HudInspectorPillOdd" if slot == SLOT_SKILL_1 else &"HudInspectorPillEven"
 
 
 func _ultimate_ready(slot: String) -> bool:
@@ -493,7 +529,7 @@ func _bonus_line(entry: Dictionary, bonus: String, pre_stripped: bool = false) -
 	if not pre_stripped and stripped == bonus:
 		return "[b]%s[/b]" % _linked(bonus)
 	return "[b][color=%s]%s[/color][/b]  ·  %s" % [
-		_ink(UnitInspectorChrome.SECTION_COLOR), _bonus_label(entry), _linked(stripped)
+		_ink(SECTION_COLOR), _bonus_label(entry), _linked(stripped)
 	]
 
 
@@ -671,7 +707,7 @@ func _place_accent(spot: Vector2, width: float) -> void:
 	if _top_accent == null:
 		return
 	_top_accent.position = spot
-	_top_accent.size = Vector2(width, UnitInspectorChrome.ACCENT_HEIGHT)
+	_top_accent.size = Vector2(width, ACCENT_HEIGHT)
 
 
 func _place_beak(spot: Vector2, width: float, height: float) -> void:
@@ -764,8 +800,8 @@ func _on_detail_meta_hover(meta: Variant, source: RichTextLabel, started: bool) 
 ## the rim's hairline, so the frame and its pointer read as one shape rather than two boxes.
 class DirectionalBeak:
 	extends Control
-	var ink: Color = UnitInspectorChrome.PANEL_BG
-	var rim: Color = UnitInspectorChrome.PANEL_RIM
+	var ink: Color = UnitInspectorPanel.PANEL_BG
+	var rim: Color = UnitInspectorPanel.PANEL_RIM
 	## The panel sits left of its unit, so the wedge points right.
 	var points_right: bool = false
 	## The unit's centre, in this control's own space.
