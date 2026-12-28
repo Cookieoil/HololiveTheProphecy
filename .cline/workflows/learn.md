@@ -46,7 +46,12 @@ the elbow: capture once, cite by line, keep the finding and not the page.
 ## Many sources at once
 
 - **Find before fetching.** `python Tools/fetch_research.py --search "<query>"` prints ranked
-  title/URL/snippet lines from Bing's RSS answer and writes nothing; `--top N` caps the list.
+  title/URL/snippet lines (Jina Search when `JINA_API_KEY` is set, else Bing's RSS answer) and
+  writes nothing; `--top N` caps the list.
+- **The Jina key is optional.** `JINA_API_KEY` in the environment or the gitignored `.env` switches
+  `--search`/`--research` to `s.jina.ai` (the report shows `via jina-search`) and authenticates the
+  `r.jina.ai` reader fallback; keyless, or when Jina refuses, the search falls back to Bing RSS.
+  The key is sent only to those two hosts and is never printed or captured.
 - **One call, many pages.** Pass several URLs (`fetch_research.py <url> <url> --digest-only`) or
   `--research "<query>" --top 5 --digest-only` to search and fetch the top hits in parallel. The
   report prints one bounded block per source (headings, plus `--grep <regex>` / `--query <terms>`

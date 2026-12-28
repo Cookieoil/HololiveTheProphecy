@@ -18,7 +18,9 @@ So each case is pinned offline - no network, no clock - against fixtures the sui
     not silently clobbered, and the digest's last line is the `next:` the caller acts on;
   * the fan-out - an RSS search answer parses into results, a batch fetches in parallel and
     downgrades one refused URL to an error line, and `--grep`/`--query` name matching lines without
-    writing anything with `--digest-only`.
+    writing anything with `--digest-only`;
+  * the Jina key - env beats `.env`, a keyed search authenticates only `s.jina.ai`/`r.jina.ai`, and
+    a Jina refusal falls back to the keyless Bing answer instead of failing the call.
 
 `--transcript-file` is what makes the offline cases possible, and it is also the documented
 recovery for a video this tool cannot caption: the same path serves the test and the real failure.
@@ -29,6 +31,7 @@ from __future__ import annotations
 import contextlib
 import importlib.util
 import io
+import os
 import re
 import shutil
 import tempfile
@@ -42,6 +45,7 @@ spec = importlib.util.spec_from_file_location("fetch_research", MODULE)
 fetch_research = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(fetch_research)
 
+_saved_jina_env = os.environ.pop(fetch_research.JINA_ENV, None)
 results: list[tuple[str, bool, str]] = []
 
 
@@ -778,6 +782,160 @@ check("--search with a source argument is refused",
 empty_code, _empty_out, empty_err = run_cli(refuse_root)
 check("no source and no query is a refused call",
       empty_code == 2 and "pass a source URL" in empty_err, empty_err)
+
+JINA_SEARCH_JSON = """{"code":200,"data":[
+ {"title":"Godot Tween &amp; Easing","url":"https://docs.godotengine.org/en/stable/classes/class_tween.html","description":"Use &lt;b&gt;TRANS_CUBIC&lt;/b&gt; with EASE_OUT."},
+ {"title":"Tween talk","url":"https://example.com/tween-talk","description":"Second result."},
+ {"title":"Bad scheme","url":"javascript:alert(1)","description":"skipped"},
+ {"title":"Duplicate","url":"https://docs.godotengine.org/en/stable/classes/class_tween.html","description":"dup"}
+]}"""
+jina_results = fetch_research.parse_jina_search(JINA_SEARCH_JSON)
+check("a Jina JSON answer parses into title, url and snippet",
+      [result.url for result in jina_results] == [
+          "https://docs.godotengine.org/en/stable/classes/class_tween.html",
+          "https://example.com/tween-talk",
+      ], str(jina_results))
+check("...decoding entities and dropping inline tags in title and snippet",
+      jina_results[0].title == "Godot Tween & Easing"
+      and jina_results[0].snippet == "Use TRANS_CUBIC with EASE_OUT.", str(jina_results[:1]))
+check("a non-http entry and a duplicate URL never become Jina results",
+      len(jina_results) == 2, str(jina_results))
+check("a Jina answer with no data list is no results, not a crash",
+      fetch_research.parse_jina_search('{"code":200}') == [])
+check("a Jina answer that is not JSON is a refused call",
+      _raises_research(lambda: fetch_research.parse_jina_search("<html>wall</html>")))
+
+key_root = workspace("jina-key")
+(key_root / ".env").write_text(
+    "# local secrets\nOTHER=1\nJINA_API_KEY='fake_key_quoted'\n", encoding="utf-8"
+)
+check("jina_api_key reads the key out of <root>/.env, quotes stripped",
+      fetch_research.jina_api_key(key_root) == "fake_key_quoted",
+      fetch_research.jina_api_key(key_root))
+check("a missing .env leaves the key unset instead of raising",
+      fetch_research.jina_api_key(workspace("jina-none")) == "")
+os.environ[fetch_research.JINA_ENV] = "fake_env_key"
+try:
+    check("the environment's JINA_API_KEY wins over the .env file",
+          fetch_research.jina_api_key(key_root) == "fake_env_key",
+          fetch_research.jina_api_key(key_root))
+finally:
+    os.environ.pop(fetch_research.JINA_ENV, None)
+
+_saved_fetch = fetch_research.fetch_url
+_jina_calls: list[tuple[str, dict[str, str]]] = []
+
+
+def _keyed_search_fetch(url: str, timeout: int, headers: dict[str, str] | None = None) -> str:
+    _jina_calls.append((url, dict(headers or {})))
+    if url.startswith(fetch_research.JINA_SEARCH):
+        return JINA_SEARCH_JSON
+    if url.startswith(fetch_research.SEARCH_URL):
+        return BING_RSS
+    raise fetch_research.FetchError(f"could not fetch `{url}`: 404", 404)
+
+
+keyed_root = workspace("jina-search")
+(keyed_root / ".env").write_text("JINA_API_KEY=fake_key_123\n", encoding="utf-8")
+_jina_calls.clear()
+fetch_research.fetch_url = _keyed_search_fetch
+try:
+    keyed_code, keyed_out, keyed_err = run_cli(keyed_root, "--search", "godot tween")
+    keyed_trace = list(_jina_calls)
+finally:
+    fetch_research.fetch_url = _saved_fetch
+jina_call = next(
+    (call for call in keyed_trace if call[0].startswith(fetch_research.JINA_SEARCH)), None
+)
+jina_headers = jina_call[1] if jina_call else {}
+check("with JINA_API_KEY set, --search asks s.jina.ai with the bearer token",
+      keyed_code == 0 and keyed_err == "" and jina_call is not None
+      and "q=godot+tween" in jina_call[0]
+      and jina_headers.get("Authorization") == "Bearer fake_key_123", str(keyed_trace))
+check("...requesting JSON search results without page bodies (no-content)",
+      jina_headers.get("Accept") == "application/json"
+      and jina_headers.get("X-Respond-With") == "no-content", str(jina_headers))
+check("...printing which engine answered", "via        jina-search" in keyed_out, keyed_out)
+check("...and listing the Jina result", "1. Godot Tween & Easing" in keyed_out, keyed_out)
+
+
+def _jina_refuses_fetch(url: str, timeout: int, headers: dict[str, str] | None = None) -> str:
+    _jina_calls.append((url, dict(headers or {})))
+    if url.startswith(fetch_research.JINA_SEARCH):
+        raise fetch_research.FetchError(f"could not fetch `{url}`: 402", 402)
+    if url.startswith(fetch_research.SEARCH_URL):
+        return BING_RSS
+    raise fetch_research.FetchError(f"could not fetch `{url}`: 404", 404)
+
+
+_jina_calls.clear()
+fetch_research.fetch_url = _jina_refuses_fetch
+try:
+    fallback_code, fallback_out, fallback_err = run_cli(keyed_root, "--search", "godot tween")
+    fallback_trace = list(_jina_calls)
+finally:
+    fetch_research.fetch_url = _saved_fetch
+check("a Jina refusal (402/429) falls back to Bing RSS instead of failing the search",
+      fallback_code == 0 and fallback_err == "" and "1. Godot Tween & Easing" in fallback_out,
+      fallback_err or fallback_out)
+check("...naming the engine that actually answered", "via        bing-rss" in fallback_out,
+      fallback_out)
+check("...and the Bing request carries no Authorization header",
+      all(not headers for url, headers in fallback_trace
+          if not url.startswith(fetch_research.JINA_SEARCH)), str(fallback_trace))
+
+
+def _jina_garbage_fetch(url: str, timeout: int, headers: dict[str, str] | None = None) -> str:
+    _jina_calls.append((url, dict(headers or {})))
+    if url.startswith(fetch_research.JINA_SEARCH):
+        return '{"code":200}'
+    if url.startswith(fetch_research.SEARCH_URL):
+        return BING_RSS
+    raise fetch_research.FetchError(f"could not fetch `{url}`: 404", 404)
+
+
+_jina_calls.clear()
+fetch_research.fetch_url = _jina_garbage_fetch
+try:
+    garbage_code, garbage_out, _garbage_err = run_cli(keyed_root, "--search", "godot tween")
+finally:
+    fetch_research.fetch_url = _saved_fetch
+check("a Jina answer with no results also falls back to Bing RSS",
+      garbage_code == 0 and "via        bing-rss" in garbage_out, garbage_out)
+
+
+def _reader_auth_fetch(url: str, timeout: int, headers: dict[str, str] | None = None) -> str:
+    _jina_calls.append((url, dict(headers or {})))
+    if url.startswith(fetch_research.JINA_READER):
+        return "Title: Health bar\n\n# Bars\n"
+    raise fetch_research.FetchError(f"could not fetch `{url}`: 403", 403)
+
+
+_jina_calls.clear()
+fetch_research.fetch_url = _reader_auth_fetch
+try:
+    _raw, auth_via = fetch_research.fetch_page(
+        "https://wiki.leagueoflegends.com/en-us/Health_bar", 5, api_key="fake_key_123"
+    )
+    auth_trace = list(_jina_calls)
+    _raw, keyless_via = fetch_research.fetch_page(
+        "https://wiki.leagueoflegends.com/en-us/Health_bar", 5
+    )
+    keyless_trace = list(_jina_calls)
+finally:
+    fetch_research.fetch_url = _saved_fetch
+auth_direct = next(call for call in auth_trace if call[0].startswith("https://wiki."))
+auth_reader = next(call for call in auth_trace if call[0].startswith(fetch_research.JINA_READER))
+check("the keyed reader fallback sends the bearer token only to r.jina.ai",
+      auth_via == fetch_research.JINA_VIA
+      and auth_reader[1].get("Authorization") == "Bearer fake_key_123"
+      and "Authorization" not in auth_direct[1], str(auth_trace))
+check("a keyless reader fallback sends no Authorization header at all",
+      keyless_via == fetch_research.JINA_VIA
+      and all(not headers for _url, headers in keyless_trace[2:]), str(keyless_trace))
+
+if _saved_jina_env is not None:
+    os.environ[fetch_research.JINA_ENV] = _saved_jina_env
 
 failures = [entry for entry in results if not entry[1]]
 for name, ok, detail in results:

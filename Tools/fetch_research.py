@@ -21,12 +21,17 @@ model either burns its window or invents the content. This tool is the missing e
 bounded Markdown capture on disk plus a digest that names it.
 
 Discovery and batch: research is usually several pages and a Plan model cannot spend a turn per page.
-`--search` reads Bing's RSS answer (`format=rss`), because every keyless HTML engine tested answers
-a stdlib fetch with a wall (DuckDuckGo a challenge, Mojeek a captcha, Brave 429, Jina Search 401);
-`--research` chains that search into a positional list of URLs fetched through one
-`ThreadPoolExecutor`, and `--grep`/`--query` narrows each body to matching lines with line numbers.
-With `--digest-only` every one of those modes writes nothing, so a plan-mode turn can research
-read-only.
+`--search` asks Jina Search (`s.jina.ai`) when `JINA_API_KEY` is set in the environment or the
+gitignored `.env`, and falls back to Bing's RSS answer (`format=rss`) when no key is present or
+Jina refuses - every keyless HTML engine tested answers a stdlib fetch with a wall (DuckDuckGo a
+challenge, Mojeek a captcha, Brave 429, Jina Search 401). `--research` chains that search into a
+positional list of URLs fetched through one `ThreadPoolExecutor`, and `--grep`/`--query` narrows
+each body to matching lines with line numbers. With `--digest-only` every one of those modes writes
+nothing, so a plan-mode turn can research read-only.
+
+The Jina key: `JINA_API_KEY` from the environment (first) or `<root>/.env` (gitignored) upgrades
+both Jina endpoints - `s.jina.ai` for search and `r.jina.ai` for the reader fallback. It is sent
+only to those two hosts, never printed and never written into a capture.
 
 Why the capture lands in `reports/` rather than in the tree: it is evidence for one decision, not
 source of truth. `reports/` is gitignored, `Tools/ReportsDir.gd` and every other capture tool write
@@ -53,9 +58,10 @@ cannot run is a tool the gates cannot trust; the local-file path needs nothing i
 Bot walls: a page behind a JavaScript challenge answers a plain fetch with `403`. The User-Agent here
 is an honest tool token rather than a spoofed browser, which most walls now serve, but a stricter one
 still refuses it - so a `403`/`429`/`503` on a public URL is retried once through the reader proxy at
-`https://r.jina.ai/` and the capture's header records `via: jina-reader`. A `404`, a private host or
-`--no-fallback` is refused at once, because the proxy cannot fix a wrong URL and a third party must
-never be handed an internal one. Images stay in the capture as `![alt](url)`; `--fetch-media` pulls
+`https://r.jina.ai/` (authenticated with the same `JINA_API_KEY` when set), and the capture's header
+records `via: jina-reader`. A `404`, a private host or `--no-fallback` is refused at once, because
+the proxy cannot fix a wrong URL and a third party must never be handed an internal one. Images stay
+in the capture as `![alt](url)`; `--fetch-media` pulls
 one under `reports/research/media` and, for a gif, tiles the whole animation into a contact sheet when
 `ffmpeg` is on PATH (optional, exactly as `yt-dlp` is).
 
@@ -130,6 +136,12 @@ BLANK_RUN = re.compile(r"\n{3,}")
 PRIVATE_USE = re.compile(r"[\ue000-\uf8ff\u200b-\u200f\ufeff]")
 JINA_READER = "https://r.jina.ai/"
 JINA_VIA = "jina-reader"
+JINA_SEARCH = "https://s.jina.ai/"
+JINA_ENV = "JINA_API_KEY"
+JINA_SEARCH_VIA = "jina-search"
+BING_VIA = "bing-rss"
+# QUOTA: search lists results only; --research fetches the pages itself, so bodies are skipped.
+JINA_NO_CONTENT = "no-content"
 # FALLBACK: only a status a bot wall sends; a 404 is a wrong URL the proxy could not answer either.
 FALLBACK_STATUSES = frozenset({403, 429, 503})
 BLOCKED_HOSTS = frozenset({"localhost", "localhost.localdomain"})
@@ -198,6 +210,13 @@ class SearchResult(NamedTuple):
     title: str
     url: str
     snippet: str
+
+
+class SearchAnswer(NamedTuple):
+    """A ranked result list plus the engine that answered, so the header can name it."""
+
+    results: list[SearchResult]
+    via: str
 
 
 class SourceOutcome(NamedTuple):
@@ -406,11 +425,12 @@ def youtube_video_id(source: str) -> str:
     return ""
 
 
-def fetch_url(url: str, timeout: int) -> str:
+def fetch_url(url: str, timeout: int, headers: dict[str, str] | None = None) -> str:
     """The response body of a URL, decoded; a failed fetch is a refused call, never an empty page."""
-    request = urllib.request.Request(
-        url, headers={"User-Agent": USER_AGENT, "Accept-Language": "en-US,en;q=0.9"}
-    )
+    request_headers = {"User-Agent": USER_AGENT, "Accept-Language": "en-US,en;q=0.9"}
+    if headers:
+        request_headers.update(headers)
+    request = urllib.request.Request(url, headers=request_headers)
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             raw = response.read(MAX_RAW_BYTES)
@@ -473,7 +493,47 @@ def reader_title(text: str) -> str:
     return ""
 
 
-def fetch_page(url: str, timeout: int, allow_fallback: bool = True) -> tuple[str, str]:
+def dotenv_value(path: pathlib.Path, name: str) -> str:
+    """The `NAME=value` a `.env` file holds, with comments, blank lines and quotes stripped."""
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#") or "=" not in stripped:
+            continue
+        key, _, value = stripped.partition("=")
+        if key.strip() != name:
+            continue
+        cleaned = value.strip()
+        if len(cleaned) >= 2 and cleaned[0] == cleaned[-1] and cleaned[0] in ("'", '"'):
+            cleaned = cleaned[1:-1]
+        return cleaned.strip()
+    return ""
+
+
+def jina_api_key(root: pathlib.Path) -> str:
+    """The Jina key: the environment wins, then the gitignored `<root>/.env`; "" when unset."""
+    from_env = os.environ.get(JINA_ENV, "").strip()
+    return from_env or dotenv_value(root / ".env", JINA_ENV)
+
+
+def jina_auth(key: str) -> dict[str, str]:
+    """The header both Jina endpoints read; attached to `s.jina.ai`/`r.jina.ai` and nowhere else."""
+    return {"Authorization": f"Bearer {key}"}
+
+
+def fetch_reader(url: str, timeout: int, api_key: str = "") -> str:
+    """The reader proxy's answer for a public URL, authenticated when a Jina key is set."""
+    if api_key:
+        return fetch_url(JINA_READER + url, timeout, headers=jina_auth(api_key))
+    return fetch_url(JINA_READER + url, timeout)
+
+
+def fetch_page(
+    url: str, timeout: int, allow_fallback: bool = True, api_key: str = ""
+) -> tuple[str, str]:
     """`(body, via)` for a page: direct first, the public reader proxy on a status it can answer.
 
     A bot wall answers the honest User-Agent with a 403 a plain fetch cannot solve, so the proxy is
@@ -485,7 +545,7 @@ def fetch_page(url: str, timeout: int, allow_fallback: bool = True) -> tuple[str
     except FetchError as refusal:
         if not (allow_fallback and refusal.status in FALLBACK_STATUSES and is_public_http(url)):
             raise
-    return fetch_url(JINA_READER + url, timeout), JINA_VIA
+    return fetch_reader(url, timeout, api_key), JINA_VIA
 
 
 def fetch_binary(url: str, timeout: int) -> tuple[bytes, str]:
@@ -1110,7 +1170,9 @@ def collect(
             fallback = pathlib.PurePosixPath(parsed.path).stem or parsed.netloc
             return arguments.title or fallback, body, "transcript", "direct"
         fallback = pathlib.PurePosixPath(parsed.path).stem or parsed.netloc
-        raw, via = fetch_page(source, arguments.timeout, allow_fallback=allow)
+        raw, via = fetch_page(
+            source, arguments.timeout, allow_fallback=allow, api_key=jina_api_key(root)
+        )
         if via == JINA_VIA:
             title = reader_title(raw)
             body = raw.strip() + "\n"
@@ -1118,7 +1180,7 @@ def collect(
             title, body = html_to_markdown(raw, base_url=source)
             if not body.strip() and allow and is_public_http(source):
                 try:
-                    proxy = fetch_url(JINA_READER + source, arguments.timeout)
+                    proxy = fetch_reader(source, arguments.timeout, jina_api_key(root))
                 except ResearchError as refusal:
                     raise ResearchError(
                         f"`{source}` produced no readable HTML and the reader proxy also failed: "
@@ -1207,8 +1269,50 @@ def parse_search_rss(markup: str) -> list[SearchResult]:
     return results
 
 
-def search_web(query: str, top: int, timeout: int) -> list[SearchResult]:
-    """Ranked results for a query, read out of the RSS shape a plain stdlib fetch can parse."""
+def parse_jina_search(payload: str) -> list[SearchResult]:
+    """`(title, url, snippet)` per entry of a `s.jina.ai` JSON answer, deduped, non-http dropped.
+
+    A payload that is not JSON is a refused call rather than an empty list: the caller falls back to
+    Bing on either, and only a refusal carries the reason into the fallback decision.
+    """
+    try:
+        parsed = json.loads(payload)
+    except json.JSONDecodeError as refusal:
+        raise ResearchError(f"s.jina.ai answered something that is not JSON: {refusal}") from refusal
+    entries = parsed.get("data") if isinstance(parsed, dict) else None
+    if not isinstance(entries, list):
+        return []
+    results: list[SearchResult] = []
+    seen: set[str] = set()
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        link = str(entry.get("url") or "").strip()
+        title = preview_text(str(entry.get("title") or ""))
+        if not title or not link.startswith(("http://", "https://")) or link in seen:
+            continue
+        seen.add(link)
+        results.append(SearchResult(title, link, preview_text(str(entry.get("description") or ""))))
+    return results
+
+
+def jina_search(query: str, top: int, timeout: int, key: str) -> list[SearchResult]:
+    """Ranked results from `s.jina.ai`; a refusal or an empty list is the caller's cue to fall back."""
+    parameters = urllib.parse.urlencode({"q": query})
+    headers = {**jina_auth(key), "Accept": "application/json", "X-Respond-With": JINA_NO_CONTENT}
+    results = parse_jina_search(fetch_url(f"{JINA_SEARCH}?{parameters}", timeout, headers=headers))
+    if not results:
+        raise ResearchError(f"s.jina.ai answered no results for `{query}`")
+    return results[: max(1, top)]
+
+
+def search_web(query: str, top: int, timeout: int, key: str = "") -> SearchAnswer:
+    """Ranked results: Jina Search when a key is set, Bing RSS when keyless or when Jina refuses."""
+    if key:
+        try:
+            return SearchAnswer(jina_search(query, top, timeout, key), JINA_SEARCH_VIA)
+        except ResearchError:
+            pass
     parameters = urllib.parse.urlencode({"q": query, "format": SEARCH_FORMAT})
     results = parse_search_rss(fetch_url(f"{SEARCH_URL}?{parameters}", timeout))
     if not results:
@@ -1216,7 +1320,7 @@ def search_web(query: str, top: int, timeout: int) -> list[SearchResult]:
             f"no search results for `{query}` - the endpoint answered a wall or nothing; "
             "rephrase the query, or pass a known URL instead"
         )
-    return results[: max(1, top)]
+    return SearchAnswer(results[: max(1, top)], BING_VIA)
 
 
 def build_match_pattern(arguments: argparse.Namespace) -> re.Pattern[str] | None:
@@ -1431,11 +1535,15 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def run_search(arguments: argparse.Namespace) -> int:
+def run_search(arguments: argparse.Namespace, root: pathlib.Path) -> int:
     """`--search`: a ranked, read-only list a caller can pick a URL from."""
-    results = search_web(arguments.search, arguments.top, arguments.timeout)
-    lines = [f'fetch_research: search "{arguments.search}"', f"  results    {len(results)}"]
-    for index, result in enumerate(results, start=1):
+    answer = search_web(arguments.search, arguments.top, arguments.timeout, jina_api_key(root))
+    lines = [
+        f'fetch_research: search "{arguments.search}"',
+        f"  results    {len(answer.results)}",
+        f"  via        {answer.via}",
+    ]
+    for index, result in enumerate(answer.results, start=1):
         lines.append(f"  {index}. {result.title}")
         lines.append(f"     {result.url}")
         if result.snippet:
@@ -1518,12 +1626,13 @@ def run_many(
 
 def run_research(arguments: argparse.Namespace, root: pathlib.Path) -> int:
     """`--research`: search, then fetch and digest the top hits in one bounded call."""
-    results = search_web(arguments.research, arguments.top, arguments.timeout)
+    answer = search_web(arguments.research, arguments.top, arguments.timeout, jina_api_key(root))
     header = [
         f'fetch_research: research "{arguments.research}"',
-        f"  results    {len(results)}",
+        f"  results    {len(answer.results)}",
+        f"  via        {answer.via}",
     ]
-    return run_many([result.url for result in results], arguments, root, header)
+    return run_many([result.url for result in answer.results], arguments, root, header)
 
 
 def main(argv: list[str]) -> int:
@@ -1544,7 +1653,7 @@ def main(argv: list[str]) -> int:
             print(fetch_media(arguments, root))
             return 0
         if arguments.search is not None:
-            return run_search(arguments)
+            return run_search(arguments, root)
         if arguments.research is not None:
             return run_research(arguments, root)
         if len(arguments.source) == 1:
