@@ -16,9 +16,11 @@ is pinned there:
   * the severity - `project.godot` raises warnings to errors, so severity 2 must fail the run
     exactly as it fails `check_scripts.gd`, while a hint changes nothing;
   * the absence - no server on the port is exit 2 naming the engine fallback, not a green tick;
-  * the stale cache - a `class_name` this checkout declares but the running editor has not indexed
-    is exit 2 naming the declaring file, never a red mark, while a name no file declares - or any
-    genuine error beside a stale one - still fails the run;
+  * the stale cache - a `class_name` this checkout declares but the running editor has not indexed,
+    or a member that class declares on disk which the indexed copy predates, is exit 2 naming the
+    declaring file, never a red mark, while a name no file declares - or any genuine error beside a
+    stale one - still fails the run; an indented local variable is not a declaration, and the kind
+    has to fit the shape (a class name reaches const/enum/static, a call needs a function);
   * the budget - a `--timeout` that cannot be waited on is refused, never reported as an absent
     server, and a diagnostics body that is not a list is unanswered rather than an all-clear.
 
@@ -370,6 +372,262 @@ def case_stale_class_cache() -> None:
     )
 
 
+def case_stale_member_cache() -> None:
+    """The engine's own member wordings: a stale parse is exit 2, a real mistake is still exit 1."""
+    root = scratch(
+        "stale-member",
+        {
+            "Palette.gd": (
+                "class_name Palette\n"
+                "extends Node\n"
+                "\n"
+                "const SECTION_BG: Color = Color(0.1, 0.1, 0.1)\n"
+                "enum {\n"
+                "\tRED = 1, # a } brace naming WORDS\n"
+                "\tBLUE,\n"
+                "\tGREEN = PAIR(ALPHA, BETA),\n"
+                "\tYELLOW = NOT_A_MEMBER,\n"
+                "}\n"
+                "var hp: int = 1\n"
+                "var tint: Color = Color.WHITE\n"
+                '@warning_ignore("unused_private_class_variable") static var cache: int = 0\n'
+                "\n"
+                "\n"
+                "func refresh() -> void:\n"
+                "\tpass\n"
+                "\n"
+                "\n"
+                "static func styled_label() -> Label:\n"
+                "\treturn Label.new()\n"
+            ),
+            "User.gd": "extends Node\n",
+        },
+    )
+    palette = root / "Palette.gd"
+    text = palette.read_text(encoding="utf-8")
+    check("a top-level const is reachable from the class name", lsp.declares_member(palette, "SECTION_BG", lsp.KIND_CLASS_MEMBER), text)
+    check("an annotated static var is a declaration the disk has", lsp.declares_member(palette, "cache", lsp.KIND_CLASS_MEMBER), text)
+    check("a static function is reachable from the class name", lsp.declares_member(palette, "styled_label", lsp.KIND_CLASS_FUNCTION), text)
+    check("an anonymous enum member is a class constant", lsp.declares_member(palette, "BLUE", lsp.KIND_CLASS_MEMBER), text)
+    check("a brace inside an enum comment does not cut the body short", lsp.declares_member(palette, "YELLOW", lsp.KIND_CLASS_MEMBER), text)
+    check("an enum value expression is not an enumerator", not lsp.declares_member(palette, "NOT_A_MEMBER", lsp.KIND_CLASS_MEMBER), text)
+    check("a call argument in an enum value is not an enumerator", not lsp.declares_member(palette, "ALPHA", lsp.KIND_CLASS_MEMBER), text)
+    check("...nor the second argument", not lsp.declares_member(palette, "BETA", lsp.KIND_CLASS_MEMBER), text)
+    check("a word in an enum comment is not an enumerator", not lsp.declares_member(palette, "WORDS", lsp.KIND_CLASS_MEMBER), text)
+    check("an instance var is not reachable from the class name", not lsp.declares_member(palette, "hp", lsp.KIND_CLASS_MEMBER), text)
+    check("...nor is it a function", not lsp.declares_member(palette, "hp", lsp.KIND_CLASS_FUNCTION), text)
+    check("...but it is a declaration an instance reaches", lsp.declares_member(palette, "hp", lsp.KIND_INSTANCE_PROPERTY), text)
+    check("a method named on an instance is a property access", lsp.declares_member(palette, "refresh", lsp.KIND_INSTANCE_PROPERTY), text)
+
+    member = [diagnostic(1, 'Cannot find member "SECTION_BG" in base "Palette".', 4, 30)]
+    with FakeServer(lambda _uri: member) as server:
+        code, out, err = run_cli(judge_cli(root, server.port, "User.gd"))
+    check("a member the editor has not re-parsed is exit 2", code == 2, f"{code} {out!r} {err!r}")
+    check(
+        "the note names the member, the declaring file and the way out",
+        "Palette.SECTION_BG" in err and "Palette.gd" in err and "--import" in err,
+        err,
+    )
+    check("nothing is reported as clean", "clean" not in out, out)
+
+    static = [diagnostic(1, 'Static function "styled_label()" not found in base "Palette".', 4, 30)]
+    with FakeServer(lambda _uri: static) as server:
+        code, _out, err = run_cli(judge_cli(root, server.port, "User.gd"))
+    check(
+        "a new static function is the same lag",
+        code == 2 and "Palette.styled_label" in err,
+        f"{code} {err!r}",
+    )
+
+    annotated = [diagnostic(1, 'Cannot find member "cache" in base "Palette".', 4, 30)]
+    with FakeServer(lambda _uri: annotated) as server:
+        code, _out, err = run_cli(judge_cli(root, server.port, "User.gd"))
+    check(
+        "an annotation on the declaration line does not hide it",
+        code == 2 and "Palette.cache" in err,
+        f"{code} {err!r}",
+    )
+
+    called_const = [diagnostic(1, 'Static function "SECTION_BG()" not found in base "Palette".', 4, 30)]
+    with FakeServer(lambda _uri: called_const) as server:
+        code, out, err = run_cli(judge_cli(root, server.port, "User.gd"))
+    check(
+        "calling a constant is a failing run, not a stale parse",
+        code == 1 and "SECTION_BG" in out,
+        f"{code} {out!r} {err!r}",
+    )
+
+    called_var = [diagnostic(1, 'Static function "cache()" not found in base "Palette".', 4, 30)]
+    with FakeServer(lambda _uri: called_var) as server:
+        code, _out, err = run_cli(judge_cli(root, server.port, "User.gd"))
+    check("calling a static var is a failing run too", code == 1, f"{code} {err!r}")
+
+    method_on_var = [
+        diagnostic(
+            1,
+            'The method "hp()" is not present on the inferred type "Palette" '
+            "(but may be present on a subtype).",
+            4,
+            30,
+        )
+    ]
+    with FakeServer(lambda _uri: method_on_var) as server:
+        code, _out, err = run_cli(judge_cli(root, server.port, "User.gd"))
+    check("calling an instance var as a method is a failing run", code == 1, f"{code} {err!r}")
+
+    enum_member = [diagnostic(1, 'Cannot find member "BLUE" in base "Palette".', 4, 30)]
+    with FakeServer(lambda _uri: enum_member) as server:
+        code, _out, err = run_cli(judge_cli(root, server.port, "User.gd"))
+    check(
+        "an anonymous enum enumerator is a stale member like a const",
+        code == 2 and "Palette.BLUE" in err,
+        f"{code} {err!r}",
+    )
+
+    comment_word = [diagnostic(1, 'Cannot find member "WORDS" in base "Palette".', 4, 30)]
+    with FakeServer(lambda _uri: comment_word) as server:
+        code, _out, err = run_cli(judge_cli(root, server.port, "User.gd"))
+    check("a word inside an enum comment is still a failing run", code == 1, f"{code} {err!r}")
+
+    static_as_value = [diagnostic(1, 'Cannot find member "styled_label" in base "Palette".', 4, 30)]
+    with FakeServer(lambda _uri: static_as_value) as server:
+        code, _out, err = run_cli(judge_cli(root, server.port, "User.gd"))
+    check(
+        "a static function named as a member value is a stale parse",
+        code == 2 and "Palette.styled_label" in err,
+        f"{code} {err!r}",
+    )
+
+    super_call = [diagnostic(1, 'Function "refresh()" not found in base Palette.', 4, 30)]
+    with FakeServer(lambda _uri: super_call) as server:
+        code, _out, err = run_cli(judge_cli(root, server.port, "User.gd"))
+    check(
+        "a function missing on an unquoted base is a stale parse",
+        code == 2 and "Palette.refresh" in err,
+        f"{code} {err!r}",
+    )
+
+    property_lag = [
+        diagnostic(
+            1,
+            'The property "tint" is not present on the inferred type "Palette" '
+            "(but may be present on a subtype).",
+            4,
+            30,
+        )
+    ]
+    with FakeServer(lambda _uri: property_lag) as server:
+        code, _out, err = run_cli(judge_cli(root, server.port, "User.gd"))
+    check(
+        "a property missing on the inferred type is the same lag",
+        code == 2 and "Palette.tint" in err,
+        f"{code} {err!r}",
+    )
+
+    method_value_lag = [
+        diagnostic(
+            1,
+            'The property "refresh" is not present on the inferred type "Palette" '
+            "(but may be present on a subtype).",
+            4,
+            30,
+        )
+    ]
+    with FakeServer(lambda _uri: method_value_lag) as server:
+        code, _out, err = run_cli(judge_cli(root, server.port, "User.gd"))
+    check(
+        "a method named as an instance property is a stale parse too",
+        code == 2 and "Palette.refresh" in err,
+        f"{code} {err!r}",
+    )
+
+    enum_argument = [diagnostic(1, 'Cannot find member "BETA" in base "Palette".', 4, 30)]
+    with FakeServer(lambda _uri: enum_argument) as server:
+        code, _out, err = run_cli(judge_cli(root, server.port, "User.gd"))
+    check(
+        "an enum call argument is still a failing run",
+        code == 1,
+        f"{code} {err!r}",
+    )
+
+    method_lag = [
+        diagnostic(
+            1,
+            'The method "refresh()" is not present on the inferred type "Palette" '
+            "(but may be present on a subtype).",
+            4,
+            30,
+        )
+    ]
+    with FakeServer(lambda _uri: method_lag) as server:
+        code, _out, err = run_cli(judge_cli(root, server.port, "User.gd"))
+    check(
+        "a method missing on the inferred type is the same lag",
+        code == 2 and "Palette.refresh" in err,
+        f"{code} {err!r}",
+    )
+
+    through_class = [diagnostic(1, 'Cannot find member "hp" in base "Palette".', 4, 30)]
+    with FakeServer(lambda _uri: through_class) as server:
+        code, out, err = run_cli(judge_cli(root, server.port, "User.gd"))
+    check(
+        "an instance var read through the class name stays a failing run",
+        code == 1 and "hp" in out,
+        f"{code} {out!r} {err!r}",
+    )
+    check("...with no stale-cache excuse", "older parse" not in err, err)
+
+    typo = [diagnostic(1, 'Cannot find member "SECTON_BG" in base "Palette".', 4, 30)]
+    with FakeServer(lambda _uri: typo) as server:
+        code, out, err = run_cli(judge_cli(root, server.port, "User.gd"))
+    check("a member no file declares is still a failing run", code == 1, f"{code} {out!r} {err!r}")
+    check("...and its diagnostic is printed", "SECTON_BG" in out, out)
+    check("...with no stale-cache excuse", "older parse" not in err, err)
+
+    buried = scratch(
+        "stale-member-local",
+        {
+            "Palette.gd": (
+                "class_name Palette\n"
+                "extends Node\n"
+                "\n"
+                "\n"
+                "func _ready() -> void:\n"
+                "\tvar SECTION_BG: int = 1\n"
+            ),
+            "User.gd": "extends Node\n",
+        },
+    )
+    buried_diagnostic = [diagnostic(1, 'Cannot find member "SECTION_BG" in base "Palette".', 4, 30)]
+    with FakeServer(lambda _uri: buried_diagnostic) as server:
+        code, _out, err = run_cli(judge_cli(buried, server.port, "User.gd"))
+    check("a local variable is not a member declaration", code == 1, f"{code} {err!r}")
+
+    mixed = [
+        diagnostic(1, 'Cannot find member "SECTION_BG" in base "Palette".', 4, 30),
+        diagnostic(1, 'Identifier "undefined_thing" not declared in the current scope.', 5, 18),
+    ]
+    with FakeServer(lambda _uri: mixed) as server:
+        code, _out, err = run_cli(judge_cli(root, server.port, "User.gd"))
+    check(
+        "one genuine error beside a stale member keeps the run failing",
+        code == 1,
+        f"{code} {err!r}",
+    )
+
+    both = [
+        diagnostic(1, 'Could not find type "Palette" in the current scope.', 3, 12),
+        diagnostic(1, 'Cannot find member "SECTION_BG" in base "Palette".', 4, 30),
+    ]
+    with FakeServer(lambda _uri: both) as server:
+        code, _out, err = run_cli(judge_cli(root, server.port, "User.gd"))
+    check(
+        "a stale class beside a stale member is one unjudgeable run",
+        code == 2 and "has not indexed" in err and "older parse" in err,
+        f"{code} {err!r}",
+    )
+
+
 def case_bad_timeout() -> None:
     """A budget that cannot be waited on is refused, not blamed on the server."""
     root = scratch("timeout", {"Alone.gd": "extends Node\n"})
@@ -514,6 +772,7 @@ def main() -> int:
         case_severity()
         case_absence()
         case_stale_class_cache()
+        case_stale_member_cache()
         case_bad_timeout()
         case_malformed_payload()
         case_duplicates()
