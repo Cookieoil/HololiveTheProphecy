@@ -1,13 +1,13 @@
 class_name HudOptionsChrome
 extends RefCounted
-## The chrome the options surfaces share: the heading band above a group of rows, the tab
-## strip above a page, and the handle on a slider.
+## The chrome the options surfaces share: the tab strip above a page and the handle on a
+## slider. The heading band that opens a group of rows is the theme's - `HudSectionBand`
+## and `HudSectionLabel` in `Scenes/HUD/HudPanelTheme.tres`, worn by the bag window too.
 ##
 ## Self-contained on purpose. Every caller is either an options page or the tester palette
 ## those pages borrow their palette from, so a tone read from one of them would close that
 ## loop into a cyclic reference; the tones are literals here instead. They are the debug
-## palette's - the accent is the keycap border the pages already draw, and the heading fill
-## is one step above the panel.
+## palette's - the accent is the keycap border the pages already draw.
 ##
 ## The band exists because a bare label in the row captions' own colour read as one more
 ## option: Vision and Reading ran together on Accessibility, Display and Rendering on
@@ -17,16 +17,9 @@ extends RefCounted
 ## theme drew it.
 
 #region Constants
-const ACCENT: Color = UiPalette.KEYCAP_BORDER
 const ACCENT_BRIGHT: Color = UiPalette.KEYCAP_ACTIVE_BORDER
 const CLEAR: Color = Color(0.0, 0.0, 0.0, 0.0)
 
-## The heading band. Its fill is a step above the panel and its underline is the accent, so a
-## heading is a different kind of thing from the rows under it rather than a dimmer row.
-const SECTION_FONT_SIZE: int = 13
-const SECTION_TEXT: Color = Color(0.74, 0.86, 0.97)
-const SECTION_BG: Color = UiPalette.SECTION_BG
-const SECTION_ACCENT_WIDTH: int = 2
 ## Vertical space above a heading that does not open the page. A VBoxContainer has one
 ## separation for every child, so the wider gap between groups is its own node - and
 ## `PAGE_SEPARATION` is that child's own separation, which is why the gap is measured on top
@@ -34,8 +27,6 @@ const SECTION_ACCENT_WIDTH: int = 2
 const SECTION_GAP: int = 4
 ## The gap between the bands, rows and switches on one options page.
 const PAGE_SEPARATION: int = 4
-const SECTION_PAD_H: float = 6.0
-const SECTION_PAD_V: float = 2.0
 
 ## The tab strip. Every state shares one geometry, because a strip that changes shape as the
 ## player clicks through it makes the line under it look like it moved.
@@ -73,21 +64,20 @@ static var _grabber_textures: Dictionary = {}
 
 
 #region Public Methods
-## Opens a group under a heading band on `page`, and returns the band's label so a caller can
-## retitle it later.
+## Opens a group under a highlighted heading band on `page`, and returns the band's label so a
+## caller can retitle it later.
 static func add_section(page: VBoxContainer, title: String) -> Label:
 	if page.get_child_count() > 0:
 		page.add_child(make_gap())
 	var band := PanelContainer.new()
 	band.name = "Section" + node_suffix(title)
 	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	band.add_theme_stylebox_override("panel", _section_box())
+	band.theme_type_variation = &"HudSectionBand"
 	page.add_child(band)
 
 	var label := Label.new()
 	label.text = title
-	label.add_theme_font_size_override("font_size", SECTION_FONT_SIZE)
-	label.add_theme_color_override("font_color", SECTION_TEXT)
+	label.theme_type_variation = &"HudSectionLabel"
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	band.add_child(label)
 	return label
@@ -154,19 +144,6 @@ static func grabber_texture(color: Color) -> ImageTexture:
 #endregion
 
 #region Private Methods
-static func _section_box() -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = SECTION_BG
-	box.border_color = ACCENT
-	box.border_width_bottom = SECTION_ACCENT_WIDTH
-	box.set_corner_radius_all(0)
-	box.content_margin_left = SECTION_PAD_H
-	box.content_margin_right = SECTION_PAD_H
-	box.content_margin_top = SECTION_PAD_V
-	box.content_margin_bottom = SECTION_PAD_V
-	return box
-
-
 static func _page_box() -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
 	box.bg_color = PAGE_BG
