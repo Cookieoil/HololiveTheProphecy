@@ -4,7 +4,7 @@ extends GdUnitTestSuite
 ## that starts on the frame's padding, an intent row that steps forward with a stripe instead of
 ## a border, two named rails that share their columns, and a keyword set as a keyword.
 ##
-## Nothing here mounts the battle scene - these are the chrome factories and the two widgets the
+## Nothing here mounts the battle scene - these are the theme's own boxes and the two widgets the
 ## frame is built from - so a radius, an inset or a linked term cannot drift back silently.
 
 const HUD_THEME: Theme = preload("res://Scenes/HUD/HudPanelTheme.tres")
@@ -35,29 +35,12 @@ func _row() -> UnitInspectorSkillRow:
 	return row
 
 
-func _same_box(a: StyleBoxFlat, b: StyleBoxFlat) -> bool:
-	if a == null or b == null:
-		return false
-	if not a.bg_color.is_equal_approx(b.bg_color):
-		return false
-	if not a.border_color.is_equal_approx(b.border_color):
-		return false
-	if a.border_width_left != b.border_width_left or a.border_width_top != b.border_width_top:
-		return false
-	if a.border_width_right != b.border_width_right or a.border_width_bottom != b.border_width_bottom:
-		return false
-	if _max_radius(a) != _max_radius(b):
-		return false
-	if not a.shadow_color.is_equal_approx(b.shadow_color) or a.shadow_size != b.shadow_size:
-		return false
-	if not a.shadow_offset.is_equal_approx(b.shadow_offset):
-		return false
-	for side: Side in [
-		SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM
-	]:
-		if not is_equal_approx(a.get_content_margin(side), b.get_content_margin(side)):
-			return false
-	return true
+func _box(style: String, variation: String) -> StyleBoxFlat:
+	var box: StyleBoxFlat = HUD_THEME.get_stylebox(style, variation) as StyleBoxFlat
+	assert_object(box).is_not_null()
+	if box != null:
+		assert_int(_max_radius(box)).is_equal(0)
+	return box
 
 
 func _frame() -> Control:
@@ -75,15 +58,16 @@ func _frame() -> Control:
 ## tooltip slab: one geometry across the HUD, so the frame cannot read as a guest panel.
 func test_every_inspector_surface_is_square() -> void:
 	var surfaces: Array[StyleBox] = [
-		UnitInspectorChrome.panel_box(),
-		UnitInspectorChrome.row_box(false, false),
-		UnitInspectorChrome.row_box(true, false),
-		UnitInspectorChrome.row_box(true, true),
-		UnitInspectorChrome.pill_box(UnitInspectorChrome.ALLY_INK),
-		UnitInspectorChrome.chip_box(UnitInspectorChrome.SHIELD_INK),
-		UnitInspectorChrome.portrait_box(),
-		UnitInspectorChrome.accent_bar(true),
-		UnitInspectorChrome.glyph_tint(UnitInspectorChrome.SECTION_COLOR, 0.16),
+		HUD_THEME.get_stylebox("panel", "HudInspectorSkillRow"),
+		HUD_THEME.get_stylebox("panel", "HudInspectorSkillRowLast"),
+		HUD_THEME.get_stylebox("panel", "HudInspectorIntentRow"),
+		HUD_THEME.get_stylebox("panel", "HudInspectorIntentRowLast"),
+		HUD_THEME.get_stylebox("panel", "HudInspectorPillOdd"),
+		HUD_THEME.get_stylebox("panel", "HudInspectorPillEven"),
+		HUD_THEME.get_stylebox("panel", "HudInspectorPillUltimate"),
+		HUD_THEME.get_stylebox("panel", "HudInspectorPillThisTurn"),
+		HUD_THEME.get_stylebox("panel", "HudInspectorChipShield"),
+		HUD_THEME.get_stylebox("panel", "HudInspectorChipDebuff"),
 	]
 	for surface: StyleBox in surfaces:
 		assert_object(surface).is_not_null()
@@ -111,30 +95,72 @@ func test_the_inspector_theme_variations_are_square() -> void:
 		assert_int(_max_radius(box)).is_equal(0)
 
 
-## The variations paint what the retired factories painted: the frame, its faction accent, the
-## portrait well and the close glyph's tint all read from one theme as they did from
-## `UnitInspectorChrome`.
-func test_the_theme_variations_match_the_chrome_factories() -> void:
-	var theme: Theme = HUD_THEME
-	assert_object(theme).is_not_null()
-	if theme == null:
-		return
-	var panel: StyleBoxFlat = theme.get_stylebox("panel", "HudInspectorPanel") as StyleBoxFlat
-	var portrait: StyleBoxFlat = theme.get_stylebox("panel", "HudInspectorPortrait") as StyleBoxFlat
-	var ally: StyleBoxFlat = theme.get_stylebox("panel", "HudInspectorAccentAlly") as StyleBoxFlat
-	var enemy: StyleBoxFlat = theme.get_stylebox("panel", "HudInspectorAccentEnemy") as StyleBoxFlat
-	var hover: StyleBoxFlat = theme.get_stylebox("hover", "HudInspectorCloseButton") as StyleBoxFlat
-	var pressed: StyleBoxFlat = theme.get_stylebox("pressed", "HudInspectorCloseButton") as StyleBoxFlat
-	assert_bool(_same_box(panel, UnitInspectorChrome.panel_box())).is_true()
-	assert_bool(_same_box(portrait, UnitInspectorChrome.portrait_box())).is_true()
-	assert_bool(_same_box(ally, UnitInspectorChrome.accent_bar(true))).is_true()
-	assert_bool(_same_box(enemy, UnitInspectorChrome.accent_bar(false))).is_true()
-	assert_bool(
-		_same_box(hover, UnitInspectorChrome.glyph_tint(UnitInspectorChrome.SECTION_COLOR, 0.16))
-	).is_true()
-	assert_bool(
-		_same_box(pressed, UnitInspectorChrome.glyph_tint(UnitInspectorChrome.TITLE_COLOR, 0.22))
-	).is_true()
+## The boxes the frame and its rows wear keep the tokens the retired chrome painted: one surface,
+## one accent, one hairline row and one warm intent wash.
+func test_the_inspector_boxes_keep_their_tokens() -> void:
+	var panel: StyleBoxFlat = _box("panel", "HudInspectorPanel")
+	assert_bool(panel.bg_color.is_equal_approx(Color(0.078, 0.072, 0.102, 0.97))).is_true()
+	assert_bool(panel.border_color.is_equal_approx(Color(1, 1, 1, 0.13))).is_true()
+	assert_int(panel.border_width_left).is_equal(1)
+	assert_float(panel.content_margin_left).is_equal_approx(16.0, 0.01)
+	assert_bool(panel.shadow_color.is_equal_approx(Color(0, 0, 0, 0.42))).is_true()
+	assert_int(panel.shadow_size).is_equal(7)
+	assert_bool(panel.shadow_offset.is_equal_approx(Vector2(0.0, 2.0))).is_true()
+	var portrait: StyleBoxFlat = _box("panel", "HudInspectorPortrait")
+	assert_bool(portrait.bg_color.is_equal_approx(Color(0.05, 0.05, 0.07, 1.0))).is_true()
+	assert_int(portrait.border_width_left).is_equal(0)
+	var ally: StyleBoxFlat = _box("panel", "HudInspectorAccentAlly")
+	assert_bool(ally.bg_color.is_equal_approx(Color(0.43, 0.91, 0.72, 0.85))).is_true()
+	var enemy: StyleBoxFlat = _box("panel", "HudInspectorAccentEnemy")
+	assert_bool(enemy.bg_color.is_equal_approx(Color(0.98, 0.55, 0.52, 0.85))).is_true()
+	var hover: StyleBoxFlat = _box("hover", "HudInspectorCloseButton")
+	assert_bool(hover.bg_color.is_equal_approx(Color(0.66, 0.74, 0.88, 0.16))).is_true()
+	assert_float(hover.content_margin_left).is_equal_approx(0.0, 0.01)
+	var pressed: StyleBoxFlat = _box("pressed", "HudInspectorCloseButton")
+	assert_bool(pressed.bg_color.is_equal_approx(Color(0.96, 0.97, 1.0, 0.22))).is_true()
+	var row: StyleBoxFlat = _box("panel", "HudInspectorSkillRow")
+	assert_bool(row.bg_color.is_equal_approx(Color(0, 0, 0, 0))).is_true()
+	assert_bool(row.border_color.is_equal_approx(Color(1, 1, 1, 0.07))).is_true()
+	assert_int(row.border_width_bottom).is_equal(1)
+	assert_int(row.border_width_top).is_equal(0)
+	assert_float(row.content_margin_top).is_equal_approx(7.0, 0.01)
+	assert_float(row.content_margin_bottom).is_equal_approx(8.0, 0.01)
+	var row_last: StyleBoxFlat = _box("panel", "HudInspectorSkillRowLast")
+	assert_int(row_last.border_width_bottom).is_equal(0)
+	assert_float(row_last.content_margin_bottom).is_equal_approx(0.0, 0.01)
+	var intent: StyleBoxFlat = _box("panel", "HudInspectorIntentRow")
+	assert_bool(intent.bg_color.is_equal_approx(Color(1, 0.78, 0.36, 0.09))).is_true()
+	assert_bool(intent.border_color.is_equal_approx(Color(1, 0.78, 0.36, 0.55))).is_true()
+	assert_int(intent.border_width_left).is_equal(2)
+	assert_float(intent.content_margin_left).is_equal_approx(8.0, 0.01)
+	assert_float(intent.content_margin_bottom).is_equal_approx(8.0, 0.01)
+	var intent_last: StyleBoxFlat = _box("panel", "HudInspectorIntentRowLast")
+	assert_int(intent_last.border_width_left).is_equal(2)
+	assert_float(intent_last.content_margin_bottom).is_equal_approx(0.0, 0.01)
+	var pills: Dictionary[String, Color] = {
+		"HudInspectorPillOdd": Color(0.6, 0.8, 1, 0.16),
+		"HudInspectorPillEven": Color(1, 0.6, 0.8, 0.16),
+		"HudInspectorPillUltimate": Color(0.84, 0.72, 1, 0.16),
+		"HudInspectorPillThisTurn": Color(1, 0.78, 0.36, 0.16),
+	}
+	for pill_variation: String in pills:
+		var pill: StyleBoxFlat = _box("panel", pill_variation)
+		var pill_ink: Color = pills[pill_variation]
+		assert_bool(pill.bg_color.is_equal_approx(pill_ink)).is_true()
+		assert_int(pill.border_width_left).is_equal(0)
+		assert_float(pill.content_margin_left).is_equal_approx(5.0, 0.01)
+		assert_float(pill.content_margin_top).is_equal_approx(1.0, 0.01)
+	var chips: Dictionary[String, Color] = {
+		"HudInspectorChipShield": Color(0.52, 0.76, 1, 0.14),
+		"HudInspectorChipDebuff": Color(0.98, 0.55, 0.52, 0.14),
+	}
+	for chip_variation: String in chips:
+		var chip: StyleBoxFlat = _box("panel", chip_variation)
+		var chip_ink: Color = chips[chip_variation]
+		assert_bool(chip.bg_color.is_equal_approx(chip_ink)).is_true()
+		assert_int(chip.border_width_left).is_equal(0)
+		assert_float(chip.content_margin_left).is_equal_approx(6.0, 0.01)
+		assert_float(chip.content_margin_top).is_equal_approx(1.0, 0.01)
 
 
 ## The close glyph is the frame's bare hit target, never the bordered `HudButton` slab: no fill at
@@ -152,7 +178,7 @@ func test_the_close_variation_is_a_bare_glyph() -> void:
 	).is_true()
 	assert_int(theme.get_font_size("font_size", "HudInspectorCloseButton")).is_equal(14)
 	var idle: Color = theme.get_color("font_color", "HudInspectorCloseButton")
-	assert_bool(idle.is_equal_approx(UnitInspectorChrome.SECTION_COLOR)).is_true()
+	assert_bool(idle.is_equal_approx(UnitInspectorPanel.SECTION_COLOR)).is_true()
 	assert_bool(
 		theme.get_color("font_hover_color", "HudInspectorCloseButton").is_equal_approx(Color.WHITE)
 	).is_true()
@@ -160,7 +186,7 @@ func test_the_close_variation_is_a_bare_glyph() -> void:
 		UnitInspectorPanel.TITLE_FONT_SIZE
 	)
 	var title: Color = theme.get_color("font_color", "HudInspectorTitle")
-	assert_bool(title.is_equal_approx(UnitInspectorChrome.TITLE_COLOR)).is_true()
+	assert_bool(title.is_equal_approx(UnitInspectorPanel.TITLE_COLOR)).is_true()
 
 
 ## A chained glossary card wears the same square material as the frame that opened it, and marks
@@ -258,9 +284,7 @@ func test_the_frame_scene_wears_the_shared_theme() -> void:
 	assert_str(close.text).is_equal("×")
 	assert_int(close.focus_mode).is_equal(Control.FOCUS_ALL)
 	assert_int(close.alignment).is_equal(HORIZONTAL_ALIGNMENT_RIGHT)
-	assert_float(close.custom_minimum_size.x).is_equal_approx(
-		UnitInspectorChrome.CLOSE_BUTTON_SIZE.x, 0.01
-	)
+	assert_float(close.custom_minimum_size.x).is_equal_approx(20.0, 0.01)
 #endregion
 
 
@@ -268,7 +292,7 @@ func test_the_frame_scene_wears_the_shared_theme() -> void:
 ## An ordinary row leaves no inset, so its pill and prose start on the frame's own padding - the
 ## column the portrait and the status chips already start on.
 func test_an_ordinary_row_starts_on_the_frame_padding() -> void:
-	var box: StyleBoxFlat = UnitInspectorChrome.row_box(false, false)
+	var box: StyleBoxFlat = _box("panel", "HudInspectorSkillRow")
 	assert_float(box.content_margin_left).is_equal_approx(0.0, 0.01)
 	assert_int(box.border_width_left).is_equal(0)
 
@@ -276,11 +300,9 @@ func test_an_ordinary_row_starts_on_the_frame_padding() -> void:
 ## The row a rolled intent names steps forward instead: a stripe down its left edge and an inset,
 ## never a box drawn inside the box.
 func test_the_intent_row_steps_forward_with_a_stripe() -> void:
-	var box: StyleBoxFlat = UnitInspectorChrome.row_box(true, false)
-	assert_int(box.border_width_left).is_equal(UnitInspectorChrome.INTENT_STRIPE_WIDTH)
-	assert_float(box.content_margin_left).is_equal_approx(
-		UnitInspectorChrome.ROW_PAD_X_INTENDED, 0.01
-	)
+	var box: StyleBoxFlat = _box("panel", "HudInspectorIntentRow")
+	assert_int(box.border_width_left).is_equal(2)
+	assert_float(box.content_margin_left).is_equal_approx(8.0, 0.01)
 	assert_int(box.border_width_top).is_equal(0)
 	assert_int(box.border_width_right).is_equal(0)
 #endregion
@@ -335,17 +357,19 @@ func test_both_readouts_claim_one_right_slot() -> void:
 ## The close glyph is pinned to the frame's own right edge, so it shares the readout column
 ## instead of floating in the middle of its hit target.
 func test_the_close_glyph_is_pinned_to_its_right_edge() -> void:
-	var button: Button = Button.new()
-	auto_free(button)
-	UnitInspectorChrome.style_close_button(button)
-	assert_int(button.alignment).is_equal(HORIZONTAL_ALIGNMENT_RIGHT)
-	assert_float(button.custom_minimum_size.x).is_equal_approx(
-		UnitInspectorChrome.CLOSE_BUTTON_SIZE.x, 0.01
-	)
-	var hover: StyleBoxFlat = button.get_theme_stylebox("hover") as StyleBoxFlat
-	assert_object(hover).is_not_null()
-	if hover == null:
+	var frame: Control = _frame()
+	assert_object(frame).is_not_null()
+	if frame == null:
 		return
+	var button: Button = frame.get_node(
+		"Panel/Column/Header/Titles/TitleRow/CloseButton"
+	) as Button
+	assert_object(button).is_not_null()
+	if button == null:
+		return
+	assert_int(button.alignment).is_equal(HORIZONTAL_ALIGNMENT_RIGHT)
+	assert_float(button.custom_minimum_size.x).is_equal_approx(20.0, 0.01)
+	var hover: StyleBoxFlat = _box("hover", "HudInspectorCloseButton")
 	assert_int(_max_radius(hover)).is_equal(0)
 	assert_float(hover.content_margin_left).is_equal_approx(0.0, 0.01)
 #endregion

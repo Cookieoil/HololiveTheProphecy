@@ -58,7 +58,7 @@ const PREVIEW_BORDER_WIDTH: int = 2
 const TILE_BORDER_WIDTH: int = 2
 const TILE_CORNER_RADIUS: int = 0
 ## The outline the item the viewer is holding wears: the same accent the locked panel frames.
-const LOCK_BORDER_COLOR: Color = InventoryChrome.LOCK_ACCENT
+const LOCK_BORDER_COLOR: Color = Color(0.96, 0.78, 0.34, 0.95)
 const LOCK_BORDER_WIDTH: int = 3
 ## What an item in hand is drawn at: faint enough to read the grid through it, solid enough that
 ## the player still sees what they picked up and which way it will land.

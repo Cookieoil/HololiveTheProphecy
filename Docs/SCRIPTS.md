@@ -3,7 +3,7 @@
 
 [back to the codebase map](CODEBASE_MAP.md)
 
-## Game scripts at a glance (194)
+## Game scripts at a glance (192)
 
 | Script | class_name | lines | role |
 | --- | --- | --- | --- |
@@ -132,15 +132,14 @@
 | [`Scenes/HUD/HudTooltipOverlay.gd`](map/Scenes/HUD/HudTooltipOverlay.md) | `HudTooltipOverlay` | 227 | Draws every hover tooltip in the game on the board's own can… |
 | [`Scenes/HUD/InventoryBenchView.gd`](map/Scenes/HUD/InventoryBenchView.md) | `InventoryBenchView` | 260 | The crafting bench: one card per recipe, the ones the bag al… |
 | [`Scenes/HUD/InventoryBonusView.gd`](map/Scenes/HUD/InventoryBonusView.md) | `InventoryBonusView` | 81 | The squad bonus: what the items placed in the bag add to eve… |
-| [`Scenes/HUD/InventoryChrome.gd`](map/Scenes/HUD/InventoryChrome.md) | `InventoryChrome` | 110 | The boxes the shared inventory's views draw their surfaces w… |
 | [`Scenes/HUD/InventoryGridCanvas.gd`](map/Scenes/HUD/InventoryGridCanvas.md) | `InventoryGridCanvas` | 568 | The drawn half of the shared inventory: one cell per grid sq… |
 | [`Scenes/HUD/InventoryHeldPreview.gd`](map/Scenes/HUD/InventoryHeldPreview.md) | `InventoryHeldPreview` | 247 | The piece a player is carrying, drawn under the pointer inst… |
-| [`Scenes/HUD/InventoryInspector.gd`](map/Scenes/HUD/InventoryInspector.md) | `InventoryInspector` | 501 | The panel that explains one item: the item's own art and its… |
-| [`Scenes/HUD/InventoryItemVisuals.gd`](map/Scenes/HUD/InventoryItemVisuals.md) | `InventoryItemVisuals` | 282 | The small factories the shared inventory draws its items wit… |
+| [`Scenes/HUD/InventoryInspector.gd`](map/Scenes/HUD/InventoryInspector.md) | `InventoryInspector` | 500 | The panel that explains one item: the item's own art and its… |
+| [`Scenes/HUD/InventoryItemVisuals.gd`](map/Scenes/HUD/InventoryItemVisuals.md) | `InventoryItemVisuals` | 286 | The small factories the shared inventory draws its items wit… |
 | [`Scenes/HUD/InventoryPopup.gd`](map/Scenes/HUD/InventoryPopup.md) | `InventoryPopup` | 862 | The shared inventory window: the grid the squad is packing,… |
 | [`Scenes/HUD/InventoryScreenFit.gd`](map/Scenes/HUD/InventoryScreenFit.md) | `InventoryScreenFit` | 122 | The bag window's layout metrics and screen fit: the spacing… |
-| [`Scenes/HUD/InventorySidebar.gd`](map/Scenes/HUD/InventorySidebar.md) | `InventorySidebar` | 239 | The bag window's left rail: Crafting and Squad Bonus folded… |
-| [`Scenes/HUD/InventoryStashView.gd`](map/Scenes/HUD/InventoryStashView.md) | `InventoryStashView` | 440 | The stash tray: the items the bag has no room for yet, where… |
+| [`Scenes/HUD/InventorySidebar.gd`](map/Scenes/HUD/InventorySidebar.md) | `InventorySidebar` | 237 | The bag window's left rail: Crafting and Squad Bonus folded… |
+| [`Scenes/HUD/InventoryStashView.gd`](map/Scenes/HUD/InventoryStashView.md) | `InventoryStashView` | 424 | The stash tray: the items the bag has no room for yet, where… |
 | [`Scenes/HUD/InventoryTooltipBuilder.gd`](map/Scenes/HUD/InventoryTooltipBuilder.md) | `InventoryTooltipBuilder` | 193 | The rich card the hover slab draws for one item - a placed t… |
 | [`Scenes/HUD/ItemShapeIcon.gd`](map/Scenes/HUD/ItemShapeIcon.md) | `ItemShapeIcon` | 127 | A polyomino silhouette at a fixed cell size: the footprint a… |
 | [`Scenes/HUD/KeywordTooltipStack.gd`](map/Scenes/HUD/KeywordTooltipStack.md) | `KeywordTooltipStack` | 378 | The glossary cards chained beside an open skill callout. One… |
@@ -159,10 +158,9 @@
 | [`Scenes/HUD/TooltipInspectionState.gd`](map/Scenes/HUD/TooltipInspectionState.md) | `TooltipInspectionState` | 258 | What an open skill callout is doing, and when it belongs off… |
 | [`Scenes/HUD/UiLayers.gd`](map/Scenes/HUD/UiLayers.md) | `UiLayers` | 43 | The battle scene's `CanvasLayer` bands, low to high, as one… |
 | [`Scenes/HUD/UiPalette.gd`](map/Scenes/HUD/UiPalette.md) | `UiPalette` | 51 | The one table of colour tokens shared by the battle HUD, the… |
-| [`Scenes/HUD/UnitInspectorChrome.gd`](map/Scenes/HUD/UnitInspectorChrome.md) | `UnitInspectorChrome` | 231 | The flat chrome the unit frame draws: the square panel, its… |
-| [`Scenes/HUD/UnitInspectorPanel.gd`](map/Scenes/HUD/UnitInspectorPanel.md) | `UnitInspectorPanel` | 790 | The unit frame: one panel beside the unit it reads, every sk… |
-| [`Scenes/HUD/UnitInspectorSkillRow.gd`](map/Scenes/HUD/UnitInspectorSkillRow.md) | `UnitInspectorSkillRow` | 128 | One skill of the kit as a hairline-separated row rather than… |
-| [`Scenes/HUD/UnitInspectorVitals.gd`](map/Scenes/HUD/UnitInspectorVitals.md) | `UnitInspectorVitals` | 302 | The HP / Shield / Moxie block of the unit frame. One slim HP… |
+| [`Scenes/HUD/UnitInspectorPanel.gd`](map/Scenes/HUD/UnitInspectorPanel.md) | `UnitInspectorPanel` | 826 | The unit frame: one panel beside the unit it reads, every sk… |
+| [`Scenes/HUD/UnitInspectorSkillRow.gd`](map/Scenes/HUD/UnitInspectorSkillRow.md) | `UnitInspectorSkillRow` | 137 | One skill of the kit as a hairline-separated row rather than… |
+| [`Scenes/HUD/UnitInspectorVitals.gd`](map/Scenes/HUD/UnitInspectorVitals.md) | `UnitInspectorVitals` | 313 | The HP / Shield / Moxie block of the unit frame. One slim HP… |
 | [`Skills/EffectBlock.gd`](map/Skills/EffectBlock.md) | `EffectBlock` | 647 | The universal data skill effect component Use configureble r… |
 | [`Skills/KeywordGlossary.gd`](map/Skills/KeywordGlossary.md) | `KeywordGlossary` | 461 | The keyword cards a skill callout chains into. One table nam… |
 | [`Skills/KitProseFormatter.gd`](map/Skills/KitProseFormatter.md) | `KitProseFormatter` | 191 | Rewrites an authored skill description into the prose a kit… |
@@ -275,7 +273,7 @@
 | [`GDTest/InventoryModalPlaytestTest.gd`](map/GDTest/InventoryModalPlaytestTest.md) | `InventoryModalPlaytestTest` | 384 | Locks the modal contract of the bag window and the pile view… |
 | [`GDTest/InventoryPlaytestTest.gd`](map/GDTest/InventoryPlaytestTest.md) | `InventoryPlaytestTest` | 895 | Locks the player's own route through the shared bag: mount t… |
 | [`GDTest/InventoryScreenFitTest.gd`](map/GDTest/InventoryScreenFitTest.md) | `InventoryScreenFitTest` | 49 | Pins the single screen-fit call: the grid cell, the viewer a… |
-| [`GDTest/InventoryStyleTest.gd`](map/GDTest/InventoryStyleTest.md) | `InventoryStyleTest` | 316 | Locks the bag window's furniture to its scene and the shared… |
+| [`GDTest/InventoryStyleTest.gd`](map/GDTest/InventoryStyleTest.md) | `InventoryStyleTest` | 391 | Locks the bag window's furniture to its scene and the shared… |
 | [`GDTest/InventoryTooltipWrapTest.gd`](map/GDTest/InventoryTooltipWrapTest.md) | `InventoryTooltipWrapTest` | 37 | Locks the hover card's effect wrap: a translated line with n… |
 | [`GDTest/InventoryViewportPlaytestTest.gd`](map/GDTest/InventoryViewportPlaytestTest.md) | `InventoryViewportPlaytestTest` | 318 | Holds the bag window inside the logical viewport every acces… |
 | [`GDTest/InventoryWindowPlaytestTest.gd`](map/GDTest/InventoryWindowPlaytestTest.md) | `InventoryWindowPlaytestTest` | 899 | Locks the bag window's own furniture through real input: the… |
@@ -333,7 +331,7 @@
 | [`GDTest/UnitHudPlaytestTest.gd`](map/GDTest/UnitHudPlaytestTest.md) | `UnitHudPlaytestTest` | 223 | Locks the status badge through the route a player takes: a r… |
 | [`GDTest/UnitHudReadabilityTest.gd`](map/GDTest/UnitHudReadabilityTest.md) | `UnitHudReadabilityTest` | 661 | Locks what a unit widget says without a hover: the `current/… |
 | [`GDTest/UnitInspectorPlaytestTest.gd`](map/GDTest/UnitInspectorPlaytestTest.md) | `UnitInspectorPlaytestTest` | 632 | Locks the player's own route into the unit inspector: mount… |
-| [`GDTest/UnitInspectorStyleTest.gd`](map/GDTest/UnitInspectorStyleTest.md) | `UnitInspectorStyleTest` | 365 | Locks the frame's own geometry down: one square surface acro… |
+| [`GDTest/UnitInspectorStyleTest.gd`](map/GDTest/UnitInspectorStyleTest.md) | `UnitInspectorStyleTest` | 389 | Locks the frame's own geometry down: one square surface acro… |
 | [`GDTest/UnitUIStyleTest.gd`](map/GDTest/UnitUIStyleTest.md) | `UnitUIStyleTest` | 177 | Locks the unit widget's furniture to its scene and the share… |
 | [`GDTest/VendoredPluginsSmokeTest.gd`](map/GDTest/VendoredPluginsSmokeTest.md) | `VendoredPluginsSmokeTest` | 94 | Smoke tests for the two vendored editor plugins (Controller… |
 

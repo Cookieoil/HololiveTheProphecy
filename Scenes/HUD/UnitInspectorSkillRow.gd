@@ -38,7 +38,10 @@ var _title_row: HBoxContainer
 func setup(p_slot: String, intended: bool, last: bool) -> void:
 	slot = p_slot
 	name = "Card" + p_slot.capitalize()
-	add_theme_stylebox_override("panel", UnitInspectorChrome.row_box(intended, last))
+	if intended:
+		theme_type_variation = &"HudInspectorIntentRowLast" if last else &"HudInspectorIntentRow"
+	else:
+		theme_type_variation = &"HudInspectorSkillRowLast" if last else &"HudInspectorSkillRow"
 	_column = VBoxContainer.new()
 	_column.add_theme_constant_override("separation", 3)
 	add_child(_column)
@@ -48,13 +51,13 @@ func setup(p_slot: String, intended: bool, last: bool) -> void:
 
 
 ## The parity badge, drawn before the title so the rule reads first.
-func add_parity(text: String, ink: Color) -> void:
-	_title_row.add_child(_pill(text, "ParityPill", "Parity", ink))
+func add_parity(text: String, ink: Color, variation: StringName) -> void:
+	_title_row.add_child(_pill(text, "ParityPill", "Parity", ink, variation))
 
 
 ## The slot title, in the frame's title ink; it takes whatever width the row has left.
 func add_title(text: String, ink: Color) -> void:
-	var title: Label = UnitInspectorChrome.label(TITLE_FONT_SIZE, ink)
+	var title: Label = UnitInspectorPanel.styled_label(TITLE_FONT_SIZE, ink)
 	title.name = "Title"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.text = text
@@ -62,15 +65,19 @@ func add_title(text: String, ink: Color) -> void:
 
 
 ## A badge on the right of the title line - this turn's skill, or a charged Ultimate.
-func add_badge(text: String, pill_name: String, label_name: String, ink: Color) -> void:
-	_title_row.add_child(_pill(text, pill_name, label_name, ink))
+func add_badge(
+	text: String, pill_name: String, label_name: String, ink: Color, variation: StringName
+) -> void:
+	_title_row.add_child(_pill(text, pill_name, label_name, ink, variation))
 
 
 ## A quiet line under the title, for the skills whose kit names a condition to meet.
 func add_subtitle(text: String) -> void:
 	if text.is_empty():
 		return
-	var sub: Label = UnitInspectorChrome.label(MUTED_FONT_SIZE, UnitInspectorChrome.THIS_TURN_INK)
+	var sub: Label = UnitInspectorPanel.styled_label(
+		MUTED_FONT_SIZE, UnitInspectorPanel.THIS_TURN_INK
+	)
 	sub.name = "Subtitle"
 	sub.text = text
 	_column.add_child(sub)
@@ -88,7 +95,7 @@ func add_body(bbcode: String, width: float, color: Color) -> void:
 
 ## The authored bonus line under the prose, in the muted ink so it never outranks it.
 func add_bonus(bbcode: String, width: float) -> void:
-	bonus = _rich(MUTED_FONT_SIZE, UnitInspectorChrome.MUTED_COLOR)
+	bonus = _rich(MUTED_FONT_SIZE, UnitInspectorPanel.MUTED_COLOR)
 	bonus.name = "Bonus"
 	bonus.custom_minimum_size = Vector2(width, 0.0)
 	bonus.text = bbcode
@@ -98,13 +105,15 @@ func add_bonus(bbcode: String, width: float) -> void:
 
 
 #region Private Methods
-func _pill(text: String, pill_name: String, label_name: String, ink: Color) -> PanelContainer:
+func _pill(
+	text: String, pill_name: String, label_name: String, ink: Color, variation: StringName
+) -> PanelContainer:
 	var pill: PanelContainer = PanelContainer.new()
 	pill.name = pill_name
 	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	pill.add_theme_stylebox_override("panel", UnitInspectorChrome.pill_box(ink))
-	var caption: Label = UnitInspectorChrome.label(PILL_FONT_SIZE, ink)
+	pill.theme_type_variation = variation
+	var caption: Label = UnitInspectorPanel.styled_label(PILL_FONT_SIZE, ink)
 	caption.name = label_name
 	caption.text = text
 	pill.add_child(caption)

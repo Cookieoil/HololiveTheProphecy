@@ -20,7 +20,6 @@ enum Section { NONE, CRAFT, BONUS }
 #region Constants
 const RAIL_WIDTH: float = 56.0
 const DRAWER_WIDTH: float = 300.0
-const DRAWER_PAD: int = 10
 const TAB_HEIGHT: float = 32.0
 const RAIL_PAD: int = 3
 const CLOSE_BUTTON_SIZE: Vector2 = Vector2(24.0, 22.0)
@@ -122,7 +121,7 @@ func _build() -> void:
 	_rail = PanelContainer.new()
 	_rail.name = "SidebarRail"
 	_rail.mouse_filter = Control.MOUSE_FILTER_STOP
-	_rail.add_theme_stylebox_override("panel", InventoryChrome.rail_box())
+	_rail.theme_type_variation = &"HudInventoryRail"
 	add_child(_rail)
 	var rail_column: VBoxContainer = VBoxContainer.new()
 	rail_column.name = "RailColumn"
@@ -137,7 +136,7 @@ func _build() -> void:
 	drawer = PanelContainer.new()
 	drawer.name = "SidebarDrawer"
 	drawer.mouse_filter = Control.MOUSE_FILTER_STOP
-	drawer.add_theme_stylebox_override("panel", InventoryChrome.drawer_box(DRAWER_PAD))
+	drawer.theme_type_variation = &"HudInventoryDrawer"
 	drawer.visible = false
 	add_child(drawer)
 	var drawer_column: VBoxContainer = VBoxContainer.new()
@@ -194,6 +193,7 @@ func _tab_button(node_name: String, key: String, source: String, section: int) -
 	button.custom_minimum_size = Vector2(0.0, TAB_HEIGHT)
 	button.focus_mode = Control.FOCUS_NONE
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.theme_type_variation = &"HudInventorySegment"
 	button.add_theme_font_size_override("font_size", TAB_FONT_SIZE)
 	button.clip_text = true
 	button.pressed.connect(toggle_section.bind(section))
@@ -221,11 +221,9 @@ func _apply() -> void:
 func _style_tab(button: Button, selected: bool) -> void:
 	if button == null:
 		return
-	for state_name: String in ["normal", "hover", "pressed", "disabled"]:
-		var lit: bool = state_name == "hover" or state_name == "pressed"
-		button.add_theme_stylebox_override(
-			state_name, InventoryChrome.segment_box(selected, lit)
-		)
+	button.theme_type_variation = (
+		&"HudInventorySegmentSelected" if selected else &"HudInventorySegment"
+	)
 
 
 func _refresh_title() -> void:

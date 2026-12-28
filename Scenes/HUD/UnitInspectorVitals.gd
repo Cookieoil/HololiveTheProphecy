@@ -24,6 +24,10 @@ const MOXIE_TICKS: int = 5
 ## the same axis as the unit's name above them while the two rails still begin on one column of
 ## their own. Right-aligning the words instead leaves a hole under the short one.
 const CAPTION_WIDTH: float = 38.0
+const HP_ALLY_INK: Color = Color(0.3, 0.78, 0.42)
+const HP_ENEMY_INK: Color = Color(0.8, 0.32, 0.3)
+const HP_LOW_INK: Color = Color(0.86, 0.36, 0.3)
+const MOXIE_INK: Color = Color(0.78, 0.49, 1)
 ## Both readouts end in one slot, so the rails also stop on the same pixel column whether or
 ## not a Shield chip is on screen - a bar that resizes under a hit is a bar that jumped. Wide
 ## enough for `20/20` and for a two-digit Shield pill, and no wider: the number ends on the
@@ -50,14 +54,14 @@ class HpBar:
 	const RIM: Color = Color(1.0, 1.0, 1.0, 0.10)
 	const LOW_RATIO: float = 0.3
 	var ratio: float = 1.0
-	var ink: Color = UnitInspectorChrome.HP_ALLY_INK
+	var ink: Color = UnitInspectorVitals.HP_ALLY_INK
 
 	func show_values(current: int, maximum: int, ally: bool) -> void:
 		var pool: float = float(maxi(0, maximum))
 		ratio = 0.0 if pool <= 0.0 else clampf(float(current) / pool, 0.0, 1.0)
-		ink = UnitInspectorChrome.HP_ALLY_INK if ally else UnitInspectorChrome.HP_ENEMY_INK
+		ink = UnitInspectorVitals.HP_ALLY_INK if ally else UnitInspectorVitals.HP_ENEMY_INK
 		if ally and ratio <= LOW_RATIO:
-			ink = UnitInspectorChrome.HP_LOW_INK
+			ink = UnitInspectorVitals.HP_LOW_INK
 		queue_redraw()
 
 	func _draw() -> void:
@@ -93,7 +97,7 @@ class MoxieRail:
 			return
 		var fill_width: float = roundf(width * clampf(float(filled) / float(total), 0.0, 1.0))
 		if fill_width > 0.0:
-			draw_rect(Rect2(0.0, 0.0, fill_width, height), UnitInspectorChrome.MOXIE_INK, true)
+			draw_rect(Rect2(0.0, 0.0, fill_width, height), UnitInspectorVitals.MOXIE_INK, true)
 		var step: int = maxi(1, int(ceilf(float(total) / float(UnitInspectorVitals.MOXIE_TICKS))))
 		for index: int in range(step, total, step):
 			var x: float = roundf(width * float(index) / float(total))
@@ -132,7 +136,7 @@ func _init() -> void:
 func set_icon_catalog(catalog: TooltipIconCatalog) -> void:
 	_tooltip_catalog = catalog
 	if shield_icon != null:
-		shield_icon.texture = UnitInspectorChrome.keyword_icon(_tooltip_catalog, "shield")
+		shield_icon.texture = _keyword_icon(_tooltip_catalog, "shield")
 
 
 ## Draws `unit`'s HP, shield and Moxie, and blanks every rail for a null unit.
@@ -152,21 +156,30 @@ func show_unit(unit: Unit) -> void:
 	moxie_value.text = "%d/%d" % [unit.moxie, unit.max_moxie]
 	moxie_value.add_theme_color_override(
 		"font_color",
-		UnitInspectorChrome.MOXIE_INK if unit.moxie > 0 else UnitInspectorChrome.MUTED_COLOR
+		MOXIE_INK if unit.moxie > 0 else UnitInspectorPanel.MUTED_COLOR
 	)
 
 
 ## Repaints the captions from the accessibility profile, so a low-vision reader gets the same
 ## bright ink as the prose beside them instead of a muted label.
 func refresh_accessibility() -> void:
-	var ink: Color = UnitInspectorChrome.TITLE_COLOR if AccessibilityProfile.high_contrast_text \
-		else UnitInspectorChrome.MUTED_COLOR
+	var ink: Color = UnitInspectorPanel.TITLE_COLOR if AccessibilityProfile.high_contrast_text \
+		else UnitInspectorPanel.MUTED_COLOR
 	for caption: Label in captions:
 		caption.add_theme_color_override("font_color", ink)
 #endregion
 
 
 #region Private Methods
+# GLYPH: the catalog's own picture for a keyword, falling back to the placeholder art.
+static func _keyword_icon(catalog: TooltipIconCatalog, id: String) -> Texture2D:
+	if catalog != null:
+		var entry: TooltipIconEntry = catalog.find_entry(id)
+		if entry != null and entry.icon != null:
+			return entry.icon
+	return UnitUI.PLACEHOLDER_ICON
+
+
 func _build() -> void:
 	_build_hp_row()
 	_build_moxie_row()
@@ -193,7 +206,7 @@ func _build_hp_bar(row: HBoxContainer) -> void:
 	hp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(hp_bar)
 
-	hp_value = UnitInspectorChrome.label(MUTED_FONT_SIZE, Color.WHITE)
+	hp_value = UnitInspectorPanel.styled_label(MUTED_FONT_SIZE, Color.WHITE)
 	hp_value.name = "HpValue"
 	hp_value.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hp_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -223,22 +236,20 @@ func _build_shield_chip() -> PanelContainer:
 	shield_chip.tooltip_text = _hint(
 		KEY_SHIELD, SOURCE_SHIELD, KEY_SHIELD_BODY, SOURCE_SHIELD_BODY
 	)
-	shield_chip.add_theme_stylebox_override(
-		"panel", UnitInspectorChrome.chip_box(UnitInspectorChrome.SHIELD_INK)
-	)
+	shield_chip.theme_type_variation = &"HudInspectorChipShield"
 
 	var shield_row: HBoxContainer = HBoxContainer.new()
 	shield_row.add_theme_constant_override("separation", 3)
 	shield_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	shield_chip.add_child(shield_row)
 
-	shield_value = UnitInspectorChrome.label(SHIELD_FONT_SIZE, UnitInspectorChrome.SHIELD_INK)
+	shield_value = UnitInspectorPanel.styled_label(SHIELD_FONT_SIZE, UnitInspectorPanel.SHIELD_INK)
 	shield_value.name = "ShieldValue"
 	shield_row.add_child(shield_value)
 
 	shield_icon = TextureRect.new()
 	shield_icon.name = "ShieldIcon"
-	shield_icon.texture = UnitInspectorChrome.keyword_icon(_tooltip_catalog, "shield")
+	shield_icon.texture = _keyword_icon(_tooltip_catalog, "shield")
 	shield_icon.custom_minimum_size = Vector2(SHIELD_ICON_SIZE, SHIELD_ICON_SIZE)
 	shield_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	shield_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -266,7 +277,7 @@ func _build_moxie_row() -> void:
 	moxie_rail.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(moxie_rail)
 
-	moxie_value = UnitInspectorChrome.label(MUTED_FONT_SIZE, UnitInspectorChrome.MOXIE_INK)
+	moxie_value = UnitInspectorPanel.styled_label(MUTED_FONT_SIZE, MOXIE_INK)
 	moxie_value.name = "MoxieValue"
 	moxie_value.custom_minimum_size = Vector2(SLOT_WIDTH, 0.0)
 	moxie_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -277,8 +288,8 @@ func _build_moxie_row() -> void:
 
 # CAPTION: the word a beginner needs, on one axis with the name above it and both rails.
 func _caption(node_name: String, key: String, source: String) -> Label:
-	var caption: Label = UnitInspectorChrome.label(
-		CAPTION_FONT_SIZE, UnitInspectorChrome.MUTED_COLOR
+	var caption: Label = UnitInspectorPanel.styled_label(
+		CAPTION_FONT_SIZE, UnitInspectorPanel.MUTED_COLOR
 	)
 	caption.name = node_name
 	caption.custom_minimum_size = Vector2(CAPTION_WIDTH, 0.0)

@@ -27,7 +27,8 @@ signal lock_requested(instance_id: int)
 ## the scroll answers that, and `COMPACT_HEIGHT` is the stop a shrunk window pays for instead.
 const HEIGHT: float = 204.0
 const COMPACT_HEIGHT: float = 172.0
-const PADDING: int = 10
+const WELL_BG: Color = Color(0.055, 0.065, 0.085, 1.0)
+const WELL_BORDER: Color = Color(0.2, 0.25, 0.32, 1.0)
 ## The gap between the item's footprint and the words beside it.
 const COLUMN_GAP: int = 12
 ## The gap between the pieces of the title row: the name, the parts it is built from and the lock.
@@ -99,7 +100,7 @@ func _init() -> void:
 	name = "InventoryInspector"
 	custom_minimum_size = Vector2(0.0, HEIGHT)
 	clip_contents = true
-	add_theme_stylebox_override("panel", InventoryChrome.well_box(PADDING, 0, 1))
+	theme_type_variation = &"HudInventoryInspectorWell"
 	_build()
 
 
@@ -141,10 +142,8 @@ func set_locked(locked: bool) -> void:
 	if _locked == locked:
 		return
 	_locked = locked
-	add_theme_stylebox_override(
-		"panel",
-		InventoryChrome.locked_well_box(PADDING) if locked
-		else InventoryChrome.well_box(PADDING, 0, 1)
+	theme_type_variation = (
+		&"HudInventoryInspectorWellLocked" if locked else &"HudInventoryInspectorWell"
 	)
 	refresh()
 
@@ -205,7 +204,7 @@ func refresh() -> void:
 		_swap(_stats_row, InventoryItemVisuals.stat_row({}))
 		_clear(_recipe_icons)
 		_clear(_sockets)
-		_icon.setup([], SHAPE_CELL, InventoryChrome.WELL_BG, InventoryChrome.WELL_BORDER, SHAPE_BOX)
+		_icon.setup([], SHAPE_CELL, WELL_BG, WELL_BORDER, SHAPE_BOX)
 		_fit_title()
 		return
 	name_label.text = definition.display_name
