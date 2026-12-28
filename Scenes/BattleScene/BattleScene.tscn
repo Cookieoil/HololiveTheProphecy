@@ -12,15 +12,15 @@
 [ext_resource type="Script" path="res://Scenes/HUD/HudTooltipOverlay.gd" id="10_hudtip_overlay"]
 [ext_resource type="Script" path="res://Scenes/HUD/EndTurnButton.gd" id="11_endturn"]
 [ext_resource type="Script" path="res://Scenes/HUD/ConvertButton.gd" id="12_convert"]
+[ext_resource type="Script" path="res://Scenes/HUD/SettingsPopup.gd" id="13_settings"]
+[ext_resource type="Script" path="res://Scenes/HUD/BattleResultOverlay.gd" id="14_result"]
+[ext_resource type="Theme" path="res://Scenes/HUD/HudPanelTheme.tres" id="15_hudtheme"]
 
 [sub_resource type="Environment" id="Environment_hqvvd"]
 background_mode = 3
 background_canvas_max_layer = 1
 glow_enabled = true
 glow_intensity = 0.8
-
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_icon_button"]
-
 
 [node name="Main" type="Node" unique_id=311251633]
 script = ExtResource("1_cb2vx")
@@ -43,6 +43,7 @@ color = Color(0.11, 0.12, 0.14, 1)
 [node name="EntityOverlay" type="CanvasLayer" parent="." unique_id=438619693]
 
 [node name="EnemiesRow" type="HBoxContainer" parent="EntityOverlay" unique_id=687367978]
+unique_name_in_owner = true
 anchors_preset = 4
 anchor_top = 0.5
 anchor_bottom = 0.5
@@ -55,6 +56,7 @@ theme_override_constants/separation = 18
 alignment = 1
 
 [node name="AlliesRow" type="HBoxContainer" parent="EntityOverlay" unique_id=1392865348]
+unique_name_in_owner = true
 anchors_preset = 6
 anchor_left = 1.0
 anchor_top = 0.5
@@ -78,6 +80,7 @@ anchors_preset = 10
 anchor_right = 1.0
 offset_bottom = 64.0
 grow_horizontal = 2
+theme = ExtResource("15_hudtheme")
 
 [node name="Margin" type="MarginContainer" parent="HUD/TopBar" unique_id=863329899]
 layout_mode = 2
@@ -108,9 +111,10 @@ texture = ExtResource("4_phsvg")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Value" type="Label" parent="HUD/TopBar/Margin/HBox/LeftGroup/WaveStat" unique_id=863329904]
+[node name="WaveValue" type="Label" parent="HUD/TopBar/Margin/HBox/LeftGroup/WaveStat" unique_id=863329904]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 22
+theme_type_variation = &"HudStatValue"
 text = "2"
 
 [node name="DiceStat" type="HBoxContainer" parent="HUD/TopBar/Margin/HBox/LeftGroup" unique_id=863329905]
@@ -126,9 +130,10 @@ texture = ExtResource("4_phsvg")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Value" type="Label" parent="HUD/TopBar/Margin/HBox/LeftGroup/DiceStat" unique_id=863329907]
+[node name="DiceValue" type="Label" parent="HUD/TopBar/Margin/HBox/LeftGroup/DiceStat" unique_id=863329907]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 22
+theme_type_variation = &"HudStatValue"
 text = "6"
 
 [node name="CenterGroup" type="HBoxContainer" parent="HUD/TopBar/Margin/HBox" unique_id=863329908]
@@ -150,9 +155,10 @@ texture = ExtResource("4_phsvg")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Value" type="Label" parent="HUD/TopBar/Margin/HBox/CenterGroup/ActionsStat" unique_id=863329911]
+[node name="ActionsValue" type="Label" parent="HUD/TopBar/Margin/HBox/CenterGroup/ActionsStat" unique_id=863329911]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 22
+theme_type_variation = &"HudStatValue"
 text = "2"
 
 [node name="MergesStat" type="HBoxContainer" parent="HUD/TopBar/Margin/HBox/CenterGroup" unique_id=863329912]
@@ -168,9 +174,10 @@ texture = ExtResource("4_phsvg")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Value" type="Label" parent="HUD/TopBar/Margin/HBox/CenterGroup/MergesStat" unique_id=863329914]
+[node name="MergesValue" type="Label" parent="HUD/TopBar/Margin/HBox/CenterGroup/MergesStat" unique_id=863329914]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 22
+theme_type_variation = &"HudStatValue"
 text = "2"
 
 [node name="DeckStat" type="HBoxContainer" parent="HUD/TopBar/Margin/HBox/CenterGroup" unique_id=681888237]
@@ -186,9 +193,10 @@ texture = ExtResource("4_phsvg")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Value" type="Label" parent="HUD/TopBar/Margin/HBox/CenterGroup/DeckStat" unique_id=681888239]
+[node name="DeckValue" type="Label" parent="HUD/TopBar/Margin/HBox/CenterGroup/DeckStat" unique_id=681888239]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 22
+theme_type_variation = &"HudStatValue"
 text = "12"
 
 [node name="DiscardStat" type="HBoxContainer" parent="HUD/TopBar/Margin/HBox/CenterGroup" unique_id=681888240]
@@ -204,9 +212,10 @@ texture = ExtResource("4_phsvg")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Value" type="Label" parent="HUD/TopBar/Margin/HBox/CenterGroup/DiscardStat" unique_id=681888242]
+[node name="DiscardValue" type="Label" parent="HUD/TopBar/Margin/HBox/CenterGroup/DiscardStat" unique_id=681888242]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 22
+theme_type_variation = &"HudStatValue"
 text = "0"
 
 [node name="RightGroup" type="HBoxContainer" parent="HUD/TopBar/Margin/HBox" unique_id=863329915]
@@ -216,19 +225,18 @@ theme_override_constants/separation = 22
 alignment = 2
 
 [node name="SettingsButton" type="Button" parent="HUD/TopBar/Margin/HBox/RightGroup"]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(28, 28)
 layout_mode = 2
 tooltip_text = "Menu\nPause, settings, give up, or quit."
 focus_mode = 0
-theme_override_styles/normal = SubResource("StyleBoxEmpty_icon_button")
-theme_override_styles/hover = SubResource("StyleBoxEmpty_icon_button")
-theme_override_styles/pressed = SubResource("StyleBoxEmpty_icon_button")
-theme_override_styles/disabled = SubResource("StyleBoxEmpty_icon_button")
+theme_type_variation = &"HudIconButton"
 icon = ExtResource("4_phsvg")
 expand_icon = true
 script = ExtResource("8_hudtip")
 
 [node name="MessageLog" type="RichTextLabel" parent="HUD" unique_id=1043898199]
+unique_name_in_owner = true
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
@@ -240,9 +248,11 @@ grow_horizontal = 2
 bbcode_enabled = true
 scroll_active = false
 autowrap_mode = 0
-theme_override_font_sizes/normal_font_size = 18
+theme = ExtResource("15_hudtheme")
+theme_type_variation = &"HudMessageLog"
 
 [node name="HandBar" type="PanelContainer" parent="HUD" unique_id=632580964]
+unique_name_in_owner = true
 self_modulate = Color(1, 1, 1, 0)
 anchors_preset = 12
 anchor_top = 1.0
@@ -251,6 +261,7 @@ anchor_bottom = 1.0
 offset_top = -195.0
 grow_horizontal = 2
 grow_vertical = 0
+theme = ExtResource("15_hudtheme")
 script = ExtResource("3_m4kqq")
 
 [node name="MarginContainer" type="MarginContainer" parent="HUD/HandBar" unique_id=595629882]
@@ -277,8 +288,7 @@ color = Color(0.7, 0.72, 0.78, 0.6)
 
 [node name="CardsTitle" type="Label" parent="HUD/HandBar/MarginContainer/VBox/CardsBracketHeader" unique_id=595629886]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.85, 0.88, 0.92, 0.9)
-theme_override_font_sizes/font_size = 15
+theme_type_variation = &"HudHandTitle"
 text = "Cards"
 horizontal_alignment = 1
 
@@ -310,6 +320,7 @@ theme_override_constants/separation = 14
 alignment = 2
 
 [node name="EndTurnButton" type="Button" parent="HUD/EndTurnAnchor"]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 1
 visible = false
@@ -321,6 +332,7 @@ disabled = true
 script = ExtResource("11_endturn")
 
 [node name="ConvertButton" type="Button" parent="HUD/EndTurnAnchor" unique_id=197317561]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 1
 visible = false
@@ -332,9 +344,11 @@ disabled = true
 script = ExtResource("12_convert")
 
 [node name="DebugLayer" type="CanvasLayer" parent="." unique_id=200497709]
+unique_name_in_owner = true
 layer = 20
 
 [node name="DebugButton" type="Button" parent="DebugLayer" unique_id=1712277854]
+unique_name_in_owner = true
 anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
@@ -359,6 +373,28 @@ grow_vertical = 2
 script = ExtResource("10_hudtip_overlay")
 
 [node name="BattleOverlay" parent="." instance=ExtResource("5_ovl")]
+unique_name_in_owner = true
+
+[node name="SettingsLayer" type="CanvasLayer" parent="."]
+unique_name_in_owner = true
+layer = 25
+
+[node name="SettingsPopup" type="PanelContainer" parent="SettingsLayer"]
+unique_name_in_owner = true
+visible = false
+script = ExtResource("13_settings")
+
+[node name="ResultLayer" type="CanvasLayer" parent="."]
+unique_name_in_owner = true
+layer = 30
+
+[node name="ResultBackBuffer" type="BackBufferCopy" parent="ResultLayer"]
+unique_name_in_owner = true
+copy_mode = 2
+
+[node name="BattleResultOverlay" type="Control" parent="ResultLayer"]
+unique_name_in_owner = true
+script = ExtResource("14_result")
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1553560504]
 environment = SubResource("Environment_hqvvd")

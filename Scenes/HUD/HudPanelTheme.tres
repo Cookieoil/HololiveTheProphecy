@@ -157,6 +157,8 @@ corner_radius_bottom_right = 8
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_hud_unit_intent_badge"]
 
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_hud_icon_button"]
+
 [resource]
 HudBody/base_type = &"Label"
 HudBody/colors/font_color = Color(0.8, 0.85, 0.93, 1)
@@ -176,6 +178,14 @@ HudDangerButton/colors/font_focus_color = Color(1, 0.55, 0.45, 1)
 HudDangerButton/colors/font_hover_color = Color(1, 0.55, 0.45, 1)
 HudDangerButton/colors/font_hover_pressed_color = Color(1, 0.55, 0.45, 1)
 HudDangerButton/colors/font_pressed_color = Color(1, 0.55, 0.45, 1)
+HudHandTitle/base_type = &"Label"
+HudHandTitle/colors/font_color = Color(0.85, 0.88, 0.92, 0.9)
+HudHandTitle/font_sizes/font_size = 15
+HudIconButton/base_type = &"Button"
+HudIconButton/styles/disabled = SubResource("StyleBoxEmpty_hud_icon_button")
+HudIconButton/styles/hover = SubResource("StyleBoxEmpty_hud_icon_button")
+HudIconButton/styles/normal = SubResource("StyleBoxEmpty_hud_icon_button")
+HudIconButton/styles/pressed = SubResource("StyleBoxEmpty_hud_icon_button")
 HudInspectorAccentAlly/base_type = &"Panel"
 HudInspectorAccentAlly/styles/panel = SubResource("StyleBoxFlat_hud_inspector_accent_ally")
 HudInspectorAccentEnemy/base_type = &"Panel"
@@ -217,8 +227,12 @@ HudInventoryTitle/colors/font_color = Color(0.55, 0.86, 1, 1)
 HudInventoryTitle/font_sizes/font_size = 14
 HudInventoryWell/base_type = &"PanelContainer"
 HudInventoryWell/styles/panel = SubResource("StyleBoxFlat_hud_inventory_well")
+HudMessageLog/base_type = &"RichTextLabel"
+HudMessageLog/font_sizes/normal_font_size = 18
 HudPanel/base_type = &"PanelContainer"
 HudPanel/styles/panel = SubResource("StyleBoxFlat_hud_panel")
+HudStatValue/base_type = &"Label"
+HudStatValue/font_sizes/font_size = 22
 HudTitle/base_type = &"Label"
 HudTitle/colors/font_color = Color(0.55, 0.86, 1, 1)
 HudTitle/font_sizes/font_size = 20

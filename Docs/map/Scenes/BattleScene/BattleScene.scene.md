@@ -1,5 +1,5 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
-# `Scenes/BattleScene/BattleScene.tscn` — root `Main` (`Node`), 50 nodes
+# `Scenes/BattleScene/BattleScene.tscn` — root `Main` (`Node`), 55 nodes
 
 [back to the map](../../../CODEBASE_MAP.md)
 
@@ -20,23 +20,23 @@ Root script: `Scenes/BattleScene/BattleScene.gd`
           - LeftGroup `HBoxContainer`
             - WaveStat `HBoxContainer` — script `Scenes/HUD/HudTooltip.gd`
               - Icon `TextureRect`
-              - Value `Label`
+              - WaveValue `Label`
             - DiceStat `HBoxContainer` — script `Scenes/HUD/HudTooltip.gd`
               - Icon `TextureRect`
-              - Value `Label`
+              - DiceValue `Label`
           - CenterGroup `HBoxContainer`
             - ActionsStat `HBoxContainer` — script `Scenes/HUD/HudTooltip.gd`
               - Icon `TextureRect`
-              - Value `Label`
+              - ActionsValue `Label`
             - MergesStat `HBoxContainer` — script `Scenes/HUD/HudTooltip.gd`
               - Icon `TextureRect`
-              - Value `Label`
+              - MergesValue `Label`
             - DeckStat `HBoxContainer` — script `Scenes/HUD/HudTooltip.gd`
               - Icon `TextureRect`
-              - Value `Label`
+              - DeckValue `Label`
             - DiscardStat `HBoxContainer` — script `Scenes/HUD/HudTooltip.gd`
               - Icon `TextureRect`
-              - Value `Label`
+              - DiscardValue `Label`
           - RightGroup `HBoxContainer`
             - SettingsButton `Button` — script `Scenes/HUD/HudTooltip.gd`
     - MessageLog `RichTextLabel`
@@ -56,4 +56,9 @@ Root script: `Scenes/BattleScene/BattleScene.gd`
   - HudTooltipLayer `CanvasLayer`
     - HudTooltipOverlay `Control` — script `Scenes/HUD/HudTooltipOverlay.gd`
   - BattleOverlay instance of `Scenes/HUD/BattleOverlayController.tscn`
+  - SettingsLayer `CanvasLayer`
+    - SettingsPopup `PanelContainer` — script `Scenes/HUD/SettingsPopup.gd`
+  - ResultLayer `CanvasLayer`
+    - ResultBackBuffer `BackBufferCopy`
+    - BattleResultOverlay `Control` — script `Scenes/HUD/BattleResultOverlay.gd`
   - WorldEnvironment `WorldEnvironment`

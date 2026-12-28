@@ -38,6 +38,8 @@ func test_the_scene_layers_match_the_band_table() -> void:
 	assert_int(
 		(scene.get_node("HudTooltipLayer") as CanvasLayer).layer
 	).is_equal(UiLayers.HUD_TOOLTIP)
+	assert_int((scene.get_node("SettingsLayer") as CanvasLayer).layer).is_equal(UiLayers.SETTINGS)
+	assert_int((scene.get_node("ResultLayer") as CanvasLayer).layer).is_equal(UiLayers.RESULT_CUTSCENE)
 
 
 func test_the_overlay_scene_layers_match_the_band_table() -> void:
