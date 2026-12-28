@@ -203,24 +203,6 @@ static func make_readout(width: float) -> Label:
 	return readout
 
 
-## Wraps a page so its rows scroll instead of clipping when the window is short (150% UI scale
-## on 720p leaves a viewport shorter than the options window, drawing rows over the footer).
-## Sideways scrolling stays off and `follow_focus` is on, so a Tab/pad focus scrolls into view.
-## The wrapper takes the tab title, because a TabContainer labels a page by its node's name.
-static func wrap_scrollable(page: Control, title: String) -> ScrollContainer:
-	var scroll := ScrollContainer.new()
-	scroll.name = title
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	scroll.follow_focus = true
-	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	page.name = title
-	page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(page)
-	return scroll
-
-
 ## Gives a button-shaped control the panel's chrome, so it is the same surface as a
 ## keycap instead of a rounded widget from the built-in theme - and makes it a real Tab
 ## stop, because a page a keyboard can see but cannot reach is not an option at all.

@@ -57,7 +57,7 @@ Root script: `Scenes/BattleScene/BattleScene.gd`
     - HudTooltipOverlay `Control` — script `Scenes/HUD/HudTooltipOverlay.gd`
   - BattleOverlay instance of `Scenes/HUD/BattleOverlayController.tscn`
   - SettingsLayer `CanvasLayer`
-    - SettingsPopup `PanelContainer` — script `Scenes/HUD/SettingsPopup.gd`
+    - SettingsPopup instance of `Scenes/HUD/SettingsPopup.tscn`
   - ResultLayer `CanvasLayer`
     - ResultBackBuffer `BackBufferCopy`
     - BattleResultOverlay `Control` — script `Scenes/HUD/BattleResultOverlay.gd`

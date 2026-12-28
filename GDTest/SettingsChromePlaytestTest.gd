@@ -12,6 +12,7 @@ const AUDIO_PATH: String = "user://_chrome_playtest_audio.json"
 const HOTKEY_PATH: String = "user://_chrome_playtest_hotkeys.json"
 const CONTROLLER_PATH: String = "user://_chrome_playtest_controller.json"
 const SETTLE_FRAMES: int = 12
+const POPUP_SCENE_PATH: String = "res://Scenes/HUD/SettingsPopup.tscn"
 
 var _popup: SettingsPopup
 var _driver: UiInteractionDriver
@@ -110,7 +111,8 @@ func test_the_bulk_cast_buttons_explain_themselves() -> void:
 
 
 func _mount() -> SettingsPopup:
-	_popup = SettingsPopup.new()
+	var packed: PackedScene = load(POPUP_SCENE_PATH) as PackedScene
+	_popup = packed.instantiate() as SettingsPopup
 	add_child(_popup)
 	auto_free(_popup)
 	_popup.refresh_hotkeys(HotkeySettings.new(HOTKEY_PATH))

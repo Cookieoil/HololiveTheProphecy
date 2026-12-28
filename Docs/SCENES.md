@@ -4,7 +4,7 @@
 [back to the codebase map](CODEBASE_MAP.md)
 
 Node trees live on each scene's page.
-## Every scene (13)
+## Every scene (14)
 
 | scene | root | nodes | script |
 | --- | --- | --- | --- |
@@ -15,6 +15,7 @@ Node trees live on each scene's page.
 | [`Scenes/HUD/InventoryPopup.tscn`](map/Scenes/HUD/InventoryPopup.scene.md) | InventoryPopup `Control` | 34 | `Scenes/HUD/InventoryPopup.gd` |
 | [`Scenes/HUD/PauseMenuOverlay.tscn`](map/Scenes/HUD/PauseMenuOverlay.scene.md) | PauseMenuOverlay `Control` | 18 | `Scenes/HUD/PauseMenuOverlay.gd` |
 | [`Scenes/HUD/PileViewerPopup.tscn`](map/Scenes/HUD/PileViewerPopup.scene.md) | PileViewerPopup `Control` | 25 | `Scenes/HUD/PileViewerPopup.gd` |
+| [`Scenes/HUD/SettingsPopup.tscn`](map/Scenes/HUD/SettingsPopup.scene.md) | SettingsPopup `PanelContainer` | 18 | `Scenes/HUD/SettingsPopup.gd` |
 | [`Scenes/HUD/UnitInspectorPanel.tscn`](map/Scenes/HUD/UnitInspectorPanel.scene.md) | UnitInspectorPanel `Control` | 15 | `Scenes/HUD/UnitInspectorPanel.gd` |
 | [`Tools/font_probe.tscn`](map/Tools/font_probe.scene.md) | FontProbe `Node` | 1 | `Tools/FontProbe.gd` |
 | [`Tools/playtest_runner.tscn`](map/Tools/playtest_runner.scene.md) | PlaytestRunner `Node` | 1 | `Tools/PlaytestRunner.gd` |
