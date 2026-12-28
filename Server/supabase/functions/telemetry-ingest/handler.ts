@@ -369,6 +369,7 @@ export const createIngestHandler =
     }
     if (!gatewaySecretOk(request.headers, rateConfig.gatewaySecret, rateConfig.gatewaySecretPrevious)) {
       log({ stage: "rate_limit", scope: "gateway", outcome: "rejected" });
+      // SYNC: .github/workflows/deploy_gateway.yml greps this body for "gateway required".
       return json({ error: "gateway required" }, 403);
     }
 
