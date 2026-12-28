@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/StatusRegistry.gd` — `class_name StatusRegistry` extends `RefCounted`
 
-`221` lines · [back to the map](../../CODEBASE_MAP.md)
+`239` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > The mechanical definition of every status, read from res://Data/json/statuses.json. `statuses.json` is the single source of truth for what a status *does*: `is_…
 
@@ -36,15 +36,18 @@ Public API:
 - L103-105 `static set_defs(defs: Dictionary) -> void` — Replaces the cache with `defs`, so a suite can drive a fixture without a file on disk and `DataLoader` can seed the registry from what it stored on the database…
 - L111-118 `static load_from(path: String) -> bool` — Reads `path` and caches its definitions, so the shipped file and a fixture share one reader. Returns false - leaving the cache untouched - when the file cannot…
 - L122-124 `static reset() -> void` — Drops the cache, so the next read re-reads `statuses.json`.
-- L129-171 `static validate(defs: Dictionary) -> PackedStringArray` — Every problem a `statuses.json` bundle has, so a malformed entry is a data error rather than a silent no-op at round end.
+- L129-144 `static validate(defs: Dictionary) -> PackedStringArray` — Every problem a `statuses.json` bundle has, so a malformed entry is a data error rather than a silent no-op at round end.
 
 Private:
-- L176-186 `_positive_whole`
-- L189-194 `_allowed_keys`
-- L197-200 `_ensure_loaded`
-- L204-219 `_read_file`
+- L149-150 `_normalize_id`
+- L153-159 `_unknown_key_problems`
+- L162-190 `_definition_problems`
+- L194-204 `_positive_whole`
+- L207-212 `_allowed_keys`
+- L215-218 `_ensure_loaded`
+- L222-237 `_read_file`
 
 Uses: ModifierKeys
-Used by: Core/DataLoader.gd, Core/Hooks/StatusModifierAdapter.gd, Core/Unit.gd, GDTest/KeywordGlossaryTest.gd, GDTest/StatusCatalogTest.gd, GDTest/StatusRegistryTest.gd, GDTest/UnitHudReadabilityTest.gd, Scenes/BattleUnit/UnitStatusStrip.gd, Skills/KeywordGlossary.gd, Tools/GameDataValidator.gd, Tools/ItemRules.gd
+Used by: Core/DataLoader.gd, Core/Hooks/StatusModifierAdapter.gd, Core/Unit.gd, GDTest/DataLoaderTest.gd, GDTest/KeywordGlossaryTest.gd, GDTest/StatusCatalogTest.gd, GDTest/StatusRegistryTest.gd, GDTest/UnitHudReadabilityTest.gd, Scenes/BattleUnit/UnitStatusStrip.gd, Skills/KeywordGlossary.gd, Tools/GameDataValidator.gd, Tools/ItemRules.gd
 Loads: res://Data/json/statuses.json
 

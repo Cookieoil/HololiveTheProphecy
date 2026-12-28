@@ -77,6 +77,16 @@ func test_validate_rejects_an_unknown_key() -> void:
 	assert_str(problems[0]).contains("tick_scaled")
 
 
+## `Unit` looks a status up by its lowered, trimmed id, so any other spelling would validate
+## and then never match the status the data declared.
+func test_validate_rejects_an_id_that_is_not_normalized() -> void:
+	var problems: PackedStringArray = StatusRegistry.validate({
+		" Gloom ": {"is_debuff": true, "count_mode": "stacks", "tick_kind": "damage", "tick_amount": 1},
+	})
+	assert_int(problems.size()).is_equal(1)
+	assert_str(problems[0]).contains("lowercase")
+
+
 func test_validate_rejects_tick_fields_without_a_tick_kind() -> void:
 	var problems: PackedStringArray = StatusRegistry.validate({
 		"bad": {"is_debuff": true, "count_mode": "stacks", "tick_amount": 2},

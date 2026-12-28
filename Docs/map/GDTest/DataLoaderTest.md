@@ -1,11 +1,11 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/DataLoaderTest.gd` — `class_name DataLoaderTest` extends `GdUnitTestSuite`
 
-`237` lines · [back to the map](../../CODEBASE_MAP.md)
+`253` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks how DataLoader turns config.json into the runtime config: the defaults it falls back to, the values it clamps, and the diagnostics it reports instead of f…
 
-Sections: Helpers · A complete config · Defaults and clamps · The decklist · The dice progression · The ally list
+Sections: Helpers · A complete config · Defaults and clamps · The decklist · The dice progression · The ally list · Statuses
 
 Constants:
 - L47 `TURN_BUDGET_KEYS: PackedStringArray` — The three per-turn scalars, so a test can leave them out and set its own.
@@ -30,6 +30,7 @@ Public API:
 - L216-221 `test_a_blank_ally_id_is_dropped_without_a_diagnostic() -> void` — A blank id is padding in the file rather than a broken reference, so it is dropped without a diagnostic - unlike an id that names nothing.
 - L224-227 `test_an_ally_id_is_trimmed() -> void`
 - L230-235 `test_an_empty_ally_list_is_reported() -> void`
+- L242-251 `test_an_empty_statuses_read_is_reported_and_does_not_seed_the_registry() -> void` — A failed or empty `statuses.json` read is a load error, and the registry is left unloaded rather than seeded with an empty table that would silently tick nothin…
 
 Private:
 - L15-24 `_valid_config`
@@ -40,7 +41,7 @@ Private:
 - L58-60 `_build`
 - L63-65 `_error_text`
 
-Uses: DataLoader, GameState, UnitData
+Uses: DataLoader, GameState, StatusRegistry, UnitData
 Used by: —
 Loads: —
 

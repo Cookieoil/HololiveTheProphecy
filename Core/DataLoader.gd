@@ -121,8 +121,7 @@ static func load_database() -> GameDatabase:
 	database.items = _build_items(_read_json_object(ITEMS_PATH))
 	database.config = _build_config(_read_json_object(CONFIG_PATH), database.units, database.items)
 	database.flags = _build_flags(_read_json_object(FLAGS_PATH))
-	database.statuses = _read_json_object(STATUSES_PATH)
-	StatusRegistry.set_defs(database.statuses)
+	database.statuses = _build_statuses(_read_json_object(STATUSES_PATH))
 	database.balance_hash = _compute_balance_hash()
 	if database.skills.is_empty():
 		_errors.append("[DataLoader] skills.json produced no skills")
@@ -490,6 +489,16 @@ static func _build_flags(raw: Dictionary) -> Dictionary:
 		var definitions: Dictionary = raw_flags
 		return definitions
 	return {}
+
+
+# SEED: a failed/empty read is an error and leaves StatusRegistry unloaded, never {} cached.
+static func _build_statuses(raw: Dictionary) -> Dictionary:
+	if raw.is_empty():
+		_errors.append("[DataLoader] statuses.json produced no statuses")
+		StatusRegistry.reset()
+		return {}
+	StatusRegistry.set_defs(raw)
+	return raw
 
 
 static func _build_config(config_json: Dictionary, units: Dictionary, items: Dictionary) -> Dictionary:

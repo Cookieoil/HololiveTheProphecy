@@ -234,3 +234,19 @@ func test_an_empty_ally_list_is_reported() -> void:
 	assert_str(_error_text(json, _units())).contains("allies list is empty")
 	assert_array(config["allies"]).is_empty()
 #endregion
+
+
+#region Statuses
+## A failed or empty `statuses.json` read is a load error, and the registry is left unloaded
+## rather than seeded with an empty table that would silently tick nothing.
+func test_an_empty_statuses_read_is_reported_and_does_not_seed_the_registry() -> void:
+	DataLoader.reload()
+	StatusRegistry.set_defs({"fixture": {"is_debuff": false, "count_mode": "stacks"}})
+
+	var defs: Dictionary = DataLoader._build_statuses({})
+
+	assert_bool(defs.is_empty()).is_true()
+	assert_str("\n".join(DataLoader.get_errors())).contains("statuses.json produced no statuses")
+	assert_bool(StatusRegistry.has_status("fixture")).is_false()
+	assert_bool(StatusRegistry.has_status("gloom")).is_true()
+#endregion

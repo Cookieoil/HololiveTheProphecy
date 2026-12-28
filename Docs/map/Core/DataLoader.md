@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/DataLoader.gd` — `class_name DataLoader` extends `RefCounted`
 
-`557` lines · [back to the map](../../CODEBASE_MAP.md)
+`566` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Runtime loader for the game data JSON files in res://Data/json/. Those JSON files are the single source of truth; the workbook (res://Data/xlsx/game_data.xlsx)…
 
@@ -33,36 +33,37 @@ State:
 
 Public API:
 - L90-105 `static db() -> GameDatabase` — Returns the cached database, loading the JSON files on first use.
-- L111-133 `static load_database() -> GameDatabase` — Reads every JSON file and rebuilds a fresh GameDatabase. Problems are collected in get_errors() instead of aborting immediately so tooling can report them all a…
-- L137-138 `static get_errors() -> PackedStringArray` — Problems collected by the most recent db() or load_database() call.
-- L142-144 `static reload() -> void` — Drops the cached database so the next db() call re-reads the JSON files.
-- L148-154 `static quit_code(code: int) -> void` — Quits the running game with the given exit code (no-op inside the editor).
+- L111-132 `static load_database() -> GameDatabase` — Reads every JSON file and rebuilds a fresh GameDatabase. Problems are collected in get_errors() instead of aborting immediately so tooling can report them all a…
+- L136-137 `static get_errors() -> PackedStringArray` — Problems collected by the most recent db() or load_database() call.
+- L141-143 `static reload() -> void` — Drops the cached database so the next db() call re-reads the JSON files.
+- L147-153 `static quit_code(code: int) -> void` — Quits the running game with the given exit code (no-op inside the editor).
 
 Private:
-- L158-173 `_read_json_object`
-- L177-182 `_compute_balance_hash`
-- L185-193 `_read_text`
-- L196-198 `_get_int`
-- L201-217 `_to_int`
-- L220-238 `_get_bool`
-- L241-248 `_get_string`
-- L251-261 `_get_string_array`
-- L264-269 `_get_array`
-- L270-294 `_build_skills`
-- L297-311 `_add_effects`
-- L314-336 `_sorted_effects`
-- L339-376 `_build_effect_block`
-- L379-383 `_resolve_enum`
-- L384-403 `_build_units`
-- L406-414 `_resolve_skill`
-- L417-450 `_build_waves`
-- L453-465 `_clone_unit`
-- L466-478 `_build_items`
-- L481-492 `_build_flags`
-- L495-512 `_build_config`
-- L515-531 `_build_decklist`
-- L534-540 `_build_dice_progression`
-- L543-555 `_build_config_allies`
+- L157-172 `_read_json_object`
+- L176-181 `_compute_balance_hash`
+- L184-192 `_read_text`
+- L195-197 `_get_int`
+- L200-216 `_to_int`
+- L219-237 `_get_bool`
+- L240-247 `_get_string`
+- L250-260 `_get_string_array`
+- L263-268 `_get_array`
+- L269-293 `_build_skills`
+- L296-310 `_add_effects`
+- L313-335 `_sorted_effects`
+- L338-375 `_build_effect_block`
+- L378-382 `_resolve_enum`
+- L383-402 `_build_units`
+- L405-413 `_resolve_skill`
+- L416-449 `_build_waves`
+- L452-464 `_clone_unit`
+- L465-477 `_build_items`
+- L480-491 `_build_flags`
+- L495-501 `_build_statuses`
+- L504-521 `_build_config`
+- L524-540 `_build_decklist`
+- L543-549 `_build_dice_progression`
+- L552-564 `_build_config_allies`
 
 Uses: EffectBlock, FeatureFlags, GameDatabase, GameState, ItemDefinition, SkillData, StatusRegistry, UnitData
 Used by: GDTest/AllyKitTest.gd, GDTest/BattleStagePlaytestTest.gd, GDTest/CameraChoreographyTest.gd, GDTest/DataLoaderTest.gd, GDTest/EffectBlockMessageTest.gd, GDTest/EnemySkillBalanceTest.gd, GDTest/ItemRulesTest.gd, GDTest/ItemSocketTest.gd, GDTest/KeywordGlossaryTest.gd, GDTest/KitProseFormatterTest.gd, GDTest/RunSaveCheckpointTest.gd, GDTest/RunSaveResumePlaytestTest.gd, GDTest/RunSaveSerializerTest.gd, GDTest/StatusRegistryTest.gd, GDTest/StoneTextTest.gd, GDTest/TelemetryFoundationTest.gd, GDTest/UnitHealthBarTest.gd, Managers/TelemetryManager.gd, Scenes/BattleScene/BattleScene.gd, Tools/BattleSimulator.gd, Tools/GameDataValidator.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd, Tools/validate_gameData.gd

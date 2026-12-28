@@ -280,9 +280,11 @@ static func _resolve_values(raw_values: Variant) -> Array:
 	for raw: Variant in raw_values:
 		if raw is Dictionary:
 			var spec: Dictionary = raw
-			values.append(StatusRegistry.get_def_int(
-				str(spec.get("status", "")), str(spec.get("field", "")), 0
-			))
+			var status_id: String = str(spec.get("status", ""))
+			var field: String = str(spec.get("field", ""))
+			if not StatusRegistry.get_def(status_id).has(field):
+				push_error("[KeywordGlossary] statuses.json has no '%s.%s' to print" % [status_id, field])
+			values.append(StatusRegistry.get_def_int(status_id, field, 0))
 		else:
 			values.append(raw)
 	return values

@@ -132,46 +132,64 @@ static func validate(defs: Dictionary) -> PackedStringArray:
 	for raw_id: Variant in defs.keys():
 		var status_id: String = str(raw_id)
 		var context: String = "statuses.json: '%s'" % status_id
+		if status_id != _normalize_id(status_id):
+			problems.append("%s: id must be lowercase and trimmed, the form Unit looks it up in" % context)
 		var raw_def: Variant = defs[raw_id]
 		if not (raw_def is Dictionary):
 			problems.append("%s: definition must be an object" % context)
 			continue
 		var def: Dictionary = raw_def
-		for raw_key: Variant in def.keys():
-			var key: String = str(raw_key)
-			if not allowed_keys.has(key):
-				problems.append("%s: unknown key '%s' (typo?)" % [context, key])
-		if not (def.get("is_debuff", null) is bool):
-			problems.append("%s: 'is_debuff' must be a bool" % context)
-		var count_mode: String = str(def.get("count_mode", ""))
-		if not COUNT_MODES.has(count_mode):
-			problems.append("%s: 'count_mode' must be one of %s (found '%s')" % [
-				context, ", ".join(COUNT_MODES), count_mode
-			])
-		var tick_kind: String = str(def.get("tick_kind", TICK_NONE))
-		if not TICK_KINDS.has(tick_kind):
-			problems.append("%s: 'tick_kind' '%s' is not one of %s" % [
-				context, tick_kind, ", ".join(TICK_KINDS)
-			])
-			continue
-		var tick_scale: String = str(def.get("tick_scale", TICK_SCALE_FLAT))
-		if not TICK_SCALES.has(tick_scale):
-			problems.append("%s: 'tick_scale' '%s' is not one of %s" % [
-				context, tick_scale, ", ".join(TICK_SCALES)
-			])
-		if tick_kind == TICK_NONE:
-			if def.has("tick_scale") or def.has("tick_amount"):
-				problems.append("%s: declares 'tick_scale'/'tick_amount' with tick_kind '%s'" % [
-					context, TICK_NONE
-				])
-			continue
-		var amount: Variant = def.get("tick_amount", null)
-		if _positive_whole(amount) <= 0:
-			problems.append("%s: 'tick_amount' must be a positive whole number" % context)
+		problems.append_array(_unknown_key_problems(context, def, allowed_keys))
+		problems.append_array(_definition_problems(context, def))
 	return problems
 #endregion
 
 #region Private Methods
+# SYNC: the same rule Unit._normalize_status_id() applies to every lookup id.
+static func _normalize_id(status_id: String) -> String:
+	return status_id.strip_edges().to_lower()
+
+
+static func _unknown_key_problems(context: String, def: Dictionary, allowed_keys: PackedStringArray) -> PackedStringArray:
+	var problems: PackedStringArray = PackedStringArray()
+	for raw_key: Variant in def.keys():
+		var key: String = str(raw_key)
+		if not allowed_keys.has(key):
+			problems.append("%s: unknown key '%s' (typo?)" % [context, key])
+	return problems
+
+
+static func _definition_problems(context: String, def: Dictionary) -> PackedStringArray:
+	var problems: PackedStringArray = PackedStringArray()
+	if not (def.get("is_debuff", null) is bool):
+		problems.append("%s: 'is_debuff' must be a bool" % context)
+	var count_mode: String = str(def.get("count_mode", ""))
+	if not COUNT_MODES.has(count_mode):
+		problems.append("%s: 'count_mode' must be one of %s (found '%s')" % [
+			context, ", ".join(COUNT_MODES), count_mode
+		])
+	var tick_kind: String = str(def.get("tick_kind", TICK_NONE))
+	if not TICK_KINDS.has(tick_kind):
+		problems.append("%s: 'tick_kind' '%s' is not one of %s" % [
+			context, tick_kind, ", ".join(TICK_KINDS)
+		])
+		return problems
+	var tick_scale: String = str(def.get("tick_scale", TICK_SCALE_FLAT))
+	if not TICK_SCALES.has(tick_scale):
+		problems.append("%s: 'tick_scale' '%s' is not one of %s" % [
+			context, tick_scale, ", ".join(TICK_SCALES)
+		])
+	if tick_kind == TICK_NONE:
+		if def.has("tick_scale") or def.has("tick_amount"):
+			problems.append("%s: declares 'tick_scale'/'tick_amount' with tick_kind '%s'" % [
+				context, TICK_NONE
+			])
+		return problems
+	if _positive_whole(def.get("tick_amount", null)) <= 0:
+		problems.append("%s: 'tick_amount' must be a positive whole number" % context)
+	return problems
+
+
 # RULE: a fractional tick_amount (2.5) is a data error, not the floor int(float) would apply.
 static func _positive_whole(value: Variant) -> int:
 	if value is int:
