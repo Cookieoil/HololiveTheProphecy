@@ -9,6 +9,8 @@ extends RefCounted
 const PANEL_BG: Color = Color(0.07, 0.08, 0.11, 0.97)
 ## The panel's accent border.
 const PANEL_BORDER: Color = Color(0.45, 0.78, 0.95, 0.5)
+## The fill of a heading band inside a panel.
+const SECTION_BG: Color = Color(0.13, 0.19, 0.26, 1.0)
 ## Title ink on every panel.
 const TITLE_COLOR: Color = Color(0.55, 0.86, 1.0)
 ## Section-heading ink inside a panel.

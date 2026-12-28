@@ -26,8 +26,8 @@ The overview is deliberately small. Each table it needs is its own generated fil
 | `Scenes` | 87 | all UI, one level deep (BattleScene, BattleUnit, Cards, HUD, Textures) |
 | `Skills` | 7 | skill and effect logic |
 | `Tools` | 31 | editor and CI tooling (validator, simulator, index generator, playtest driver) |
-| `GDTest` | 126 | gdUnit4 suites (the tests) |
+| `GDTest` | 127 | gdUnit4 suites (the tests) |
 
 ---
 
-Indexed 321 script(s) (195 game, 126 test), 12 scene(s), 7 data file(s).
+Indexed 322 script(s) (195 game, 127 test), 13 scene(s), 7 data file(s).
