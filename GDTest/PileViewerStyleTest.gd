@@ -4,14 +4,11 @@ extends GdUnitTestSuite
 ## three labels and the tab strip are `HudPileViewer*` and `HudOptionsTabs` variations on
 ## `HudPanelTheme.tres`, and the numbers the grid fit reads come from the scene's own nodes.
 ##
-## Nothing here mounts the battle scene - the popup is instantiated on its own - so a variation, an
-## inset or a tab tone cannot drift back into code silently.
+## Nothing here mounts the battle scene - the popup is instantiated on its own - so a variation or
+## an inset cannot drift back into code silently.
 
 const HUD_THEME: Theme = preload("res://Scenes/HUD/HudPanelTheme.tres")
 const POPUP_SCENE_PATH: String = "res://Scenes/HUD/PileViewerPopup.tscn"
-const TAB_STATES: Array[String] = [
-	"tab_selected", "tab_unselected", "tab_hovered", "tab_disabled"
-]
 
 
 #region Helpers
@@ -53,25 +50,6 @@ func _node(popup: Control, path: String) -> Control:
 	var found: Control = popup.get_node_or_null(path) as Control
 	assert_object(found).is_not_null()
 	return found
-
-
-func _same_box(a: StyleBoxFlat, b: StyleBoxFlat) -> bool:
-	if a == null or b == null:
-		return false
-	if not a.bg_color.is_equal_approx(b.bg_color):
-		return false
-	if not a.border_color.is_equal_approx(b.border_color):
-		return false
-	if a.border_width_left != b.border_width_left or a.border_width_top != b.border_width_top:
-		return false
-	if a.border_width_right != b.border_width_right or a.border_width_bottom != b.border_width_bottom:
-		return false
-	if _max_radius(a) != _max_radius(b):
-		return false
-	for side: Side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
-		if not is_equal_approx(a.get_content_margin(side), b.get_content_margin(side)):
-			return false
-	return true
 #endregion
 
 
@@ -90,26 +68,6 @@ func test_every_pile_viewer_surface_is_square() -> void:
 	for box: StyleBox in boxes:
 		assert_object(box).is_not_null()
 		assert_int(_max_radius(box)).is_equal(0)
-
-
-## The strip the theme carries is the one the options helper painted: the same five boxes and the
-## same side margin, so a surface that moves off the helper keeps its pixels.
-func test_the_tabs_variation_matches_the_options_chrome_helper() -> void:
-	var helper: TabContainer = auto_free(TabContainer.new())
-	HudOptionsChrome.style_tabs(helper, HudOptionsChrome.TAB_PADDING)
-	assert_int(HUD_THEME.get_constant("side_margin", "HudOptionsTabs")).is_equal(0)
-	assert_int(helper.get_theme_constant("side_margin")).is_equal(
-		HUD_THEME.get_constant("side_margin", "HudOptionsTabs")
-	)
-	var states: Array[String] = ["panel"]
-	states.append_array(TAB_STATES)
-	for state: String in states:
-		var painted: StyleBoxFlat = helper.get_theme_stylebox(state) as StyleBoxFlat
-		var themed: StyleBoxFlat = HUD_THEME.get_stylebox(state, "HudOptionsTabs") as StyleBoxFlat
-		assert_object(themed).is_not_null()
-		assert_bool(_same_box(painted, themed)).override_failure_message(
-			"the HudOptionsTabs `%s` box drifted from HudOptionsChrome.style_tabs" % state
-		).is_true()
 
 
 ## The window slab still wears the palette tokens the retired `_panel_box` painted, at the border

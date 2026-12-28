@@ -75,7 +75,7 @@ ABSOLUTE_TREE_PATH = re.compile(r"""["']/root/""")
 ## and is named here rather than exempted by a rule.
 PROCEDURAL_PIXEL = re.compile(r"""\bset_pixelv?\s*\(""")
 ART_DRAWING_LAYER = "Scenes"
-ART_DRAWING_ALLOWED = {"Scenes/HUD/HudOptionsChrome.gd"}
+ART_DRAWING_ALLOWED = {"Scenes/HUD/SettingsRowChrome.gd"}
 
 ## The shipped view layer. Every UI-table invariant below is judged only here: the tooling and
 ## the suites drive the tree deliberately, and the pure-logic layers have their own rules.

@@ -71,7 +71,7 @@ func _frame() -> Control:
 
 
 #region Square geometry
-## Every surface the frame draws is square, like `EndTurnButton`, `HudOptionsChrome` and the
+## Every surface the frame draws is square, like `EndTurnButton`, `SettingsRowChrome` and the
 ## tooltip slab: one geometry across the HUD, so the frame cannot read as a guest panel.
 func test_every_inspector_surface_is_square() -> void:
 	var surfaces: Array[StyleBox] = [

@@ -167,11 +167,11 @@ check(
     output,
 )
 
-scene({"Scenes/HUD/HudOptionsChrome.gd": DRAWN_ICON})
+scene({"Scenes/HUD/SettingsRowChrome.gd": DRAWN_ICON})
 code, output = run()
 check("the allowlisted slider thumb may still draw its disc", code == 0, output)
 
-scene({"Scenes/BattleUnit/HudOptionsChrome.gd": DRAWN_ICON})
+scene({"Scenes/BattleUnit/SettingsRowChrome.gd": DRAWN_ICON})
 code, output = run()
 check(
     "the allowlist lands on the path, not on the file name",

@@ -204,6 +204,42 @@ bg_color = Color(0.05, 0.055, 0.07, 1)
 border_width_top = 2
 border_color = Color(0, 0, 0, 0)
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hud_compact_tab_selected"]
+content_margin_left = 5.0
+content_margin_top = 3.0
+content_margin_right = 5.0
+content_margin_bottom = 3.0
+bg_color = Color(0.086, 0.09, 0.102, 1)
+border_width_top = 2
+border_color = Color(0.62, 0.88, 1, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hud_compact_tab_unselected"]
+content_margin_left = 5.0
+content_margin_top = 3.0
+content_margin_right = 5.0
+content_margin_bottom = 3.0
+bg_color = Color(0.03, 0.035, 0.05, 1)
+border_width_top = 2
+border_color = Color(0, 0, 0, 0)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hud_compact_tab_hovered"]
+content_margin_left = 5.0
+content_margin_top = 3.0
+content_margin_right = 5.0
+content_margin_bottom = 3.0
+bg_color = Color(0.07, 0.09, 0.13, 1)
+border_width_top = 2
+border_color = Color(0, 0, 0, 0)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hud_compact_tab_disabled"]
+content_margin_left = 5.0
+content_margin_top = 3.0
+content_margin_right = 5.0
+content_margin_bottom = 3.0
+bg_color = Color(0.05, 0.055, 0.07, 1)
+border_width_top = 2
+border_color = Color(0, 0, 0, 0)
+
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hud_pile_viewer_panel"]
 content_margin_left = 14.0
 content_margin_top = 14.0
@@ -312,6 +348,12 @@ HudButton/styles/hover = SubResource("StyleBoxFlat_hud_button_hover")
 HudButton/styles/hover_pressed = SubResource("StyleBoxFlat_hud_button_pressed")
 HudButton/styles/normal = SubResource("StyleBoxFlat_hud_button_normal")
 HudButton/styles/pressed = SubResource("StyleBoxFlat_hud_button_pressed")
+HudCompactTabs/base_type = &"HudOptionsTabs"
+HudCompactTabs/font_sizes/font_size = 12
+HudCompactTabs/styles/tab_disabled = SubResource("StyleBoxFlat_hud_compact_tab_disabled")
+HudCompactTabs/styles/tab_hovered = SubResource("StyleBoxFlat_hud_compact_tab_hovered")
+HudCompactTabs/styles/tab_selected = SubResource("StyleBoxFlat_hud_compact_tab_selected")
+HudCompactTabs/styles/tab_unselected = SubResource("StyleBoxFlat_hud_compact_tab_unselected")
 HudDangerButton/base_type = &"HudButton"
 HudDangerButton/colors/font_color = Color(1, 0.55, 0.45, 1)
 HudDangerButton/colors/font_disabled_color = Color(1, 0.55, 0.45, 1)

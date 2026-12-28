@@ -117,7 +117,7 @@ Private:
 - L513-516 `_on_indicator_toggled`
 - L519-522 `_on_switch_on_press_toggled`
 
-Uses: HotkeySettings, HudOptionsChrome, UiPalette
+Uses: HotkeySettings, SettingsRowChrome, UiPalette
 Used by: GDTest/BattleScenePlaytestTest.gd, GDTest/ConvertButtonTest.gd, GDTest/EndTurnButtonTest.gd, GDTest/SettingsChromePlaytestTest.gd, GDTest/SettingsPopupStyleTest.gd, GDTest/SettingsViewportPlaytestTest.gd, GDTest/UiTokensTest.gd, Scenes/HUD/ControllerTabView.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SettingsRowChrome.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
 Loads: res://Scenes/BattleScene/Assets/icon2.png
 

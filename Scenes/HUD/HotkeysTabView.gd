@@ -124,7 +124,7 @@ var _syncing: bool = false
 #region Lifecycle Methods
 func _init() -> void:
 	name = TAB_TITLE
-	add_theme_constant_override("separation", HudOptionsChrome.PAGE_SEPARATION)
+	add_theme_constant_override("separation", SettingsRowChrome.PAGE_SEPARATION)
 	_build_layout()
 
 
@@ -213,7 +213,7 @@ func _build_layout() -> void:
 	_build_group(ALLY_GROUP_TITLE, HotkeySettings.ALLY_ACTIONS)
 	_build_group(TURN_GROUP_TITLE, HotkeySettings.TURN_ACTIONS)
 	_build_group(CARD_GROUP_TITLE, HotkeySettings.CARD_ACTIONS)
-	HudOptionsChrome.add_section(self, OPTIONS_TITLE)
+	SettingsRowChrome.add_section(self, OPTIONS_TITLE)
 	indicator_check = _make_check(INDICATOR_TEXT)
 	indicator_check.toggled.connect(_on_indicator_toggled)
 	add_child(indicator_check)
@@ -239,9 +239,9 @@ func _build_bulk_row() -> HBoxContainer:
 
 
 func _build_group(title: String, actions: PackedStringArray) -> void:
-	HudOptionsChrome.add_section(self, title)
+	SettingsRowChrome.add_section(self, title)
 	var row := HFlowContainer.new()
-	row.name = "Group" + HudOptionsChrome.node_suffix(title)
+	row.name = "Group" + SettingsRowChrome.node_suffix(title)
 	row.add_theme_constant_override("h_separation", TILE_SEPARATION)
 	row.add_theme_constant_override("v_separation", TILE_SEPARATION)
 	add_child(row)

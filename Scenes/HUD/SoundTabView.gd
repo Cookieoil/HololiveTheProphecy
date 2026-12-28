@@ -136,7 +136,7 @@ func _build_channel_row(bus: String) -> void:
 	slider.step = 1.0
 	slider.value = 0.0
 	SettingsRowChrome.attach_focus_ring(slider)
-	HudOptionsChrome.style_slider(slider)
+	SettingsRowChrome.style_slider(slider)
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	slider.custom_minimum_size = Vector2(SLIDER_MIN_WIDTH, 0.0)
 	slider.tooltip_text = "%s\nDrag to set this channel's volume." % _bus_title(bus)

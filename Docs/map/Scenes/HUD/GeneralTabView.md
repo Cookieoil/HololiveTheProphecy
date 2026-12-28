@@ -68,7 +68,7 @@ Private:
 - L273-276 `_on_language_selected`
 - L279-282 `_on_speed_selected`
 
-Uses: CanvasDropdown, FontFallbackPlan, GameplaySettings, HudOptionsChrome, LanguageSettings, SettingsRowChrome, UiPalette
+Uses: CanvasDropdown, FontFallbackPlan, GameplaySettings, LanguageSettings, SettingsRowChrome, UiPalette
 Used by: GDTest/GeneralTabPlaytestTest.gd, Scenes/HUD/SettingsPopup.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
 Loads: —
 

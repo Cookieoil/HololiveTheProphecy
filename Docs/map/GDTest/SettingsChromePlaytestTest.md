@@ -30,7 +30,7 @@ Private:
 - L139-141 `_has_band`
 - L144-149 `_has_label_text`
 
-Uses: AccessibilitySettings, AudioSettings, ControllerSettings, ControllerTabView, GraphicsSettings, HotkeySettings, HotkeysTabView, HudOptionsChrome, SettingsPopup, UiInteractionDriver
+Uses: AccessibilitySettings, AudioSettings, ControllerSettings, ControllerTabView, GraphicsSettings, HotkeySettings, HotkeysTabView, SettingsPopup, SettingsRowChrome, UiInteractionDriver
 Used by: —
 Loads: res://Scenes/HUD/SettingsPopup.tscn
 

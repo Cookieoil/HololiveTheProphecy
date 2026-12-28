@@ -9,6 +9,9 @@ extends RefCounted
 ## `HudRowStepButton`, `HudRowCheck`, `HudRowDropdown` and `HudSegmentButton` - so a switch
 ## here reads as the same pressable thing as a keycap on the Hotkeys page without a
 ## `StyleBoxFlat` in code.
+##
+## The heading band, its gap and the slider handle live here too: each is chrome several pages
+## have to agree on, and the engine's own slider grabber is a semi-transparent smudge.
 
 #region Constants
 ## Every row's control column. One width for dropdowns, steppers and switches is what
@@ -37,14 +40,48 @@ const SEGMENT_HEIGHT: float = 22.0
 ## A hairline between two stops. Wider and the strip reads as five buttons; none and the stop
 ## beside the lit one looks like part of it.
 const SEGMENT_SEPARATION: int = 2
+
+## Vertical space above a heading that does not open the page. A VBoxContainer has one
+## separation for every child, so the wider gap between groups is its own node - and
+## `PAGE_SEPARATION` is that child's own separation, which is why the gap is measured on top
+## of it rather than instead of it.
+const SECTION_GAP: int = 4
+## The gap between the bands, rows and switches on one options page.
+const PAGE_SEPARATION: int = 4
+
+## The slider handle. A disc drawn at full alpha, since the engine's own grabber art is
+## semi-transparent and the panel showed through the one control the player is meant to grab.
+const GRABBER_RADIUS: float = 6.5
+const GRABBER_COLOR: Color = UiPalette.READOUT_COLOR
+const GRABBER_HIGHLIGHT: Color = Color(1.0, 1.0, 1.0)
+const GRABBER_DISABLED: Color = Color(0.42, 0.47, 0.54)
+const GRABBER_RIM: Color = Color(0.05, 0.07, 0.10)
 #endregion
+
+#region Private Variables
+static var _grabber_textures: Dictionary = {}
+#endregion
+
 
 #region Public Methods
 ## Opens a group under a highlighted heading band, the way the Hotkeys page opens one above
-## its tiles. The band and its gap live in HudOptionsChrome, so every page of the window -
-## and the tab strips above them - draw the same heading.
+## its tiles. The band and its gap live here, so every page of the window draws the same
+## heading.
 static func add_section(page: VBoxContainer, title: String) -> Label:
-	return HudOptionsChrome.add_section(page, title)
+	if page.get_child_count() > 0:
+		page.add_child(make_gap())
+	var band := PanelContainer.new()
+	band.name = "Section" + node_suffix(title)
+	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	band.theme_type_variation = &"HudSectionBand"
+	page.add_child(band)
+
+	var label := Label.new()
+	label.text = title
+	label.theme_type_variation = &"HudSectionLabel"
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	band.add_child(label)
+	return label
 
 
 ## Adds one setting row and returns it, so the caller puts its control in the column.
@@ -164,6 +201,53 @@ static func make_readout(width: float) -> Label:
 	readout.custom_minimum_size = Vector2(width, 0.0)
 	readout.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return readout
+
+
+## The gap that separates one group from the group above it.
+static func make_gap() -> Control:
+	var gap := Control.new()
+	gap.name = "SectionGap"
+	gap.custom_minimum_size = Vector2(0.0, float(SECTION_GAP))
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return gap
+
+
+## A stable node suffix for a heading, so tooling can name the group a row sits in.
+static func node_suffix(title: String) -> String:
+	return title.replace(" ", "").replace("&", "")
+
+
+## Swaps a slider's grabber for a fully opaque disc, and pairs it with a hover and a disabled
+## disc drawn by the same routine so the handle keeps one size as the pointer finds it.
+static func style_slider(slider: HSlider) -> void:
+	slider.add_theme_icon_override("grabber", grabber_texture(GRABBER_COLOR))
+	slider.add_theme_icon_override("grabber_highlight", grabber_texture(GRABBER_HIGHLIGHT))
+	slider.add_theme_icon_override("grabber_disabled", grabber_texture(GRABBER_DISABLED))
+
+
+## A filled disc for a slider handle, cached so every slider in the window shares one upload
+## per tone. The edge is anti-aliased and the interior is fully opaque.
+static func grabber_texture(color: Color) -> ImageTexture:
+	var cached: Variant = _grabber_textures.get(color)
+	if cached is ImageTexture:
+		var texture: ImageTexture = cached
+		return texture
+	var radius: float = GRABBER_RADIUS
+	var side: int = int(radius * 2.0) + 1
+	var image: Image = Image.create_empty(side, side, false, Image.FORMAT_RGBA8)
+	var centre := Vector2(radius, radius)
+	for y: int in range(side):
+		for x: int in range(side):
+			var distance: float = (Vector2(float(x), float(y)) - centre).length()
+			var coverage: float = clampf(radius + 0.5 - distance, 0.0, 1.0)
+			if coverage <= 0.0:
+				continue
+			var pixel: Color = GRABBER_RIM if distance > radius - 1.5 else color
+			pixel.a = coverage
+			image.set_pixel(x, y, pixel)
+	var made: ImageTexture = ImageTexture.create_from_image(image)
+	_grabber_textures[color] = made
+	return made
 
 
 ## Puts the window's focus ring on a control built outside this file - a slider, the window's
