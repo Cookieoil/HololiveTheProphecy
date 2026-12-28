@@ -197,6 +197,44 @@ func test_an_answered_non_auth_status_breaks_the_refusal_streak() -> void:
 	assert_int(_count_runs(uploader.rejected_path())).is_equal(0)
 
 
+## The streak ends on a rejected batch as well: a 400 quarantines the file and the refusal count
+## starts again from zero, so a 401 on the run behind it does not tip the cap over and abandon a
+## launch whose refusals were never consecutive.
+func test_a_rejected_batch_breaks_the_refusal_streak() -> void:
+	var calls: Array[String] = []
+	var uploader: TelemetryUploader = _new_uploader(
+		[
+			[HTTPRequest.RESULT_SUCCESS, HTTPClient.RESPONSE_UNAUTHORIZED],
+			[HTTPRequest.RESULT_SUCCESS, HTTPClient.RESPONSE_UNAUTHORIZED],
+			[HTTPRequest.RESULT_SUCCESS, HTTPClient.RESPONSE_BAD_REQUEST],
+			[HTTPRequest.RESULT_SUCCESS, HTTPClient.RESPONSE_UNAUTHORIZED],
+		],
+		calls
+	)
+	_write_run(uploader.outbox_path(), "run_first.jsonl", 1)
+	_write_run(uploader.outbox_path(), "run_second.jsonl", 1)
+	_mount(uploader)
+
+	uploader.drain()
+	uploader.drain()
+	uploader.drain()
+
+	var timer: Timer = _retry_timer(uploader)
+	assert_object(timer).is_not_null()
+	if timer == null:
+		return
+	assert_int(calls.size()).is_equal(4)
+	assert_bool(timer.is_stopped()).is_false()
+	assert_int(_count_runs(uploader.rejected_path())).is_equal(1)
+	assert_int(_count_runs(uploader.outbox_path())).is_equal(1)
+
+	uploader.drain()
+
+	assert_int(calls.size()).is_equal(5)
+	assert_int(_count_runs(uploader.archive_path())).is_equal(1)
+	assert_int(_count_runs(uploader.outbox_path())).is_equal(0)
+
+
 ## "Play Again" reloads BattleScene, which builds a new uploader - so a breaker held on the node
 ## would forget the dead key at every reload and spend three more requests on every run after it.
 func test_the_breaker_outlives_the_node_a_scene_reload_rebuilds() -> void:

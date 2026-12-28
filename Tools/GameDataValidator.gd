@@ -113,6 +113,8 @@ func validate(bundle: Dictionary) -> Dictionary:
 	config = as_dict(bundle.get("config", {}))
 	items = as_dict(bundle.get("items", {}))
 	statuses = as_dict(bundle.get("statuses", {}))
+	# DATA: only a bundle with no 'statuses' key falls back to the catalog on disk.
+	_status_ids = _keys_of(statuses if bundle.has("statuses") else StatusRegistry.all_defs())
 	_validate_skills(skills)
 	_validate_units(allies, "allies.json", false, _ally_ids)
 	_validate_units(enemies, "enemies.json", true, _enemy_ids)

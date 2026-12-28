@@ -13,6 +13,10 @@ extends GdUnitTestSuite
 
 
 #region Fixtures
+func _status_entry() -> Dictionary:
+	return {"is_debuff": false, "count_mode": StatusRegistry.COUNT_MODE_STACKS}
+
+
 func _effect(effect_id: int, extra: Dictionary = {}) -> Dictionary:
 	var effect: Dictionary = {
 		"effect_id": effect_id,
@@ -371,6 +375,33 @@ func test_apply_status_with_an_unknown_status_is_an_error() -> void:
 	var bundle: Dictionary = _with_effect({"action": "apply_status", "status_id": "gloom_2"})
 
 	assert_bool(_has(_errors(bundle), "unknown status_id 'gloom_2'")).is_true()
+
+
+## A bundle that carries its own status table is judged against it: a fixture or a content pack
+## can name a status that statuses.json on disk does not.
+func test_a_status_carried_by_the_bundle_is_accepted() -> void:
+	var bundle: Dictionary = _with_effect({"action": "apply_status", "status_id": "bundle_only"})
+	bundle["statuses"] = {"bundle_only": _status_entry()}
+
+	assert_bool(_has(_errors(bundle), "unknown status_id")).is_false()
+
+
+## The converse: once a bundle declares a status table, a status that only exists on disk is
+## unknown to it - the bundle, not the catalog, is the source of truth for that run.
+func test_a_status_only_on_disk_is_unknown_to_a_bundle_with_its_own_table() -> void:
+	var bundle: Dictionary = _with_effect({"action": "apply_status", "status_id": "gloom"})
+	bundle["statuses"] = {"bundle_only": _status_entry()}
+
+	assert_bool(_has(_errors(bundle), "unknown status_id 'gloom'")).is_true()
+
+
+## An explicit empty table is still a table: declaring one means no status exists, and the
+## catalog on disk must not leak in behind it.
+func test_an_explicit_empty_status_table_makes_every_status_unknown() -> void:
+	var bundle: Dictionary = _with_effect({"action": "apply_status", "status_id": "gloom"})
+	bundle["statuses"] = {}
+
+	assert_bool(_has(_errors(bundle), "unknown status_id 'gloom'")).is_true()
 
 
 func test_apply_status_with_an_empty_status_is_an_error() -> void:
