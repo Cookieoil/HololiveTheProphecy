@@ -13,7 +13,7 @@ Constants:
 - L22 `CLEAR: Color = Color(0.0, 0.0, 0.0, 0.0)`
 - L26 `SECTION_FONT_SIZE: int = 13` — The heading band. Its fill is a step above the panel and its underline is the accent, so a heading is a different kind of thing from the rows under it rather th…
 - L27 `SECTION_TEXT: Color = Color(0.74, 0.86, 0.97)`
-- L28 `SECTION_BG: Color = Color(0.13, 0.19, 0.26, 1.0)`
+- L28 `SECTION_BG: Color = UiPalette.SECTION_BG`
 - L29 `SECTION_ACCENT_WIDTH: int = 2`
 - L34 `SECTION_GAP: int = 4` — Vertical space above a heading that does not open the page. A VBoxContainer has one separation for every child, so the wider gap between groups is its own node…
 - L36 `PAGE_SEPARATION: int = 4` — The gap between the bands, rows and switches on one options page.
@@ -56,6 +56,6 @@ Private:
 - L197-204 `_tab_fill`
 
 Uses: UiPalette
-Used by: GDTest/SettingsChromePlaytestTest.gd, Scenes/HUD/AccessibilityTabView.gd, Scenes/HUD/ControllerTabView.gd, Scenes/HUD/DebugMenuPopup.gd, Scenes/HUD/GeneralTabView.gd, Scenes/HUD/GraphicsTabView.gd, Scenes/HUD/HotkeysTabView.gd, Scenes/HUD/PileViewerPopup.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SettingsRowChrome.gd, Scenes/HUD/SoundTabView.gd
+Used by: GDTest/PileViewerStyleTest.gd, GDTest/SettingsChromePlaytestTest.gd, GDTest/UiTokensTest.gd, Scenes/HUD/AccessibilityTabView.gd, Scenes/HUD/ControllerTabView.gd, Scenes/HUD/DebugMenuPopup.gd, Scenes/HUD/GeneralTabView.gd, Scenes/HUD/GraphicsTabView.gd, Scenes/HUD/HotkeysTabView.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SettingsRowChrome.gd, Scenes/HUD/SoundTabView.gd
 Loads: —
 

@@ -86,6 +86,10 @@ func test_the_settings_row_aliases_match_the_table() -> void:
 	assert_that(SettingsRowChrome.CONTROL_DISABLED_BORDER).is_equal(UiPalette.KEYCAP_DISABLED_BORDER)
 
 
+func test_the_options_chrome_aliases_match_the_table() -> void:
+	assert_that(HudOptionsChrome.SECTION_BG).is_equal(UiPalette.SECTION_BG)
+
+
 func test_the_hud_theme_disabled_box_matches_the_table() -> void:
 	var box: StyleBoxFlat = HUD_THEME.get_stylebox(&"disabled", &"HudButton") as StyleBoxFlat
 	assert_object(box).is_not_null()

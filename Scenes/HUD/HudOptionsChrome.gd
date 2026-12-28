@@ -25,7 +25,7 @@ const CLEAR: Color = Color(0.0, 0.0, 0.0, 0.0)
 ## heading is a different kind of thing from the rows under it rather than a dimmer row.
 const SECTION_FONT_SIZE: int = 13
 const SECTION_TEXT: Color = Color(0.74, 0.86, 0.97)
-const SECTION_BG: Color = Color(0.13, 0.19, 0.26, 1.0)
+const SECTION_BG: Color = UiPalette.SECTION_BG
 const SECTION_ACCENT_WIDTH: int = 2
 ## Vertical space above a heading that does not open the page. A VBoxContainer has one
 ## separation for every child, so the wider gap between groups is its own node - and
