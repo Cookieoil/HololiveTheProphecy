@@ -25,8 +25,8 @@ Constants:
 - L37 `FILL_PRESSED: Color = UiPalette.KEYCAP_PRESSED_BG`
 - L38 `EDGE: Color = UiPalette.KEYCAP_BORDER`
 - L39 `EDGE_HOVER: Color = UiPalette.KEYCAP_ACTIVE_BORDER`
-- L40 `FILL_DISABLED: Color = SettingsRowChrome.CONTROL_DISABLED_BG`
-- L41 `EDGE_DISABLED: Color`
+- L40 `FILL_DISABLED: Color = UiPalette.KEYCAP_DISABLED_BG`
+- L41 `EDGE_DISABLED: Color = UiPalette.KEYCAP_DISABLED_BORDER`
 - L42 `INK: Color = UiPalette.READOUT_COLOR`
 - L45 `INK_HOVER: Color = UiPalette.OVERFLOW_COLOR` — The warning tone the HUD already gives a hand that would overflow: the press hands the turn to the enemy, and the ink says so.
 - L46 `INK_DISABLED: Color = UiPalette.CAPTION_COLOR`
@@ -60,7 +60,7 @@ Private:
 - L207-210 `_kill_fade`
 - L214-215 `_on_faded_out`
 
-Uses: AccessibilityProfile, OutlineGlow, SettingsRowChrome, TranslationLoader, UiPalette
+Uses: AccessibilityProfile, OutlineGlow, TranslationLoader, UiPalette
 Used by: GDTest/ConvertButtonTest.gd, GDTest/EndTurnButtonTest.gd, Scenes/BattleScene/BattleScene.gd
 Loads: —
 

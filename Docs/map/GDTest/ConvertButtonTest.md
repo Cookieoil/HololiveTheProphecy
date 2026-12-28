@@ -56,7 +56,7 @@ Private:
 - L134-135 `_wait_until_hidden`
 - L138-146 `_texts`
 
-Uses: AccessibilityProfile, BattleScene, BattleSpeedProfile, ConvertButton, EndTurnButton, HotkeysTabView, HudTooltip, HudTooltipOverlay, RunSaveBinding, SettingsRowChrome, TelemetryConsent, TelemetryConsentPopup, UiInteractionDriver
+Uses: AccessibilityProfile, BattleScene, BattleSpeedProfile, ConvertButton, EndTurnButton, HotkeysTabView, HudTooltip, HudTooltipOverlay, RunSaveBinding, TelemetryConsent, TelemetryConsentPopup, UiInteractionDriver, UiPalette
 Used by: —
 Loads: res://Scenes/BattleScene/BattleScene.tscn
 

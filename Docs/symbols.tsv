@@ -281,9 +281,9 @@ BOLT_BORDER_WIDTH	const	Scenes/HUD/HotkeysTabView.gd:40-40	: int = 1
 BOLT_HOVER_BG	const	Scenes/HUD/HotkeysTabView.gd:54-54	: Color = Color(0.12, 0.17, 0.23, 1.0)
 BOLT_HOVER_BORDER	const	Scenes/HUD/HotkeysTabView.gd:57-57	: Color = Color(0.45, 0.70, 0.88)
 BOLT_ON_BG	const	Scenes/HUD/HotkeysTabView.gd:55-55	: Color = UiPalette.BOLT_ON_BG
-BOLT_ON_BG	const	Scenes/HUD/UiPalette.gd:35-35	: Color = Color(0.10, 0.26, 0.34, 1.0)
+BOLT_ON_BG	const	Scenes/HUD/UiPalette.gd:39-39	: Color = Color(0.10, 0.26, 0.34, 1.0)
 BOLT_ON_BORDER	const	Scenes/HUD/HotkeysTabView.gd:58-58	: Color = UiPalette.BOLT_ON_BORDER
-BOLT_ON_BORDER	const	Scenes/HUD/UiPalette.gd:37-37	: Color = Color(0.45, 0.95, 1.0)
+BOLT_ON_BORDER	const	Scenes/HUD/UiPalette.gd:41-41	: Color = Color(0.45, 0.95, 1.0)
 BOLT_SIZE	const	Scenes/HUD/HotkeysTabView.gd:35-35	: Vector2 = Vector2(54.0, 24.0)
 BOLT_STATES	const	Scenes/HUD/HotkeysTabView.gd:46-46	: Array[String]
 BOLT_TOOLTIP	const	Scenes/HUD/HotkeysTabView.gd:86-86	: String
@@ -367,7 +367,7 @@ CANVAS_SCALES	const	Tools/FontProbe.gd:51-51	: Array[float] = [0.8, 0.9375, 1.0,
 CAPTION_COLOR	const	Scenes/HUD/ControllerTabView.gd:48-48	: Color = UiPalette.CAPTION_COLOR
 CAPTION_COLOR	const	Scenes/HUD/HotkeysTabView.gd:67-67	: Color = UiPalette.CAPTION_COLOR
 CAPTION_COLOR	const	Scenes/HUD/SettingsRowChrome.gd:42-42	: Color = UiPalette.CAPTION_COLOR
-CAPTION_COLOR	const	Scenes/HUD/UiPalette.gd:39-39	: Color = Color(0.58, 0.66, 0.78)
+CAPTION_COLOR	const	Scenes/HUD/UiPalette.gd:43-43	: Color = Color(0.58, 0.66, 0.78)
 CAPTION_FONT_SIZE	const	Scenes/HUD/ControllerTabView.gd:43-43	: int = HotkeysTabView.CAPTION_FONT_SIZE
 CAPTION_FONT_SIZE	const	Scenes/HUD/HotkeysTabView.gd:42-42	: int = 10
 CAPTION_FONT_SIZE	const	Scenes/HUD/UnitInspectorVitals.gd:17-17	: int = 11
@@ -376,7 +376,7 @@ CAPTION_SIZE	const	Scenes/HUD/SoundTabView.gd:33-33	: int = 12
 CAPTION_WIDTH	const	Scenes/HUD/UnitInspectorVitals.gd:26-26	: float = 38.0
 CAPTURE_COLOR	const	Scenes/HUD/ControllerTabView.gd:49-49	: Color = UiPalette.CAPTURE_COLOR
 CAPTURE_COLOR	const	Scenes/HUD/HotkeysTabView.gd:68-68	: Color = UiPalette.CAPTURE_COLOR
-CAPTURE_COLOR	const	Scenes/HUD/UiPalette.gd:43-43	: Color = Color(1.0, 0.75, 0.38)
+CAPTURE_COLOR	const	Scenes/HUD/UiPalette.gd:47-47	: Color = Color(1.0, 0.75, 0.38)
 CAPTURE_GLYPH	const	Scenes/HUD/ControllerTabView.gd:33-33	: String = "…"
 CAPTURE_GLYPH	const	Scenes/HUD/HotkeysTabView.gd:84-84	: String = "…"
 CAPTURE_PROMPT	const	Scenes/HUD/ControllerTabView.gd:34-34	: String
@@ -604,8 +604,8 @@ CONTROLLER_PATH	const	GDTest/UnitInspectorPlaytestTest.gd:25-25	: String
 CONTROL_ACTIVE_BORDER	const	Scenes/HUD/SettingsRowChrome.gd:37-37	: Color = UiPalette.KEYCAP_ACTIVE_BORDER
 CONTROL_BG	const	Scenes/HUD/SettingsRowChrome.gd:33-33	: Color = UiPalette.KEYCAP_BG
 CONTROL_BORDER	const	Scenes/HUD/SettingsRowChrome.gd:36-36	: Color = UiPalette.KEYCAP_BORDER
-CONTROL_DISABLED_BG	const	Scenes/HUD/SettingsRowChrome.gd:39-39	: Color = Color(0.09, 0.10, 0.13, 1.0)
-CONTROL_DISABLED_BORDER	const	Scenes/HUD/SettingsRowChrome.gd:40-40	: Color = Color(0.24, 0.27, 0.32, 0.9)
+CONTROL_DISABLED_BG	const	Scenes/HUD/SettingsRowChrome.gd:39-39	: Color = UiPalette.KEYCAP_DISABLED_BG
+CONTROL_DISABLED_BORDER	const	Scenes/HUD/SettingsRowChrome.gd:40-40	: Color = UiPalette.KEYCAP_DISABLED_BORDER
 CONTROL_HOVER_BG	const	Scenes/HUD/SettingsRowChrome.gd:34-34	: Color = UiPalette.KEYCAP_HOVER_BG
 CONTROL_PRESSED_BG	const	Scenes/HUD/SettingsRowChrome.gd:35-35	: Color = UiPalette.KEYCAP_PRESSED_BG
 CONTROL_STATES	const	Scenes/HUD/SettingsRowChrome.gd:31-31	: Array[String]
@@ -887,8 +887,8 @@ DisplayScaleKeeperTest	class	GDTest/DisplayScaleKeeperTest.gd:1-1	extends GdUnit
 DisplayWindowBackend	class	Scenes/BattleScene/DisplayWindowBackend.gd:1-1	extends RefCounted
 EDGE	const	Scenes/HUD/ConvertButton.gd:37-37	: Color = UiPalette.KEYCAP_BORDER
 EDGE	const	Scenes/HUD/EndTurnButton.gd:38-38	: Color = UiPalette.KEYCAP_BORDER
-EDGE_DISABLED	const	Scenes/HUD/ConvertButton.gd:40-40	: Color
-EDGE_DISABLED	const	Scenes/HUD/EndTurnButton.gd:41-41	: Color
+EDGE_DISABLED	const	Scenes/HUD/ConvertButton.gd:40-40	: Color = UiPalette.KEYCAP_DISABLED_BORDER
+EDGE_DISABLED	const	Scenes/HUD/EndTurnButton.gd:41-41	: Color = UiPalette.KEYCAP_DISABLED_BORDER
 EDGE_HOVER	const	Scenes/HUD/ConvertButton.gd:38-38	: Color = UiPalette.KEYCAP_ACTIVE_BORDER
 EDGE_HOVER	const	Scenes/HUD/EndTurnButton.gd:39-39	: Color = UiPalette.KEYCAP_ACTIVE_BORDER
 EDITED_SCRIPTS	const	GDTest/KanbanPluginTest.gd:14-14	: PackedStringArray = [
@@ -1006,8 +1006,8 @@ FILE_SUFFIX	const	Core/Telemetry/JsonlFileSink.gd:13-13	: String = ".jsonl"
 FILL	const	Scenes/HUD/ConvertButton.gd:34-34	: Color = UiPalette.KEYCAP_BG
 FILL	const	Scenes/HUD/EndTurnButton.gd:35-35	: Color = UiPalette.KEYCAP_BG
 FILLED	const	Core/Inventory/ItemShape.gd:12-12	: String = "X"
-FILL_DISABLED	const	Scenes/HUD/ConvertButton.gd:39-39	: Color = SettingsRowChrome.CONTROL_DISABLED_BG
-FILL_DISABLED	const	Scenes/HUD/EndTurnButton.gd:40-40	: Color = SettingsRowChrome.CONTROL_DISABLED_BG
+FILL_DISABLED	const	Scenes/HUD/ConvertButton.gd:39-39	: Color = UiPalette.KEYCAP_DISABLED_BG
+FILL_DISABLED	const	Scenes/HUD/EndTurnButton.gd:40-40	: Color = UiPalette.KEYCAP_DISABLED_BG
 FILL_HOVER	const	Scenes/HUD/ConvertButton.gd:35-35	: Color = UiPalette.KEYCAP_HOVER_BG
 FILL_HOVER	const	Scenes/HUD/EndTurnButton.gd:36-36	: Color = UiPalette.KEYCAP_HOVER_BG
 FILL_PRESSED	const	Scenes/HUD/ConvertButton.gd:36-36	: Color = UiPalette.KEYCAP_PRESSED_BG
@@ -1281,6 +1281,7 @@ HP_TAG	const	GDTest/EffectBlockMessageTest.gd:12-12	: String
 HUD	const	Scenes/HUD/UiLayers.gd:16-16	: int = 2
 HUD_THEME	const	GDTest/BattleSceneStyleTest.gd:8-8	: Theme
 HUD_THEME	const	GDTest/InventoryStyleTest.gd:10-10	: Theme
+HUD_THEME	const	GDTest/UiTokensTest.gd:9-9	: Theme
 HUD_THEME	const	GDTest/UnitInspectorStyleTest.gd:10-10	: Theme
 HUD_THEME	const	GDTest/UnitUIStyleTest.gd:11-11	: Theme
 HUD_TOOLTIP	const	Scenes/HUD/UiLayers.gd:36-36	: int = 38
@@ -1406,6 +1407,8 @@ KEYCAP_BG	const	Scenes/HUD/UiPalette.gd:25-25	: Color = Color(0.11, 0.14, 0.20, 
 KEYCAP_BORDER	const	Scenes/HUD/HotkeysTabView.gd:51-51	: Color = UiPalette.KEYCAP_BORDER
 KEYCAP_BORDER	const	Scenes/HUD/UiPalette.gd:31-31	: Color = Color(0.34, 0.62, 0.80, 0.9)
 KEYCAP_BORDER_WIDTH	const	Scenes/HUD/HotkeysTabView.gd:39-39	: int = 2
+KEYCAP_DISABLED_BG	const	Scenes/HUD/UiPalette.gd:35-35	: Color = Color(0.09, 0.10, 0.13, 1.0)
+KEYCAP_DISABLED_BORDER	const	Scenes/HUD/UiPalette.gd:37-37	: Color = Color(0.24, 0.27, 0.32, 0.9)
 KEYCAP_FONT_SIZE	const	Scenes/HUD/HotkeysTabView.gd:41-41	: int = 15
 KEYCAP_HOVER_BG	const	Scenes/HUD/HotkeysTabView.gd:49-49	: Color = UiPalette.KEYCAP_HOVER_BG
 KEYCAP_HOVER_BG	const	Scenes/HUD/UiPalette.gd:27-27	: Color = Color(0.16, 0.21, 0.29, 1.0)
@@ -2049,7 +2052,7 @@ QUICK_CAST_ICON	const	Scenes/HUD/HotkeysTabView.gd:101-101	: Texture2D
 QUICK_CAST_OFF_COLOR	const	Scenes/HUD/HotkeysTabView.gd:71-71	: Color = Color(0.46, 0.55, 0.66)
 QUICK_CAST_OFF_HOVER_COLOR	const	Scenes/HUD/HotkeysTabView.gd:72-72	: Color = Color(0.66, 0.78, 0.90)
 QUICK_CAST_ON_COLOR	const	Scenes/HUD/HotkeysTabView.gd:70-70	: Color = UiPalette.QUICK_CAST_ON_COLOR
-QUICK_CAST_ON_COLOR	const	Scenes/HUD/UiPalette.gd:41-41	: Color = Color(0.45, 0.95, 1.0)
+QUICK_CAST_ON_COLOR	const	Scenes/HUD/UiPalette.gd:45-45	: Color = Color(0.45, 0.95, 1.0)
 RADIUS_HIGH	const	Tools/DiffReviewParser.gd:119-119	: String = "high"
 RADIUS_LOW	const	Tools/DiffReviewParser.gd:121-121	: String = "low"
 RADIUS_MEDIUM	const	Tools/DiffReviewParser.gd:120-120	: String = "medium"
@@ -2158,15 +2161,15 @@ ROOT_DIR	const	Tools/gen_code_index.gd:37-37	: String = "res://"
 ROOT_DOCS	const	GDTest/AgentReferenceLibraryTest.gd:56-56	: Array[String] = ["GLOSSARY.md", "AGENTS.md"]
 ROOT_INDEXES	const	GDTest/AgentReferenceLibraryTest.gd:58-58	: Array[String] = ["res://.agents/README.md"]
 ROUND_END	const	Core/Hooks/HookEvent.gd:27-27	: StringName = &"round_end"
-ROW_ACTIVE_BORDER	const	Scenes/HUD/CanvasDropdown.gd:41-41	: Color = SettingsRowChrome.CONTROL_ACTIVE_BORDER
-ROW_BG	const	Scenes/HUD/CanvasDropdown.gd:38-38	: Color = SettingsRowChrome.CONTROL_BG
-ROW_BORDER	const	Scenes/HUD/CanvasDropdown.gd:40-40	: Color = SettingsRowChrome.CONTROL_BORDER
+ROW_ACTIVE_BORDER	const	Scenes/HUD/CanvasDropdown.gd:41-41	: Color = UiPalette.KEYCAP_ACTIVE_BORDER
+ROW_BG	const	Scenes/HUD/CanvasDropdown.gd:38-38	: Color = UiPalette.KEYCAP_BG
+ROW_BORDER	const	Scenes/HUD/CanvasDropdown.gd:40-40	: Color = UiPalette.KEYCAP_BORDER
 ROW_FONT_SIZE	const	Scenes/HUD/InventoryBonusView.gd:16-16	: int = 11
 ROW_FONT_SIZE	const	Scenes/HUD/InventoryInspector.gd:47-47	: int = 12
 ROW_FONT_SIZE	const	Scenes/HUD/InventoryStashView.gd:30-30	: int = 12
 ROW_GAP	const	Scenes/HUD/InventoryTooltipBuilder.gd:15-15	: int = 6
 ROW_HEIGHT	const	GDTest/UnitHudReadabilityTest.gd:12-12	: float = 300.0
-ROW_HOVER_BG	const	Scenes/HUD/CanvasDropdown.gd:39-39	: Color = SettingsRowChrome.CONTROL_HOVER_BG
+ROW_HOVER_BG	const	Scenes/HUD/CanvasDropdown.gd:39-39	: Color = UiPalette.KEYCAP_HOVER_BG
 ROW_PAD_BOTTOM	const	Scenes/HUD/UnitInspectorChrome.gd:32-32	: float = 8.0
 ROW_PAD_TOP	const	Scenes/HUD/UnitInspectorChrome.gd:31-31	: float = 7.0
 ROW_PAD_X	const	Scenes/HUD/UnitInspectorChrome.gd:25-25	: float = 0.0
@@ -10640,7 +10643,7 @@ test_the_bag_key_toggles_the_window_and_f1_still_opens_the_palette	func	GDTest/I
 test_the_bag_window_stays_on_screen_at_every_ui_scale	func	GDTest/InventoryViewportPlaytestTest.gd:54-103	() -> void
 test_the_band_keeps_rolling_after_the_card_has_seated	func	GDTest/CardDrawAnimationTest.gd:546-564	() -> void
 test_the_band_needs_a_row_to_sweep	func	GDTest/CardDrawAnimationTest.gd:510-520	() -> void
-test_the_band_table_is_strictly_ordered	func	GDTest/UiTokensTest.gd:11-30	() -> void
+test_the_band_table_is_strictly_ordered	func	GDTest/UiTokensTest.gd:12-31	() -> void
 test_the_bar_rescales_for_shield_and_chip_and_back	func	GDTest/UnitHealthBarTest.gd:131-143	() -> void
 test_the_battle_scene_mounts_the_cutscene_above_every_other_layer	func	GDTest/BattleEndTest.gd:652-666	() -> void
 test_the_board_holds_its_invariants_across_many_seeds	func	GDTest/DeterminismTest.gd:251-254	() -> void
@@ -10690,7 +10693,7 @@ test_the_deal_flight_and_the_row_slide_are_near_instant_for_a_reduced_motion_pla
 test_the_deal_pose_lights_nothing_of_its_own	func	GDTest/CardDrawAnimationTest.gd:451-468	() -> void
 test_the_deal_rolls_one_band_across_the_hand	func	GDTest/CardDrawAnimationTest.gd:475-504	() -> void
 test_the_death_visual_waits_for_the_sprite_delay	func	GDTest/UnitHealthBarTest.gd:283-298	() -> void
-test_the_debug_palette_aliases_match_the_table	func	GDTest/UiTokensTest.gd:54-62	() -> void
+test_the_debug_palette_aliases_match_the_table	func	GDTest/UiTokensTest.gd:55-63	() -> void
 test_the_debug_preview_raises_the_defeat_cutscene	func	GDTest/BattleEndTest.gd:427-437	() -> void
 test_the_debug_preview_raises_the_victory_cutscene	func	GDTest/BattleEndTest.gd:413-424	() -> void
 test_the_deck_stat_opens_the_draw_pile_and_escape_closes_it	func	GDTest/PileViewerPlaytestTest.gd:111-129	() -> void
@@ -10756,9 +10759,10 @@ test_the_header_is_one_grid	func	GDTest/UnitInspectorPlaytestTest.gd:376-399	() 
 test_the_header_labels_keep_their_ink	func	GDTest/InventoryStyleTest.gd:141-155	() -> void
 test_the_heading_bands_keep_their_tones	func	GDTest/InventoryStyleTest.gd:121-137	() -> void
 test_the_hook_payload_matches_the_event	func	GDTest/HookPipelineTest.gd:375-387	() -> void
-test_the_hotkeys_aliases_match_the_table	func	GDTest/UiTokensTest.gd:65-75	() -> void
+test_the_hotkeys_aliases_match_the_table	func	GDTest/UiTokensTest.gd:66-76	() -> void
 test_the_hover_glow_matches_the_retired_factory	func	GDTest/UnitUIStyleTest.gd:64-84	() -> void
 test_the_hud_roots_wear_the_shared_theme	func	GDTest/BattleSceneStyleTest.gd:41-50	() -> void
+test_the_hud_theme_disabled_box_matches_the_table	func	GDTest/UiTokensTest.gd:89-95	() -> void
 test_the_icon_button_styles_are_all_empty	func	GDTest/BattleSceneStyleTest.gd:92-96	() -> void
 test_the_icon_opens_the_window_and_cancel_puts_the_mix_back	func	GDTest/AudioSystemTest.gd:748-764	() -> void
 test_the_indicator_option_decides_what_a_missed_quick_cast_does	func	GDTest/BattleScenePlaytestTest.gd:604-623	() -> void
@@ -10818,7 +10822,7 @@ test_the_ordered_copy_leads_with_the_locale_and_leaves_the_original_alone	func	G
 test_the_outbox_is_pruned_to_the_cap	func	GDTest/TelemetryUploaderTest.gd:808-822	() -> void
 test_the_outline_turns_the_corner_where_the_shape_steps_in	func	GDTest/ItemShapeIconTest.gd:57-66	() -> void
 test_the_overlay_paints_the_project_tooltip_panel	func	GDTest/HudTooltipTest.gd:269-282	() -> void
-test_the_overlay_scene_layers_match_the_band_table	func	GDTest/UiTokensTest.gd:45-51	() -> void
+test_the_overlay_scene_layers_match_the_band_table	func	GDTest/UiTokensTest.gd:46-52	() -> void
 test_the_oversampling_tool_forces_a_factor_and_clears_it_again	func	GDTest/DisplayOptionBindingTest.gd:447-455	() -> void
 test_the_overview_role_is_capped_without_touching_short_roles	func	GDTest/CodeIndexTest.gd:111-116	() -> void
 test_the_pad_cancel_steps_back_from_the_give_up_card	func	GDTest/BattleControllerPlaytestTest.gd:164-186	() -> void
@@ -10894,7 +10898,7 @@ test_the_scene_carries_the_screen_fit_numbers	func	GDTest/InventoryStyleTest.gd:
 test_the_scene_cutscene_raises_the_banner_and_locks_the_player_controls	func	GDTest/BattleEndTest.gd:682-691	() -> void
 test_the_scene_hands_the_chrome_back_for_the_result	func	GDTest/BattleStagePlaytestTest.gd:474-487	() -> void
 test_the_scene_keeps_the_sprite_path	func	GDTest/UnitUIStyleTest.gd:117-123	() -> void
-test_the_scene_layers_match_the_band_table	func	GDTest/UiTokensTest.gd:33-42	() -> void
+test_the_scene_layers_match_the_band_table	func	GDTest/UiTokensTest.gd:34-43	() -> void
 test_the_scene_owns_both_rails_and_the_tooltip_widgets	func	GDTest/BattleOverlayControllerTest.gd:146-172	() -> void
 test_the_scene_owns_the_settings_and_result_layers	func	GDTest/BattleSceneStyleTest.gd:104-121	() -> void
 test_the_scene_owns_the_window_furniture	func	GDTest/InventoryStyleTest.gd:162-185	() -> void
@@ -10903,6 +10907,7 @@ test_the_scene_wears_the_unit_variations	func	GDTest/UnitUIStyleTest.gd:98-113	(
 test_the_screen_tab_reports_the_monitor_the_window_is_on	func	GDTest/DisplayDebugPlaytestTest.gd:108-123	() -> void
 test_the_seed_is_recorded_on_the_run	func	GDTest/TelemetryTest.gd:652-664	() -> void
 test_the_selector_offers_the_ten_shipped_languages	func	GDTest/LanguageSettingsTest.gd:26-33	() -> void
+test_the_settings_row_aliases_match_the_table	func	GDTest/UiTokensTest.gd:84-86	() -> void
 test_the_shader_receives_the_mode_and_the_clamped_strength	func	GDTest/ColorblindOverlayTest.gd:54-62	() -> void
 test_the_shake_is_gone_by_the_frame_the_release_lands	func	GDTest/StageCameraRigTest.gd:563-573	() -> void
 test_the_shared_stamp_rule_starts_the_clock_on_entering_done	func	GDTest/KanbanPluginTest.gd:360-371	() -> void
@@ -10970,7 +10975,7 @@ test_the_tick_loop_names_no_status_id	func	GDTest/StatusCatalogTest.gd:188-202	(
 test_the_title_laps_over_the_emblem	func	GDTest/BattleEndTest.gd:587-598	() -> void
 test_the_titles_and_scale_read_the_way_the_page_shows_them	func	GDTest/AccessibilitySettingsTest.gd:101-110	() -> void
 test_the_titles_read_the_way_the_page_shows_them	func	GDTest/GraphicsSettingsTest.gd:106-119	() -> void
-test_the_tooltip_aliases_match_the_table	func	GDTest/UiTokensTest.gd:78-80	() -> void
+test_the_tooltip_aliases_match_the_table	func	GDTest/UiTokensTest.gd:79-81	() -> void
 test_the_top_bar_carries_a_settings_icon	func	GDTest/AudioSystemTest.gd:734-745	() -> void
 test_the_top_bar_icon_raises_the_pause_menu_and_resume_closes_it	func	GDTest/PauseMenuPlaytestTest.gd:118-153	() -> void
 test_the_trace_names_what_changed_the_number	func	GDTest/HookPipelineTest.gd:223-237	() -> void

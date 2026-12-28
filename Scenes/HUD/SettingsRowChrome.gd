@@ -36,8 +36,8 @@ const CONTROL_PRESSED_BG: Color = UiPalette.KEYCAP_PRESSED_BG
 const CONTROL_BORDER: Color = UiPalette.KEYCAP_BORDER
 const CONTROL_ACTIVE_BORDER: Color = UiPalette.KEYCAP_ACTIVE_BORDER
 ## An option the current choice has taken out of play reads as inert, not as broken.
-const CONTROL_DISABLED_BG: Color = Color(0.09, 0.10, 0.13, 1.0)
-const CONTROL_DISABLED_BORDER: Color = Color(0.24, 0.27, 0.32, 0.9)
+const CONTROL_DISABLED_BG: Color = UiPalette.KEYCAP_DISABLED_BG
+const CONTROL_DISABLED_BORDER: Color = UiPalette.KEYCAP_DISABLED_BORDER
 const SECTION_COLOR: Color = UiPalette.SECTION_COLOR
 const CAPTION_COLOR: Color = UiPalette.CAPTION_COLOR
 const VALUE_COLOR: Color = UiPalette.READOUT_COLOR

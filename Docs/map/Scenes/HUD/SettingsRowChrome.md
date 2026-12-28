@@ -24,8 +24,8 @@ Constants:
 - L35 `CONTROL_PRESSED_BG: Color = UiPalette.KEYCAP_PRESSED_BG`
 - L36 `CONTROL_BORDER: Color = UiPalette.KEYCAP_BORDER`
 - L37 `CONTROL_ACTIVE_BORDER: Color = UiPalette.KEYCAP_ACTIVE_BORDER`
-- L39 `CONTROL_DISABLED_BG: Color = Color(0.09, 0.10, 0.13, 1.0)` — An option the current choice has taken out of play reads as inert, not as broken.
-- L40 `CONTROL_DISABLED_BORDER: Color = Color(0.24, 0.27, 0.32, 0.9)`
+- L39 `CONTROL_DISABLED_BG: Color = UiPalette.KEYCAP_DISABLED_BG` — An option the current choice has taken out of play reads as inert, not as broken.
+- L40 `CONTROL_DISABLED_BORDER: Color = UiPalette.KEYCAP_DISABLED_BORDER`
 - L41 `SECTION_COLOR: Color = UiPalette.SECTION_COLOR`
 - L42 `CAPTION_COLOR: Color = UiPalette.CAPTION_COLOR`
 - L43 `VALUE_COLOR: Color = UiPalette.READOUT_COLOR`
@@ -65,6 +65,6 @@ Private:
 - L314-319 `_control_edge`
 
 Uses: CanvasDropdown, HotkeysTabView, HudOptionsChrome, UiPalette
-Used by: GDTest/ConvertButtonTest.gd, Scenes/HUD/AccessibilityTabView.gd, Scenes/HUD/CanvasDropdown.gd, Scenes/HUD/ConvertButton.gd, Scenes/HUD/DisplayRevertDialog.gd, Scenes/HUD/EndTurnButton.gd, Scenes/HUD/GeneralTabView.gd, Scenes/HUD/GraphicsTabView.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SoundTabView.gd
+Used by: GDTest/UiTokensTest.gd, Scenes/HUD/AccessibilityTabView.gd, Scenes/HUD/DisplayRevertDialog.gd, Scenes/HUD/GeneralTabView.gd, Scenes/HUD/GraphicsTabView.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SoundTabView.gd
 Loads: —
 

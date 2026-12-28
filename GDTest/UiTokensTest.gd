@@ -6,6 +6,7 @@ extends GdUnitTestSuite
 
 const SCENE_PATH: String = "res://Scenes/BattleScene/BattleScene.tscn"
 const OVERLAY_SCENE_PATH: String = "res://Scenes/HUD/BattleOverlayController.tscn"
+const HUD_THEME: Theme = preload("res://Scenes/HUD/HudPanelTheme.tres")
 
 
 func test_the_band_table_is_strictly_ordered() -> void:
@@ -78,3 +79,17 @@ func test_the_hotkeys_aliases_match_the_table() -> void:
 func test_the_tooltip_aliases_match_the_table() -> void:
 	assert_that(HudTooltip.TITLE_COLOR).is_equal(UiPalette.TITLE_COLOR)
 	assert_that(HudTooltip.BODY_COLOR).is_equal(UiPalette.READOUT_COLOR)
+
+
+func test_the_settings_row_aliases_match_the_table() -> void:
+	assert_that(SettingsRowChrome.CONTROL_DISABLED_BG).is_equal(UiPalette.KEYCAP_DISABLED_BG)
+	assert_that(SettingsRowChrome.CONTROL_DISABLED_BORDER).is_equal(UiPalette.KEYCAP_DISABLED_BORDER)
+
+
+func test_the_hud_theme_disabled_box_matches_the_table() -> void:
+	var box: StyleBoxFlat = HUD_THEME.get_stylebox(&"disabled", &"HudButton") as StyleBoxFlat
+	assert_object(box).is_not_null()
+	if box == null:
+		return
+	assert_that(box.bg_color).is_equal(UiPalette.KEYCAP_DISABLED_BG)
+	assert_that(box.border_color).is_equal(UiPalette.KEYCAP_DISABLED_BORDER)

@@ -37,8 +37,8 @@ const FILL_HOVER: Color = UiPalette.KEYCAP_HOVER_BG
 const FILL_PRESSED: Color = UiPalette.KEYCAP_PRESSED_BG
 const EDGE: Color = UiPalette.KEYCAP_BORDER
 const EDGE_HOVER: Color = UiPalette.KEYCAP_ACTIVE_BORDER
-const FILL_DISABLED: Color = SettingsRowChrome.CONTROL_DISABLED_BG
-const EDGE_DISABLED: Color = SettingsRowChrome.CONTROL_DISABLED_BORDER
+const FILL_DISABLED: Color = UiPalette.KEYCAP_DISABLED_BG
+const EDGE_DISABLED: Color = UiPalette.KEYCAP_DISABLED_BORDER
 const INK: Color = UiPalette.READOUT_COLOR
 ## The warning tone the HUD already gives a hand that would overflow: the press hands the turn
 ## to the enemy, and the ink says so.
