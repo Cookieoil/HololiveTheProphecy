@@ -477,10 +477,13 @@ func __action(action) -> void:
 			var copy := __TaskData.new()
 			copy.from_json(board_data.get_task(data_uuid).to_json())
 			copy.created_at = Time.get_datetime_string_from_system(true) + "+00:00"
+			copy.completed_at = ""
 			var copy_uuid := board_data.add_task(copy)
 			for uuid in board_data.get_stages():
 				var tasks := board_data.get_stage(uuid).tasks
 				if data_uuid in tasks:
+					# ORDER: the copy is a new task, so it enters Done now rather than on the source's date.
+					board_data.stamp_completed_at(copy_uuid, uuid)
 					tasks.insert(tasks.find(data_uuid), copy_uuid)
 					undo_redo.create_action("Duplicate task")
 					undo_redo.add_do_method(board_data.__add_task.bind(copy, copy_uuid))

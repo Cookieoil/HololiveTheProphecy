@@ -27,13 +27,13 @@ const TAB_TITLE: String = "Controller"
 const ENABLE_TEXT: String = "Enable Controller"
 const STEAM_TITLE: String = "Steam Input"
 const STEAM_BUTTON_TEXT: String = "Configure in Steam"
-const STEAM_OVERLAY_HINT: String = "Open the Steam overlay (Shift+Tab) and use Controller Configuration."
+const STEAM_OVERLAY_HINT: String = "Open the Steam overlay (Shift+Tab) to remap."
 const BATTLE_GROUP_TITLE: String = "Battle Actions"
 const CURSOR_GROUP_TITLE: String = "Cursor"
 const CAPTURE_GLYPH: String = "…"
 const CAPTURE_PROMPT: String = "Press a controller button for %s  —  Esc cancels, Backspace unbinds"
 const RESERVED_PROMPT: String = "That button belongs to Steam's overlay  —  press another"
-const LOCKED_PROMPT: String = "Steam Input owns these buttons  —  remap them in Steam"
+const LOCKED_PROMPT: String = "Owned by Steam Input  —  remap in Steam"
 const DISABLED_PROMPT: String = "Turn the controller on to change its buttons"
 
 ## Chrome, borrowed from the Hotkeys page so the two pages are provably one surface.
@@ -45,22 +45,22 @@ const TILE_SEPARATION: int = HotkeysTabView.TILE_SEPARATION
 const ROW_SEPARATION: int = HotkeysTabView.ROW_SEPARATION
 const CORNER_RADIUS: int = HotkeysTabView.CORNER_RADIUS
 const BUTTON_STATES: Array[String] = ["normal", "hover", "pressed", "disabled"]
-const CAPTION_COLOR: Color = HotkeysTabView.CAPTION_COLOR
-const CAPTURE_COLOR: Color = HotkeysTabView.CAPTURE_COLOR
-const CHIP_BG: Color = HotkeysTabView.KEYCAP_BG
-const CHIP_HOVER_BG: Color = HotkeysTabView.KEYCAP_HOVER_BG
-const CHIP_PRESSED_BG: Color = HotkeysTabView.KEYCAP_PRESSED_BG
-const CHIP_BORDER: Color = HotkeysTabView.KEYCAP_BORDER
-const CHIP_ACTIVE_BORDER: Color = HotkeysTabView.KEYCAP_ACTIVE_BORDER
+const CAPTION_COLOR: Color = UiPalette.CAPTION_COLOR
+const CAPTURE_COLOR: Color = UiPalette.CAPTURE_COLOR
+const CHIP_BG: Color = UiPalette.KEYCAP_BG
+const CHIP_HOVER_BG: Color = UiPalette.KEYCAP_HOVER_BG
+const CHIP_PRESSED_BG: Color = UiPalette.KEYCAP_PRESSED_BG
+const CHIP_BORDER: Color = UiPalette.KEYCAP_BORDER
+const CHIP_ACTIVE_BORDER: Color = UiPalette.KEYCAP_ACTIVE_BORDER
 ## A locked page reads as inert slate rather than as a broken set of buttons.
 const LOCKED_BG: Color = Color(0.09, 0.10, 0.13, 1.0)
 const LOCKED_BORDER: Color = Color(0.24, 0.27, 0.32, 0.9)
 const LOCKED_TEXT: Color = Color(0.44, 0.49, 0.56)
-const STEAM_ON_COLOR: Color = Color(0.45, 0.95, 1.0)
-const STEAM_OFF_COLOR: Color = Color(0.58, 0.66, 0.78)
+const STEAM_ON_COLOR: Color = UiPalette.QUICK_CAST_ON_COLOR
+const STEAM_OFF_COLOR: Color = UiPalette.CAPTION_COLOR
 const STEAM_ON_BG: Color = Color(0.08, 0.20, 0.27, 1.0)
-const STEAM_ON_BORDER: Color = Color(0.45, 0.95, 1.0)
-const STEAM_OFF_BG: Color = Color(0.11, 0.14, 0.20, 1.0)
+const STEAM_ON_BORDER: Color = UiPalette.BOLT_ON_BORDER
+const STEAM_OFF_BG: Color = UiPalette.KEYCAP_BG
 const STEAM_OFF_BORDER: Color = Color(0.34, 0.42, 0.54, 0.9)
 const STATUS_FONT_SIZE: int = 11
 #endregion
@@ -86,7 +86,7 @@ var _syncing: bool = false
 #region Lifecycle Methods
 func _init() -> void:
 	name = TAB_TITLE
-	add_theme_constant_override("separation", HudOptionsChrome.PAGE_SEPARATION)
+	add_theme_constant_override("separation", SettingsRowChrome.PAGE_SEPARATION)
 	_build_layout()
 
 
@@ -161,7 +161,7 @@ func _build_layout() -> void:
 
 
 func _build_steam_row() -> void:
-	HudOptionsChrome.add_section(self, STEAM_TITLE)
+	SettingsRowChrome.add_section(self, STEAM_TITLE)
 	var row := HBoxContainer.new()
 	row.name = "SteamRow"
 	row.add_theme_constant_override("separation", ROW_SEPARATION)
@@ -191,9 +191,9 @@ func _actions_of(navigation: bool) -> PackedStringArray:
 
 
 func _build_group(title: String, actions: PackedStringArray) -> void:
-	HudOptionsChrome.add_section(self, title)
+	SettingsRowChrome.add_section(self, title)
 	var row := HFlowContainer.new()
-	row.name = "Group" + HudOptionsChrome.node_suffix(title)
+	row.name = "Group" + SettingsRowChrome.node_suffix(title)
 	row.add_theme_constant_override("h_separation", TILE_SEPARATION)
 	row.add_theme_constant_override("v_separation", TILE_SEPARATION)
 	add_child(row)
@@ -261,7 +261,7 @@ func _make_check(text: String) -> CheckBox:
 	var box := CheckBox.new()
 	box.name = "EnableController"
 	box.text = text
-	box.tooltip_text = "%s\nOff ignores the pad entirely, so a mouse-only run is never disturbed." % text
+	box.tooltip_text = "%s\nOff ignores the pad entirely." % text
 	HotkeysTabView.attach_focus_ring(box)
 	return box
 

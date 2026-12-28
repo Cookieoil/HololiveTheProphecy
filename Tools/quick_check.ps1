@@ -104,6 +104,34 @@ function Update-SessionSnapshot {
     try { & $sessionContext -Snapshot -Quiet | Out-Null } catch { }
 }
 
+# `.gitattributes` stores `.gd` as LF, so normalise CRLF before the sweep judges bytes git drops.
+function Repair-CrlfToLf {
+    param([string[]]$Paths)
+    $repaired = @()
+    foreach ($path in @($Paths)) {
+        if (-not $path) { continue }
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { continue }
+        $bytes = [System.IO.File]::ReadAllBytes($path)
+        if ([System.Array]::IndexOf($bytes, [byte]13) -lt 0) { continue }
+        $hasBom = ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF)
+        $start = 0
+        if ($hasBom) { $start = 3 }
+        $text = [System.Text.Encoding]::UTF8.GetString($bytes, $start, $bytes.Length - $start)
+        $encoded = [System.Text.Encoding]::UTF8.GetBytes($text.Replace("`r`n", "`n").Replace("`r", "`n"))
+        if ($hasBom) {
+            $withBom = [byte[]]::new($encoded.Length + 3)
+            $withBom[0] = 0xEF
+            $withBom[1] = 0xBB
+            $withBom[2] = 0xBF
+            [System.Array]::Copy($encoded, 0, $withBom, 3, $encoded.Length)
+            $encoded = $withBom
+        }
+        [System.IO.File]::WriteAllBytes($path, $encoded)
+        $repaired += $path
+    }
+    return $repaired
+}
+
 $python = Get-Command python -ErrorAction SilentlyContinue
 if (-not $python) { $python = Get-Command python3 -ErrorAction SilentlyContinue }
 if (-not $python) { $python = Get-Command py -ErrorAction SilentlyContinue }
@@ -124,12 +152,16 @@ if ($Changed -and $Files.Count -eq 0) {
             ForEach-Object { ([string]$_).Trim() } |
             # WHY: the lint never lints these trees (whole-tree run skips them), so naming one in a
             # scoped run exits 1 - an addon edit made the one-edit loop red with nothing to fix.
-            Where-Object { $_ -notmatch '^(addons|Trash|reports|Docs|\.godot|bin)/' } |
+            Where-Object { $_ -notmatch '^(addons|Trash|reports|Docs|\.godot|bin|Playground)/' } |
             Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } |
             Select-Object -Unique)
         if ($changedFiles.Count -gt 0) {
             $Files = $changedFiles
             Write-Host ('-Changed: ' + $changedFiles.Count + ' changed script(s) taken from the diff') -ForegroundColor DarkGray
+            $repairedCrlf = @(Repair-CrlfToLf -Paths $changedFiles)
+            if ($repairedCrlf.Count -gt 0) {
+                Write-Host ('ok: normalised CRLF -> LF on ' + $repairedCrlf.Count + ' changed script(s): ' + ($repairedCrlf -join ', ')) -ForegroundColor Green
+            }
         }
     }
 }
@@ -161,6 +193,11 @@ if ($Fix -or $AutoFix) {
 # error on every Unix checkout, and nothing about it needs a model to decide. `git update-index
 # --add --chmod=+x` is the same fix the gate's own hint names, applied instead of printed.
 if ($AutoFix) {
+    $crlfTargets = @($Files | Where-Object { $_ -like '*.gd' })
+    $repairedCrlf = @(Repair-CrlfToLf -Paths $crlfTargets)
+    if ($repairedCrlf.Count -gt 0) {
+        Write-Host ('ok: -AutoFix normalised CRLF -> LF on ' + $repairedCrlf.Count + ' script(s)') -ForegroundColor Green
+    }
     $git = Get-Command git -ErrorAction SilentlyContinue
     if (-not $git) {
         Write-Host 'SKIPPED: -AutoFix cannot repair the exec bit without git' -ForegroundColor Yellow

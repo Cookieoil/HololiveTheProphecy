@@ -115,7 +115,7 @@
 		"damage_dealt_flat": 1,
 		"stone_effect": {
 			"primary": {"op": "empower", "scale": 2.0},
-			"secondary": {"op": "empower", "percent": 25}
+			"secondary": {"op": "empower", "amount": 1}
 		}
 	},
 	"regen_stone": {

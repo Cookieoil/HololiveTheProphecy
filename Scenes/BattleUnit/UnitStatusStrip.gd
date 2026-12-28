@@ -12,9 +12,13 @@ extends RefCounted
 #region Constants
 ## Status badge strip above the portrait (buff/debuff icons + counter).
 const SHOW_STATUS_ICONS: bool = true
+## Reserved height above the roll description for one 24px badge row.
+const ZONE_ENEMY_HEIGHT: float = 30.0
 ## Square size of one status badge. The grid has 4 columns, so four badges fit inside the
 ## 114px strip without resizing the UnitUI.
 const BADGE_SIZE: float = 24.0
+## Square, like every other HUD surface: the badge strip was the last rounded edge on the board.
+const BADGE_RADIUS: int = 0
 ## Inset that keeps the icon art away from the badge frame.
 const ICON_INSET: float = 3.0
 ## Counter label styling (bottom-right corner, outlined white).
@@ -48,6 +52,22 @@ func bind(grid: GridContainer, placeholder: Texture2D, catalog: StatusIconCatalo
 	_grid = grid
 	_placeholder = placeholder
 	_catalog = catalog
+
+
+## Places the status slot above the roll description: enemies keep the intent slot visible
+## between the badges and the health bar, allies hide it and grow the badge slot by the
+## intent height plus `gap` so ally and enemy rows share one baseline.
+static func apply_slot(intent: Label, section: Control, is_ally: bool, gap: float) -> void:
+	if intent != null:
+		intent.visible = not is_ally
+	if section == null:
+		return
+	var slot_height: float = ZONE_ENEMY_HEIGHT
+	if is_ally:
+		slot_height += gap
+		if intent != null:
+			slot_height += intent.custom_minimum_size.y
+	section.custom_minimum_size.y = slot_height
 
 
 ## Forgets the previous unit's statuses, so the strip rebuilds from the newly bound one
@@ -118,7 +138,53 @@ func refresh(unit: Unit) -> void:
 		var st_icon: Texture2D = st.get("icon", _placeholder)
 		var st_count: int = st.get("count", 1)
 		var st_debuff: bool = st.get("is_debuff", false)
-		_grid.add_child(_create_badge(st_icon, st_count, st_debuff))
+		_grid.add_child(_create_badge(st_icon, st_count, st_debuff, str(st.get("id", ""))))
+
+
+## The `HudTooltip` payload one badge carries: the glossary title, the live count when one is
+## passed, and the definition on the second line, or the humanised id alone when the glossary
+## has no entry yet.
+static func tooltip_for(status_id: String, count: int = 0) -> String:
+	var id: String = status_id.strip_edges().to_lower()
+	if id.is_empty():
+		return ""
+	var card: Dictionary = KeywordGlossary.card_for(id)
+	var title: String = str(card.get("title", ""))
+	if title.is_empty():
+		title = id.capitalize()
+	if count > 0:
+		title = "%s %s" % [title, count_text(id, count)]
+	var body: String = str(card.get("body", "")).strip_edges()
+	if body.is_empty():
+		return title
+	return "%s\n%s" % [title, body]
+
+
+## The count suffix one tooltip title carries: stacks read as a multiplier and rounds as the
+## remaining duration, so a badge capped at "99+" still reveals its real total on hover.
+static func count_text(status_id: String, count: int) -> String:
+	if count <= 0:
+		return ""
+	if count_mode_of(status_id) == Unit.COUNT_MODE_DURATION:
+		return TranslationLoader.translate_key("ui.status.count_rounds", "(%d round(s))") % count
+	return TranslationLoader.translate_key("ui.status.count_stacks", "×%d") % count
+
+
+## The count a chip prints beside the status name: the round count with no parenthetical, so
+## `Regeneration · 3` stays a badge instead of a sentence. The full phrasing lives in the
+## chip's own tooltip, which is where a player goes to ask what the 3 means.
+static func chip_count_text(status_id: String, count: int) -> String:
+	if count <= 0:
+		return ""
+	if count_mode_of(status_id) == Unit.COUNT_MODE_DURATION:
+		return TranslationLoader.translate_key("ui.status.count_short", "· %d") % count
+	return TranslationLoader.translate_key("ui.status.count_stacks", "×%d") % count
+
+
+## The count mode `statuses.json` declares for `status_id`, defaulting to stacks for an id
+## the file does not know yet.
+static func count_mode_of(status_id: String) -> String:
+	return StatusRegistry.get_def_string(status_id, "count_mode", Unit.DEFAULT_COUNT_MODE)
 #endregion
 
 #region Private Methods
@@ -133,11 +199,12 @@ func _signature(statuses: Array[Dictionary]) -> String:
 	return "|".join(parts)
 
 
-func _create_badge(tex: Texture2D, count: int, is_debuff: bool) -> Control:
+func _create_badge(tex: Texture2D, count: int, is_debuff: bool, status_id: String = "") -> Control:
 	var box := Panel.new()
 	box.custom_minimum_size = Vector2(BADGE_SIZE, BADGE_SIZE)
 	box.clip_contents = false
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.mouse_filter = Control.MOUSE_FILTER_PASS
+	box.tooltip_text = tooltip_for(status_id, count)
 
 	var bg := StyleBoxFlat.new()
 	bg.bg_color = DEBUFF_TILE_COLOR if is_debuff else BUFF_TILE_COLOR
@@ -146,10 +213,7 @@ func _create_badge(tex: Texture2D, count: int, is_debuff: bool) -> Control:
 	bg.border_width_right = 1
 	bg.border_width_bottom = 1
 	bg.border_color = DEBUFF_FRAME_COLOR if is_debuff else BUFF_FRAME_COLOR
-	bg.corner_radius_top_left = 4
-	bg.corner_radius_top_right = 4
-	bg.corner_radius_bottom_left = 4
-	bg.corner_radius_bottom_right = 4
+	bg.set_corner_radius_all(BADGE_RADIUS)
 	box.add_theme_stylebox_override("panel", bg)
 
 	var icon_rect := TextureRect.new()

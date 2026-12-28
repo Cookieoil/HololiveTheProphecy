@@ -41,6 +41,9 @@ the *shape* of things you have not built yet, so the tests go insensitive to rea
   independent source: a known-good literal, a worked example, the spec.
 - **Assertionless** — a newly added `test_*` with no assertion cannot fail. The reviewer
   flags this as `assertionless_test` under `--strict`.
+- **Weakened** — a red test "fixed" by relaxing its assertion (`is_equal(3)` becoming
+  `is_not_null`) instead of fixing the code. A test-only diff that drops or relaxes an
+  assertion with no code under test changed is `weakened_assertion` under `--strict`.
 - **Synthetic UI** — calling `pressed.emit()` or a `_gui_input` handler directly proves
   nothing about whether a player can click it. Use the driver.
 

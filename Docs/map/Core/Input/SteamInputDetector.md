@@ -62,6 +62,6 @@ Private:
 - L310-317 `_to_int`
 
 Uses: —
-Used by: GDTest/SteamInputDetectorTest.gd, Scenes/BattleScene/ControllerOptionBinding.gd, Scenes/HUD/ControllerTabView.gd
+Used by: GDTest/HudTooltipTest.gd, GDTest/SteamInputDetectorTest.gd, Scenes/BattleScene/ControllerOptionBinding.gd, Scenes/HUD/ControllerTabView.gd
 Loads: —
 

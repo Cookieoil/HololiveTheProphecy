@@ -158,12 +158,8 @@ func _panel_radius(control: Control) -> int:
 	return _max_corner_radius(control.get_theme_stylebox("panel"))
 
 
-func _half_cell() -> Vector2:
-	return Vector2(InventoryHeldPreview.PREVIEW_CELL, InventoryHeldPreview.PREVIEW_CELL) * 0.5
-
-
-func _hand_at(pointer: Vector2) -> Vector2:
-	return pointer - _half_cell()
+func _hand_at(popup: InventoryPopup, pointer: Vector2) -> Vector2:
+	return pointer - popup.held_preview.grab_offset
 #endregion
 
 
@@ -475,9 +471,9 @@ func test_a_held_item_follows_the_pointer_and_turns_with_it() -> void:
 
 	var away: Vector2 = Vector2(1000.0, 200.0)
 	_driver.move_to(away)
-	await _settle_follow(popup, _hand_at(away))
+	await _settle_follow(popup, _hand_at(popup, away))
 	assert_bool(
-		popup.held_preview.content_position().is_equal_approx(_hand_at(away))
+		popup.held_preview.content_position().is_equal_approx(_hand_at(popup, away))
 	).is_true()
 
 	_driver.press_key(KEY_R)
@@ -517,7 +513,7 @@ func test_a_turn_leaves_the_held_piece_under_the_pointer() -> void:
 	await _click(popup.canvas.item_control(buckler.instance_id))
 	assert_bool(popup.held_preview.has_item()).is_true()
 	_driver.move_to(pointer)
-	var hand: Vector2 = _hand_at(pointer)
+	var hand: Vector2 = _hand_at(popup, pointer)
 	await _settle_follow(popup, hand)
 	assert_bool(popup.held_preview.content_position().is_equal_approx(hand)).is_true()
 
@@ -525,6 +521,7 @@ func test_a_turn_leaves_the_held_piece_under_the_pointer() -> void:
 	for turn: int in range(1, 4):
 		_driver.press_key(KEY_R)
 		await _frames(2)
+		hand = _hand_at(popup, pointer)
 		var at: Vector2 = popup.held_preview.content_position()
 		assert_bool(at.is_equal_approx(Vector2.ZERO)).is_false()
 		assert_bool(at.is_equal_approx(hand)).is_true()
@@ -724,8 +721,9 @@ func test_a_piece_dragged_to_the_stash_previews_there_and_lands() -> void:
 	assert_object(popup.stash_view.chip(shard.instance_id)).is_not_null()
 
 
-## The piece is drawn where the pointer is, not down and to the right of it: grabbing a cell puts the
-## piece's own first cell on that cell, so what the player holds and what lands are one rectangle.
+## The piece hangs where the pointer is, not snapped to the cell it would land on: it keeps the
+## offset it was grabbed by, so what the player holds stays free of the grid corners while the ghost
+## marks the cell the drop would go to.
 func test_a_piece_is_grabbed_where_the_pointer_is() -> void:
 	var scene: BattleScene = await _open(true)
 	var state: GameState = _clear_bag(scene)
@@ -736,17 +734,31 @@ func test_a_piece_is_grabbed_where_the_pointer_is() -> void:
 	var popup: InventoryPopup = _bag(scene)
 	await _click(_bag_button(scene))
 	await _frames(4)
-	var target: Vector2i = Vector2i(3, 3)
-	await _click(popup.canvas.item_control(buckler.instance_id))
-	_driver.hover_control(popup.canvas.cell_control(target))
+	var source: Control = popup.canvas.item_control(buckler.instance_id)
+	assert_object(source).is_not_null()
+	if source == null:
+		return
+	var grab: Vector2 = source.get_global_rect().position + Vector2(6.0, 6.0)
+	_driver.click_at(grab)
 	await _frames(2)
+	var origin: Control = popup.canvas.cell_control(Vector2i(0, 0))
+	assert_object(origin).is_not_null()
+	if origin == null:
+		return
+	assert_bool(
+		popup.held_preview.content_position().is_equal_approx(origin.get_global_rect().position)
+	).is_true()
+	var target: Vector2i = Vector2i(3, 3)
 	var cell: Control = popup.canvas.cell_control(target)
 	assert_object(cell).is_not_null()
 	if cell == null:
 		return
-	assert_bool(
-		popup.held_preview.content_position().is_equal_approx(cell.get_global_rect().position)
-	).is_true()
+	_driver.hover_control(cell)
+	await _frames(2)
+	var held: Vector2 = popup.held_preview.content_position()
+	var offset: Vector2 = cell.get_global_rect().get_center() - held
+	assert_bool(offset.is_equal_approx(popup.held_preview.grab_offset)).is_true()
+	assert_bool(held.is_equal_approx(cell.get_global_rect().position)).is_false()
 	assert_object(popup.canvas.find_child("Ghost_0_0", true, false)).is_not_null()
 
 

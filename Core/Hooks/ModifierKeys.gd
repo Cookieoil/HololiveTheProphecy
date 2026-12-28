@@ -3,7 +3,7 @@ extends RefCounted
 ## The keys a *definition* uses to change a combat number, and the sides of a query they bind to.
 ##
 ## Two kinds of definition speak this vocabulary: a unit's status (`Core/Hooks/StatusModifierAdapter.gd`,
-## read from `Unit.STATUS_DEFS` or a skill's `apply_status`) and an item in the squad's shared bag
+## read from `StatusRegistry` or a skill's `apply_status`) and an item in the squad's shared bag
 ## (`Core/Hooks/ItemModifier.gd`, read from `res://Data/json/items.json`). They are one
 ## vocabulary on purpose: "takes 25% less damage" means the same thing whether the thing carrying it
 ## sits on a unit or in the inventory, so a designer learns one set of words and the data gate

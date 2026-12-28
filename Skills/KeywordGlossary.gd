@@ -11,7 +11,7 @@ extends RefCounted
 ## Pure: text in, plain Dictionaries out, no nodes and no file system, so the extraction
 ## and the chaining are unit-testable headlessly (GDTest/KeywordGlossaryTest.gd).
 ##
-## The numbers a body prints are read off `Unit.STATUS_DEFS` and the counters beside it
+## The numbers a body prints are read off `StatusRegistry` and the counters beside it
 ## instead of being retyped here, so a status whose value changes cannot leave the
 ## glossary explaining the old one.
 
@@ -22,6 +22,8 @@ const MAX_DEPTH: int = 2
 const MAX_CARDS: int = 4
 ## The `[url]` meta prefix a linked term carries in a rich-text body.
 const META_PREFIX: String = "kw:"
+## A no-break space, so a two-word term (`True Damage`) cannot be torn across two lines.
+const NBSP: String = "\u00a0"
 ## The two shapes a prose term is matched in, matching TooltipIconCatalog's: a spaced script
 ## is bounded by a letter or digit on each side, a CJK one has to match as a substring.
 const BOUNDED_PATTERN: String = "(?<![\\p{L}\\p{N}])(%s)(?![\\p{L}\\p{N}])"
@@ -33,7 +35,7 @@ const KEYWORDS: Dictionary = {
 	"gloom": {
 		"title": "Gloom",
 		"body": "Loses %d HP per stack at the end of every round. Stacks never wear off.",
-		"values": [Unit.GLOOM_DAMAGE_PER_STACK],
+		"values": [{"status": "gloom", "field": "tick_amount"}],
 		"icon_id": "gloom",
 		"accent": Color(0.75, 0.52, 0.98),
 		"aliases": ["gloom", "glooms"],
@@ -41,7 +43,7 @@ const KEYWORDS: Dictionary = {
 	"regeneration": {
 		"title": "Regeneration",
 		"body": "Heals %d HP at the end of every round, then loses 1 round.",
-		"values": [Unit.REGENERATION_HEAL_PER_TICK],
+		"values": [{"status": "regeneration", "field": "tick_amount"}],
 		"icon_id": "regeneration",
 		"accent": Color(0.43, 0.91, 0.72),
 		"aliases": ["regeneration"],
@@ -154,12 +156,12 @@ static func id_of_meta(meta: Variant) -> String:
 	return text.trim_prefix(META_PREFIX).strip_edges().to_lower()
 
 
-## Wraps every term `text` names in a `[url=kw:<id>]` link, so the callout can open that
-## term's card on hover or tap without listing every card up front.
+## Wraps every term `text` names in a `[url=kw:<id>]` link, bold and in the term's own ink, so
+## the callout can open that term's card on hover or tap without listing every card up front.
 ##
 ## Walks the string tag by tag and only rewrites plain prose: an `[img]` payload is a file
 ## path, and a term already inside a `[url]` is already a link, so neither is touched. A term
-## the catalog coloured stays coloured - the link goes around the colour, not through it.
+## the catalog coloured keeps the ink the catalog chose - the link goes around the colour.
 static func linkify(text: String) -> String:
 	var regex: RegEx = _link_regex()
 	if regex == null or text.is_empty():
@@ -266,8 +268,26 @@ static func _title(entry: Dictionary, id: String) -> String:
 static func _body(entry: Dictionary, id: String) -> String:
 	var english: String = str(entry.get("body", ""))
 	var text: String = TranslationLoader.translate_key("ui.keyword.%s.body" % id, english)
-	var values: Array = entry.get("values", [])
+	var values: Array = _resolve_values(entry.get("values", []))
 	return text % values if not values.is_empty() else text
+
+
+# A `{status, field}` spec reads the live value off StatusRegistry; a literal number stays.
+static func _resolve_values(raw_values: Variant) -> Array:
+	var values: Array = []
+	if not (raw_values is Array):
+		return values
+	for raw: Variant in raw_values:
+		if raw is Dictionary:
+			var spec: Dictionary = raw
+			var status_id: String = str(spec.get("status", ""))
+			var field: String = str(spec.get("field", ""))
+			if not StatusRegistry.get_def(status_id).has(field):
+				push_error("[KeywordGlossary] statuses.json has no '%s.%s' to print" % [status_id, field])
+			values.append(StatusRegistry.get_def_int(status_id, field, 0))
+		else:
+			values.append(raw)
+	return values
 
 
 static func _icon_tag(entry: Dictionary, catalog: TooltipIconCatalog) -> String:
@@ -278,17 +298,7 @@ static func _icon_tag(entry: Dictionary, catalog: TooltipIconCatalog) -> String:
 
 
 static func _is_debuff(id: String) -> bool:
-	if not Unit.STATUS_DEFS.has(id):
-		return false
-	var raw: Variant = Unit.STATUS_DEFS[id]
-	if not (raw is Dictionary):
-		return false
-	var def: Dictionary = raw
-	var flag: Variant = def.get("is_debuff", false)
-	if flag is bool:
-		var debuff: bool = flag
-		return debuff
-	return false
+	return StatusRegistry.get_def_bool(id, "is_debuff", false)
 
 
 static func _int_of(source: Dictionary, key: String) -> int:
@@ -342,12 +352,13 @@ static func _linkify_walk(text: String, regex: RegEx) -> String:
 	var length: int = text.length()
 	var cursor: int = 0
 	var url_depth: int = 0
+	var color_depth: int = 0
 	while cursor < length:
 		var bracket_at: int = text.find("[", cursor)
 		var run_end: int = length if bracket_at == -1 else bracket_at
 		if run_end > cursor:
 			var run: String = text.substr(cursor, run_end - cursor)
-			out += run if url_depth > 0 else _link_plain_run(run, regex)
+			out += run if url_depth > 0 else _link_plain_run(run, regex, color_depth > 0)
 		if run_end >= length:
 			break
 
@@ -360,8 +371,11 @@ static func _linkify_walk(text: String, regex: RegEx) -> String:
 		cursor = tag_end + 1
 
 		var tag_name: String = _bbcode_tag_name(tag)
+		var closing: bool = tag.begins_with("[/")
 		if tag_name == "url":
-			url_depth = maxi(0, url_depth + (-1 if tag.begins_with("[/") else 1))
+			url_depth = maxi(0, url_depth + (-1 if closing else 1))
+		elif tag_name == "color":
+			color_depth = maxi(0, color_depth + (-1 if closing else 1))
 		elif tag_name == "img":
 			var close_at: int = text.find("[/img]", cursor)
 			if close_at == -1:
@@ -372,7 +386,7 @@ static func _linkify_walk(text: String, regex: RegEx) -> String:
 	return out
 
 
-static func _link_plain_run(run: String, regex: RegEx) -> String:
+static func _link_plain_run(run: String, regex: RegEx, coloured: bool) -> String:
 	var matches: Array[RegExMatch] = regex.search_all(run)
 	if matches.is_empty():
 		return run
@@ -382,13 +396,29 @@ static func _link_plain_run(run: String, regex: RegEx) -> String:
 		out += run.substr(cursor, match_result.get_start() - cursor)
 		var matched: String = match_result.get_string(0)
 		var id: String = str(_alias_ids.get(matched.strip_edges().to_lower(), ""))
-		if id.is_empty():
-			out += matched
-		else:
-			out += "[url=%s]%s[/url]" % [meta_for(id), matched]
+		out += matched if id.is_empty() else _term_link(id, matched, coloured)
 		cursor = match_result.get_end()
 	out += run.substr(cursor)
 	return out
+
+
+# TERM: bold inside the term's ink, so a link reads as a keyword and not as a web href.
+static func _term_link(id: String, matched: String, coloured: bool) -> String:
+	var shown: String = matched.replace(" ", NBSP)
+	var body: String = "[b]%s[/b]" % shown
+	if not coloured:
+		body = "[color=#%s]%s[/color]" % [_term_ink(id), body]
+	return "[url=%s]%s[/url]" % [meta_for(id), body]
+
+
+# INK: the term's authored accent, the same one its card title wears, so the two agree.
+static func _term_ink(id: String) -> String:
+	var entry: Dictionary = KEYWORDS.get(id, {})
+	var raw: Variant = entry.get("accent", null)
+	if raw is Color:
+		var accent: Color = raw
+		return accent.to_html(false)
+	return "7DD4FC"
 
 
 static func _bbcode_tag_name(tag: String) -> String:
@@ -405,7 +435,7 @@ static func _bbcode_tag_name(tag: String) -> String:
 	if comma_at != -1:
 		name = name.substr(0, comma_at)
 	name = name.to_lower()
-	if name == "url" or name == "img":
+	if name in ["url", "img", "color"]:
 		return name
 	return ""
 

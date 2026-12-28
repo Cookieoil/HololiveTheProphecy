@@ -60,7 +60,7 @@ characters before it goes into a connection URI.
 | the edge limiter is on | look for `{"stage":"rate_limit","outcome":"misconfigured"}` in the function logs | absent — if present, `RATE_LIMIT_SALT` is unset and the limiter is **off** |
 | the edge counter is running | look for `{"stage":"edge_rate_limit","outcome":"misconfigured"}` in the Worker logs | absent — if present, `RATE_LIMIT_SALT` is unset, or no `[[ratelimits]]` / KV binding is configured, and the edge counter is **off** (the function and database layers still enforce every limit) |
 | the gateway secret is wired | the `Assert a direct hit is refused` step in `.github/workflows/deploy_gateway.yml`, or `curl` the `*.supabase.co` URL directly with the publishable key | `403 gateway required`, the function's own refusal body (only the gateway sends `X-Gateway-Secret`); a `200` fails the gateway deploy, because it means the secret is blank on both sides and the gateway is bypassable, and so does a `403` whose body is not `gateway required` (a WAF or another middlebox answered) and any other `4xx` (a `401` is the key, a `404` the URL, and the gateway probe above got `200` from the same function when it ran). Only `000`/`429`/`5xx` warn, because those are the codes a blip answers with and the secret stays unproven |
-| retention is scheduled | `select * from cron.job where jobname = 'telemetry-retention';` | one row, `schedule = '0 * * * *'`. Migration `013` creates it and `016` sets it to hourly, but only where `pg_cron` is enabled (**Dashboard → Database → Extensions**) — a migration applies once, so enabling the extension afterwards will not re-apply either; run the `cron.schedule` snippet in `Server/README.md` instead |
+| retention is scheduled | `select * from cron.job where jobname = 'telemetry-retention';` | one row, `schedule = '0 * * * *'`. Migration `013` creates it and `016` sets it to hourly, but only where `pg_cron` is enabled (**Dashboard → Database → Extensions**) — enabling the extension afterwards is healed by `028`, which schedules the job by name on the next deploy (it never deletes from `cron.job`, which pg_cron grants `select` only). Where the deploy role cannot insert either, `028`'s notice says so and the job is created once from **Integrations → Cron**, hourly, running `select public.prune_telemetry_data()` |
 | the prune is succeeding | `select status, start_time from cron.job_run_details order by start_time desc limit 5;` | the recent rows are `succeeded`. A `failed` row is the store growing while every other check stays green — `check_telemetry_health()` reports it as `retention_ran` (`016`), and `cron.job_run_details.return_message` says why |
 | the ingest is fast | the `duration_ms` on the gateway's `forward` line and the function's `stored` line in the logs | comfortably under the client's `REQUEST_TIMEOUT` (20s) and the gateway's `UPSTREAM_TIMEOUT_MS` (25s); a p95 that climbs is the earliest sign of a slowdown, before any request starts timing out. Past 25 s the Worker gives up and answers **`504`**, which is the line between "slow" and "wedged" |
 | the deploy actually took | the `Probe the deployed endpoint` step in `.github/workflows/deploy_server.yml` | `HTTP 405` from a **keyed** `GET`. The step sends the publishable key from `project.godot`, so the request passes Supabase's own `verify_jwt` gate and reaches `handler.ts`, which answers `405 POST only` - that is the answer that proves the deployed modules load. An unkeyed `GET` stops at the platform's `401` and only proves DNS, TLS and the route; a `401` *with* the key fails the run, because the client ships the same key. A 5xx is the deploy not taking |
@@ -293,7 +293,7 @@ error to be decoded by hand.
 
 | check | severity | fires when |
 | --- | --- | --- |
-| `ingest_stalled` | critical | no run in the window on a store that has ever received one — the pipeline broke, not "nobody played" (a store that never had traffic stays quiet). It stays critical for as long as the outage lasts: `023` removed `015`'s comparison with the previous window, which went quiet after one window |
+| `ingest_stalled` | critical | no run in the window on a store that has ever received one — the pipeline broke, not "nobody played" (a store that never had traffic stays quiet). It stays critical for as long as the outage lasts: `023` removed `015`'s comparison with the previous window, which went quiet after one window. The expectation itself is a parameter — `p_expect_traffic => false` (the poll's `-v expect_traffic=false`) reports `ok` and names the last arrival instead, for a project with no players yet (§4a) |
 | `retention_scheduled` | critical | `pg_cron` is installed and there is no `telemetry-retention` job, or the job is **paused** (`active = false`) — the store is unbounded either way (`023`) |
 | `retention_ran` | critical | the most recent `telemetry-retention` run **failed**, or started more than two hours ago (the schedule is hourly) — a scheduled-but-throwing or stopped prune leaves the store growing while every other check stays green (`016`, `023`) |
 | `clock_skew` | warning | a run's client clock is more than `p_clock_skew_secs` (default 1 day) off the server's |
@@ -315,6 +315,35 @@ Only the service role can execute it (`015` revokes EXECUTE from the API roles).
 this cannot see is a client whose `schema_version` outran the server: `rows.ts` drops those events
 before a row is written, so that one is the `dropped_*` counters on the function's `stored` log
 line, not a query.
+
+### 4a. A quiet store before launch
+
+`ingest_stalled` is a traffic SLA: on a store that has ever received a run, a window with no run
+is the signature of a broken pipeline (`023`). A project that has not shipped has no players, so
+the same check fires every time play falls quiet — and an hourly red run nobody can act on is how
+the channel that has to be believed on launch day gets muted first. Migration `029` gives the
+*expectation* its own argument rather than handing the check a blind spot, and the workflow is
+where it is set:
+
+| what | where | value |
+| --- | --- | --- |
+| `EXPECT_LIVE_TRAFFIC` | a **variable** on the `monitoring` environment (Settings → Environments) | `false` while the game is pre-launch; **unset** (or `true`) from the day it ships. The workflow passes it to `check_health.sql` as `-v expect_traffic`; `false` reports `ingest_stalled` as `ok` while still naming the last arrival, so a paused window is visible in the run's own output, and every other verdict keeps its severity. A value that is neither `true` nor `false` fails the step by name instead of surfacing as a PostgreSQL cast error |
+
+What keeps the pipeline watched while the expectation is off is the workflow's `Probe the ingest
+path` step: every hour it POSTs an empty batch (`{}`) to the endpoint `project.godot` names. A
+`200` carrying a `stored` object is the pass — it proves the Worker, the Edge Function and the
+database in one zero-write request, the same probe `deploy_gateway.yml` runs on a merge. A `403`
+is the Worker's `INGEST_GATEWAY_SECRET`, a `401` the publishable key, a `5xx` a function that
+fails to boot (§1 has the row for each), and the step fails the run rather than leaving the
+pipeline unwatched. A project with no `[telemetry] endpoint` gets a notice, not a red hour.
+
+Run the poll by hand in the same posture:
+
+    psql -v ON_ERROR_STOP=1 -v expect_traffic=false -d "$DB" -f Server/check_health.sql
+
+A paused expectation is not a quiet store: the run's summary states the posture next to the
+counts (`traffic expected: false`), so an `ok` from `ingest_stalled` is never read as evidence
+that anything arrived.
 
 ### 4b. The alert that watches the alert
 

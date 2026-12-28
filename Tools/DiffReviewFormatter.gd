@@ -18,6 +18,39 @@ const MAX_REPORTED_FINDINGS: int = 30
 ## rasterises nothing, so a review that touches one of these needs the rendered snapshot
 ## as its proof rather than just a green gate.
 const UI_PREFIXES: Array[String] = ["Scenes/", "Shaders/"]
+## Paths that *are* the guardrails: the CI pipeline and hooks, the script behind each
+## gate the runbook lists (`.agents/runbooks/gates.md`), the second-pass rules and the
+## two sweeps that run them. A change here can make every other check green by weakening
+## the check itself, so the owner summary names it instead of leaving it in the `low`
+## tier where "the gates are the reviewer"; the owner-summary suite fails if an entry
+## stops resolving, so a rename cannot drop a gate out of the callout.
+const SAFETY_GATE_PREFIXES: Array[String] = [".github/workflows/", ".githooks/"]
+const SAFETY_GATE_FILES: Array[String] = [
+	"Tools/validate_gameData.gd",
+	"Tools/check_scripts.gd",
+	"Tools/check_navigation.gd",
+	"Tools/gen_code_index.gd",
+	"Tools/line_godot_slop.py",
+	"Tools/slop_baseline.json",
+	"Tools/arch_lint.py",
+	"Tools/pwsh_lint.py",
+	"Tools/ruff.toml",
+	"Tools/audit_entropy.py",
+	"Tools/extract_localization.py",
+	"Tools/validate_localization.py",
+	"Tools/simulate_runs.gd",
+	"Server/supabase/tests/migrations_test.sql",
+	"Tools/PlaytestRunner.gd",
+	"Tools/UiInteractionDriver.gd",
+	"Tools/doc_links.py",
+	"Tools/DiffReviewParser.gd",
+	"Tools/DiffReviewFormatter.gd",
+	"Tools/WeakenedAssertionRule.gd",
+	"Tools/review_diff.gd",
+	"Tools/fresh_review.py",
+	"Tools/preflight.ps1",
+	"Tools/verify_done.ps1",
+]
 ## The adversarial pass attacks invariants the linter cannot see. Style, typing and naming
 ## conventions are deliberately absent: the gates own them, so re-raising them only adds
 ## noise and buries the one thing that matters. Domain vocabulary is the exception - it is
@@ -43,6 +76,7 @@ static func format_markdown(result: Dictionary) -> String:
 	var out: PackedStringArray = PackedStringArray()
 	out.append("### Second-pass review")
 	out.append("")
+	out.append_array(_solo_owner_section(result))
 	out.append_array(_radius_section(result))
 	out.append("%d file(s) changed, +%d / -%d lines." % [
 		CodeIndexParser.dict_int(stats, "file_count"),
@@ -64,6 +98,7 @@ static func format_markdown(result: Dictionary) -> String:
 ## the pull-request comment agree on how deep the review has to go.
 static func format_text(result: Dictionary) -> String:
 	var out: PackedStringArray = PackedStringArray()
+	out.append_array(_solo_owner_lines(result))
 	out.append_array(_radius_lines(result))
 	var listed: int = 0
 	var total: int = 0
@@ -139,6 +174,96 @@ static func needs_ui_proof(changed: PackedStringArray) -> bool:
 #endregion
 
 #region Private Methods
+static func _solo_owner_lines(result: Dictionary) -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	out.append("solo_verdict: %s" % _solo_verdict(result))
+	out.append("solo_gates: %s" % _solo_gate_state(result))
+	out.append("solo_undo: %s" % _solo_undo(result))
+	return out
+
+
+static func _solo_owner_section(result: Dictionary) -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	out.append("**Plain-English owner check: %s**" % _solo_verdict(result))
+	out.append("- Tests weakened or missing an assertion: %s" % _solo_test_line(result))
+	out.append("- Screen or shader changed: %s" % _solo_ui_line(result))
+	out.append("- Safety gates changed: %s" % _solo_gate_line(result))
+	out.append("- Undo if you dislike it: %s" % _solo_undo(result))
+	out.append("")
+	return out
+
+
+static func _solo_verdict(result: Dictionary) -> String:
+	if not CodeIndexParser.dict_array(result, "blocking").is_empty():
+		return "FIX BEFORE MERGE — a blocking rule failed"
+	if _is_one_way(result):
+		return "STOP — irreversible, needs a backup and a human decision"
+	var radius: String = CodeIndexParser.dict_string(result, "blast_radius")
+	if radius == DiffReviewParser.RADIUS_HIGH:
+		return "FRESH AI REVIEW REQUIRED — high-impact code"
+	if _has_safety_gate_change(result):
+		return "GATE CHANGE — a check that guards the repo was edited; get a fresh AI review before merging"
+	if radius == DiffReviewParser.RADIUS_MEDIUM:
+		return "LEAF CHANGE — safe when CI is green; play it in Godot if a screen changed"
+	return "LOW RISK — CI is the reviewer"
+
+
+static func _solo_gate_line(result: Dictionary) -> String:
+	if _has_safety_gate_change(result):
+		return "yes — a check that guards the repo was edited; confirm the fresh AI review says no rule was weakened"
+	return "no — no CI workflow, hook or repo check was touched"
+
+
+static func _solo_gate_state(result: Dictionary) -> String:
+	return "changed" if _has_safety_gate_change(result) else "unchanged"
+
+
+static func _has_safety_gate_change(result: Dictionary) -> bool:
+	for path_value: String in CodeIndexParser.dict_string_array(result, "changed_paths"):
+		if SAFETY_GATE_FILES.has(path_value):
+			return true
+		for prefix: String in SAFETY_GATE_PREFIXES:
+			if path_value.begins_with(prefix):
+				return true
+	return false
+
+
+static func _solo_test_line(result: Dictionary) -> String:
+	if _has_rule(result, "weakened_assertion") or _has_rule(result, "assertionless_test"):
+		return "yes — a test was weakened or has no assertion; do not merge until fixed"
+	if _has_rule(result, "synthetic_ui_bypass"):
+		return "yes — a test fakes a click instead of pushing real input; do not merge until fixed"
+	return "no test weakening detected by the reviewer"
+
+
+static func _solo_ui_line(result: Dictionary) -> String:
+	if needs_ui_proof(CodeIndexParser.dict_string_array(result, "changed_paths")):
+		return "yes — run the game and try the feature yourself; CI attaches snapshots and playtest"
+	return "no — no Scenes/ or Shaders/ file changed"
+
+
+static func _solo_undo(result: Dictionary) -> String:
+	if _is_one_way(result):
+		return "not a simple revert — it acts outside the repo, so confirm a backup first"
+	if CodeIndexParser.dict_bool(result, "feature_gated"):
+		return "flip the staged flag to `enabled: false` (one JSON edit)"
+	return "`git revert` the merge commit (two-way door)"
+
+
+static func _is_one_way(result: Dictionary) -> bool:
+	var rev: Dictionary = _dict(result.get("reversibility"))
+	return CodeIndexParser.dict_string(rev, "tier") == OneWayDoorClassifier.ONE_WAY_DOOR
+
+
+static func _has_rule(result: Dictionary, rule: String) -> bool:
+	for section: String in ["blocking", "advisory"]:
+		for raw: Variant in CodeIndexParser.dict_array(result, section):
+			var finding: Dictionary = _dict(raw)
+			if CodeIndexParser.dict_string(finding, "rule") == rule:
+				return true
+	return false
+
+
 static func _radius_section(result: Dictionary) -> PackedStringArray:
 	var out: PackedStringArray = PackedStringArray()
 	var radius: String = CodeIndexParser.dict_string(result, "blast_radius")

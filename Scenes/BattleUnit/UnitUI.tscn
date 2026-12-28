@@ -3,27 +3,84 @@
 [ext_resource type="Script" uid="uid://caug6cpi1etta" path="res://Scenes/BattleUnit/UnitUI.gd" id="1_puusj"]
 [ext_resource type="Resource" uid="uid://bdor57tkqj1yu" path="res://Scenes/BattleScene/Assets/IconTest.tres" id="2_xphb7"]
 [ext_resource type="Script" uid="uid://cr21464l32xdu" path="res://Scenes/BattleUnit/SpinePortrait.gd" id="4_spine"]
+[ext_resource type="Theme" path="res://Scenes/HUD/HudPanelTheme.tres" id="3_hudtheme"]
 
 [node name="UnitUI" type="PanelContainer" unique_id=2063243115]
-custom_minimum_size = Vector2(136, 240)
+custom_minimum_size = Vector2(136, 248)
 offset_right = 136.0
-offset_bottom = 240.0
-size_flags_vertical = 4
+offset_bottom = 248.0
+size_flags_vertical = 8
+theme = ExtResource("3_hudtheme")
 script = ExtResource("1_puusj")
 icon_catalog = ExtResource("2_xphb7")
 hit_flash_delay = 0.0
 intro_extra_delay = -0.75
 
 [node name="VBox" type="VBoxContainer" parent="." unique_id=1859264589]
+unique_name_in_owner = true
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 3
+alignment = 2
+
+[node name="StatusSection" type="VBoxContainer" parent="VBox" unique_id=26678976]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(114, 30)
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+theme_override_constants/separation = 2
+alignment = 2
+
+[node name="StatusIconsGrid" type="GridContainer" parent="VBox/StatusSection" unique_id=26678977]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+theme_override_constants/h_separation = 3
+theme_override_constants/v_separation = 3
+columns = 4
+
+[node name="SkillPreview" type="VBoxContainer" parent="VBox/StatusSection" unique_id=26678978]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="Skill1Row" type="HBoxContainer" parent="VBox/StatusSection/SkillPreview" unique_id=392932518]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+alignment = 1
+
+[node name="Skill1Icons" type="HBoxContainer" parent="VBox/StatusSection/SkillPreview/Skill1Row" unique_id=1688626642]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+alignment = 1
+
+[node name="Skill2Row" type="HBoxContainer" parent="VBox/StatusSection/SkillPreview" unique_id=1843434710]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+alignment = 1
+
+[node name="Skill2Icons" type="HBoxContainer" parent="VBox/StatusSection/SkillPreview/Skill2Row" unique_id=946530359]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
 alignment = 1
 
 [node name="IntentLabel" type="Label" parent="VBox" unique_id=2062040852]
+unique_name_in_owner = true
 modulate = Color(1, 1, 1, 0)
 custom_minimum_size = Vector2(0, 16)
 layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"HudUnitIntentBadge"
 autowrap_mode = 3
 text_overrun_behavior = 3
 max_lines_visible = 2
@@ -34,93 +91,68 @@ theme_override_font_sizes/font_size = 11
 text = "Roll 6: Attack"
 horizontal_alignment = 1
 
-[node name="StatusSection" type="VBoxContainer" parent="VBox" unique_id=26678976]
-custom_minimum_size = Vector2(114, 26)
+[node name="HealthShieldContainer" type="Control" parent="VBox" unique_id=1034319930]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(122, 35)
 layout_mode = 2
 size_flags_horizontal = 4
 mouse_filter = 2
-theme_override_constants/separation = 2
-alignment = 2
 
-[node name="StatusIconsGrid" type="GridContainer" parent="VBox/StatusSection" unique_id=26678977]
-layout_mode = 2
-size_flags_horizontal = 0
+[node name="HpReadout" type="HBoxContainer" parent="VBox/HealthShieldContainer"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 18.0
+grow_horizontal = 2
 mouse_filter = 2
-theme_override_constants/h_separation = 3
-theme_override_constants/v_separation = 3
-columns = 4
+theme_override_constants/separation = 5
+alignment = 1
 
-[node name="SkillPreview" type="VBoxContainer" parent="VBox/StatusSection" unique_id=26678978]
+[node name="HpLabel" type="Label" parent="VBox/HealthShieldContainer/HpReadout"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.98, 0.99, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.92)
+theme_override_constants/outline_size = 2
+theme_override_font_sizes/font_size = 12
+text = "0/0"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ShieldLabel" type="Label" parent="VBox/HealthShieldContainer/HpReadout"]
+unique_name_in_owner = true
 visible = false
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 2
-
-[node name="Skill1Row" type="HBoxContainer" parent="VBox/StatusSection/SkillPreview" unique_id=392932518]
-layout_mode = 2
-mouse_filter = 2
-alignment = 1
-
-[node name="Icons" type="HBoxContainer" parent="VBox/StatusSection/SkillPreview/Skill1Row" unique_id=1688626642]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 4
-alignment = 1
-
-[node name="Skill2Row" type="HBoxContainer" parent="VBox/StatusSection/SkillPreview" unique_id=1843434710]
-layout_mode = 2
-mouse_filter = 2
-alignment = 1
-
-[node name="Icons" type="HBoxContainer" parent="VBox/StatusSection/SkillPreview/Skill2Row" unique_id=946530359]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 4
-alignment = 1
-
-[node name="HealthShieldContainer" type="Control" parent="VBox" unique_id=1034319930]
-custom_minimum_size = Vector2(114, 13)
-layout_mode = 2
-size_flags_horizontal = 4
-mouse_filter = 2
+theme_override_colors/font_color = Color(0.9, 0.96, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.92)
+theme_override_constants/outline_size = 2
+theme_override_font_sizes/font_size = 12
+text = "+0"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="BarCanvas" type="Control" parent="VBox/HealthShieldContainer" unique_id=1034319933]
+unique_name_in_owner = true
 layout_mode = 1
-anchors_preset = 15
+anchors_preset = 12
+anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
+offset_top = -16.0
 grow_horizontal = 2
-grow_vertical = 2
+grow_vertical = 0
 mouse_filter = 2
-
-[node name="HpBar" type="ProgressBar" parent="VBox/HealthShieldContainer" unique_id=1034319931]
-visible = false
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-value = 100.0
-show_percentage = false
-
-[node name="ShieldBar" type="ProgressBar" parent="VBox/HealthShieldContainer" unique_id=1034319932]
-visible = false
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-show_percentage = false
 
 [node name="OvalBody" type="PanelContainer" parent="VBox" unique_id=2068840906]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(120, 145)
 layout_mode = 2
 size_flags_horizontal = 4
 mouse_filter = 2
+theme_type_variation = &"HudUnitBody"
 
 [node name="BodyVBox" type="VBoxContainer" parent="VBox/OvalBody" unique_id=2068840908]
 layout_mode = 2
@@ -129,6 +161,7 @@ theme_override_constants/separation = 4
 alignment = 1
 
 [node name="CharacterSprite" type="Control" parent="VBox/OvalBody/BodyVBox" unique_id=1701317218]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(110, 135)
 layout_mode = 2
 size_flags_horizontal = 4
@@ -140,13 +173,17 @@ hit_reaction_delay = 0.0
 death_animation_delay = 0.0
 
 [node name="NameLabel" type="Label" parent="VBox/OvalBody/BodyVBox" unique_id=1641473938]
+unique_name_in_owner = true
 visible = false
 layout_mode = 2
+mouse_filter = 2
 theme_override_font_sizes/font_size = 14
 text = "Unit 1"
 horizontal_alignment = 1
 
 [node name="HoverGlow" type="Panel" parent="." unique_id=807081110]
+unique_name_in_owner = true
 visible = false
 layout_mode = 2
 mouse_filter = 2
+theme_type_variation = &"HudUnitHoverGlow"

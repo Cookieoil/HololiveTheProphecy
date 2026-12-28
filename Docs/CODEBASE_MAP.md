@@ -21,13 +21,13 @@ The overview is deliberately small. Each table it needs is its own generated fil
 
 | Area | scripts | role |
 | --- | --- | --- |
-| `Core` | 61 | game loops and base classes (the GameUI contract), pure so they test headlessly |
+| `Core` | 62 | game loops and base classes (the GameUI contract), pure so they test headlessly |
 | `Managers` | 8 | global managers (EventBus, GameManager) plus ColorUtils |
-| `Scenes` | 76 | all UI, one level deep (BattleScene, BattleUnit, Cards, HUD, Textures) |
-| `Skills` | 6 | skill and effect logic |
-| `Tools` | 30 | editor and CI tooling (validator, simulator, index generator, playtest driver) |
-| `GDTest` | 110 | gdUnit4 suites (the tests) |
+| `Scenes` | 84 | all UI, one level deep (BattleScene, BattleUnit, Cards, HUD, Textures) |
+| `Skills` | 7 | skill and effect logic |
+| `Tools` | 31 | editor and CI tooling (validator, simulator, index generator, playtest driver) |
+| `GDTest` | 132 | gdUnit4 suites (the tests) |
 
 ---
 
-Indexed 292 script(s) (182 game, 110 test), 8 scene(s), 7 data file(s).
+Indexed 325 script(s) (193 game, 132 test), 14 scene(s), 8 data file(s).

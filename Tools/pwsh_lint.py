@@ -35,7 +35,7 @@ import sys
 
 # Package managers and scratch space are never first-party, and the one PowerShell file a naive walk
 # finds most often is a virtualenv's `Scripts/activate.ps1`. Every dot-directory is skipped too.
-EXCLUDED_PARTS = {"addons", "Trash", "bin", "reports", "node_modules", "__pycache__"}
+EXCLUDED_PARTS = {"addons", "Trash", "bin", "reports", "node_modules", "__pycache__", "Playground"}
 
 ## A read of the inherited value: `$env:OS` judged only when it is not the left side of an
 ## assignment, because writing it from the runtime is exactly what preflight and the launcher do.

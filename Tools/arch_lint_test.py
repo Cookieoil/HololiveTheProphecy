@@ -156,6 +156,130 @@ code, output = run()
 check("a comment quoting the old path is not a use", code == 0, output)
 
 
+# The art rule: a view may not synthesize a glyph an artist cannot swap.
+DRAWN_ICON = "func glyph() -> void:\n\timage.set_pixel(1, 1, Color.WHITE)\n"
+
+scene({"Scenes/BattleUnit/Bar.gd": DRAWN_ICON})
+code, output = run()
+check(
+    "a view drawing its own glyph fails with the authored-texture fix",
+    code == 1 and "draws a glyph in code" in output and "icon.svg" in output,
+    output,
+)
+
+scene({"Scenes/HUD/SettingsRowChrome.gd": DRAWN_ICON})
+code, output = run()
+check("the allowlisted slider thumb may still draw its disc", code == 0, output)
+
+scene({"Scenes/BattleUnit/SettingsRowChrome.gd": DRAWN_ICON})
+code, output = run()
+check(
+    "the allowlist lands on the path, not on the file name",
+    code == 1 and "draws a glyph in code" in output,
+    output,
+)
+
+DRAWN_ICON_VEC = "func glyph() -> void:\n\timage.set_pixelv(Vector2i(1, 1), Color.WHITE)\n"
+
+scene({"Scenes/BattleUnit/Bar.gd": DRAWN_ICON_VEC})
+code, output = run()
+check(
+    "a view writing a pixel through the vector overload fails too",
+    code == 1 and "draws a glyph in code" in output,
+    output,
+)
+
+scene({"Scenes/BattleUnit/Bar.gd": "# A hand-rolled mask used set_pixel() once; icon.svg replaced it.\n" + CLEAN_SCRIPT})
+code, output = run()
+check("a comment naming set_pixel is not a call", code == 0, output)
+
+scene({"Tools/PixelTool.gd": DRAWN_ICON})
+code, output = run()
+check("tooling may draw pixels for a capture or a fixture", code == 0, output)
+
+
+# The z-band rule: a shipped view names its band in UiLayers instead of an integer.
+LAYER_ASSIGNMENT = "func mount(layer: CanvasLayer) -> void:\n\tlayer.layer = 25\n"
+
+scene({"Scenes/HUD/Bar.gd": LAYER_ASSIGNMENT})
+code, output = run()
+check(
+    "a view assigning a raw CanvasLayer band fails with the table fix",
+    code == 1 and "raw integer" in output and "UiLayers" in output,
+    output,
+)
+
+scene({"Scenes/HUD/Bar.gd": "const MOUNT_LAYER: int = 25\n" + CLEAN_SCRIPT})
+code, output = run()
+check(
+    "a bare layer constant fails too, so the band cannot hide in a const",
+    code == 1 and "raw integer" in output,
+    output,
+)
+
+scene({"Scenes/HUD/Bar.gd": "const MOUNT_LAYER: int = UiLayers.SETTINGS\n" + CLEAN_SCRIPT})
+code, output = run()
+check("a band named through UiLayers passes", code == 0, output)
+
+scene({"Scenes/HUD/UiLayers.gd": "const SETTINGS: int = 25\n" + CLEAN_SCRIPT})
+code, output = run()
+check("the band table itself spells the numbers", code == 0, output)
+
+scene({"Scenes/HUD/Bar.gd": "# layer.layer = 25 was the old band.\n" + CLEAN_SCRIPT})
+code, output = run()
+check("a comment quoting the old band is not an assignment", code == 0, output)
+
+scene({"GDTest/LayerTest.gd": LAYER_ASSIGNMENT})
+code, output = run()
+check("a suite may still drive a layer index", code == 0, output)
+
+
+# The palette rule: shared colour tokens come from UiPalette, not from a widget that declares one.
+scene({"Scenes/HUD/Bar.gd": "const BG: Color = DebugMenuPopup.PANEL_BG\n"})
+code, output = run()
+check(
+    "a view borrowing a colour off the debug palette fails with the palette fix",
+    code == 1 and "UiPalette.PANEL_BG" in output and "FIX:" in output,
+    output,
+)
+
+scene({"Scenes/HUD/Bar.gd": "const HOVER: Color = HotkeysTabView.KEYCAP_HOVER_BG\n"})
+code, output = run()
+check("a view borrowing a keycap colour off the bindings page fails", code == 1, output)
+
+scene({"Scenes/HUD/Bar.gd": "const HINT: Color = HudTooltip.TITLE_COLOR\n"})
+code, output = run()
+check("a view borrowing an ink off the tooltip slab fails", code == 1, output)
+
+scene({"Scenes/HUD/Bar.gd": "const BODY: Color = HudTooltip.BODY_COLOR\n"})
+code, output = run()
+check(
+    "the tooltip body name is pointed at the readout token it aliases",
+    code == 1 and "UiPalette.READOUT_COLOR" in output and "UiPalette.BODY_COLOR" not in output,
+    output,
+)
+
+scene({"Scenes/HUD/Bar.gd": "const WIDTH: int = HotkeysTabView.KEYCAP_BORDER_WIDTH\n"})
+code, output = run()
+check("geometry borrowed from the bindings page is not a colour token", code == 0, output)
+
+scene({"Scenes/HUD/Bar.gd": "const BG: Color = UiPalette.PANEL_BG\n"})
+code, output = run()
+check("reading the palette table directly passes", code == 0, output)
+
+scene({"Scenes/HUD/HotkeysTabView.gd": "const KEYCAP_BG: Color = UiPalette.KEYCAP_BG\n"})
+code, output = run()
+check("the declaring widget may keep its own alias", code == 0, output)
+
+scene({"Scenes/HUD/Bar.gd": "# DebugMenuPopup.PANEL_BG was the old import.\n" + CLEAN_SCRIPT})
+code, output = run()
+check("a comment naming the old token is not a borrow", code == 0, output)
+
+scene({"GDTest/PaletteTest.gd": "var bg: Color = DebugMenuPopup.PANEL_BG\n"})
+code, output = run()
+check("a suite pinning the widget alias may still read it", code == 0, output)
+
+
 # ------------------------------------------------------------- end to end, empty
 clear()
 code, output = run()
@@ -173,6 +297,16 @@ check(
     "this repository passes its own gate",
     arch_lint.lint(REPO_ROOT) == 0,
     "run `python Tools/arch_lint.py` for the detail",
+)
+palette_source = (REPO_ROOT / "Scenes/HUD/UiPalette.gd").read_text(encoding="utf-8")
+suggested = {
+    arch_lint.PALETTE_TOKEN_TARGETS.get(name, name) for name in arch_lint.PALETTE_TOKEN_NAMES
+}
+missing = sorted(name for name in suggested if f"const {name}:" not in palette_source)
+check(
+    "every token the palette fix names exists in UiPalette.gd",
+    not missing,
+    ", ".join(missing),
 )
 
 

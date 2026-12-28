@@ -20,6 +20,7 @@ const EXCLUDED_DIRS: PackedStringArray = [
 	"res://.godot/",
 	"res://reports/",
 	"res://Trash/",
+	"res://Playground/",
 ]
 const ROOT_DIR: String = "res://"
 const ENV_GITHUB_ACTIONS: String = "GITHUB_ACTIONS"

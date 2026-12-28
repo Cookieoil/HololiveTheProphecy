@@ -30,13 +30,7 @@ const AUDIO_PATH: String = "user://_playtest_audio.json"
 const DISPLAY_DIR: String = "user://_playtest_display"
 ## Board space with no widget under it, so leaving a stat is the only thing the move does.
 const OFF_BAR: Vector2 = Vector2(640.0, 400.0)
-const MERGES_TITLE: String = "Merges"
-const MERGES_BODY: String = "Merges left this turn. A merge fuses two cards into a stronger one."
 const SETTINGS_BUTTON_PATH: String = "HUD/TopBar/Margin/HBox/RightGroup/SettingsButton"
-## What the Master slider of the Sound page says: the two-line shape a `HudTooltip` widget uses,
-## built by code this time.
-const MASTER_TITLE: String = "Master Volume"
-const MASTER_BODY: String = "Drag to set the Master channel."
 ## The one-line shape: every mute button and most tester-palette controls carry it.
 const MUTE_MASTER: String = "Mute Master"
 
@@ -78,7 +72,9 @@ func test_a_hovered_widget_draws_its_slab_on_the_board() -> void:
 	if slab == null:
 		return
 	assert_object(slab.get_window()).is_equal(scene.get_window())
-	assert_array(_texts(slab)).contains_exactly([MERGES_TITLE, MERGES_BODY])
+	var promised: PackedStringArray = stat.tooltip_text.split("\n")
+	assert_int(promised.size()).is_equal(2)
+	assert_array(_texts(slab)).contains_exactly([promised[0], promised[1]])
 
 
 ## The engine's own tooltip popup must not be built as well, or the player would see two slabs
@@ -162,7 +158,9 @@ func test_a_settings_slider_gets_its_slab_above_the_window() -> void:
 		return
 	assert_bool(overlay.is_open()).is_true()
 	assert_object(overlay.current_anchor()).is_equal(slider)
-	assert_array(_texts(overlay.slab())).contains_exactly([MASTER_TITLE, MASTER_BODY])
+	var promised: PackedStringArray = slider.tooltip_text.split("\n")
+	assert_int(promised.size()).is_equal(2)
+	assert_array(_texts(overlay.slab())).contains_exactly([promised[0], promised[1]])
 	assert_object(overlay.slab().get_window()).is_equal(scene.get_window())
 	assert_int((scene.get_node(OVERLAY_LAYER_PATH) as CanvasLayer).layer).is_greater(
 		scene.settings_layer.layer)

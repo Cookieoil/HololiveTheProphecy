@@ -58,6 +58,7 @@ $ignoredPaths = @(
     '^Docs/',
     '^\.godot/',
     '^Trash/',
+    '^Playground/',
     '^__pycache__/',
     '^\.ruff_cache/',
     '^\.venv/',
@@ -117,6 +118,8 @@ $sweepWhen = ''
 $sweepMode = ''
 $sweepHead = ''
 $sweepScope = ''
+# SYNC: Tools/preflight.ps1 records the paths already gone when the sweep ran; a deletion has no mtime.
+$sweepDeleted = @{}
 $verdicts = @()
 foreach ($line in (Get-Content -LiteralPath $ledgerPath)) {
     if ($line.StartsWith('#')) {
@@ -127,6 +130,12 @@ foreach ($line in (Get-Content -LiteralPath $ledgerPath)) {
         }
         if ($line -match '^#\s*scope:\s*(?<scope>[^-\r\n]*?)\s*(-.*)?$') {
             $sweepScope = ([string]$Matches['scope']).Trim()
+        }
+        if ($line -match '^#\s*deleted:\s*(?<paths>.*)$') {
+            foreach ($entry in ($Matches['paths'] -split '\s*,\s*')) {
+                $normalised = ([string]$entry).Trim() -replace '\\', '/'
+                if ($normalised) { $sweepDeleted[$normalised] = $true }
+            }
         }
         continue
     }
@@ -240,6 +249,8 @@ foreach ($entry in $changedPaths) {
 
     $onDisk = Join-Path $root ($normalised -replace '/', [System.IO.Path]::DirectorySeparatorChar)
     if (-not (Test-Path -LiteralPath $onDisk)) {
+        # A recorded deletion was judged by the sweep, so staging it is not a later edit.
+        if ($sweepDeleted.ContainsKey($normalised)) { continue }
         # A deleted script or scene invalidates the sweep at once: a deletion has no
         # mtime, and there is no timestamp that could prove it was already gone.
         $stale += ($normalised + ' (deleted since the sweep)')

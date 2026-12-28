@@ -10,6 +10,7 @@
                                           [--add-step <t>] [--check-step N] [--uncheck-step N]
                                           [--remove-step N]
     python Tools/kanban_board.py move <code> --stage <s> [--index N]
+    python Tools/kanban_board.py prune [--days 30] [--dry-run]
     python Tools/kanban_board.py attach <code> <file> [--caption <c>]
     python Tools/kanban_board.py inspect-media <code> [--json]
 
@@ -54,6 +55,8 @@ GUARD_NAME = ".gdignore"
 GUARD_BODY = "# Written by Tools/kanban_board.py - task media, never project resources.\n"
 STRIPS_NAME = "strips"
 DONE_STAGE_TITLES = frozenset({"done", "shipped", "completed", "closed", "archive", "archived"})
+# A task closed longer ago than this leaves the board, so the Done column stays a list.
+STALE_DONE_DAYS = 30
 IMAGE_SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif"})
 VIDEO_SUFFIXES = frozenset({".mp4", ".webm", ".mov", ".mkv", ".avi"})
 # One contact sheet must fit a screen: 12 samples (4x3) is a gesture, not a film.
@@ -213,6 +216,65 @@ def stage_title(stage: dict | None) -> str:
     return str(stage.get("title", "?")) if isinstance(stage, dict) else "?"
 
 
+def parse_stamp(value: object) -> datetime.datetime | None:
+    """A `completed_at` as an aware datetime, or None when it is empty or unreadable."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        parsed = datetime.datetime.fromisoformat(value.strip())
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=datetime.timezone.utc)
+
+
+def stamp_completed(task: dict, stage: dict | None, now: datetime.datetime | None = None) -> None:
+    """Entering a closing column stamps `completed_at`; leaving one clears it."""
+    if isinstance(stage, dict) and is_done_stage(stage):
+        if not str(task.get("completed_at", "")).strip():
+            moment = now or datetime.datetime.now(datetime.timezone.utc)
+            task["completed_at"] = moment.isoformat(timespec="seconds")
+    else:
+        task["completed_at"] = ""
+
+
+def prune_completed_tasks(board: dict, max_age_days: int = STALE_DONE_DAYS,
+                          now: datetime.datetime | None = None,
+                          archived: list[dict] | None = None) -> dict[str, int]:
+    """Stamp the tasks that entered a closing column and drop the ones closed long enough ago.
+
+    Mirrors `Board.prune_completed_tasks()` in the plugin: a task with no `completed_at` gets its
+    grace period from this run rather than being deleted, because the field arrived after the tasks
+    did. Leaving a closing column clears the stamp, so a reopened task is never archived on the
+    strength of an old date. `archived` collects what was removed when the caller names them.
+    """
+    counts = {"stamped": 0, "cleared": 0, "archived": 0}
+    moment = now or datetime.datetime.now(datetime.timezone.utc)
+    cutoff = moment - datetime.timedelta(days=max(1, max_age_days))
+    by_stage = stage_of_task(board)
+    doomed: list[dict] = []
+    for task in board["tasks"]:
+        if not isinstance(task, dict):
+            continue
+        stage = by_stage.get(str(task.get("uuid", "")))
+        if isinstance(stage, dict) and is_done_stage(stage):
+            when = parse_stamp(task.get("completed_at"))
+            if when is None:
+                task["completed_at"] = moment.isoformat(timespec="seconds")
+                counts["stamped"] += 1
+            elif when <= cutoff:
+                doomed.append(task)
+        elif parse_stamp(task.get("completed_at")) is not None:
+            task["completed_at"] = ""
+            counts["cleared"] += 1
+    for task in doomed:
+        remove_from_stages(board, task_uuid(board, task))
+        board["tasks"] = [item for item in board["tasks"] if item is not task]
+        counts["archived"] += 1
+        if archived is not None:
+            archived.append(task)
+    return counts
+
+
 def resolve_stage(board: dict, name: str) -> dict:
     """One stage by title, case-insensitively, named back with the choices when it misses."""
     wanted = name.strip().lower()
@@ -325,6 +387,9 @@ def render_show(board: dict, code: int, task: dict) -> str:
     created = str(task.get("created_at", "")).strip()
     if created:
         lines.append(f"created      {created}")
+    completed = str(task.get("completed_at", "")).strip()
+    if completed:
+        lines.append(f"completed    {completed}")
     category = task_category(board, task)
     lines.append(f"category     {category.get('title', '?') if isinstance(category, dict) else '?'}")
     lines.append(f"steps        {sum(1 for s in steps if s.get('done') is True)}/{len(steps)}")
@@ -358,6 +423,7 @@ def show_json(board: dict, code: int, task: dict) -> dict:
         "sprint": task.get("in_sprint") is True,
         "appetite": float(task.get("appetite_hours", 0.0) or 0.0),
         "scopes": scopes_of(task),
+        "completed_at": str(task.get("completed_at", "")),
         "category": category.get("title", "?") if isinstance(category, dict) else "?",
         "steps": steps_of(task),
         "attachments": attachments_of(task),
@@ -537,6 +603,7 @@ def command_add(root: pathlib.Path, path: pathlib.Path, arguments: argparse.Name
         "in_sprint": bool(arguments.sprint),
         "appetite_hours": appetite_value(arguments.appetite),
         "created_at": utc_now(),
+        "completed_at": utc_now() if is_done_stage(stage) else "",
         "scopes": parse_scopes(arguments.scopes),
         "attachments": [],
     }
@@ -570,7 +637,9 @@ def command_update(path: pathlib.Path, handle: str, arguments: argparse.Namespac
     if arguments.scopes is not None:
         task["scopes"] = parse_scopes(arguments.scopes)
     if arguments.stage:
-        place_task(board, resolve_stage(board, arguments.stage), task_uuid(board, task), arguments.index)
+        destination = resolve_stage(board, arguments.stage)
+        place_task(board, destination, task_uuid(board, task), arguments.index)
+        stamp_completed(task, destination)
     steps = task.setdefault("steps", [])
     if not isinstance(steps, list):
         steps = []
@@ -600,8 +669,26 @@ def command_move(path: pathlib.Path, handle: str, stage_name: str, index: int | 
     code, task = resolve_task(board, handle)
     stage = resolve_stage(board, stage_name)
     place_task(board, stage, task_uuid(board, task), index)
+    stamp_completed(task, stage)
     save_board(path, board)
     print(f"moved #{code} to {stage_title(stage)}")
+    return 0
+
+
+def command_prune(path: pathlib.Path, days: int, dry_run: bool) -> int:
+    board = load_board(path)
+    code_of = {id(task): code for code, task in read_only_codes(board).items()}
+    archived: list[dict] = []
+    counts = prune_completed_tasks(board, days, archived=archived)
+    if not any(counts.values()):
+        print(f"nothing to prune: no task left a closing column more than {max(1, days)} day(s) ago")
+        return 0
+    if not dry_run:
+        save_board(path, board)
+    print(f"{'would prune' if dry_run else 'pruned'} {counts['archived']} task(s); "
+          f"stamped {counts['stamped']}, cleared {counts['cleared']}")
+    for task in archived:
+        print(f"  #{code_of.get(id(task), '?')}  {task.get('title', '')}")
     return 0
 
 
@@ -732,6 +819,10 @@ def build_parser() -> argparse.ArgumentParser:
     moving.add_argument("--stage", required=True)
     moving.add_argument("--index", type=int, default=None)
 
+    pruning = commands.add_parser("prune", help="archive tasks that left a closing column > N days ago")
+    pruning.add_argument("--days", type=int, default=STALE_DONE_DAYS)
+    pruning.add_argument("--dry-run", action="store_true")
+
     attaching = commands.add_parser("attach", help="copy an image or clip onto a task")
     attaching.add_argument("handle")
     attaching.add_argument("file")
@@ -760,6 +851,8 @@ def main(argv: list[str]) -> int:
             return command_update(path, arguments.handle, arguments)
         if arguments.command == "move":
             return command_move(path, arguments.handle, arguments.stage, arguments.index)
+        if arguments.command == "prune":
+            return command_prune(path, arguments.days, arguments.dry_run)
         if arguments.command == "attach":
             return command_attach(root, path, arguments.handle, arguments.file, arguments.caption)
         return command_inspect_media(root, path, arguments.handle, arguments.json)

@@ -9,6 +9,14 @@ const __StepEntry := preload("../details/step_entry.gd")
 const __Singletons := preload("../../plugin_singleton/singletons.gd")
 const __EditContext := preload("../edit_context.gd")
 
+# WHY: 34 reference images must not grow the dialog, so the list caps and scrolls.
+const MEDIA_ROW_HEIGHT: float = 56.0
+const MEDIA_MAX_HEIGHT: float = 200.0
+const MEDIA_EMPTY_HEIGHT: float = 24.0
+# WHY: 38 files totalling 15 MB would re-decode on every update() without a thumbnail cache.
+const MEDIA_THUMB_PIXELS: int = 96
+const MEDIA_THUMB_CACHE_LIMIT: int = 256
+
 var board_data: __BoardData
 var data_uuid: String
 
@@ -20,6 +28,8 @@ var __sprint_check: CheckBox
 var __appetite_spin: SpinBox
 var __scopes_edit: LineEdit
 var __media_list: VBoxContainer
+var __media_scroll: ScrollContainer
+var __thumb_cache: Dictionary = {}
 var __file_dialog: FileDialog
 
 @onready var category_select: OptionButton = %Category
@@ -302,7 +312,15 @@ func __build_task_tools() -> void:
 	media_buttons.add_child(paste)
 	media.add_child(media_buttons)
 	__media_list = VBoxContainer.new()
-	media.add_child(__media_list)
+	__media_list.name = "MediaList"
+	__media_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	__media_scroll = ScrollContainer.new()
+	__media_scroll.name = "MediaScroll"
+	__media_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	__media_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	__media_scroll.custom_minimum_size = Vector2(0.0, MEDIA_EMPTY_HEIGHT)
+	__media_scroll.add_child(__media_list)
+	media.add_child(__media_scroll)
 	content.add_child(media)
 
 	__file_dialog = FileDialog.new()
@@ -474,6 +492,41 @@ func __append_attachment(relative: String, kind: String, caption: String) -> voi
 	__refresh_task_tools()
 
 
+func __fit_media_scroll(count: int) -> void:
+	if not is_instance_valid(__media_scroll):
+		return
+	var wanted := MEDIA_EMPTY_HEIGHT
+	if count > 0:
+		wanted = minf(float(count) * MEDIA_ROW_HEIGHT, MEDIA_MAX_HEIGHT)
+	__media_scroll.custom_minimum_size = Vector2(0.0, wanted)
+
+
+func __thumbnail(absolute: String) -> Texture2D:
+	if not FileAccess.file_exists(absolute):
+		return null
+	# SYNC: the mtime in the key re-decodes a replaced file once, not on every refresh.
+	var key := "%s:%d" % [absolute, FileAccess.get_modified_time(absolute)]
+	var cached: Variant = __thumb_cache.get(key, null)
+	if cached is Texture2D:
+		return cached
+	var image := Image.load_from_file(absolute)
+	if image == null or image.is_empty():
+		return null
+	var longest := maxi(image.get_width(), image.get_height())
+	if longest > MEDIA_THUMB_PIXELS:
+		var factor := float(MEDIA_THUMB_PIXELS) / float(longest)
+		image.resize(
+			maxi(1, roundi(float(image.get_width()) * factor)),
+			maxi(1, roundi(float(image.get_height()) * factor)),
+			Image.INTERPOLATE_LANCZOS,
+		)
+	if __thumb_cache.size() >= MEDIA_THUMB_CACHE_LIMIT:
+		__thumb_cache.clear()
+	var texture := ImageTexture.create_from_image(image)
+	__thumb_cache[key] = texture
+	return texture
+
+
 func __refresh_media(task: __TaskData) -> void:
 	if not is_instance_valid(__media_list):
 		return
@@ -481,6 +534,7 @@ func __refresh_media(task: __TaskData) -> void:
 		__media_list.remove_child(child)
 		child.queue_free()
 	var attachments := task.attachments
+	__fit_media_scroll(attachments.size())
 	if attachments.is_empty():
 		var empty := __label("No attachments.")
 		empty.modulate = Color(1.0, 1.0, 1.0, 0.5)
@@ -497,11 +551,9 @@ func __refresh_media(task: __TaskData) -> void:
 			preview.custom_minimum_size = Vector2(48, 48)
 			preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			var absolute := ProjectSettings.globalize_path(media_path)
-			if FileAccess.file_exists(absolute):
-				var image := Image.load_from_file(absolute)
-				if image != null and not image.is_empty():
-					preview.texture = ImageTexture.create_from_image(image)
+			var texture := __thumbnail(ProjectSettings.globalize_path(media_path))
+			if texture != null:
+				preview.texture = texture
 			row.add_child(preview)
 		else:
 			var kind_label := __label(kind)

@@ -267,7 +267,7 @@ def hydrate(
     }
 
 
-def render(packet: dict[str, object]) -> list[str]:
+def render(packet: dict[str, object]) -> list[str]: # noqa: C901 - legacy: complexity 23, do not grow
     """Render the hydrated packet as one bounded, human- and agent-scannable screen."""
     limit = int(packet.get("limit", 8))
     lines: list[str] = ["=== Hydrated Task Context ==="]

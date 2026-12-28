@@ -2,11 +2,11 @@ class_name PileViewerPopup
 extends Control
 ## The Deck / Discard pile viewer, opened from the two top-bar stat widgets.
 ##
-## Built in code like the options window and the tester palette, so no `.tscn` has to be
-## hand-edited for it. Two pages under one heading, each with its own sort bar: the draw pile
-## can be read by value, by parity or by merge depth, and the discard pile adds the one fold
-## the draw pile must never offer - the order the cards arrived in. Whatever is chosen, the
-## draw pile is never printed in draw order.
+## The furniture is `Scenes/HUD/PileViewerPopup.tscn` on `HudPanelTheme.tres`; this script fills
+## the two grids and the sort bars. Two pages under one heading, each with its own sort bar: the
+## draw pile can be read by value, by parity or by merge depth, and the discard pile adds the
+## one fold the draw pile must never offer - the order the cards arrived in. Whatever is
+## chosen, the draw pile is never printed in draw order.
 ##
 ## A tile is the hand's own card face (Scenes/Cards/CardFace.gd) and answers a hover the way a
 ## card in hand does: it scales up about its own centre and settles back when the pointer
@@ -39,40 +39,14 @@ const PANEL_WIDTH: float = 760.0
 const PANEL_HEIGHT: float = 520.0
 ## Screen space the panel keeps clear on every edge when the screen is smaller than it is.
 const VIEWPORT_MARGIN: float = 16.0
-const PADDING: int = 14
-const ROW_SEPARATION: int = 8
 ## Square corners (0 px): the viewer and the debug palette are one flat surface.
 const CORNER_RADIUS: int = 0
 ## Accent border width, shared with the debug palette and the hover tooltip slab.
 const BORDER_WIDTH: int = 2
-## A dim over the battlefield: heavy enough that the list reads as the focus, light enough
-## that the board still shows through as context.
-const BACKDROP_COLOR: Color = Color(0.0, 0.0, 0.0, 0.55)
 
-## Palette lifted from the debug palette, so the two panels are provably one chrome.
-const PANEL_BG: Color = DebugMenuPopup.PANEL_BG
-const PANEL_BORDER: Color = DebugMenuPopup.PANEL_BORDER
-const TITLE_COLOR: Color = DebugMenuPopup.TITLE_COLOR
-const SECTION_COLOR: Color = DebugMenuPopup.SECTION_COLOR
-const READOUT_COLOR: Color = DebugMenuPopup.READOUT_COLOR
-
-const TITLE_FONT_SIZE: int = 14
-const HINT_FONT_SIZE: int = 12
-const SUMMARY_FONT_SIZE: int = 12
-const EMPTY_FONT_SIZE: int = 12
-const CLOSE_BUTTON_SIZE: Vector2 = Vector2(28.0, 24.0)
-const TAB_FONT_SIZE: int = 12
-const TAB_PADDING: float = 10.0
-## Six to a row: the width of a card in hand (CardUI.CARD_SIZE) times six plus the grid's own
-## separations still fits inside PANEL_WIDTH, so a 15-card pile is three rows instead of a
-## wall and every tile is the same size as the card it describes.
-const GRID_COLUMNS: int = 6
-## The gap between two tiles. Wide enough that a hovered tile, lifted by TILE_HOVER_SCALE,
-## never touches the one beside it.
-const GRID_SEPARATION: int = 14
 ## Slack kept between the grid and the scroll container's edge, so the top, bottom and side
 ## tiles are not clipped while they are lifted.
-const GRID_HOVER_PADDING: int = GRID_SEPARATION
+const GRID_HOVER_PADDING: int = 14
 
 ## A tile answers a hover exactly like a card in hand: it scales about its own centre and draws
 ## over its neighbours, then settles back when the pointer leaves.
@@ -84,16 +58,15 @@ const TILE_HOVER_Z_INDEX: int = CardAnimator.HOVER_Z_INDEX
 ## fill and an arrow saying which end the list reads from.
 const SORT_FONT_SIZE: int = 11
 const SORT_MIN_HEIGHT: float = 22.0
-const SORT_SEPARATION: int = 6
 const SORT_PADDING_H: float = 8.0
 const SORT_ARROW_UP: String = " ▲"
 const SORT_ARROW_DOWN: String = " ▼"
-const SORT_TEXT_ACTIVE: Color = DebugMenuPopup.TITLE_COLOR
-const SORT_TEXT_IDLE: Color = DebugMenuPopup.SECTION_COLOR
-const SORT_BG_ACTIVE: Color = HudOptionsChrome.SECTION_BG
+const SORT_TEXT_ACTIVE: Color = UiPalette.TITLE_COLOR
+const SORT_TEXT_IDLE: Color = UiPalette.SECTION_COLOR
+const SORT_BG_ACTIVE: Color = UiPalette.SECTION_BG
 const SORT_BG_HOVER: Color = Color(0.12, 0.16, 0.22, 1.0)
 const SORT_BG_IDLE: Color = Color(0.0, 0.0, 0.0, 0.0)
-const SORT_BORDER_ACTIVE: Color = HudOptionsChrome.ACCENT
+const SORT_BORDER_ACTIVE: Color = UiPalette.KEYCAP_BORDER
 
 const FADE_TIME: float = 0.12
 
@@ -148,8 +121,6 @@ var discard_scroll: ScrollContainer
 #endregion
 
 #region Private Variables
-var _backdrop: ColorRect
-var _panel: PanelContainer
 var _deck_source: Array[Card] = []
 var _discard_source: Array[Card] = []
 var _deck_cards: Array[Card] = []
@@ -166,21 +137,16 @@ var _sort_rows: Dictionary = {}
 var _tile_tweens: Dictionary = {}
 #endregion
 
-
+#region Onready Variables
+@onready var _backdrop: ColorRect = %Backdrop
+@onready var _panel: PanelContainer = %Panel
+#endregion
 
 
 #region Lifecycle Methods
-func _init() -> void:
-	name = "PileViewerPopup"
-	visible = false
-	# Opaque to clicks: the viewer must never let a click through to the hand behind it.
-	mouse_filter = Control.MOUSE_FILTER_STOP
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_build_layout()
-
-
 func _ready() -> void:
 	set_process_input(true)
+	_wire_layout()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var viewport: Viewport = get_viewport()
 	if viewport != null and not viewport.size_changed.is_connected(_fit_to_viewport):
@@ -317,138 +283,35 @@ func close_popup() -> void:
 
 
 #region Private Methods
-func _build_layout() -> void:
-	_backdrop = ColorRect.new()
-	_backdrop.name = "Backdrop"
-	_backdrop.color = BACKDROP_COLOR
-	_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(_backdrop)
-	_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_backdrop.gui_input.connect(_on_backdrop_gui_input)
-
-	var center := CenterContainer.new()
-	center.name = "Center"
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(center)
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-
-	_panel = PanelContainer.new()
-	_panel.name = "Panel"
-	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	_panel.add_theme_stylebox_override("panel", _panel_box())
-	center.add_child(_panel)
-
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", ROW_SEPARATION)
-	_panel.add_child(column)
-
-	_build_header(column)
-	_build_hint(column)
-	_build_tabs(column)
-	_build_summary(column)
+func _wire_layout() -> void:
+	_bind_scene_nodes()
+	_build_sort_rows()
+	_connect_layout()
 
 
-func _build_header(column: VBoxContainer) -> void:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", ROW_SEPARATION)
-	column.add_child(row)
-
-	title_label = _make_label(TITLE_FONT_SIZE, TITLE_COLOR)
-	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(title_label)
-
-	close_button = Button.new()
-	close_button.name = "CloseButton"
-	close_button.text = "X"
+func _bind_scene_nodes() -> void:
+	title_label = %TitleLabel
+	hint_label = %HintLabel
+	summary_label = %SummaryLabel
+	close_button = %CloseButton
 	close_button.tooltip_text = _copy(KEY_CLOSE, SOURCE_CLOSE)
-	close_button.focus_mode = Control.FOCUS_ALL
-	close_button.custom_minimum_size = CLOSE_BUTTON_SIZE
-	close_button.pressed.connect(close_popup)
-	row.add_child(close_button)
+	tabs = %PileTabs
+	tabs.set_tab_title(TAB_INDEX_DECK, TAB_DECK.capitalize())
+	tabs.set_tab_title(TAB_INDEX_DISCARD, TAB_DISCARD.capitalize())
+	deck_grid = %DeckGrid
+	discard_grid = %DiscardGrid
+	deck_empty = %DeckEmpty
+	discard_empty = %DiscardEmpty
+	deck_scroll = %DeckScroll
+	discard_scroll = %DiscardScroll
 
 
-func _build_hint(column: VBoxContainer) -> void:
-	hint_label = _make_label(HINT_FONT_SIZE, SECTION_COLOR)
-	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(hint_label)
+func _build_sort_rows() -> void:
+	_build_sort_row(TAB_DECK, %DeckSortBar as HBoxContainer)
+	_build_sort_row(TAB_DISCARD, %DiscardSortBar as HBoxContainer)
 
 
-func _build_tabs(column: VBoxContainer) -> void:
-	tabs = TabContainer.new()
-	tabs.name = "PileTabs"
-	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	tabs.add_theme_font_size_override("font_size", TAB_FONT_SIZE)
-	column.add_child(tabs)
-	HudOptionsChrome.style_tabs(tabs, TAB_PADDING)
-	tabs.tab_changed.connect(_on_tab_changed)
-
-	deck_grid = _build_page("DeckPage", TAB_DECK)
-	discard_grid = _build_page("DiscardPage", TAB_DISCARD)
-
-
-func _build_page(page_name: String, tab: String) -> GridContainer:
-	var page := VBoxContainer.new()
-	page.name = page_name
-	page.add_theme_constant_override("separation", ROW_SEPARATION)
-	tabs.add_child(page)
-
-	_build_sort_bar(page, tab)
-
-	var scroll := ScrollContainer.new()
-	scroll.name = "Scroll"
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	page.add_child(scroll)
-
-	var pad := MarginContainer.new()
-	pad.name = "Pad"
-	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pad.add_theme_constant_override("margin_left", GRID_HOVER_PADDING)
-	pad.add_theme_constant_override("margin_right", GRID_HOVER_PADDING)
-	pad.add_theme_constant_override("margin_top", GRID_HOVER_PADDING)
-	pad.add_theme_constant_override("margin_bottom", GRID_HOVER_PADDING)
-	scroll.add_child(pad)
-
-	var centre := HBoxContainer.new()
-	centre.name = "Centre"
-	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	centre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	centre.alignment = BoxContainer.ALIGNMENT_CENTER
-	pad.add_child(centre)
-
-	var grid := GridContainer.new()
-	grid.name = "Grid"
-	grid.columns = GRID_COLUMNS
-	grid.mouse_filter = Control.MOUSE_FILTER_PASS
-	grid.add_theme_constant_override("h_separation", GRID_SEPARATION)
-	grid.add_theme_constant_override("v_separation", GRID_SEPARATION)
-	centre.add_child(grid)
-
-	var empty := _make_label(EMPTY_FONT_SIZE, SECTION_COLOR)
-	empty.name = "Empty"
-	empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	empty.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	empty.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	empty.visible = false
-	page.add_child(empty)
-
-	tabs.set_tab_title(tabs.get_tab_count() - 1, tab.capitalize())
-	if tab == TAB_DECK:
-		deck_scroll = scroll
-		deck_empty = empty
-	else:
-		discard_scroll = scroll
-		discard_empty = empty
-	return grid
-
-
-func _build_sort_bar(page: VBoxContainer, tab: String) -> void:
-	var row := HBoxContainer.new()
-	row.name = "SortBar"
-	row.add_theme_constant_override("separation", SORT_SEPARATION)
-	page.add_child(row)
+func _build_sort_row(tab: String, row: HBoxContainer) -> void:
 	var buttons: Dictionary = {}
 	for key: PileSummary.SortKey in _sort_keys_for(tab):
 		var button := _make_sort_button(tab, key)
@@ -457,10 +320,10 @@ func _build_sort_bar(page: VBoxContainer, tab: String) -> void:
 	_sort_rows[tab] = buttons
 
 
-
-func _build_summary(column: VBoxContainer) -> void:
-	summary_label = _make_label(SUMMARY_FONT_SIZE, READOUT_COLOR)
-	column.add_child(summary_label)
+func _connect_layout() -> void:
+	_backdrop.gui_input.connect(_on_backdrop_gui_input)
+	close_button.pressed.connect(close_popup)
+	tabs.tab_changed.connect(_on_tab_changed)
 
 
 func _render_piles() -> void:
@@ -709,27 +572,6 @@ static func _tab_title(key: String, source: String, count: int) -> String:
 	if not template.contains("%d"):
 		return "%s (%d)" % [template, count]
 	return template % count
-
-
-static func _make_label(font_size: int, color: Color) -> Label:
-	var label := Label.new()
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return label
-
-
-static func _panel_box() -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = PANEL_BG
-	box.border_color = PANEL_BORDER
-	box.set_border_width_all(BORDER_WIDTH)
-	box.set_corner_radius_all(CORNER_RADIUS)
-	box.content_margin_left = float(PADDING)
-	box.content_margin_right = float(PADDING)
-	box.content_margin_top = float(PADDING)
-	box.content_margin_bottom = float(PADDING)
-	return box
 #endregion
 
 

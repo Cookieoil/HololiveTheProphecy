@@ -32,7 +32,7 @@ INDEX_RELATIVE = pathlib.Path("Docs") / "symbols.tsv"
 # Trees a reference cannot be acted on: third-party (addons), generated (Docs, reports) and
 # retired (Trash). `.git` and `.venv` are here for the walk, not for the reader.
 SKIPPED_DIRECTORIES = frozenset(
-    {".git", ".godot", ".venv", "addons", "Docs", "node_modules", "reports", "Trash"}
+    {".git", ".godot", ".venv", "addons", "Docs", "node_modules", "Playground", "reports", "Trash"}
 )
 IDENTIFIER = re.compile(r"^[A-Za-z_]\w*$")
 LOCATION = re.compile(r"^(?P<path>.+):(?P<start>\d+)-(?P<end>\d+)$")

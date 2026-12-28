@@ -23,7 +23,7 @@ const FLAG_NAME: String = "run_save_resume"
 const LAUNCH_BUCKET: String = "launch"
 ## Above the HUD, the tester palette and the options window; below the result cutscene (30) and
 ## the consent gate (35), neither of which can be open while this offer is.
-const LAYER: int = 26
+const LAYER: int = UiLayers.RESUME_OFFER
 const PROMPT_NAME: String = "ResumeRunPrompt"
 ## Where the offer lives under the scene root, so an input route can ask whether it is up
 ## without holding a reference to a binding that may already be gone.

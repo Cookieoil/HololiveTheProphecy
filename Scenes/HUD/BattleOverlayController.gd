@@ -2,6 +2,9 @@ class_name BattleOverlayController
 extends Node
 ## Builds E1–E3 on the left, A1–A3 on the right, manages the tooltip layer,
 ## and safely bridges UnitUI hover & wave transitions without freed-instance errors.
+##
+## The rails and the tooltip layer are `Scenes/HUD/BattleOverlayController.tscn`; this script owns
+## the state and the wiring.
 
 signal ally_ultimate_requested(ally: Unit)
 
@@ -15,18 +18,12 @@ var game_manager: Node
 ## The squad's shared grid inventory, opened from the Bag button on the same bar.
 var pile_viewer: PileViewerBinding = PileViewerBinding.new()
 var inventory_panel: InventoryBinding = InventoryBinding.new()
+var unit_inspector: UnitInspectorBinding = UnitInspectorBinding.new()
 ## The scene whose `EntityOverlay/AlliesRow` and `EnemiesRow` this controller binds to.
 ## Left unset it defaults to the scene root that owns this node; a test can inject a
 ## stand-in. The rows are resolved from it, never by walking up the tree.
 var scene_root: Node
 
-var _rail_layer: CanvasLayer
-var _enemy_rail: VBoxContainer
-var _ally_rail: VBoxContainer
-
-var _tooltip_layer: CanvasLayer
-var _tooltip: SkillTooltipPopup
-var _keyword_stack: KeywordTooltipStack
 var _inspection: TooltipInspectionState = TooltipInspectionState.new()
 var _chain: Array[Dictionary] = []
 
@@ -45,12 +42,18 @@ var _pointer_seen: bool = false
 var _escape_swallowed: bool = false
 var _anchor_rect: Rect2 = Rect2()
 
+#region Onready Variables
+@onready var _enemy_rail: VBoxContainer = %EnemyMoxieRail
+@onready var _ally_rail: VBoxContainer = %AllyMoxieRail
+@onready var _tooltip: SkillTooltipPopup = %SkillTooltipPopup
+@onready var _keyword_stack: KeywordTooltipStack = %KeywordTooltipStack
+#endregion
+
 
 func _ready() -> void:
 	if tooltip_icon_catalog == null:
 		tooltip_icon_catalog = TooltipIconCatalog.new()
-	_build_rails()
-	_build_tooltip()
+	_wire_tooltip()
 	EventBus.ultimate_cast.connect(_on_ultimate_cast)
 	EventBus.wave_started.connect(_on_wave_or_turn_changed)
 	EventBus.turn_started.connect(_on_wave_or_turn_changed)
@@ -115,6 +118,9 @@ func _handle_click(click: InputEventMouseButton) -> void:
 		return
 	if _top_bar_panel_open():
 		return
+	if unit_inspector.handle_click(click, _units_to_ui):
+		_dismiss_inspection()
+		return
 	if not _inspection.is_open():
 		_open_ally_kit_at(click.position)
 		return
@@ -143,7 +149,9 @@ func _top_bar_panel_open() -> bool:
 func _handle_escape(key: InputEventKey) -> bool:
 	if key.keycode != KEY_ESCAPE:
 		return false
-	if key.pressed and _inspection.is_open():
+	if key.pressed and unit_inspector.close_if_open():
+		_escape_swallowed = true
+	elif key.pressed and _inspection.is_open():
 		_dismiss_inspection()
 		_escape_swallowed = true
 	elif not key.pressed and _escape_swallowed:
@@ -206,7 +214,8 @@ func _pin_inspection() -> void:
 func setup(
 	p_game_manager: Node,
 	p_icon_catalog: CardIconCatalog,
-	p_tooltip_icon_catalog: TooltipIconCatalog = null
+	p_tooltip_icon_catalog: TooltipIconCatalog = null,
+	p_status_icon_catalog: StatusIconCatalog = null
 ) -> void:
 	game_manager = p_game_manager
 	icon_catalog = p_icon_catalog
@@ -220,8 +229,10 @@ func setup(
 		_keyword_stack.icon_catalog = tooltip_icon_catalog
 	pile_viewer.game_manager = p_game_manager as GameManager
 	inventory_panel.game_manager = p_game_manager as GameManager
+	unit_inspector.game_manager = p_game_manager as GameManager
+	unit_inspector.portrait_source = _extract_unit_portrait
 	_auto_bind_scene_rows()
-	_setup_top_bar_panels()
+	_setup_top_bar_panels(p_status_icon_catalog)
 
 ## Call whenever allies or a new enemy wave spawns, passing active UnitUI nodes.
 func rebuild_for_units(ally_uis: Array[UnitUI], enemy_uis: Array[UnitUI]) -> void:
@@ -240,6 +251,7 @@ func rebuild_for_units(ally_uis: Array[UnitUI], enemy_uis: Array[UnitUI]) -> voi
 	var run: GameManager = game_manager as GameManager
 	pile_viewer.refresh(run.state if run != null else null)
 	inventory_panel.refresh(run.state if run != null else null)
+	unit_inspector.sync_rows(_current_ally_units, _current_enemy_units, _units_to_ui)
 
 
 func _live_uis(candidates: Array[UnitUI]) -> Array[UnitUI]:
@@ -335,6 +347,7 @@ func retreat_for_result() -> void:
 		pile_viewer.close_if_open()
 	if inventory_panel != null:
 		inventory_panel.close_if_open()
+	unit_inspector.close_if_open()
 	if _enemy_rail == null and _ally_rail == null:
 		return
 	var tween: Tween = create_tween()
@@ -370,6 +383,7 @@ func refresh_accessibility() -> void:
 	for orb: MoxieOrbUI in _orbs_by_unit.values():
 		if orb != null and is_instance_valid(orb):
 			orb.refresh_accessibility()
+	unit_inspector.refresh_accessibility()
 
 
 ## Shows the ally Ultimate callout for the unit at `index`, anchored on its orb, and
@@ -468,6 +482,7 @@ func _on_row_children_changed(_node: Node) -> void:
 
 func _on_wave_or_turn_changed(_idx: int) -> void:
 	_dismiss_inspection()
+	unit_inspector.close_if_open()
 	_queue_auto_sync()
 
 
@@ -507,72 +522,24 @@ func _clear_container(box: Container) -> void:
 #region Internal Builders & Signal Handlers
 
 
-func _build_rails() -> void:
-	_rail_layer = CanvasLayer.new()
-	_rail_layer.name = "MoxieRailsLayer"
-	_rail_layer.layer = 3
-	add_child(_rail_layer)
-
-	var rail_w: float = MoxieOrbUI.MEDALLION_SIZE.x + 16.0
-	var side_gap: float = 14.0
-
-	_enemy_rail = VBoxContainer.new()
-	_enemy_rail.name = "EnemyMoxieRail"
-	_enemy_rail.anchor_top = 0.5
-	_enemy_rail.anchor_bottom = 0.5
-	_enemy_rail.offset_left = side_gap
-	_enemy_rail.offset_right = side_gap + rail_w
-	_enemy_rail.offset_top = -205.0
-	_enemy_rail.offset_bottom = 135.0
-	_enemy_rail.alignment = BoxContainer.ALIGNMENT_CENTER
-	_enemy_rail.add_theme_constant_override("separation", 8)
-	_enemy_rail.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_rail_layer.add_child(_enemy_rail)
-
-	_ally_rail = VBoxContainer.new()
-	_ally_rail.name = "AllyMoxieRail"
-	_ally_rail.anchor_left = 1.0
-	_ally_rail.anchor_right = 1.0
-	_ally_rail.anchor_top = 0.5
-	_ally_rail.anchor_bottom = 0.5
-	_ally_rail.offset_left = -(side_gap + rail_w)
-	_ally_rail.offset_right = -side_gap
-	_ally_rail.offset_top = -205.0
-	_ally_rail.offset_bottom = 135.0
-	_ally_rail.alignment = BoxContainer.ALIGNMENT_CENTER
-	_ally_rail.add_theme_constant_override("separation", 8)
-	_ally_rail.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_rail_layer.add_child(_ally_rail)
-
-
-func _build_tooltip() -> void:
-	_tooltip_layer = CanvasLayer.new()
-	_tooltip_layer.name = "TooltipLayer"
-	_tooltip_layer.layer = 10
-	add_child(_tooltip_layer)
-
-	_tooltip = SkillTooltipPopup.new()
+func _wire_tooltip() -> void:
 	_tooltip.icon_catalog = icon_catalog
-	_tooltip_layer.add_child(_tooltip)
 	_tooltip.keyword_hover_started.connect(_on_keyword_hover_started.bind(0))
 	_tooltip.keyword_hover_ended.connect(_on_keyword_hover_ended.bind(0))
 	_tooltip.keyword_clicked.connect(_on_keyword_clicked.bind(0))
-
-	_keyword_stack = KeywordTooltipStack.new()
-	_keyword_stack.name = "KeywordTooltipStack"
 	_keyword_stack.icon_catalog = tooltip_icon_catalog
-	_tooltip_layer.add_child(_keyword_stack)
 	_keyword_stack.keyword_hover_started.connect(_on_keyword_hover_started)
 	_keyword_stack.keyword_hover_ended.connect(_on_keyword_hover_ended)
 	_keyword_stack.keyword_clicked.connect(_on_keyword_clicked)
 
 
-func _setup_top_bar_panels() -> void:
+func _setup_top_bar_panels(status_catalog: StatusIconCatalog = null) -> void:
 	var root: Node = scene_root if scene_root != null else owner
 	if root == null:
 		return
 	pile_viewer.setup(root)
 	inventory_panel.setup(root)
+	unit_inspector.setup(root, icon_catalog, tooltip_icon_catalog, status_catalog)
 
 
 func _spawn_orb(parent: BoxContainer, unit: Unit, code: String, uui: UnitUI = null) -> MoxieOrbUI:
@@ -686,8 +653,6 @@ func _bind_unit_ui(uui: UnitUI) -> void:
 		uui.intent_hover_started.connect(_on_unit_intent_hover_started)
 	if uui.has_signal("intent_hover_ended") and not uui.intent_hover_ended.is_connected(_on_unit_intent_hover_ended):
 		uui.intent_hover_ended.connect(_on_unit_intent_hover_ended)
-	if uui.unit.is_ally:
-		uui.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 func _get_state() -> GameState:
 	if game_manager != null and is_instance_valid(game_manager):
@@ -801,6 +766,7 @@ func _on_ultimate_cast(caster: Unit, _skill_name: String) -> void:
 
 func _on_game_over(_victory: bool) -> void:
 	_dismiss_inspection()
+	unit_inspector.close_if_open()
 	set_player_turn_interactive(false)
 	for u: Unit in _orbs_by_unit.keys().duplicate():
 		var orb := _get_valid_orb(u)

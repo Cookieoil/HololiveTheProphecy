@@ -24,9 +24,15 @@ a skipped migration gate.
 
 A running editor indexes the disk lazily. A `class_name` script written by an agent is in no
 server's class cache until the editor rescans, so a file that uses the type reads as broken to a
-server that has simply not looked yet. That answer is exit 2 with a note naming the declaring
-file - never a red verdict - and only while *every* failing diagnostic is one of those, because a
-batch with one genuine error beside a stale one is still a failing run.
+server that has simply not looked yet. The same lag answers about a *member*: a constant, function
+or variable added to a class the editor parsed before the edit reads as missing
+(`Cannot find member "X" in base "Y"`, `Static function "X()" not found in base "Y"`) or, through
+an instance, as `The property "X" is not present on the inferred type "Y"`. Both answers are exit 2
+with a note naming the declaring file - never a red verdict - and only while *every* failing
+diagnostic is one of them and the name is declared in that file on disk with a kind the shape can
+be about (a class name reaches const/enum/static members, a call needs a function, an instance
+reaches every declaration). A batch with one genuine error beside a stale one is still a failing
+run, and a name nothing declares is a mistake.
 
 What it cannot see: the editor holds its own unsaved buffers, and an agent edits files on disk. A
 file open in the editor with unsaved changes is judged on its saved text here, so a clean answer
@@ -74,11 +80,63 @@ EXIT_UNJUDGEABLE = 2
 # identifier it could not resolve. Both quote the name, which is what ties the diagnostic to a
 # `class_name` on disk instead of to a real mistake in the edited file.
 STALE_TYPE_MARKERS = ("Could not find type", "not declared in the current scope")
+# KINDS: the shape decides - a class name reaches const/enum/static, a call needs a func.
+CLASS_MEMBER_PATTERNS = (
+    re.compile(r'Cannot find member "([A-Za-z_][A-Za-z0-9_]*)" in base "([A-Za-z_][A-Za-z0-9_]*)"'),
+)
+CLASS_STATIC_FUNCTION_PATTERNS = (
+    re.compile(
+        r'Static function "([A-Za-z_][A-Za-z0-9_]*)\(\)" not found in base "([A-Za-z_][A-Za-z0-9_]*)"'
+    ),
+)
+CLASS_FUNCTION_PATTERNS = (
+    re.compile(
+        r'Function "([A-Za-z_][A-Za-z0-9_]*)\(\)" not found in base '
+        r"([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)"
+    ),
+)
+INSTANCE_PROPERTY_PATTERNS = (
+    re.compile(
+        r'The property "([A-Za-z_][A-Za-z0-9_]*)" is not present on the inferred type '
+        r'"([A-Za-z_][A-Za-z0-9_]*)"'
+    ),
+)
+INSTANCE_METHOD_PATTERNS = (
+    re.compile(
+        r'The method "([A-Za-z_][A-Za-z0-9_]*)\(\)" is not present on the inferred type '
+        r'"([A-Za-z_][A-Za-z0-9_]*)"'
+    ),
+)
+KIND_CLASS_MEMBER = frozenset({"const", "enum", "static var", "static func"})
+KIND_CLASS_FUNCTION = frozenset({"static func"})
+KIND_ANY_FUNCTION = frozenset({"func", "static func"})
+KIND_INSTANCE_PROPERTY = frozenset(
+    {"var", "const", "enum", "signal", "static var", "func", "static func"}
+)
+KIND_INSTANCE_METHOD = frozenset({"func", "static func"})
+MEMBER_SHAPES = (
+    (CLASS_MEMBER_PATTERNS, KIND_CLASS_MEMBER),
+    (CLASS_STATIC_FUNCTION_PATTERNS, KIND_CLASS_FUNCTION),
+    (CLASS_FUNCTION_PATTERNS, KIND_ANY_FUNCTION),
+    (INSTANCE_PROPERTY_PATTERNS, KIND_INSTANCE_PROPERTY),
+    (INSTANCE_METHOD_PATTERNS, KIND_INSTANCE_METHOD),
+)
 CLASS_NAME_DECLARATION = re.compile(r"^[ \t]*class_name[ \t]+([A-Za-z_][A-Za-z0-9_]*)", re.MULTILINE)
+# TOP LEVEL: an indented declaration is a local or inner member, not the base the server meant.
+MEMBER_DECLARATION = re.compile(
+    r"^(?:@[A-Za-z_][A-Za-z0-9_]*(?:\([^)\n]*\))?[ \t]+)*"
+    r"(?P<static>static[ \t]+)?"
+    r"(?P<kind>func|var|const|signal|enum)[ \t]+(?P<name>[A-Za-z_][A-Za-z0-9_]*)",
+    re.MULTILINE,
+)
+# ENUM: an anonymous `enum { A, B }` declares its enumerators as constants of the class.
+ANONYMOUS_ENUM = re.compile(r"^enum[ \t]*\{([^}]*)\}", re.MULTILINE)
+# ENUM: an entry opens with its name, so `GREEN = RED` names GREEN and not RED.
+ENUMERATOR = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)")
 QUOTED_IDENTIFIER = re.compile(r'"([A-Za-z_][A-Za-z0-9_]*)"')
 # Scripts that are not this checkout's own: an `addons/` copy of a library declares names the
 # project does not own, and a `Trash/` or generated tree is not what an edit was judged against.
-FOREIGN_DIRECTORIES = frozenset({"addons", "Trash", ".git", ".godot", "reports"})
+FOREIGN_DIRECTORIES = frozenset({"addons", "Trash", ".git", ".godot", "reports", "Playground"})
 
 
 class LspUnavailable(RuntimeError):
@@ -377,10 +435,95 @@ def declared_class_names(root: pathlib.Path) -> dict[str, pathlib.Path]:
     return found
 
 
+def enum_entries(body: str) -> list[str]:
+    """The top-level entries of an enum body: the commas inside a value's call do not split it."""
+    entries: list[str] = []
+    depth = 0
+    start = 0
+    for index, char in enumerate(body):
+        if char in "([{":
+            depth += 1
+        elif char in ")]}":
+            depth = max(0, depth - 1)
+        elif char == "," and depth == 0:
+            entries.append(body[start:index])
+            start = index + 1
+    entries.append(body[start:])
+    return entries
+
+
+def declares_member(path: pathlib.Path, member: str, kinds: frozenset[str]) -> bool:
+    """Whether the file declares that member at its top level with one of the given kinds.
+
+    Only an unindented declaration counts: a local variable or an inner class member is not what
+    an answer about a base class is talking about. The kind has to match the shape the engine
+    answered with - calling a constant is a real mistake even on a fresh editor - and an anonymous
+    `enum { A, B }` declares its enumerators as constants.
+    """
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    for match in MEMBER_DECLARATION.finditer(text):
+        if match.group("name") != member:
+            continue
+        prefix = "static " if match.group("static") is not None else ""
+        if prefix + match.group("kind") in kinds:
+            return True
+    if "enum" in kinds:
+        commentless = re.sub(r"#[^\n]*", "", text)
+        for body in ANONYMOUS_ENUM.findall(commentless):
+            for entry in enum_entries(body):
+                match = ENUMERATOR.match(entry.strip())
+                if match is not None and match.group(1) == member:
+                    return True
+    return False
+
+
+def stale_notes(
+    path: pathlib.Path,
+    message: str,
+    declaration: dict[str, pathlib.Path],
+    root: pathlib.Path,
+) -> list[str]:
+    """The notes excusing one failing diagnostic as a stale index, empty when it is a real one.
+
+    A type the checkout declares and the server has not indexed, or a member that type declares on
+    disk which the indexed copy predates: the second is what a constant or function added to an
+    existing class looks like to an editor holding the previous parse.
+    """
+    if any(marker in message for marker in STALE_TYPE_MARKERS):
+        return [
+            f"godot_lsp_check: {label(path, root)}: '{name}' is declared in "
+            f"{label(declaration[name], root)}, which the running editor has not indexed yet "
+            "- run `godot --headless --path . --import` (it rescans the class cache) and "
+            "refocus the editor"
+            for name in QUOTED_IDENTIFIER.findall(message)
+            if name in declaration
+        ]
+    for patterns, kinds in MEMBER_SHAPES:
+        for pattern in patterns:
+            match = pattern.search(message)
+            if match is None:
+                continue
+            member, base = match.group(1), match.group(2)
+            declared = declaration.get(base)
+            if declared is not None and declares_member(declared, member, kinds):
+                return [
+                    (
+                        f"godot_lsp_check: {label(path, root)}: '{base}.{member}' is declared in "
+                        f"{label(declared, root)}, and the running editor is judging an older parse "
+                        "of it - run `godot --headless --path . --import` (it rescans the class "
+                        "cache) and refocus the editor"
+                    )
+                ]
+    return []
+
+
 def stale_class_cache(
     results: dict[pathlib.Path, list[dict[str, object]]], root: pathlib.Path
 ) -> list[str]:
-    """The failing diagnostics that are only the editor's class cache lagging behind the disk.
+    """The failing diagnostics that are only the editor's index lagging behind the disk.
 
     One line per stale diagnostic, and nothing at all as soon as a single failing diagnostic is
     not one of them: a run with a genuine error beside a stale one has to stay a failing run, or
@@ -392,21 +535,25 @@ def stale_class_cache(
         for diagnostic in results[path]
         if severity_of(diagnostic) in FAILING_SEVERITIES
     ]
-    if not any(marker in message for _path, message in failing for marker in STALE_TYPE_MARKERS):
+    stale_shaped = [
+        (path, message)
+        for path, message in failing
+        if any(marker in message for marker in STALE_TYPE_MARKERS)
+        or any(
+            pattern.search(message)
+            for patterns, _kinds in MEMBER_SHAPES
+            for pattern in patterns
+        )
+    ]
+    if not stale_shaped or len(stale_shaped) != len(failing):
         return []
     declaration = declared_class_names(root)
     lines: list[str] = []
-    for path, message in failing:
-        names = [name for name in QUOTED_IDENTIFIER.findall(message) if name in declaration]
-        if not names:
+    for path, message in stale_shaped:
+        notes = stale_notes(path, message, declaration, root)
+        if not notes:
             return []
-        for name in names:
-            lines.append(
-                f"godot_lsp_check: {label(path, root)}: '{name}' is declared in "
-                f"{label(declaration[name], root)}, which the running editor has not indexed yet "
-                "- run `godot --headless --path . --import` (it rescans the class cache) and "
-                "refocus the editor"
-            )
+        lines.extend(notes)
     return lines
 
 

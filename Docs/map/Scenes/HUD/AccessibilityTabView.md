@@ -58,7 +58,7 @@ Private:
 - L228-233 `_on_reduced_motion_toggled`
 - L236-241 `_on_reduce_flashes_toggled`
 
-Uses: AccessibilitySettings, HudOptionsChrome, SettingsRowChrome
+Uses: AccessibilitySettings, SettingsRowChrome
 Used by: GDTest/AccessibilityPlaytestTest.gd, GDTest/BattleScenePlaytestTest.gd, Scenes/HUD/SettingsPopup.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
 Loads: —
 

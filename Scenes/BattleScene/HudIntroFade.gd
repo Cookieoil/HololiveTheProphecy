@@ -12,9 +12,6 @@ extends RefCounted
 ## the same beat, and two writers on one alpha flicker. The alpha written here is the channel
 ## `CinematicChrome` owns, which is safe because a cut cannot start before the board is handed
 ## over - and by then the fade has finished at exactly the opaque frame the chrome assumes.
-##
-## Bounded by `Data/json/features.json` `battle_hud_intro`: off, the first state snaps the
-## chrome back to the shipped frame, so rollback is one JSON edit.
 
 #region Signals
 ## Emitted once the chrome stands at full alpha, whether it faded in or snapped there.
@@ -22,8 +19,6 @@ signal finished
 #endregion
 
 #region Constants
-## Staged flag that bounds the fade (Data/json/features.json).
-const FLAG_NAME: String = "battle_hud_intro"
 ## The chrome that arrives with the run, resolved against the scene root.
 const CHROME_PATHS: PackedStringArray = [
 	"HUD/TopBar",
@@ -62,14 +57,13 @@ func prepare(root: Node) -> void:
 	_write(0.0)
 
 
-## Fades the chrome in once, on the run's first state. A run whose flag is off, or a player
-## who asked for reduced motion, gets the shipped frame at once instead of a fade.
-## @param flags - the run's evaluated flag set (`GameState.flags`)
-func play(flags: Dictionary) -> void:
+## Fades the chrome in once, on the run's first state. A player who asked for reduced motion
+## gets the shipped frame at once instead of a fade.
+func play() -> void:
 	if _started:
 		return
 	_started = true
-	if not FeatureFlags.is_active(flags, FLAG_NAME) or AccessibilityProfile.reduced_motion:
+	if AccessibilityProfile.reduced_motion:
 		_finish()
 		return
 	if _root == null or not is_instance_valid(_root):

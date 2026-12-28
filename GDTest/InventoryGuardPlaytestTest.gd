@@ -125,23 +125,24 @@ func test_the_lock_button_keeps_a_carried_stone_in_hand() -> void:
 	assert_int(popup.held_instance_id()).is_equal(0)
 
 
-## The drawer covers the tray, so opening it releases the stone in hand: nothing is left to socket
-## into the chip hidden underneath, and a press on that covered surface never fills a slot sight unseen.
-func test_opening_the_drawer_releases_the_stone_before_it_can_socket_a_hidden_chip() -> void:
+## The drawer covers the bag, so opening it releases the stone in hand: nothing is left to socket
+## into the item hidden underneath, and a press on that covered surface never fills a slot sight
+## unseen. The tray sits beside the grid now, so the surface the drawer hides is a placed item.
+func test_opening_the_drawer_releases_the_stone_before_it_can_socket_a_covered_item() -> void:
 	var scene: BattleScene = await _open()
 	var state: GameState = _clear_bag(scene)
-	var host: PlacedItem = state.inventory.stash_item(state.item_definition("hollow_idol"))
+	var host: PlacedItem = state.grant_item("warblade")
 	var stone: PlacedItem = state.grant_item("damage_stone")
 	assert_object(host).is_not_null()
 	assert_object(stone).is_not_null()
 	if host == null or stone == null:
 		return
 	var popup: InventoryPopup = await _show_bag(scene)
-	var chip: Control = popup.stash_control(host.instance_id)
-	assert_object(chip).is_not_null()
-	if chip == null:
+	var target: Control = popup.canvas.item_control(host.instance_id)
+	assert_object(target).is_not_null()
+	if target == null:
 		return
-	var hidden: Vector2 = chip.get_global_rect().get_center()
+	var hidden: Vector2 = target.get_global_rect().get_center()
 	await _click(popup.canvas.item_control(stone.instance_id))
 	assert_int(popup.held_instance_id()).is_equal(stone.instance_id)
 	await _click(popup.sidebar.craft_button)
@@ -760,8 +761,8 @@ func test_a_right_click_while_carrying_turns_the_piece_instead_of_stashing_its_n
 	var popup: InventoryPopup = await _show_bag(scene)
 	await _click(popup.canvas.item_control(carried.instance_id))
 	assert_int(popup.held_instance_id()).is_equal(carried.instance_id)
-	var before: Vector2 = popup.held_preview.content_size()
-	assert_bool(is_equal_approx(before.x, before.y)).is_false()
+	var size_before: Vector2 = popup.held_preview.content_size()
+	assert_bool(is_equal_approx(size_before.x, size_before.y)).is_false()
 	var target: Control = popup.canvas.item_control(neighbour.instance_id)
 	assert_object(target).is_not_null()
 	if target == null:
@@ -773,9 +774,9 @@ func test_a_right_click_while_carrying_turns_the_piece_instead_of_stashing_its_n
 	assert_bool(state.inventory.stash.has(neighbour)).is_false()
 	assert_object(state.inventory.find(neighbour.instance_id)).is_not_null()
 	assert_int(popup.held_instance_id()).is_equal(carried.instance_id)
-	var after: Vector2 = popup.held_preview.content_size()
-	assert_float(after.x).is_equal(before.y)
-	assert_float(after.y).is_equal(before.x)
+	var size_after: Vector2 = popup.held_preview.content_size()
+	assert_float(size_after.x).is_equal(size_before.y)
+	assert_float(size_after.y).is_equal(size_before.x)
 #endregion
 
 #region Private Methods

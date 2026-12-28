@@ -5,8 +5,9 @@ extends RefCounted
 ## The button is built here rather than added to `Scenes/BattleScene/BattleScene.tscn`, so the
 ## scene stays the seam every subsystem hangs from and the bar is unchanged on a run whose staged
 ## flag is off: the rollback is one JSON edit, not a scene edit. It wears the bar's one icon-button
-## shape - the 28 px square, no chrome and a hover lift - so it reads as a fourth action beside
-## Convert, End Turn and Settings instead of as a word in a box.
+## shape - the 28 px square, no chrome and a hover lift - so it reads as the bar's own action
+## beside the Settings icon instead of as a word in a box. The turn leaves are not here: the
+## Convert and End Turn plates sit in the hand's free corner (`Scenes/HUD/ConvertButton.gd`).
 ##
 ## Split out of the scene for the same reason the pile viewer and the options bindings are: this
 ## half needs the scene only for its flags, its top bar and its canvas. The window itself is
@@ -17,9 +18,12 @@ extends RefCounted
 const FLAG_NAME: String = "grid_inventory"
 ## Above the HUD (2) and the tester palette (20), the same band the pile viewer sits in, so a
 ## window the player opened on purpose still covers it.
-const LAYER: int = 24
+const LAYER: int = UiLayers.COMBAT_WINDOW
 const POPUP_NAME: String = "InventoryPopup"
-## Where the button goes: the bar's right group, before Convert, End Turn and Settings.
+## The surface this binding mounts: the window's fixed furniture lives in the scene on the shared
+## `Scenes/HUD/HudPanelTheme.tres`, so `InventoryPopup.gd` keeps the state and the handlers only.
+const POPUP_SCENE: PackedScene = preload("res://Scenes/HUD/InventoryPopup.tscn")
+## Where the button goes: the bar's right group, before the Settings icon.
 const BUTTON_PARENT_PATH: String = "HUD/TopBar/Margin/HBox/RightGroup"
 const BUTTON_NAME: String = "InventoryButton"
 ## The board's one hover slab, handed to the window so a piece in the hand can hold it shut.
@@ -34,11 +38,11 @@ const HOVER_TINT: Color = Color(1.25, 1.25, 1.25, 1.0)
 ## The tooltip names the inventory and the key that opens it. The key half is filled in from the
 ## live binding by the scene, so a rebind never leaves the button claiming a key that is gone.
 const KEY_BUTTON_TOOLTIP: String = "ui.inventory.button.tooltip"
-const SOURCE_BUTTON_TOOLTIP: String = "Inventory - %s\nThe squad's shared inventory. Placed items buff every ally."
+const SOURCE_BUTTON_TOOLTIP: String = "Inventory - %s\nShared bag. Placed items buff all allies."
 ## The same slab for a run whose inventory key is unbound: the title line has to survive without
 ## a key, because a two-line payload is what the hover overlay is built to draw.
 const KEY_BUTTON_TOOLTIP_UNBOUND: String = "ui.inventory.button.tooltip.unbound"
-const SOURCE_BUTTON_TOOLTIP_UNBOUND: String = "Inventory\nThe squad's shared inventory. Placed items buff every ally."
+const SOURCE_BUTTON_TOOLTIP_UNBOUND: String = "Inventory\nShared bag. Placed items buff all allies."
 #endregion
 
 #region Public Variables
@@ -65,7 +69,7 @@ func setup(root: Node) -> void:
 	layer.layer = LAYER
 	root.add_child(layer)
 
-	popup = InventoryPopup.new()
+	popup = POPUP_SCENE.instantiate() as InventoryPopup
 	popup.name = POPUP_NAME
 	popup.tooltip_overlay = root.get_node_or_null(TOOLTIP_OVERLAY_PATH) as HudTooltipOverlay
 	layer.add_child(popup)

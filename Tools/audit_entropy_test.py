@@ -256,6 +256,33 @@ check("...and the comment count is single-`#` lines, so `##` docs are not a clea
       "Scenes/HUD/Hud.gd" in scorecard and "12 line(s)" in scorecard, scorecard)
 
 
+# A scratch name left behind is a finding: nothing else sees one, so it ships in the next commit.
+scratch = repo("scratch", {
+    "Data/json/features.json": flags(),
+    "Managers/EventBus.gd": "signal turn_started(turn: int)\n",
+    "Core/Thing.gd": "func _ready() -> void:\n\tEventBus.turn_started.emit(1)\n",
+    "Tools/_tmp_samples.gd": "extends SceneTree\n",
+    "GDTest/ZzDealProbeTest.gd": "extends GdUnitTestSuite\n",
+})
+problems, _, counts = audit_entropy.check(scratch)
+check("a scratch script left in the tree is a finding",
+      len(problems) == 2 and counts["scratch"] == 2, str(problems))
+check("...naming each leftover",
+      any("_tmp_samples.gd" in problem for problem in problems)
+      and any("ZzDealProbeTest.gd" in problem for problem in problems), str(problems))
+
+# `tmp` inside a word is not a probe, so a tool named for its job is not reported.
+real_tool = repo("real-tool", {
+    "Data/json/features.json": flags(),
+    "Managers/EventBus.gd": "signal turn_started(turn: int)\n",
+    "Core/Thing.gd": "func _ready() -> void:\n\tEventBus.turn_started.emit(1)\n",
+    "Tools/TemplateTool.gd": "extends RefCounted\n",
+})
+problems, _, counts = audit_entropy.check(real_tool)
+check("a tool with `tmp` inside its name is not a scratch script",
+      problems == [] and counts["scratch"] == 0, str(problems))
+
+
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]
 for name, ok, detail in results:

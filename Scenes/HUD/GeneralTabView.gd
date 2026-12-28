@@ -32,11 +32,12 @@ const GAMEPLAY_SECTION: String = "Gameplay"
 const SPEED_CAPTION: String = "Battle Speed"
 const PREVIEW_TITLE_SIZE: int = 14
 const PREVIEW_TEXT_SIZE: int = 12
+const NOTE_FONT_SIZE: int = 12
 const PREVIEW_PADDING: int = 8
 const PREVIEW_ROW_SEPARATION: int = 3
 const PREVIEW_BORDER_WIDTH: int = 1
 const PREVIEW_BG: Color = Color(0.07, 0.09, 0.12, 1.0)
-const PREVIEW_BORDER: Color = SettingsRowChrome.CONTROL_BORDER
+const PREVIEW_BORDER: Color = UiPalette.KEYCAP_BORDER
 const NOTE_COLOR: Color = Color(0.62, 0.67, 0.75, 0.9)
 ## What the block is for, said on the page: a player who reads Korean and finds English
 ## sample words has to know the selector is a preview, not a shipped translation.
@@ -75,7 +76,7 @@ var _gameplay_visible: bool = true
 #region Lifecycle Methods
 func _init() -> void:
 	name = TAB_TITLE
-	add_theme_constant_override("separation", HudOptionsChrome.PAGE_SEPARATION)
+	add_theme_constant_override("separation", SettingsRowChrome.PAGE_SEPARATION)
 	_build_layout()
 #endregion
 
@@ -132,14 +133,14 @@ func _build_layout() -> void:
 func _make_group(title: String) -> VBoxContainer:
 	var group := VBoxContainer.new()
 	group.name = title
-	group.add_theme_constant_override("separation", HudOptionsChrome.PAGE_SEPARATION)
+	group.add_theme_constant_override("separation", SettingsRowChrome.PAGE_SEPARATION)
 	group.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	add_child(group)
 	return group
 
 
 func _build_gameplay_group() -> void:
-	_gameplay_gap = HudOptionsChrome.make_gap()
+	_gameplay_gap = SettingsRowChrome.make_gap()
 	add_child(_gameplay_gap)
 	_gameplay_group = _make_group(GAMEPLAY_SECTION)
 	SettingsRowChrome.add_section(_gameplay_group, GAMEPLAY_SECTION)
@@ -147,13 +148,7 @@ func _build_gameplay_group() -> void:
 
 
 func _build_speed_row() -> void:
-	var shipped: String = GameplaySettings.label_for(GameplaySettings.DEFAULT_SPEED)
-	var tip: String = (
-		SPEED_CAPTION
-		+ "\nHow fast the battle's own animations and the waits between them play. "
-		+ shipped + " is the pace the battle shipped at; nothing about the turn, the rolls "
-		+ "or the rules changes."
-	)
+	var tip: String = SPEED_CAPTION + "\nAnimation speed only. Rules stay unchanged."
 	var row: HBoxContainer = SettingsRowChrome.add_row(_gameplay_group, SPEED_CAPTION, tip)
 	var labels: Array[String] = []
 	for speed: float in GameplaySettings.SPEEDS:
@@ -166,10 +161,7 @@ func _refresh_group_gap() -> void:
 
 
 func _build_language_row() -> void:
-	var tip: String = (
-		"Language\nWhich language the interface would read in. The sample words below "
-		+ "redraw in the chosen script."
-	)
+	var tip: String = "Language\nInterface language. The preview below updates."
 	var row: HBoxContainer = SettingsRowChrome.add_row(_language_group, "Language", tip)
 	language_dropdown = SettingsRowChrome.make_dropdown(tip)
 	for locale: String in LanguageSettings.ALL_LOCALES:
@@ -189,16 +181,16 @@ func _build_preview_block() -> void:
 	column.add_theme_constant_override("separation", PREVIEW_ROW_SEPARATION)
 	panel.add_child(column)
 
-	preview_heading = _make_label(PREVIEW_TITLE_SIZE, SettingsRowChrome.SECTION_COLOR)
+	preview_heading = _make_label(PREVIEW_TITLE_SIZE, UiPalette.SECTION_COLOR)
 	column.add_child(preview_heading)
-	preview_tags = _make_label(PREVIEW_TEXT_SIZE, SettingsRowChrome.CAPTION_COLOR)
+	preview_tags = _make_label(PREVIEW_TEXT_SIZE, UiPalette.CAPTION_COLOR)
 	column.add_child(preview_tags)
 	preview_body = _make_body()
 	column.add_child(preview_body)
 
 
 func _build_note() -> void:
-	preview_note = _make_label(SettingsRowChrome.CAPTION_SIZE, NOTE_COLOR)
+	preview_note = _make_label(NOTE_FONT_SIZE, NOTE_COLOR)
 	preview_note.text = NOTE_TEXT
 	_language_group.add_child(preview_note)
 
@@ -250,7 +242,7 @@ func _make_body() -> RichTextLabel:
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_theme_font_size_override("normal_font_size", PREVIEW_TEXT_SIZE)
 	body.add_theme_font_size_override("bold_font_size", PREVIEW_TEXT_SIZE)
-	body.add_theme_color_override("default_color", SettingsRowChrome.CAPTION_COLOR)
+	body.add_theme_color_override("default_color", UiPalette.CAPTION_COLOR)
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return body
 

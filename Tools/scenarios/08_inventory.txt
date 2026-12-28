@@ -46,7 +46,9 @@ wait 8
 shot 08_bonus_open.png
 click #SidebarClose
 wait 10
-double_click #Tile_2_3_3
+drag #StashItem_3 -> #Cell_5_5
+wait 16
+double_click #Tile_3_5_5
 wait 12
 shot 12_inventory_locked.png
 assert_clickable #InspectorUnlockButton

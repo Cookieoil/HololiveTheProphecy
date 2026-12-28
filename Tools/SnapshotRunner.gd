@@ -165,6 +165,8 @@ func _capture() -> void:
 	await _capture_card_merge(scene)
 	await _capture_unit_bars(scene)
 	await _capture_pile_viewer(scene)
+	await _capture_unit_inspector(scene)
+	await _capture_inspector_keyword(scene)
 
 	await scene.show_battle_result(true)
 	await _settle()
@@ -288,7 +290,9 @@ func _capture_card_flight(scene: BattleScene) -> void:
 		_fail("the hand is empty, so there is nothing to deal")
 		return
 	for i: int in range(cards.size()):
-		cards[i].play_draw_animation(Vector2(700.0, -40.0), FLIGHT_STAGGER * float(i), i)
+		cards[i].play_draw_animation(
+			Vector2(700.0, -40.0), FLIGHT_STAGGER * float(i), i, cards.size()
+		)
 	await _wait_frames(FLIGHT_SETTLE_FRAMES)
 	_shot("08_card_flight.png")
 	await _settle()
@@ -332,6 +336,8 @@ func _capture_unit_bars(scene: BattleScene) -> void:
 	_drive_shield_gain(allies[0])
 	_drive_heal_and_badges(allies[mini(1, allies.size() - 1)])
 	_drive_damage_chip(allies[mini(2, allies.size() - 1)])
+	if enemies.size() >= 2:
+		_drive_shield_absorbed_hit(enemies[1])
 
 	await _wait_frames(BAR_SETTLE_FRAMES)
 	if enemies.is_empty():
@@ -364,6 +370,128 @@ func _capture_pile_viewer(scene: BattleScene) -> void:
 	await _settle()
 
 
+# SHOT: the frame beside each row; gate 13 proves the click, this is the picture of the result.
+func _capture_unit_inspector(scene: BattleScene) -> void:
+	var inspector: UnitInspectorBinding = scene.battle_overlay.unit_inspector
+	var allies: Array[UnitUI] = _unit_uis(scene, true)
+	var enemies: Array[UnitUI] = _unit_uis(scene, false)
+	if allies.is_empty() or enemies.is_empty():
+		_fail("the board has no UnitUI to open the inspector on")
+		return
+	if not await _open_inspector(scene, inspector, allies[0]):
+		return
+	_shot("15_unit_inspector_ally.png")
+	inspector.close_if_open()
+	await _settle()
+	var scaling: UnitUI = _scaling_kit_ally(allies)
+	if scaling != null and await _open_inspector(scene, inspector, scaling):
+		_shot("15b_unit_inspector_ally_scaling.png")
+		inspector.close_if_open()
+		await _settle()
+	allies[0].unit.apply_status(Unit.STATUS_REGENERATION, 3)
+	allies[0].unit.apply_status("gloom", 2)
+	if await _open_inspector(scene, inspector, allies[0]):
+		_shot("18_unit_inspector_statuses.png")
+		inspector.close_if_open()
+		await _settle()
+	allies[0].unit.clear_statuses()
+	await _settle()
+	if not await _open_inspector(scene, inspector, enemies[0]):
+		return
+	_shot("16_unit_inspector_enemy.png")
+	inspector.close_if_open()
+	await _settle()
+
+
+func _scaling_kit_ally(allies: Array[UnitUI]) -> UnitUI:
+	for ally: UnitUI in allies:
+		if ally.unit == null or ally.unit.data == null or ally.unit.data.skill_1 == null:
+			continue
+		if ally.unit.data.skill_1.description.contains("Highest Card"):
+			return ally
+	return null
+
+
+# SHOT: the glossary card level with the term it explains, never over the face it describes.
+func _capture_inspector_keyword(scene: BattleScene) -> void:
+	var inspector: UnitInspectorBinding = scene.battle_overlay.unit_inspector
+	var allies: Array[UnitUI] = _unit_uis(scene, true)
+	if allies.is_empty():
+		_fail("the board has no UnitUI to open the inspector on")
+		return
+	if not await _open_inspector(scene, inspector, allies[0]):
+		return
+	var panel: UnitInspectorPanel = inspector.popup
+	var body: Control = panel.find_child("Body", true, false) as Control
+	var frame: Rect2 = panel.frame_rect()
+	if body == null:
+		_fail("the frame drew no skill prose to link a term from")
+		inspector.close_if_open()
+		return
+	var band: Rect2 = body.get_global_rect()
+	panel.keyword_clicked.emit(
+		"shield", Rect2(frame.position.x, band.position.y, frame.size.x, band.size.y)
+	)
+	await _settle()
+	_shot("17_unit_inspector_keyword.png")
+	inspector.close_if_open()
+	await _settle()
+
+
+func _open_inspector(
+	scene: BattleScene, inspector: UnitInspectorBinding, ui: UnitUI
+) -> bool:
+	if not inspector.is_active(scene.game_manager.state):
+		_fail("the unit_inspector flag is off, so there is no frame to photograph")
+		return false
+	var units: Dictionary[Unit, UnitUI] = _units_of(scene)
+	var allies: Array[Unit] = []
+	var enemies: Array[Unit] = []
+	for unit: Unit in units.keys():
+		if unit == null:
+			continue
+		if unit.is_ally:
+			allies.append(unit)
+		else:
+			enemies.append(unit)
+	var portraits: Dictionary[Unit, Texture2D] = _portraits_of(inspector, units)
+	if not inspector.open_for(
+		ui.unit, allies, enemies, portraits, AllyKitHitTest.body_rect(ui)
+	):
+		_fail("the inspector refused to open on %s" % ui.name)
+		return false
+	await _settle()
+	if not inspector.is_open():
+		_fail("the inspector did not stay open on %s" % ui.name)
+		return false
+	return true
+
+
+func _portraits_of(
+	inspector: UnitInspectorBinding, units: Dictionary[Unit, UnitUI]
+) -> Dictionary[Unit, Texture2D]:
+	var out: Dictionary[Unit, Texture2D] = {}
+	if not inspector.portrait_source.is_valid():
+		return out
+	for unit: Unit in units.keys():
+		var raw: Variant = inspector.portrait_source.call(units[unit], unit)
+		if raw is Texture2D:
+			var texture: Texture2D = raw
+			out[unit] = texture
+	return out
+
+
+func _units_of(scene: BattleScene) -> Dictionary[Unit, UnitUI]:
+	var out: Dictionary[Unit, UnitUI] = {}
+	for ui: UnitUI in _unit_uis(scene, true):
+		if ui != null and ui.unit != null:
+			out[ui.unit] = ui
+	for ui: UnitUI in _unit_uis(scene, false):
+		if ui != null and ui.unit != null:
+			out[ui.unit] = ui
+	return out
+
+
 func _drive_shield_gain(ui: UnitUI) -> void:
 	if ui == null or ui.unit == null:
 		return
@@ -385,6 +513,13 @@ func _drive_damage_chip(ui: UnitUI) -> void:
 		return
 	ui.hit_flash_delay = BAR_HIT_DELAY
 	ui.unit.take_damage(maxi(1, int(float(ui.unit.current_hp) / 4.0)))
+
+
+func _drive_shield_absorbed_hit(ui: UnitUI) -> void:
+	if ui == null or ui.unit == null:
+		return
+	ui.unit.gain_shield(maxi(2, int(float(ui.unit.max_hp) / 2.0)))
+	ui.unit.take_damage(maxi(1, int(float(ui.unit.max_hp) / 4.0)))
 
 
 func _drive_death_shatter(ui: UnitUI) -> void:

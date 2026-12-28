@@ -13,8 +13,8 @@ Signals:
 Constants:
 - L28 `FLAG_NAME: String = "battle_parallax_stage"` — Staged feature flag that bounds the stage (Core/FeatureFlags.gd).
 - L32 `MOTION_FLAG_NAME: String = "battle_stage_motion"` — The flag that permits motion on an active stage: cuts, hit shake, turn lean and idle drift. Parked off leaves the planes drawn exactly where they were authored,…
-- L35 `BACK_LAYER: int = 0` — Above the scene's flat backdrop (-1) and below the unit row (1): still inside the Environment's `background_canvas_max_layer`, so the far planes take the glow.
-- L37 `FORE_LAYER: int = 1` — Over the unit row (1) and under the HUD (2). See the class note on tree order.
+- L35 `BACK_LAYER: int = UiLayers.STAGE_BACK` — Above the scene's flat backdrop (-1) and below the unit row (1): still inside the Environment's `background_canvas_max_layer`, so the far planes take the glow.
+- L37 `FORE_LAYER: int = UiLayers.STAGE_FORE` — Over the unit row (1) and under the HUD (2). See the class note on tree order.
 - L38 `ATMOSPHERE_SHADER: Shader`
 - L39 `SKY_TEXTURE: Texture2D`
 - L40 `TOWN_TEXTURE: Texture2D`
@@ -97,7 +97,7 @@ Private:
 - L642-655 `_target_point`
 - L658-665 `_row_point`
 
-Uses: AccessibilityProfile, BattleCameraRig, BattleSpeedProfile, CameraChoreography, CameraCue, CameraKeyframe, CinematicChrome, StageLayerDef, StageTheme, Unit, UnitUI
+Uses: AccessibilityProfile, BattleCameraRig, BattleSpeedProfile, CameraChoreography, CameraCue, CameraKeyframe, CinematicChrome, StageLayerDef, StageTheme, UiLayers, Unit, UnitUI
 Used by: GDTest/BattleStagePlaytestTest.gd, GDTest/CameraChoreographyTest.gd, GDTest/SpinePortraitFallbackTest.gd, Scenes/BattleScene/StageBinding.gd
 Loads: res://Shaders/StageAtmosphere.gdshader, res://Scenes/BattleScene/Assets/Stages/SampleGothic/sky.png, res://Scenes/BattleScene/Assets/Stages/SampleGothic/town-silhouette.png, res://Scenes/BattleScene/Assets/Stages/SampleGothic/near-houses.png, res://Scenes/BattleScene/Assets/Stages/SampleGothic/foreground-lamp.png, res://Scenes/BattleScene/Assets/Stages/SampleGothic/foreground-barrel.png
 

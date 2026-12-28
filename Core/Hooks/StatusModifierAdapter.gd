@@ -2,7 +2,7 @@ class_name StatusModifierAdapter
 extends CombatModifier
 ## One unit's active statuses, presented as pipeline modifiers.
 ##
-## A status that only counts down or ticks needs nothing here - `Unit.STATUS_DEFS` already
+## A status that only counts down or ticks needs nothing here - `StatusRegistry` already
 ## drives that. A status that changes a *number* declares one of the keys below in its
 ## definition, and every effect that resolves that number then sees it, because the effect
 ## asks the pipeline instead of the unit. That is what keeps a "takes 50% more damage" status
@@ -23,7 +23,7 @@ func _init(p_owner: Unit, p_defs: Dictionary = {}) -> void:
 	owner = p_owner
 	source_kind = CombatModifier.SourceKind.STATUS
 	source_id = "status"
-	_defs = p_defs if not p_defs.is_empty() else Unit.STATUS_DEFS
+	_defs = p_defs if not p_defs.is_empty() else StatusRegistry.all_defs()
 #endregion
 
 #region Public Methods

@@ -23,7 +23,7 @@ Constants:
 - L32 `CRAFT_BUTTON_SIZE: Vector2 = Vector2(36.0, 36.0)` — The Craft button, as the square icon button the top bar's actions wear.
 - L33 `CARD_BG: Color = Color(0.105, 0.135, 0.185, 1.0)`
 - L34 `CARD_BG_READY: Color = Color(0.125, 0.205, 0.215, 1.0)`
-- L35 `CARD_BORDER_READY: Color = Color(0.34, 0.62, 0.80, 0.9)`
+- L35 `CARD_BORDER_READY: Color = UiPalette.KEYCAP_BORDER`
 - L36 `CARD_BORDER: Color = Color(0.20, 0.25, 0.32, 1.0)`
 - L38 `KEY_TITLE: String = "ui.inventory.craft.title"`
 - L39 `SOURCE_TITLE: String = "CRAFTING"`
@@ -59,7 +59,7 @@ Private:
 - L253-254 `_on_craft_pressed`
 - L257-258 `_on_card_hovered`
 
-Uses: DebugMenuPopup, GameState, HudTooltipOverlay, InventoryItemVisuals, InventoryTooltipBuilder, ItemDefinition
+Uses: GameState, HudTooltipOverlay, InventoryItemVisuals, InventoryTooltipBuilder, ItemDefinition, UiPalette
 Used by: GDTest/InventoryPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, Scenes/HUD/InventoryPopup.gd, Scenes/HUD/InventorySidebar.gd
 Loads: —
 

@@ -186,7 +186,7 @@ def keep_clean(
 
 
 #region Pick rates: how often a choice was taken when it was on the table
-def offer_and_pick(decisions: list[dict]) -> dict:
+def offer_and_pick(decisions: list[dict]) -> dict: # noqa: C901 - legacy: complexity 25, do not grow
     """Counts, per skill / card / Ultimate, how often it was offered vs picked.
 
     `offered` is the honest denominator: a skill only counts when it was actually
@@ -751,7 +751,7 @@ def _bar(value: int, scale: int) -> str:
     return "#" * max(0, min(28, int(round(value / scale * 28))))
 
 
-def report(events, runs, picks, instead, presence, strategy, damage, paths,
+def report(events, runs, picks, instead, presence, strategy, damage, paths, # noqa: C901 - legacy: complexity 39, do not grow
            coverage=None, waste=None, cohorts=None, deaths=None, excluded=None) -> str:
     lines: list[str] = []
     add = lines.append

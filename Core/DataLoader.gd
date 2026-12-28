@@ -19,6 +19,7 @@ const WAVES_PATH: String = "res://Data/json/waves.json"
 const CONFIG_PATH: String = "res://Data/json/config.json"
 const FLAGS_PATH: String = "res://Data/json/features.json"
 const ITEMS_PATH: String = "res://Data/json/items.json"
+const STATUSES_PATH: String = "res://Data/json/statuses.json"
 
 const DEFAULT_MAX_MOXIE: int = 20
 const DEFAULT_MAX_HP: int = 10
@@ -98,7 +99,7 @@ static func db() -> GameDatabase:
 			if message.contains("missing data file"):
 				missing_data = true
 		if missing_data:
-			printerr("[DataLoader] Regenerate the JSON with: godot --headless --path . --script res://Tools/export_xlsx_to_json.gd")
+			printerr("[DataLoader] Missing required game data files.")
 		if not Engine.is_editor_hint():
 			quit_code(1)
 	return database
@@ -120,6 +121,7 @@ static func load_database() -> GameDatabase:
 	database.items = _build_items(_read_json_object(ITEMS_PATH))
 	database.config = _build_config(_read_json_object(CONFIG_PATH), database.units, database.items)
 	database.flags = _build_flags(_read_json_object(FLAGS_PATH))
+	database.statuses = _build_statuses(_read_json_object(STATUSES_PATH))
 	database.balance_hash = _compute_balance_hash()
 	if database.skills.is_empty():
 		_errors.append("[DataLoader] skills.json produced no skills")
@@ -173,7 +175,7 @@ static func _read_json_object(path: String) -> Dictionary:
 # HASH: SHA-256 over raw JSON text, fixed file order; any number/key/order edit changes it.
 static func _compute_balance_hash() -> String:
 	var parts: PackedStringArray = PackedStringArray()
-	for path: String in [SKILLS_PATH, ALLIES_PATH, ENEMIES_PATH, WAVES_PATH, CONFIG_PATH, ITEMS_PATH]:
+	for path: String in [SKILLS_PATH, ALLIES_PATH, ENEMIES_PATH, WAVES_PATH, CONFIG_PATH, ITEMS_PATH, STATUSES_PATH]:
 		parts.append(path)
 		parts.append(_read_text(path))
 	return ("\n".join(parts)).sha256_text()
@@ -392,6 +394,7 @@ static func _build_units(units_json: Dictionary, default_is_enemy: bool, skills:
 		unit.max_hp = maxi(1, _get_int(entry, "max_hp", DEFAULT_MAX_HP))
 		unit.max_moxie = maxi(1, _get_int(entry, "max_moxie", DEFAULT_MAX_MOXIE))
 		unit.is_enemy = _get_bool(entry, "is_enemy", default_is_enemy)
+		unit.is_boss = _get_bool(entry, "is_boss", false)
 		unit.skill_1 = _resolve_skill(entry, "skill_1", skills, unit_id)
 		unit.skill_2 = _resolve_skill(entry, "skill_2", skills, unit_id)
 		unit.ultimate = _resolve_skill(entry, "ultimate", skills, unit_id)
@@ -457,6 +460,7 @@ static func _clone_unit(original: UnitData) -> UnitData:
 	clone.ultimate = original.ultimate
 	clone.max_moxie = original.max_moxie
 	clone.is_enemy = original.is_enemy
+	clone.is_boss = original.is_boss
 	return clone
 static func _build_items(items_json: Dictionary) -> Dictionary:
 	var items: Dictionary = {}
@@ -485,6 +489,16 @@ static func _build_flags(raw: Dictionary) -> Dictionary:
 		var definitions: Dictionary = raw_flags
 		return definitions
 	return {}
+
+
+# SEED: a failed/empty read is an error and leaves StatusRegistry unloaded, never {} cached.
+static func _build_statuses(raw: Dictionary) -> Dictionary:
+	if raw.is_empty():
+		_errors.append("[DataLoader] statuses.json produced no statuses")
+		StatusRegistry.reset()
+		return {}
+	StatusRegistry.set_defs(raw)
+	return raw
 
 
 static func _build_config(config_json: Dictionary, units: Dictionary, items: Dictionary) -> Dictionary:

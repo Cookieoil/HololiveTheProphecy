@@ -141,20 +141,20 @@ const ACTION_SHORT_LABELS: Dictionary = {
 }
 ## The second line of a keycap's tooltip: what the key actually does.
 const ACTION_HINTS: Dictionary = {
-	ACTION_ALLY_1: "Selects Ally 1, or plays the selected card on it.",
-	ACTION_ALLY_2: "Selects Ally 2, or plays the selected card on it.",
-	ACTION_ALLY_3: "Selects Ally 3, or plays the selected card on it.",
+	ACTION_ALLY_1: "Selects Ally 1, or plays the card on it.",
+	ACTION_ALLY_2: "Selects Ally 2, or plays the card on it.",
+	ACTION_ALLY_3: "Selects Ally 3, or plays the card on it.",
 	ACTION_CONVERT: "Spends one action to gain one merge.",
-	ACTION_END_TURN: "Ends your turn and starts the enemy turn.",
-	ACTION_BAG: "Opens or closes the squad's shared inventory.",
+	ACTION_END_TURN: "Passes the turn to the enemy.",
+	ACTION_BAG: "Opens or closes the shared inventory.",
 	ACTION_SETTINGS: "Opens or closes the options window.",
-	ACTION_CARD_1: "Selects the first card in hand, or plays it on the hovered ally.",
-	ACTION_CARD_2: "Selects the second card in hand, or plays it on the hovered ally.",
-	ACTION_CARD_3: "Selects the third card in hand, or plays it on the hovered ally.",
-	ACTION_CARD_4: "Selects the fourth card in hand, or plays it on the hovered ally.",
-	ACTION_CARD_5: "Selects the fifth card in hand, or plays it on the hovered ally.",
-	ACTION_CARD_6: "Selects the sixth card in hand, or plays it on the hovered ally.",
-	ACTION_CARD_7: "Selects the seventh card in hand, or plays it on the hovered ally.",
+	ACTION_CARD_1: "Selects card 1, or casts it on the hovered ally.",
+	ACTION_CARD_2: "Selects card 2, or casts it on the hovered ally.",
+	ACTION_CARD_3: "Selects card 3, or casts it on the hovered ally.",
+	ACTION_CARD_4: "Selects card 4, or casts it on the hovered ally.",
+	ACTION_CARD_5: "Selects card 5, or casts it on the hovered ally.",
+	ACTION_CARD_6: "Selects card 6, or casts it on the hovered ally.",
+	ACTION_CARD_7: "Selects card 7, or casts it on the hovered ally.",
 }
 #endregion
 

@@ -27,6 +27,7 @@ import importlib.util
 import io
 import json
 import shutil
+import subprocess
 import tempfile
 from pathlib import Path
 
@@ -858,6 +859,123 @@ check("a change that writes more commentary than code is refused",
 check("a diff over no script is silent", not slop._check_added(
     "+++ b/Data/json/config.json\n@@ -1,0 +2,1 @@\n+# Step 1\n"))
 
+# BIRTH: a new file is the one place a god object can be born, so --diff judges it at birth.
+def new_file_diff(path: str, lines: list[str]) -> str:
+    body = "".join("+%s\n" % line for line in lines)
+    return (
+        "diff --git a/%s b/%s\n" % (path, path)
+        + "new file mode 100644\n"
+        + "index 0000000..1111111\n"
+        + "--- /dev/null\n"
+        + "+++ b/%s\n" % path
+        + "@@ -0,0 +1,%d @@\n" % len(lines)
+        + body
+    )
+
+BIG_SCENE = new_file_diff("Scenes/HUD/Big.gd", ["var x%d: int = 1" % i for i in range(500)])
+check("a new 500-line game script is refused",
+      any("over the 450-line ceiling" in m for m in slop._check_added(BIG_SCENE)),
+      str(slop._check_added(BIG_SCENE)))
+
+IMPERATIVE_SCENE = new_file_diff("Scenes/HUD/Built.gd", ["Label.new()" for _ in range(20)])
+check("a new screen of 20 imperative UI nodes is refused",
+      any("hand-builds 20 UI nodes" in m for m in slop._check_added(IMPERATIVE_SCENE)),
+      str(slop._check_added(IMPERATIVE_SCENE)))
+
+SMALL_SCENE = new_file_diff("Scenes/HUD/Fine.gd", ["Label.new()" for _ in range(5)])
+check("a new screen with few imperative nodes is not refused",
+      not any("hand-builds" in m for m in slop._check_added(SMALL_SCENE)),
+      str(slop._check_added(SMALL_SCENE)))
+
+COMMENTED_SCENE = new_file_diff(
+    "Scenes/HUD/Documented.gd",
+    ["var x%d: int = 1" % i for i in range(20)]
+    + ["# the UI lives in a .tscn scene, not in imperative Label.new() calls"] * 20,
+)
+check("a new screen whose comments mention Label.new() is not refused",
+      not any("hand-builds" in m for m in slop._check_added(COMMENTED_SCENE)),
+      str(slop._check_added(COMMENTED_SCENE)))
+
+TRAILING_SCENE = new_file_diff(
+    "Scenes/HUD/Trailing.gd",
+    ["var node%d = Label.new() # one node per row" % i for i in range(20)],
+)
+check("a trailing comment does not double-count an imperative node",
+      any("hand-builds 20 UI nodes" in m for m in slop._check_added(TRAILING_SCENE)),
+      str(slop._check_added(TRAILING_SCENE)))
+
+EDITED_SCENE = (
+    "diff --git a/Scenes/HUD/Old.gd b/Scenes/HUD/Old.gd\n"
+    "index 1111111..2222222 100644\n"
+    "--- a/Scenes/HUD/Old.gd\n"
+    "+++ b/Scenes/HUD/Old.gd\n"
+    "@@ -10,0 +11,20 @@\n"
+    + "".join("+Label.new()\n" for _ in range(20))
+)
+check("an edited (not new) screen is not held to the birth rule",
+      not any("hand-builds" in m for m in slop._check_added(EDITED_SCENE)),
+      str(slop._check_added(EDITED_SCENE)))
+
+TOOL_BIG = new_file_diff("GDTest/BigTest.gd", ["var x%d: int = 1" % i for i in range(500)])
+check("a new 500-line test script is not held to the game-script ceiling",
+      not any("over the 450-line ceiling" in m for m in slop._check_added(TOOL_BIG)),
+      str(slop._check_added(TOOL_BIG)))
+
+UNTRACKED_SCENE = [("Scenes/HUD/Untracked.gd", index + 1, "Label.new()") for index in range(20)]
+check("an untracked new screen is judged at birth through the extra lines",
+      any("hand-builds 20 UI nodes" in m for m in slop._check_added("", UNTRACKED_SCENE)),
+      str(slop._check_added("", UNTRACKED_SCENE)))
+
+UNTRACKED_BIG = [
+    ("Scenes/HUD/UntrackedBig.gd", index + 1, "var x%d: int = 1" % index) for index in range(500)
+]
+check("an untracked new 500-line game script is refused at birth",
+      any("over the 450-line ceiling" in m for m in slop._check_added("", UNTRACKED_BIG)),
+      str(slop._check_added("", UNTRACKED_BIG)))
+
+if shutil.which("git") is not None:
+    BASE_REPO = Path(tempfile.mkdtemp(prefix="slop-base-"))
+
+    def base_git(*args: str) -> str:
+        completed = subprocess.run(
+            ["git", "-C", str(BASE_REPO), *args],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
+        )
+        return completed.stdout.strip()
+
+    def lint_base(base: str) -> tuple[int, str]:
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            code = slop.lint_diff(BASE_REPO, False, base)
+        return code, buffer.getvalue()
+
+    try:
+        base_git("init", "-q")
+        base_git("config", "user.email", "slop-test@example.invalid")
+        base_git("config", "user.name", "Slop Test")
+        tracked = BASE_REPO / "Managers" / "Thing.gd"
+        tracked.parent.mkdir(parents=True, exist_ok=True)
+        tracked.write_text("extends RefCounted\nvar health: int = 1\n", encoding="utf-8")
+        base_git("add", "Managers/Thing.gd")
+        base_git("-c", "commit.gpgsign=false", "commit", "-q", "-m", "base")
+        base_ref = base_git("rev-parse", "HEAD")
+        tracked.write_text(
+            "extends RefCounted\nvar health: int = 1\n# Update health\nupdate_health(unit)\n",
+            encoding="utf-8",
+        )
+        base_git("add", "Managers/Thing.gd")
+        base_git("-c", "commit.gpgsign=false", "commit", "-q", "-m", "head")
+        code, output = lint_base(base_ref)
+        check("--base judges the committed range against that ref",
+              code == 1 and "restates the line below it" in output, output)
+        code, output = lint_base("HEAD")
+        check("--base over an empty range passes",
+              code == 0 and "passed" in output, output)
+        code, output = lint_base("refs/heads/never-fetched")
+        check("an unreachable --base fails loudly instead of skipping the gate",
+              code == 1 and "could not diff" in output, output)
+    finally:
+        shutil.rmtree(BASE_REPO, ignore_errors=True)
 
 
 clear()

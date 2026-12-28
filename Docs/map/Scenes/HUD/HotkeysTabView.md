@@ -27,22 +27,22 @@ Constants:
 - L42 `CAPTION_FONT_SIZE: int = 10`
 - L43 `BUTTON_STATES: Array[String]`
 - L46 `BOLT_STATES: Array[String]` — A toggle button draws `pressed` while it is on and `hover_pressed` while it is on *and* hovered, so both need a style or the lit chip loses its hover.
-- L48 `KEYCAP_BG: Color = Color(0.11, 0.14, 0.20, 1.0)`
-- L49 `KEYCAP_HOVER_BG: Color = Color(0.16, 0.21, 0.29, 1.0)`
-- L50 `KEYCAP_PRESSED_BG: Color = Color(0.09, 0.13, 0.19, 1.0)`
-- L51 `KEYCAP_BORDER: Color = Color(0.34, 0.62, 0.80, 0.9)`
-- L52 `KEYCAP_ACTIVE_BORDER: Color = Color(0.62, 0.88, 1.0)`
+- L48 `KEYCAP_BG: Color = UiPalette.KEYCAP_BG`
+- L49 `KEYCAP_HOVER_BG: Color = UiPalette.KEYCAP_HOVER_BG`
+- L50 `KEYCAP_PRESSED_BG: Color = UiPalette.KEYCAP_PRESSED_BG`
+- L51 `KEYCAP_BORDER: Color = UiPalette.KEYCAP_BORDER`
+- L52 `KEYCAP_ACTIVE_BORDER: Color = UiPalette.KEYCAP_ACTIVE_BORDER`
 - L53 `BOLT_BG: Color = Color(0.07, 0.09, 0.13, 1.0)`
 - L54 `BOLT_HOVER_BG: Color = Color(0.12, 0.17, 0.23, 1.0)`
-- L55 `BOLT_ON_BG: Color = Color(0.10, 0.26, 0.34, 1.0)`
+- L55 `BOLT_ON_BG: Color = UiPalette.BOLT_ON_BG`
 - L56 `BOLT_BORDER: Color = Color(0.26, 0.42, 0.54, 0.9)`
 - L57 `BOLT_HOVER_BORDER: Color = Color(0.45, 0.70, 0.88)`
-- L58 `BOLT_ON_BORDER: Color = Color(0.45, 0.95, 1.0)`
+- L58 `BOLT_ON_BORDER: Color = UiPalette.BOLT_ON_BORDER`
 - L65 `FOCUS_BORDER: Color = KEYCAP_ACTIVE_BORDER` — The ring a focused control draws, in the tone a hovered keycap already uses. It lives on this page because this is where the window's control chrome and its lit…
 - L66 `FOCUS_BORDER_WIDTH: int = 2`
-- L67 `CAPTION_COLOR: Color = Color(0.58, 0.66, 0.78)`
-- L68 `CAPTURE_COLOR: Color = Color(1.0, 0.75, 0.38)`
-- L70 `QUICK_CAST_ON_COLOR: Color = Color(0.45, 0.95, 1.0)` — A lit quick-cast chip is bright cyan; an off one reads as inert slate.
+- L67 `CAPTION_COLOR: Color = UiPalette.CAPTION_COLOR`
+- L68 `CAPTURE_COLOR: Color = UiPalette.CAPTURE_COLOR`
+- L70 `QUICK_CAST_ON_COLOR: Color = UiPalette.QUICK_CAST_ON_COLOR` — A lit quick-cast chip is bright cyan; an off one reads as inert slate.
 - L71 `QUICK_CAST_OFF_COLOR: Color = Color(0.46, 0.55, 0.66)`
 - L72 `QUICK_CAST_OFF_HOVER_COLOR: Color = Color(0.66, 0.78, 0.90)`
 - L75 `TAB_TITLE: String = "Hotkeys"` — The tab title, and the node name the TabContainer shows as the tab label.
@@ -117,7 +117,7 @@ Private:
 - L513-516 `_on_indicator_toggled`
 - L519-522 `_on_switch_on_press_toggled`
 
-Uses: HotkeySettings, HudOptionsChrome
-Used by: GDTest/BattleScenePlaytestTest.gd, GDTest/EndTurnButtonTest.gd, GDTest/SettingsChromePlaytestTest.gd, GDTest/SettingsViewportPlaytestTest.gd, Scenes/HUD/ControllerTabView.gd, Scenes/HUD/EndTurnButton.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SettingsRowChrome.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
+Uses: HotkeySettings, SettingsRowChrome, UiPalette
+Used by: GDTest/BattleScenePlaytestTest.gd, GDTest/ConvertButtonTest.gd, GDTest/EndTurnButtonTest.gd, GDTest/SettingsChromePlaytestTest.gd, GDTest/SettingsPopupStyleTest.gd, GDTest/SettingsViewportPlaytestTest.gd, GDTest/UiTokensTest.gd, Scenes/HUD/ControllerTabView.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SettingsRowChrome.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
 Loads: res://Scenes/BattleScene/Assets/icon2.png
 

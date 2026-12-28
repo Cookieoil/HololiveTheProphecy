@@ -24,17 +24,15 @@ const RECIPE_GAP: int = 3
 const CHIP_HEIGHT: float = 40.0
 const CHIP_CELL: float = 8.0
 const CHIP_GAP: int = 6
-const CHIP_PAD_H: float = 8.0
-const CHIP_PAD_V: float = 5.0
 const CHIP_FONT_SIZE: int = 12
 ## The two stand-ins the whole interface draws while the art pass is pending: the same pair the top
 ## bar, the status strip and the quick-cast bolts already use, so a tag looks like the rest of it.
 const TAG_ART_COMPONENT: Texture2D = preload("res://Scenes/BattleScene/Assets/icon.svg")
 const TAG_ART_FINISHED: Texture2D = preload("res://Scenes/BattleScene/Assets/icon2.png")
 const OK_COLOR: Color = Color(0.45, 0.85, 0.58)
-const TITLE_COLOR: Color = DebugMenuPopup.TITLE_COLOR
-const MUTED_COLOR: Color = DebugMenuPopup.SECTION_COLOR
-const READOUT_COLOR: Color = DebugMenuPopup.READOUT_COLOR
+const TITLE_COLOR: Color = UiPalette.TITLE_COLOR
+const MUTED_COLOR: Color = UiPalette.SECTION_COLOR
+const READOUT_COLOR: Color = UiPalette.READOUT_COLOR
 
 ## What each modifier key is called in a summary line, as `[key, english]` so the line reads in the
 ## player's language while the number stays the number the pipeline uses. `art` is the stand-in its
@@ -110,11 +108,7 @@ static func chip_panel(definitions: Dictionary, item_id: String) -> PanelContain
 	var chip: PanelContainer = PanelContainer.new()
 	chip.custom_minimum_size = Vector2(0.0, CHIP_HEIGHT)
 	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	chip.add_theme_stylebox_override("panel", InventoryChrome.chip_box(
-		fill_for(definitions, item_id),
-		InventoryGridCanvas.border_of(ItemDefinition.find(definitions, item_id)),
-		0, CHIP_PAD_H, CHIP_PAD_V
-	))
+	chip.theme_type_variation = _chip_variation(ItemDefinition.find(definitions, item_id))
 	var row: HBoxContainer = HBoxContainer.new()
 	row.name = "Chip"
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -258,6 +252,16 @@ static func stat_art(key: String) -> Texture2D:
 
 
 #region Private Methods
+static func _chip_variation(definition: ItemDefinition) -> StringName:
+	if definition == null:
+		return &"HudInventoryChipComponent"
+	if definition.tier == ItemDefinition.TIER_STONE:
+		return &"HudInventoryChipStone"
+	if definition.tier == ItemDefinition.TIER_FINISHED:
+		return &"HudInventoryChipFinished"
+	return &"HudInventoryChipComponent"
+
+
 static func _sorted_keys(totals: Dictionary) -> PackedStringArray:
 	var keys: Array = totals.keys()
 	keys.sort()

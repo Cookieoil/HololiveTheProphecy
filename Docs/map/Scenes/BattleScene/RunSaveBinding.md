@@ -10,7 +10,7 @@ Sections: Constants · Public Variables · Private Variables · Public Methods �
 Constants:
 - L21 `FLAG_NAME: String = "run_save_resume"` — Staged flag this whole path is bounded by (Data/json/features.json).
 - L23 `LAUNCH_BUCKET: String = "launch"` — The bucket the launch-time gate resolves on. Constant on purpose - see the class doc.
-- L26 `LAYER: int = 26` — Above the HUD, the tester palette and the options window; below the result cutscene (30) and the consent gate (35), neither of which can be open while this offe…
+- L26 `LAYER: int = UiLayers.RESUME_OFFER` — Above the HUD, the tester palette and the options window; below the result cutscene (30) and the consent gate (35), neither of which can be open while this offe…
 - L27 `PROMPT_NAME: String = "ResumeRunPrompt"`
 - L30 `OFFER_PATH: String = "RunSaveLayer/ResumeRunPrompt"` — Where the offer lives under the scene root, so an input route can ask whether it is up without holding a reference to a binding that may already be gone.
 - L32 `BALANCE_WARNING_KEY: String = "ui.resume_run.balance_moved"` — The balance note's locale key and its English source (`Data/Localization/ui_strings.json`).
@@ -36,7 +36,7 @@ Private:
 - L132-152 `_offer`
 - L155-158 `_balance_moved`
 
-Uses: FeatureFlags, GameDatabase, GameManager, GameUI, ResumeRunPrompt, RunCheckpoint, RunSaveSerializer, RunSaveStore, TranslationLoader, UnitData
-Used by: GDTest/BattleStagePlaytestTest.gd, GDTest/EndTurnButtonTest.gd, GDTest/PauseMenuPlaytestTest.gd, GDTest/RunSaveResumePlaytestTest.gd, Scenes/BattleScene/BattleScene.gd
+Uses: FeatureFlags, GameDatabase, GameManager, GameUI, ResumeRunPrompt, RunCheckpoint, RunSaveSerializer, RunSaveStore, TranslationLoader, UiLayers, UnitData
+Used by: GDTest/BattleStagePlaytestTest.gd, GDTest/ConvertButtonTest.gd, GDTest/EndTurnButtonTest.gd, GDTest/PauseMenuPlaytestTest.gd, GDTest/RunSaveResumePlaytestTest.gd, Scenes/BattleScene/BattleScene.gd
 Loads: —
 

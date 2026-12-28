@@ -389,6 +389,10 @@ if ($Run.Trim()) {
         if ($head -match '^(pwsh|powershell|python|node)(\.exe)?$') {
             Write-Output ("  -Run takes a script path and its arguments: -Run 'Tools/preflight.ps1 -Summary'")
         }
+        # WHY: a hand-typed `gh pr checks` poll stopped the turn on #198 and again on #222.
+        if ($head -match '^gh(\.exe)?$') {
+            Write-Output ("  wait on a PR detached instead: -Run 'Tools/wait_pr_checks.ps1 -Pr <n>'")
+        }
         exit 2
     }
     $Command = '& ' + "'" + ($scriptPath -replace "'", "''") + "'"

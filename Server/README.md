@@ -150,6 +150,14 @@ Server/supabase/
   migrations/027_views_that_survive_a_malformed_row.sql  # a JSONB field whose inner type is
                                          # wrong (`"applied": "oops"`, a scalar where an array
                                          # belongs) failed the view that read it, forever
+  migrations/028_ensure_telemetry_retention_is_scheduled.sql  # pg_cron enabled *after* 013/016
+                                         # ran left no telemetry-retention job at all; schedules
+                                         # it by name, because pg_cron grants select - not delete
+                                         # - on cron.job to the deploy role
+  migrations/029_ingest_stalled_expects_traffic.sql  # `ingest_stalled` is a traffic SLA at
+                                         # launch: `p_expect_traffic` lets a pre-launch project
+                                         # turn the expectation off, naming the last arrival,
+                                         # without blinding any other verdict
   functions/telemetry-ingest/index.ts    # validated, idempotent batch ingest
   functions/telemetry-ingest/deno.lock   # the pinned esm.sh dependency graph, enforced
                                          # with `deno check --frozen-lockfile`
@@ -157,9 +165,9 @@ Server/supabase/
   gateway/worker.ts                      # Cloudflare edge proxy: per-IP limit + secret
   gateway/wrangler.toml.example          # how to deploy the edge gateway
   tests/supabase_roles.sql               # creates anon / authenticated / service_role, so the
-                                         # guarded ACL blocks in 008-027 actually execute in the
+                                         # guarded ACL blocks in 008-029 actually execute in the
                                          # gate; apply it BEFORE the migrations
-  tests/migrations_test.sql              # 001-027 applied to a real PostgreSQL, then the
+  tests/migrations_test.sql              # 001-029 applied to a real PostgreSQL, then the
                                          # views, the RPC, the counter, the prune and the API
                                          # role boundary asserted
 ```
@@ -461,7 +469,15 @@ migration is a deliberate no-op. `016_retention_scaling.sql` then moves it to an
 interval, because one call a day retires at most `p_batch_limit` rows and a run's 30-40 decisions
 outrun that: the hourly schedule raises the daily ceiling 24-fold without raising the per-call
 bound the WAL safety rests on. Because a migration applies once, enabling `pg_cron` *after* `013`
-has run does not re-apply it — run this in the SQL editor in that case:
+has run does not re-apply it — `028_ensure_telemetry_retention_is_scheduled.sql` exists for exactly
+that case, so the next deploy re-establishes the hourly job and the health poll goes quiet on its
+own. That migration schedules by name and never touches `cron.job` directly, because pg_cron grants
+`select` on that table and nothing else — a deploy role that is not the job's owner gets
+`permission denied for table job` (42501) from a `delete`, which is how `013`/`016`'s clearing step
+would fail on a project whose extension was enabled late. If the deploy role turns out to lack
+`insert` too, `028` prints that in its notice instead of failing the chain, and the job is created
+once from the Dashboard's **Integrations → Cron** page (hourly, running
+`select public.prune_telemetry_data()`), or in the SQL editor with the same statement:
 
 ```sql
 select cron.schedule('telemetry-retention', '0 * * * *',
@@ -509,7 +525,7 @@ only speaks when it is angry cannot be told apart from one that stopped running.
 
 | check | severity | fires when |
 | --- | --- | --- |
-| `ingest_stalled` | critical | no run in the window while the window before it had some — the pipeline broke, not "nobody played" |
+| `ingest_stalled` | critical | no run in the window on a store that has ever received one — the pipeline broke, not "nobody played", and it stays critical for as long as the outage lasts (`023`). `p_expect_traffic => false` says this deployment is pre-launch, so the check reports `ok` while still naming the last arrival; every other verdict keeps its severity (`029`) |
 | `retention_scheduled` | critical | `pg_cron` is installed and there is no `telemetry-retention` job, so the store is unbounded |
 | `retention_ran` | critical | the most recent `telemetry-retention` run **failed** — the store grows while every other check stays green (`016`) |
 | `clock_skew` | warning | a run's client clock is more than a day off the server's |
@@ -529,6 +545,22 @@ parsing text. The thresholds are parameters with defaults, exactly like
 same file hourly against the project and goes red on a critical finding, which is the alert.
 It reads one secret, `SUPABASE_DB_URL` - the **Session pooler** connection string from the
 project's Connect panel - and prints a notice instead of failing where it is not set.
+
+A quiet store has two different meanings and the workflow separates them, because a monitor that
+cries wolf before launch is muted by launch:
+
+- **`EXPECT_LIVE_TRAFFIC`** (a **variable** on the `monitoring` environment; unset = `true`) is
+  passed to `check_health.sql` as `-v expect_traffic`. `false` records that no players are
+  expected yet, so `ingest_stalled` reports `ok` instead of going red on every quiet day (`029`);
+  anything but `true`/`false` fails the step by name rather than surfacing as a PostgreSQL cast
+  error. Leave it unset the day the game ships and the window becomes a traffic SLA again, with
+  no migration, no redeploy and no edit here.
+- **`Probe the ingest path`** proves the pipeline itself, every hour, with an empty batch: a
+  `POST {}` at the endpoint `project.godot` ships travels Worker → Edge Function → database and
+  must answer `200` *and* a `stored` object, writing nothing. It is the probe
+  `deploy_gateway.yml` runs on a merge, on a schedule instead - so a pipeline that broke after
+  the last deploy is caught inside the hour on a project with no players at all, which is the
+  coverage turning the expectation off would otherwise cost.
 
 ## Testing the migrations
 

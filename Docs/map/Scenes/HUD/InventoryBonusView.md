@@ -10,7 +10,7 @@ Sections: Constants · Public Variables · Lifecycle Methods · Public Methods �
 Constants:
 - L16 `ROW_FONT_SIZE: int = 11`
 - L17 `ROW_SEPARATION: int = 4`
-- L18 `SECTION_COLOR: Color = DebugMenuPopup.SECTION_COLOR`
+- L18 `SECTION_COLOR: Color = UiPalette.SECTION_COLOR`
 - L20 `KEY_EMPTY: String = "ui.inventory.summary.empty"`
 - L21 `SOURCE_EMPTY: String`
 - L22 `KEY_ENEMIES: String = "ui.inventory.summary.enemies"`
@@ -27,7 +27,7 @@ Private:
 - L32-35 `_init`
 - L76-79 `_clear`
 
-Uses: DebugMenuPopup, GameState, InventoryItemVisuals, ItemDefinition
+Uses: GameState, InventoryItemVisuals, ItemDefinition, UiPalette
 Used by: GDTest/InventoryWindowPlaytestTest.gd, Scenes/HUD/InventorySidebar.gd
 Loads: —
 

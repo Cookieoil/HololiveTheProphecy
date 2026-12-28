@@ -48,6 +48,6 @@ Private:
 - L190-207 `_build_icons`
 
 Uses: Card, CardSurfaceRig
-Used by: GDTest/PileViewerPlaytestTest.gd, Scenes/Cards/CardUI.gd, Scenes/HUD/PileViewerPopup.gd
+Used by: GDTest/PileViewerPlaytestTest.gd, GDTest/UnitInspectorPlaytestTest.gd, Scenes/Cards/CardUI.gd, Scenes/HUD/PileViewerPopup.gd, Scenes/HUD/UnitInspectorPanel.gd
 Loads: res://Scenes/Cards/CardUI.tscn
 

@@ -191,8 +191,8 @@ msgstr ""
 #: Data/json/skills.json
 msgctxt "skill.buff_2.merged_desc"
 msgid ""
-"Merged (Instead): Give 2 cards in hand +[Value / 2 + 2] Value. Your next ski"
-"ll this turn gains +[Value / 2 + 2] Value."
+"Merged (Instead): Give 2 cards in hand and your next skill +[Value / 2 + 2] "
+"Value."
 msgstr ""
 
 #. Skill 'buff_2' name shown on the card and tooltip.
@@ -367,6 +367,12 @@ msgstr ""
 
 #. Interface label.
 #: Data/Localization/ui_strings.json
+msgctxt "ui.battle.convert"
+msgid "Convert"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
 msgctxt "ui.battle.defeat"
 msgid "DEFEAT"
 msgstr ""
@@ -398,13 +404,13 @@ msgstr ""
 #. Interface label. Keep these tokens unchanged: %s
 #: Data/Localization/ui_strings.json
 msgctxt "ui.inventory.button.tooltip"
-msgid "Inventory - %s\nThe squad's shared inventory. Placed items buff every ally."
+msgid "Inventory - %s\nShared bag. Placed items buff all allies."
 msgstr ""
 
 #. Interface label.
 #: Data/Localization/ui_strings.json
 msgctxt "ui.inventory.button.tooltip.unbound"
-msgid "Inventory\nThe squad's shared inventory. Placed items buff every ally."
+msgid "Inventory\nShared bag. Placed items buff all allies."
 msgstr ""
 
 #. Interface label. Keep these tokens unchanged: %d
@@ -552,7 +558,7 @@ msgstr ""
 #. Interface label.
 #: Data/Localization/ui_strings.json
 msgctxt "ui.inventory.rotate.hint"
-msgid "Turn the item in hand a quarter clockwise (R, or a right click on a cell)."
+msgid "Rotate 90 degrees clockwise (R or right-click)."
 msgstr ""
 
 #. Interface label. Keep these tokens unchanged: %s
@@ -777,10 +783,10 @@ msgctxt "ui.inventory.stone.op.empower"
 msgid "makes this item %d%% stronger, its numbers and its effect"
 msgstr ""
 
-#. Interface label. Keep these tokens unchanged: %% %d
+#. Interface label. Keep these tokens unchanged: %+d
 #: Data/Localization/ui_strings.json
 msgctxt "ui.inventory.stone.op.empower_numbers"
-msgid "makes this item's numbers %d%% bigger"
+msgid "adds %+d to this item's numbers"
 msgstr ""
 
 #. Interface label. Keep these tokens unchanged: %s
@@ -1201,12 +1207,6 @@ msgctxt "ui.resume_run.title"
 msgid "Continue Run"
 msgstr ""
 
-#. Interface label. Keep these tokens unchanged: %d %s
-#: Data/Localization/ui_strings.json
-msgctxt "ui.skill.header"
-msgid "Skill %d (%s)"
-msgstr ""
-
 #. Interface label.
 #: Data/Localization/ui_strings.json
 msgctxt "ui.skill.merge.double"
@@ -1221,6 +1221,12 @@ msgstr ""
 
 #. Interface label.
 #: Data/Localization/ui_strings.json
+msgctxt "ui.skill.merge.merged_instead"
+msgid "Merged (Instead)"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
 msgctxt "ui.skill.merge.none"
 msgid "Unmerged"
 msgstr ""
@@ -1229,18 +1235,6 @@ msgstr ""
 #: Data/Localization/ui_strings.json
 msgctxt "ui.skill.no_description"
 msgid "No description."
-msgstr ""
-
-#. Interface label.
-#: Data/Localization/ui_strings.json
-msgctxt "ui.skill.parity.even"
-msgid "Even"
-msgstr ""
-
-#. Interface label.
-#: Data/Localization/ui_strings.json
-msgctxt "ui.skill.parity.odd"
-msgid "Odd"
 msgstr ""
 
 #. Interface label. Keep these tokens unchanged: %d %s
@@ -1253,6 +1247,108 @@ msgstr ""
 #: Data/Localization/ui_strings.json
 msgctxt "ui.skill.subtitle_bonus"
 msgid "%s  •  %d (%d%+d) Value"
+msgstr ""
+
+#. Interface label. Keep these tokens unchanged: %d
+#: Data/Localization/ui_strings.json
+msgctxt "ui.status.count_rounds"
+msgid "(%d round(s))"
+msgstr ""
+
+#. Interface label. Keep these tokens unchanged: %d
+#: Data/Localization/ui_strings.json
+msgctxt "ui.status.count_short"
+msgid "· %d"
+msgstr ""
+
+#. Interface label. Keep these tokens unchanged: %d
+#: Data/Localization/ui_strings.json
+msgctxt "ui.status.count_stacks"
+msgid "×%d"
+msgstr ""
+
+#. Interface label. Keep these tokens unchanged: %d
+#: Data/Localization/ui_strings.json
+msgctxt "ui.unit_inspector.bonus.threshold"
+msgid "Roll %d+"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.unit_inspector.pill.ult"
+msgid "ULT"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.unit_inspector.ready"
+msgid "Ready"
+msgstr ""
+
+#. Interface label. Keep these tokens unchanged: %d
+#: Data/Localization/ui_strings.json
+msgctxt "ui.unit_inspector.slot.skill"
+msgid "Skill %d"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.unit_inspector.slot.ultimate"
+msgid "Ultimate"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.unit_inspector.stat.hp"
+msgid "HP"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.unit_inspector.stat.hp_body"
+msgid "Unit health. Defeated at 0."
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.unit_inspector.stat.moxie"
+msgid "Moxie"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.unit_inspector.stat.moxie_body"
+msgid "Charges the Ultimate. Full at max."
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.unit_inspector.stat.shield"
+msgid "Shield"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.unit_inspector.stat.shield_body"
+msgid "Absorbs damage before HP."
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.unit_inspector.status.none"
+msgid "No statuses"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.unit_inspector.this_turn"
+msgid "This turn"
+msgstr ""
+
+#. Interface label.
+#: Data/Localization/ui_strings.json
+msgctxt "ui.unit_inspector.title"
+msgid "UNIT"
 msgstr ""
 
 #. Unit 'boss_enemy' display name.

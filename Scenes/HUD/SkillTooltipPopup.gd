@@ -128,6 +128,7 @@ func _build_body(content_w: float) -> RichTextLabel:
 	_body_rtl.add_theme_font_size_override("bold_font_size", 14)
 	_body_rtl.add_theme_constant_override("line_separation", 3)
 	_body_rtl.add_theme_color_override("default_color", NORMAL_BODY)
+	_body_rtl.meta_underlined = false
 	_body_rtl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_body_rtl.meta_hover_started.connect(_on_meta_hover_started)
 	_body_rtl.meta_hover_ended.connect(_on_meta_hover_ended)
@@ -145,6 +146,7 @@ func _build_footer(content_w: float) -> RichTextLabel:
 	_footer_rtl.size = Vector2(content_w, 0.0)
 	_footer_rtl.add_theme_font_size_override("normal_font_size", 12)
 	_footer_rtl.add_theme_font_size_override("bold_font_size", 12)
+	_footer_rtl.meta_underlined = false
 	_footer_rtl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return _footer_rtl
 

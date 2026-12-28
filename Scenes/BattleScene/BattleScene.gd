@@ -48,36 +48,36 @@ extends GameUI
 ## rollout in features.json (see Core/FeatureFlags.gd). Empty in a normal run.
 @export var flag_overrides: Dictionary = {}
 
-@onready var hand_bar: HandBar = $HUD/HandBar
-@onready var allies_container: HBoxContainer = $EntityOverlay/AlliesRow
-@onready var enemies_container: HBoxContainer = $EntityOverlay/EnemiesRow
+@onready var hand_bar: HandBar = %HandBar
+@onready var allies_container: HBoxContainer = %AlliesRow
+@onready var enemies_container: HBoxContainer = %EnemiesRow
 
-@onready var battle_overlay: BattleOverlayController = $BattleOverlay
+@onready var battle_overlay: BattleOverlayController = %BattleOverlay
 
-@onready var wave_value_label: Label = $HUD/TopBar/Margin/HBox/LeftGroup/WaveStat/Value
-@onready var dice_value_label: Label = $HUD/TopBar/Margin/HBox/LeftGroup/DiceStat/Value
-@onready var actions_value_label: Label = $HUD/TopBar/Margin/HBox/CenterGroup/ActionsStat/Value
-@onready var merges_value_label: Label = $HUD/TopBar/Margin/HBox/CenterGroup/MergesStat/Value
-@onready var deck_value_label: Label = $HUD/TopBar/Margin/HBox/CenterGroup/DeckStat/Value
-@onready var discard_value_label: Label = $HUD/TopBar/Margin/HBox/CenterGroup/DiscardStat/Value
-@onready var convert_button: Button = $HUD/TopBar/Margin/HBox/RightGroup/ConvertButton
-@onready var end_turn_button: EndTurnButton = $HUD/EndTurnAnchor/EndTurnButton
-@onready var settings_button: Button = $HUD/TopBar/Margin/HBox/RightGroup/SettingsButton
-@onready var log_label: RichTextLabel = $HUD/MessageLog
+@onready var wave_value_label: Label = %WaveValue
+@onready var dice_value_label: Label = %DiceValue
+@onready var actions_value_label: Label = %ActionsValue
+@onready var merges_value_label: Label = %MergesValue
+@onready var deck_value_label: Label = %DeckValue
+@onready var discard_value_label: Label = %DiscardValue
+@onready var convert_button: ConvertButton = %ConvertButton
+@onready var end_turn_button: EndTurnButton = %EndTurnButton
+@onready var settings_button: Button = %SettingsButton
+@onready var log_label: RichTextLabel = %MessageLog
 
-@onready var debug_layer: CanvasLayer = $DebugLayer
-@onready var debug_button: Button = $DebugLayer/DebugButton
+@onready var debug_layer: CanvasLayer = %DebugLayer
+@onready var debug_button: Button = %DebugButton
 
 var game_manager: GameManager
 ## Tester overlay, built in code and mounted on `debug_layer`.
 var debug_menu: DebugMenuPopup
-## End-of-battle cutscene, built in code and mounted on its own top layer.
-var result_overlay: BattleResultOverlay
-var result_layer: CanvasLayer
+## End-of-battle cutscene the scene mounts on `ResultLayer` (30).
+@onready var result_overlay: BattleResultOverlay = %BattleResultOverlay
+@onready var result_layer: CanvasLayer = %ResultLayer
 ## Copies the rendered battle into the back buffer, so the cutscene's backdrop
 ## shader can grade what is behind it (a CanvasItem screen texture needs a
 ## BackBufferCopy drawn in front of the reader).
-var result_back_buffer: BackBufferCopy
+@onready var result_back_buffer: BackBufferCopy = %ResultBackBuffer
 ## First-launch telemetry disclosure, built in code and mounted on its own top layer so it owns
 ## the screen until the player answers. `consent_gate` owns the popup, the layer and the
 ## uploader; the field below is the popup itself, which every playtest clicks.
@@ -104,12 +104,13 @@ var pause_menu: PauseMenuBinding = PauseMenuBinding.new()
 ## The multi-plane backdrop and its camera (Core/Stage/), one call per moment it answers.
 var stage_binding: StageBinding = StageBinding.new()
 ## The opening fade: the chrome arrives with the first state instead of being on screen at
-## the launch frame. Bounded by `battle_hud_intro`; `get_player_action()` awaits it.
+## the launch frame. `get_player_action()` awaits it.
 var hud_intro: HudIntroFade = HudIntroFade.new()
-## The options window, built in code and mounted on its own layer (25): above the
+## The options window the scene mounts on `SettingsLayer` (25): above the
 ## HUD and the debug palette, below the result cutscene and the consent gate.
-var settings_popup: SettingsPopup
-var settings_layer: CanvasLayer
+@onready var settings_popup: SettingsPopup = %SettingsPopup
+@onready var settings_layer: CanvasLayer = %SettingsLayer
+
 var _settings_snapshot: Dictionary = {}
 var _settings_hotkey_snapshot: Dictionary = {}
 ## The units a pending `ask_pick_targets()` prompt is offering, empty when no
@@ -119,6 +120,7 @@ var target_candidates: Array[Unit] = []
 var _awaiting_player_action: bool = false
 var _give_up_pending: bool = false
 var _intent_cache: Dictionary[Unit, Dictionary] = {}
+var _message_tween: Tween
 
 signal action_decided(action_dict: Dictionary)
 signal unit_selected_for_target(unit: Unit)
@@ -131,9 +133,8 @@ const INTENT_STAGGER: float = 0.08
 const HOTKEY_FLAG: String = "combat_hotkeys"
 ## Staged feature flag that bounds gamepad play (Core/FeatureFlags.gd).
 const CONTROLLER_FLAG: String = "controller_support"
-## The two top-bar action buttons draw no button chrome (see BattleScene.tscn), so hovering
-## brightens their icon a little instead, the same cue the ultimate orbs give their
-## portrait. Above 1.0 the icon lights up; white is the resting state.
+## The top bar's icon button draws no button chrome (see BattleScene.tscn), so hovering brightens
+## its icon instead, the cue the ultimate orbs give their portrait. White is the resting state.
 const ICON_BUTTON_HOVER_TINT: Color = Color(1.25, 1.25, 1.25)
 
 func _ready() -> void:
@@ -144,7 +145,6 @@ func _ready() -> void:
 
 	end_turn_button.pressed.connect(func() -> void: action_decided.emit({"type": "end_turn"}))
 	convert_button.pressed.connect(func() -> void: action_decided.emit({"type": "convert"}))
-	_setup_icon_button_hover(convert_button)
 	_setup_icon_button_hover(settings_button)
 	hand_bar.merge_requested.connect(_on_merge_requested)
 	_setup_audio()
@@ -158,7 +158,7 @@ func _ready() -> void:
 	game_manager = GameManager.new()
 	add_child(game_manager)
 
-	battle_overlay.setup(game_manager, icon_catalog, tooltip_icon_catalog)
+	battle_overlay.setup(game_manager, icon_catalog, tooltip_icon_catalog, status_icon_catalog)
 	battle_overlay.ally_ultimate_requested.connect(_on_ally_ultimate_requested)
 	pause_menu.setup(self)
 	stage_binding.setup(self)
@@ -175,7 +175,6 @@ func _ready() -> void:
 	var config: Dictionary = db.config.duplicate()
 	if not turn_dice_progression.is_empty():
 		config["dice_progression"] = turn_dice_progression
-	# Replay tooling can pin the deal and the rolls; 0 keeps the random seed.
 	if fixed_seed_override != 0:
 		config["seed"] = fixed_seed_override
 	# DET: flags from registry+override, bucketed on run seed; reproducible.
@@ -213,7 +212,8 @@ func flash_auto_selected_cards(cards: Array[Card], hostile: bool = false) -> voi
 func show_battle_result(victory: bool) -> void:
 	end_turn_button.set_interactive(false)
 	end_turn_button.disappear()
-	convert_button.disabled = true
+	convert_button.disappear()
+	hand_bar.set_merge_input_enabled(false)
 	battle_overlay.set_player_turn_interactive(false)
 	stage_binding.release_for_result()
 	if debug_menu != null and debug_menu.is_open():
@@ -231,23 +231,29 @@ func play_unit_skill(unit: Unit, skill_index: int, rank: int = 0, lead: float = 
 	if unit_ui == null:
 		push_warning("BattleScene.play_unit_skill(): no UnitUI found for %s" % unit)
 		return
+	hand_bar.set_merge_input_enabled(game_manager != null and game_manager.can_merge_during_playback())
 	stage_binding.play_skill_cue(unit_ui, targets, skill, is_merged, skill_index, rank)
 	await unit_ui.play_skill_animation(skill_index, rank, lead)
+	hand_bar.set_merge_input_enabled(false)
 
 
 func play_unit_ultimate(unit: Unit, targets: Array[Unit] = [], skill: SkillData = null) -> void:
 	var uui := _get_unit_ui(unit)  # existing Unit -> UnitUI lookup
 	if uui == null:
 		return
+	hand_bar.set_merge_input_enabled(game_manager != null and game_manager.can_merge_during_playback())
 	stage_binding.play_skill_ultimate(uui, targets, skill)
 	await uui.play_ultimate_animation()
+	hand_bar.set_merge_input_enabled(false)
 
 func show_message(msg: String) -> void:
 	log_label.text = "[center]%s[/center]" % msg
-	var t := create_tween()
-	t.tween_property(log_label, "modulate:a", 1.0, 0.1)
-	t.tween_interval(1.8)
-	t.tween_property(log_label, "modulate:a", 0.0, 0.4)
+	if _message_tween != null and _message_tween.is_valid():
+		_message_tween.kill()
+	_message_tween = create_tween()
+	_message_tween.tween_property(log_label, "modulate:a", 1.0, 0.1)
+	_message_tween.tween_interval(1.8)
+	_message_tween.tween_property(log_label, "modulate:a", 0.0, 0.4)
 
 
 func show_game_state(state: GameState) -> void:
@@ -259,7 +265,7 @@ func show_game_state(state: GameState) -> void:
 	_sync_overlay_units()   # refresh A1/A2/A3 & E1/E2/E3 rails
 	_refresh_debug_menu(state)
 	stage_binding.apply_flag(state)
-	hud_intro.play(state.flags)
+	hud_intro.play()
 
 
 func show_hand_and_resources(state: GameState) -> void:
@@ -281,6 +287,7 @@ func _update_top_bar(state: GameState) -> void:
 	deck_value_label.text = str(state.deck.size())
 	discard_value_label.text = str(state.discard.size())
 	end_turn_button.set_actions_left(state.actions_left)
+	convert_button.set_actions_left(state.actions_left)
 
 
 func _setup_icon_button_hover(button: Button) -> void:
@@ -334,13 +341,14 @@ func _apply_intent_to(u_ui: UnitUI) -> void:
 func get_player_action(state: GameState) -> Dictionary:
 	await hud_intro.wait_finished()
 	await stage_binding.release_and_wait()
-	end_turn_button.set_actions_left(state.actions_left)
 	end_turn_button.set_interactive(true)
 	end_turn_button.appear()
-	convert_button.disabled = false
+	convert_button.set_interactive(true)
+	convert_button.appear()
 
 	battle_overlay.set_player_turn_interactive(true)
 	_awaiting_player_action = true
+	hand_bar.set_merge_input_enabled(true)
 	_set_debug_interactive(true)
 	_refresh_debug_menu(state)
 
@@ -352,12 +360,14 @@ func get_player_action(state: GameState) -> Dictionary:
 	_give_up_pending = false
 
 	_awaiting_player_action = false
+	hand_bar.set_merge_input_enabled(false)
 	_set_debug_interactive(false)
 	battle_overlay.set_player_turn_interactive(false)
 	end_turn_button.set_interactive(false)
+	convert_button.set_interactive(false)
 	if str(action.get("type", "")) == "end_turn":
 		end_turn_button.disappear()
-	convert_button.disabled = true
+		convert_button.disappear()
 	if hotkeys != null:
 		hotkeys.clear_selection()
 	controller_options.clear_selection()
@@ -423,6 +433,10 @@ func ask_pick_cards(cards: Array[Card], count: int) -> Array[Card]:
 #region Helpers & Interaction Handlers
 
 func _on_merge_requested(card_a: Card, card_b: Card) -> void:
+	if not _awaiting_player_action:
+		if game_manager == null or not game_manager.try_merge_during_playback(card_a, card_b):
+			hand_bar.clear_merge_release()
+		return
 	action_decided.emit({
 		"type": "merge",
 		"card_a": card_a,
@@ -554,6 +568,8 @@ func has_blocking_modal_open() -> bool:
 		return false
 	if battle_overlay.inventory_panel != null and battle_overlay.inventory_panel.is_open():
 		return true
+	if battle_overlay.unit_inspector != null and battle_overlay.unit_inspector.is_open():
+		return true
 	return battle_overlay.pile_viewer != null and battle_overlay.pile_viewer.is_open()
 
 
@@ -611,13 +627,6 @@ func _setup_audio() -> void:
 
 
 func _setup_settings_menu() -> void:
-	settings_layer = CanvasLayer.new()
-	settings_layer.name = "SettingsLayer"
-	settings_layer.layer = 25
-	add_child(settings_layer)
-
-	settings_popup = SettingsPopup.new()
-	settings_popup.name = "SettingsPopup"
 	settings_popup.volume_changed.connect(_on_settings_volume_changed)
 	settings_popup.bus_mute_toggled.connect(_on_settings_bus_mute_toggled)
 	settings_popup.mute_all_toggled.connect(_on_settings_mute_all_toggled)
@@ -630,7 +639,6 @@ func _setup_settings_menu() -> void:
 	settings_popup.hotkey_quick_cast_all.connect(_on_settings_hotkey_quick_cast_all)
 	settings_popup.hotkey_indicator_toggled.connect(_on_settings_hotkey_indicator_toggled)
 	settings_popup.hotkey_switch_on_press_toggled.connect(_on_settings_hotkey_switch_on_press_toggled)
-	settings_layer.add_child(settings_popup)
 	display_options.setup(self, settings_popup, display_settings_dir_override)
 	general_options.setup(self, settings_popup, language_settings_path_override)
 
@@ -851,23 +859,10 @@ func _debug_target_entry(code: String, unit: Unit, slot: int, is_ally: bool) -> 
 
 
 #region Battle Result
-# LAYER: result cutscene CanvasLayer 30 above HUD/rails/tooltip/debug; built in code.
 func _setup_result_overlay() -> void:
-	result_layer = CanvasLayer.new()
-	result_layer.name = "ResultLayer"
-	result_layer.layer = 30
-	add_child(result_layer)
-
-	result_back_buffer = BackBufferCopy.new()
-	result_back_buffer.name = "ResultBackBuffer"
-	result_back_buffer.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
-	result_layer.add_child(result_back_buffer)
-
-	result_overlay = BattleResultOverlay.new()
 	result_overlay.victory_icon = victory_icon
 	result_overlay.defeat_icon = defeat_icon
 	result_overlay.restart_requested.connect(_on_restart_requested)
-	result_layer.add_child(result_overlay)
 
 
 func _on_restart_requested() -> void:

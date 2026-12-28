@@ -588,7 +588,7 @@ def check_data_proof(touch: list[list[str]], boxes: list[str], proofs: list[str]
     )]
 
 
-def check(text: str, root: pathlib.Path, tier: str) -> Report:
+def check(text: str, root: pathlib.Path, tier: str) -> Report: # noqa: C901 - legacy: complexity 29, do not grow
     lines = text.splitlines()
     outside = unfenced(lines)
     found = sections(lines, outside)

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/dataBuilder.gd` — `class_name DataBuilder` extends `RefCounted`
 
-`808` lines · [back to the map](../../CODEBASE_MAP.md)
+`809` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Converts the bulk-entry workbook (res://Data/xlsx/game_data.xlsx) into the JSON files stored in res://Data/json/. Those JSON files are the single source of trut…
 
@@ -27,54 +27,54 @@ Constants:
 - L84 `UNIT_DEFAULTS: Dictionary = {`
 
 State:
-- L97 `errors: PackedStringArray = []` — Blocking problems found while reading the workbook. Export stops when set.
-- L99 `warnings: PackedStringArray = []` — Non-blocking notes (duplicate ids, skipped files, ...).
+- L98 `errors: PackedStringArray = []` — Blocking problems found while reading the workbook. Export stops when set.
+- L100 `warnings: PackedStringArray = []` — Non-blocking notes (duplicate ids, skipped files, ...).
 
 Public API:
-- L105-148 `build_json_bundle(sheets: Dictionary) -> Dictionary` — Builds every JSON payload from already-read worksheet grids.
-- L157-174 `export_xlsx_to_json(xlsx_path: String = DEFAULT_XLSX_PATH, out_dir: String = DEFAULT_JSON_DIR, overwrite_existing: bool = true) -> Error` — Reads the workbook, validates it and writes the five JSON files. fresh checkout bootstraps data without clobbering hand/AI edits
+- L106-149 `build_json_bundle(sheets: Dictionary) -> Dictionary` — Builds every JSON payload from already-read worksheet grids.
+- L158-175 `export_xlsx_to_json(xlsx_path: String = DEFAULT_XLSX_PATH, out_dir: String = DEFAULT_JSON_DIR, overwrite_existing: bool = true) -> Error` — Reads the workbook, validates it and writes the five JSON files. fresh checkout bootstraps data without clobbering hand/AI edits
 
 Private:
-- L178-203 `_write_bundle`
-- L206-213 `_empty_bundle`
-- L216-221 `_grid`
-- L223-243 `_read_enums`
-- L246-255 `_find_first_dense_row`
-- L258-267 `_find_header_row`
-- L270-286 `_parse_spec`
-- L289-296 `_row_at`
-- L299-315 `_to_int`
-- L318-335 `_to_bool`
-- L336-356 `_parse_table`
-- L359-371 `_parse_column_specs`
-- L374-379 `_primary_key_of`
-- L382-408 `_parse_table_row`
-- L411-426 `_warn_duplicate_id`
-- L429-445 `_coerce`
-- L448-453 `_cell_text`
-- L456-463 `_coerce_int`
-- L466-471 `_coerce_float`
-- L474-481 `_coerce_bool`
-- L484-497 `_coerce_list`
-- L500-506 `_coerce_enum_or_unknown`
-- L509-510 `_has_enum`
-- L513-520 `_enum_contains`
-- L523-533 `_ordered_record`
-- L536-537 `_row_number`
-- L538-548 `_read_skills`
-- L551-584 `_read_effects`
-- L587-609 `_attach_effects`
-- L612-635 `_read_units`
-- L636-672 `_read_waves`
-- L675-692 `_read_config`
-- L695-700 `_find_config_header`
-- L703-724 `_normalise_config_allies`
-- L725-742 `_parse_config_value`
-- L745-756 `_scalar`
-- L759-766 `_format_json_value`
-- L769-778 `_format_json_object`
-- L781-794 `_format_json_array`
-- L797-806 `_is_inline_array`
+- L179-204 `_write_bundle`
+- L207-214 `_empty_bundle`
+- L217-222 `_grid`
+- L224-244 `_read_enums`
+- L247-256 `_find_first_dense_row`
+- L259-268 `_find_header_row`
+- L271-287 `_parse_spec`
+- L290-297 `_row_at`
+- L300-316 `_to_int`
+- L319-336 `_to_bool`
+- L337-357 `_parse_table`
+- L360-372 `_parse_column_specs`
+- L375-380 `_primary_key_of`
+- L383-409 `_parse_table_row`
+- L412-427 `_warn_duplicate_id`
+- L430-446 `_coerce`
+- L449-454 `_cell_text`
+- L457-464 `_coerce_int`
+- L467-472 `_coerce_float`
+- L475-482 `_coerce_bool`
+- L485-498 `_coerce_list`
+- L501-507 `_coerce_enum_or_unknown`
+- L510-511 `_has_enum`
+- L514-521 `_enum_contains`
+- L524-534 `_ordered_record`
+- L537-538 `_row_number`
+- L539-549 `_read_skills`
+- L552-585 `_read_effects`
+- L588-610 `_attach_effects`
+- L613-636 `_read_units`
+- L637-673 `_read_waves`
+- L676-693 `_read_config`
+- L696-701 `_find_config_header`
+- L704-725 `_normalise_config_allies`
+- L726-743 `_parse_config_value`
+- L746-757 `_scalar`
+- L760-767 `_format_json_value`
+- L770-779 `_format_json_object`
+- L782-795 `_format_json_array`
+- L798-807 `_is_inline_array`
 
 Uses: XlsxReader
 Used by: Tools/GameDataValidator.gd, Tools/export_xlsx_to_json.gd, Tools/validate_gameData.gd

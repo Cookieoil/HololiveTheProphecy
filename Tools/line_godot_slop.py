@@ -39,6 +39,7 @@ Usage:
     python Tools/line_godot_slop.py --root .   # explicit root
     python Tools/line_godot_slop.py --strict   # warnings are fatal too
     python Tools/line_godot_slop.py --files Core/Card.gd Scenes/HUD/Bar.gd   # one edit's files
+    python Tools/line_godot_slop.py --diff --base origin/main   # a pull request's range
 
 `--files` is the after-edit loop, not the gate: it lints only the scripts it is handed,
 skips the checks that need the whole tree (the steering-doc caps and the stale-baseline
@@ -60,7 +61,7 @@ import subprocess
 import sys
 
 # Generated output, third-party code and scratch space are never linted.
-EXCLUDED_PARTS = {"addons", ".godot", "Trash", "bin", "reports", "__pycache__"}
+EXCLUDED_PARTS = {"addons", ".godot", "Trash", "bin", "reports", "__pycache__", "Playground"}
 
 # Tests legitimately need real frames to let containers lay out, so the frame
 # pump ban applies to shipped code only. Timers are still banned everywhere.
@@ -111,6 +112,15 @@ STDOUT_CALL = re.compile(r"\b(?:prints|printt|printraw|print_rich|print_debug|pr
 
 BASELINE_RELATIVE = "Tools/slop_baseline.json"
 DEFAULT_MAX_FILE_LINES = 900
+## A brand-new game script may not be born a god object: the 900-line ratchet is a legacy
+## ceiling, not a target, so a new `Core/`/`Managers/`/`Scenes/`/`Skills/` script is refused
+## above this size and told to split by responsibility or author a `.tscn` + `Theme` instead.
+NEW_FILE_MAX_LINES = 450
+## The directories a new file is held to `NEW_FILE_MAX_LINES` in: game code, not tests or tools.
+NEW_FILE_GAME_DIRS = ("Core/", "Managers/", "Scenes/", "Skills/")
+## A new `Scenes/` script that hand-builds this many `Control.new()`-family nodes is a screen
+## that belongs in a `.tscn` scene + a shared `Theme`, not imperative GDScript in a `.gd` file.
+IMPERATIVE_UI_THRESHOLD = 15
 DEFAULT_MAX_FUNCTION_LINES = 80
 ## Branching score of a function: 1 + one point per `if` / `elif` / `for` / `while` /
 ## `match` statement in its body. Line length alone cannot see nested spaghetti, and
@@ -289,6 +299,13 @@ DOC_PREFIX = "##"
 FUNC_START = re.compile(r"^(?:static )?func ([A-Za-z_][A-Za-z0-9_]*)\s*\(")
 BRANCH_STATEMENT = re.compile(r"^(?:if|elif|for|while|match)\b")
 GET_PARENT_CALL = re.compile(r"\bget_parent\s*\(")
+## Godot UI built imperatively: a screen that reaches for `Label.new()`/`StyleBoxFlat.new()`
+## this often belongs in a `.tscn` scene + a shared `Theme` resource a designer can inspect.
+IMPERATIVE_UI_NEW = re.compile(
+    r"\b(?:Control|PanelContainer|VBoxContainer|HBoxContainer|MarginContainer|GridContainer|"
+    r"RichTextLabel|ScrollContainer|CenterContainer|FlowContainer|StyleBoxFlat|TextureRect|"
+    r"ColorRect|Panel|Label|Button)\.new\s*\("
+)
 ACCEPT_EVENT_CALL = re.compile(r"\baccept_event\s*\(\s*\)")
 ## Godot 4 marks a press handled only inside `_gui_input()`; from `_input()` the call is a no-op
 ## and the event still reaches the cells and handlers under a modal.
@@ -1022,18 +1039,23 @@ DIFF_HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 DIFF_PATH_SUFFIXES = (".gd", ".py", ".ps1")
 
 
-def _git_diff(root: pathlib.Path, staged: bool) -> str | None:
+def _git_diff(root: pathlib.Path, staged: bool, base: str | None = None) -> str | None:
     """The change against `HEAD` as diff text, or None when there is no baseline to compare.
 
     `git diff HEAD` is the working tree *and* the index against the last commit, which is the
-    set an edit-in-progress occupies; `--cached` narrows it to what a commit would carry. A
-    checkout with no commit yet has no `HEAD`, and that is a skip rather than a failure: there
-    is nothing for the check to compare the edit against.
+    set an edit-in-progress occupies; `--cached` narrows it to what a commit would carry. An
+    explicit `base` ref (a pull request's base commit) diffs `<base>...HEAD` instead - the
+    committed range a CI checkout carries - so the gate can judge what a pull request adds
+    rather than what the working tree happens to hold. A checkout with no commit yet has no
+    `HEAD`, and that is a skip rather than a failure: there is nothing to compare against.
     """
     args = ["git", "-C", str(root), "diff", "-U0", "--no-color", "--no-ext-diff"]
-    if staged:
-        args.append("--cached")
-    args.append("HEAD")
+    if base is not None:
+        args.append(f"{base}...HEAD")
+    else:
+        if staged:
+            args.append("--cached")
+        args.append("HEAD")
     try:
         completed = subprocess.run(
             args, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False
@@ -1216,6 +1238,31 @@ def _added_findings(
     return messages, prose, code
 
 
+def _new_file_paths(diff_text: str) -> set[str]:
+    """Paths a diff creates (a `--- /dev/null` side), so a brand-new script is judged at birth.
+
+    A new file is the one place a god object can be born: the whole-tree ratchet only holds a
+    legacy ceiling, so a new 500-line screen or a 300-line imperative UI would pass it. Reading
+    the `--- /dev/null` side names the file the change creates, not the one it edits.
+    """
+    paths: set[str] = set()
+    pending_new = False
+    for raw in diff_text.splitlines():
+        if raw.startswith("--- /dev/null"):
+            pending_new = True
+            continue
+        if pending_new and raw.startswith("+++ "):
+            candidate = raw[4:].strip()
+            if candidate.startswith("b/"):
+                candidate = candidate[2:]
+            paths.add(candidate)
+            pending_new = False
+            continue
+        if raw.startswith(("diff --git", "@@")):
+            pending_new = False
+    return paths
+
+
 def _check_added(
     diff_text: str,
     extra: list[tuple[str, int, str]] | None = None,
@@ -1228,7 +1275,9 @@ def _check_added(
     untracked files, which `git diff HEAD` cannot see until they are staged. `root`, when given,
     lets a standalone comment be judged against the code below it even when that code line was
     not part of the hunk. A pure function of the diff text, so the suite can pin it without a
-    git checkout.
+    git checkout. A new file is judged at birth too: the whole-tree ratchet only holds a legacy
+    ceiling, so a new game script over `NEW_FILE_MAX_LINES` or a new `Scenes/` screen that
+    hand-builds its UI is refused here rather than slipping in under the ceiling.
     """
     added = _added_lines(diff_text)
     if extra:
@@ -1237,6 +1286,8 @@ def _check_added(
     for path, line_no, text in added:
         if path.endswith(DIFF_PATH_SUFFIXES):
             by_file.setdefault(path, []).append((line_no, text))
+    untracked_paths = {path for path, _, _ in (extra or [])}
+    new_paths = _new_file_paths(diff_text) | untracked_paths
     removed_prose = _removed_prose_counts(diff_text)
     messages: list[str] = []
     for path, entries in sorted(by_file.items()):
@@ -1263,17 +1314,39 @@ def _check_added(
                 "of code. A change explains itself through the code, one `#` line for a "
                 "non-obvious *why*, and a `##` contract on the symbol."
             )
+        if path in new_paths and path.endswith(".gd"):
+            if path.startswith(NEW_FILE_GAME_DIRS) and len(entries) > NEW_FILE_MAX_LINES:
+                messages.append(
+                    f"{path}: ERROR: this new script is {len(entries)} lines, over the "
+                    f"{NEW_FILE_MAX_LINES}-line ceiling for a new game script. Split it by "
+                    "responsibility, or author the screen as a `.tscn` scene + a shared `Theme`."
+                )
+            if path.startswith("Scenes/"):
+                ui_calls = sum(
+                    len(IMPERATIVE_UI_NEW.findall(_code_text(text))) for _, text in entries
+                )
+                if ui_calls >= IMPERATIVE_UI_THRESHOLD:
+                    messages.append(
+                        f"{path}: ERROR: this new screen hand-builds {ui_calls} UI nodes with "
+                        "`*.new()`. Author it as a `.tscn` scene + a shared `Theme` resource so "
+                        "a designer can inspect it, instead of imperative GDScript."
+                    )
     return messages
 
 
-def lint_diff(root: pathlib.Path, staged: bool) -> int:
+def lint_diff(root: pathlib.Path, staged: bool, base: str | None = None) -> int:
     """The `--diff` mode: refuses the commentary this change adds, not the commentary it inherits.
 
     Untracked new scripts are judged as if every line were added, because `git diff HEAD` cannot
-    see them until `git add` - which is the turn the junk comment was written.
+    see them until `git add` - which is the turn the junk comment was written. An explicit
+    `--base` that cannot be diffed fails instead of passing: a gate that silently skips its run
+    is worse than one that is red, so an unfetched base ref has to stop a pull request.
     """
-    diff_text = _git_diff(root, staged)
+    diff_text = _git_diff(root, staged, base)
     if diff_text is None:
+        if base is not None:
+            print(f"Anti-slop diff check: could not diff `{base}...HEAD` (is the ref fetched?).")
+            return 1
         print("Anti-slop diff check: no git baseline to compare against (no HEAD, or git missing).")
         return 0
     errors = _check_added(
@@ -1283,7 +1356,7 @@ def lint_diff(root: pathlib.Path, staged: bool) -> int:
     )
     if errors:
         print("\n".join(errors))
-        print(f"\nAnti-slop diff check failed: {len(errors)} added line(s) that will rot.")
+        print(f"\nAnti-slop diff check failed: {len(errors)} violation(s).")
         return 1
     print("Anti-slop diff check passed: this change adds no comment that only repeats the code.")
     return 0
@@ -1499,11 +1572,24 @@ def main() -> int:
         action="store_true",
         help="With --diff: judge the index (what a commit would carry) instead of the working tree.",
     )
+    parser.add_argument(
+        "--base",
+        default=None,
+        metavar="REF",
+        help=(
+            "With --diff: judge `<REF>...HEAD` (a pull request's base commit) instead of the "
+            "working tree. A ref git cannot diff fails the check rather than skipping it."
+        ),
+    )
     args = parser.parse_args()
+    if args.staged and args.base:
+        parser.error("--staged compares the index against HEAD; --base compares a committed range.")
     if args.staged and not args.diff:
         parser.error("--staged only narrows --diff; pass --diff too.")
+    if args.base and not args.diff:
+        parser.error("--base only narrows --diff; pass --diff too.")
     if args.diff:
-        return lint_diff(args.root.resolve(), args.staged)
+        return lint_diff(args.root.resolve(), args.staged, args.base)
     return lint(args.root.resolve(), args.strict, args.files)
 
 

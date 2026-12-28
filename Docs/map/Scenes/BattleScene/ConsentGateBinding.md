@@ -8,7 +8,7 @@
 Sections: Constants · Public Variables · Public Methods · Private Methods · Signal Handlers
 
 Constants:
-- L19 `LAYER: int = 35` — Above the HUD, the tooltip layer, the tester palette, the options window and the pause menu, so nothing can draw over the one surface that owns the screen until…
+- L19 `LAYER: int = UiLayers.CONSENT_GATE` — Above the HUD, the tooltip layer, the tester palette, the options window and the pause menu, so nothing can draw over the one surface that owns the screen until…
 - L20 `LAYER_NAME: String = "ConsentLayer"`
 - L21 `POPUP_NAME: String = "ConsentPopup"`
 - L22 `UPLOADER_NAME: String = "TelemetryUploader"`
@@ -27,7 +27,7 @@ Private:
 - L79-81 `_drain`
 - L85-86 `_on_game_over`
 
-Uses: TelemetryConsent, TelemetryConsentPopup, TelemetryUploader
+Uses: TelemetryConsent, TelemetryConsentPopup, TelemetryUploader, UiLayers
 Used by: Scenes/BattleScene/BattleScene.gd
 Loads: —
 

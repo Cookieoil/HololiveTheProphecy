@@ -81,6 +81,6 @@ Private:
 - L333-334 `_on_decline_pressed`
 
 Uses: AccessibilityProfile, TelemetryConsent
-Used by: GDTest/BattleStagePlaytestTest.gd, GDTest/EndTurnButtonTest.gd, GDTest/PauseMenuPlaytestTest.gd, GDTest/RunSaveResumePlaytestTest.gd, GDTest/SkillContextFactoryTest.gd, GDTest/TelemetryConsentTest.gd, GDTest/TelemetryTest.gd, GDTest/TurnLoopTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/ConsentGateBinding.gd
+Used by: GDTest/BattleStagePlaytestTest.gd, GDTest/ConvertButtonTest.gd, GDTest/EndTurnButtonTest.gd, GDTest/PauseMenuPlaytestTest.gd, GDTest/RunSaveResumePlaytestTest.gd, GDTest/SkillContextFactoryTest.gd, GDTest/TelemetryConsentTest.gd, GDTest/TelemetryTest.gd, GDTest/TurnLoopTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/ConsentGateBinding.gd
 Loads: —
 

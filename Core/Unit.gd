@@ -5,50 +5,33 @@ extends RefCounted
 
 #region Signals
 signal damaged(hp_lost: int, shield_lost: int)
+## Fired when `heal()` actually restores HP, after the max-HP cap.
+signal hp_restored(amount: int)
+## Fired when `gain_shield()` actually grants shield.
+signal shield_added(amount: int)
+## Fired when `reduce_shield()` removes shield; a round-end `reset_shield()` stays silent.
+signal shield_removed(amount: int)
 signal moxie_changed(current: int, maximum: int)
 ## Fired whenever the status dictionary changes (applied / stacked / ticked / cleared).
 signal statuses_changed()
 #endregion
 
 #region Constants
-## Known buff/debuff definitions keyed by the status id used in skills.json ("apply_status").
-## "count_mode": duration counts down each round then expires, stacks accumulate. "tick_kind"
-## (what it does at round end) + "tick_scale" (flat = one amount/round, per_stack = per stack)
-## + "tick_amount"; a status with no "tick_kind" only counts down. Add a status as an entry
-## here, never a branch in tick_round_end_statuses(); an unknown id still ticks with no effect.
+## The count modes and tick vocabulary a status definition in `statuses.json` may use. The
+## definitions themselves live in `Core/StatusRegistry.gd`, so a status is added as a JSON
+## entry, never a branch in tick_round_end_statuses().
 const COUNT_MODE_DURATION: String = "duration"
 const COUNT_MODE_STACKS: String = "stacks"
 const DEFAULT_COUNT_MODE: String = COUNT_MODE_STACKS
 const STATUS_REGENERATION: String = "regeneration"
 const STATUS_GLOOM: String = "gloom"
-const REGENERATION_HEAL_PER_TICK: int = 3
-const GLOOM_DAMAGE_PER_STACK: int = 1
-## Tick kinds. TICK_NONE is the default, so a counter-only status needs no key.
 const TICK_NONE: String = "none"
 const TICK_HEAL: String = "heal"
 const TICK_DAMAGE: String = "damage"
-## How a tick's amount scales: once per round, or once per stack held.
 const TICK_SCALE_FLAT: String = "flat"
 const TICK_SCALE_PER_STACK: String = "per_stack"
-## Every value `tick_kind` and `tick_scale` may take, so a test can hold the table to it.
 const TICK_KINDS: PackedStringArray = [TICK_NONE, TICK_HEAL, TICK_DAMAGE]
 const TICK_SCALES: PackedStringArray = [TICK_SCALE_FLAT, TICK_SCALE_PER_STACK]
-const STATUS_DEFS: Dictionary = {
-	STATUS_REGENERATION: {
-		"is_debuff": false,
-		"count_mode": COUNT_MODE_DURATION,
-		"tick_kind": TICK_HEAL,
-		"tick_scale": TICK_SCALE_FLAT,
-		"tick_amount": REGENERATION_HEAL_PER_TICK,
-	},
-	STATUS_GLOOM: {
-		"is_debuff": true,
-		"count_mode": COUNT_MODE_STACKS,
-		"tick_kind": TICK_DAMAGE,
-		"tick_scale": TICK_SCALE_PER_STACK,
-		"tick_amount": GLOOM_DAMAGE_PER_STACK,
-	},
-}
 #endregion
 
 #region Public Variables
@@ -169,6 +152,8 @@ func take_damage(amount: int, ignore_shield: bool = false) -> int:
 func heal(amount: int) -> int:
 	var restored := mini(max_hp - current_hp, maxi(0, amount))
 	current_hp += restored
+	if restored > 0:
+		hp_restored.emit(restored)
 	return restored
 	
 func gain_shield(amount: int) -> int:
@@ -178,6 +163,8 @@ func gain_shield(amount: int) -> int:
 	var old_shield := shield
 	shield += amount
 	var actual_gained := shield - old_shield
+	if actual_gained > 0:
+		shield_added.emit(actual_gained)
 	return actual_gained
 	
 func reset_shield() -> void:
@@ -189,6 +176,8 @@ func reset_shield() -> void:
 func reduce_shield(amount: int) -> int:
 	var removed := mini(shield, maxi(0, amount))
 	shield -= removed
+	if removed > 0:
+		shield_removed.emit(removed)
 	return removed
 
 ## Deal damage to HP directly, bypassing shields. Can't go below 0.
@@ -255,8 +244,8 @@ func clear_statuses() -> void:
 
 
 ## Runs every active status once, at the end of a round. What a status does comes from its
-## STATUS_DEFS entry (`tick_kind` / `tick_scale` / `tick_amount`), so this loop never names
-## one: an id with no `tick_kind`, including an unknown id, only counts down.
+## `StatusRegistry` entry (`tick_kind` / `tick_scale` / `tick_amount`), so this loop never
+## names one: an id with no `tick_kind`, including an unknown id, only counts down.
 ## "duration" statuses fire their effect then lose 1 round (expiring at 0),
 ## "stacks" statuses fire their effect and keep their stacks.
 ## @return structured events for the log/UI layer:
@@ -328,13 +317,7 @@ func _normalize_status_id(status_id: String) -> String:
 
 
 func _status_def(status_id: String) -> Dictionary:
-	if not STATUS_DEFS.has(status_id):
-		return {}
-	var def_raw: Variant = STATUS_DEFS[status_id]
-	if def_raw is Dictionary:
-		var def: Dictionary = def_raw
-		return def
-	return {}
+	return StatusRegistry.get_def(status_id)
 
 
 func _def_int(def: Dictionary, key: String, fallback: int) -> int:

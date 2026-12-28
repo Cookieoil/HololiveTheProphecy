@@ -384,14 +384,18 @@ func test_an_empower_block_is_sized_by_the_key_its_role_uses() -> void:
 	}})}
 	assert_str(_errors(primary)).contains("is sized by 'scale', not 'percent'")
 	var support: Dictionary = {"x": _stone({"secondary": {
-		"op": StoneEffect.OP_EMPOWER, "percent": 0,
+		"op": StoneEffect.OP_EMPOWER, "scale": 1.25,
 	}})}
-	assert_str(_errors(support)).contains("must be greater than 0")
+	assert_str(_errors(support)).contains("is sized by 'amount', not 'scale'")
+	var zero: Dictionary = {"x": _stone({"secondary": {
+		"op": StoneEffect.OP_EMPOWER, "amount": 0,
+	}})}
+	assert_str(_errors(zero)).contains("must be at least 1")
 
 
 func test_an_empower_block_must_state_its_size() -> void:
 	var items: Dictionary = {"x": _stone({"secondary": {"op": StoneEffect.OP_EMPOWER}})}
-	assert_str(_errors(items)).contains("has to name 'percent'")
+	assert_str(_errors(items)).contains("has to name 'amount'")
 
 
 func test_a_ride_block_must_name_a_known_payload() -> void:

@@ -32,18 +32,18 @@ const GLOW_PRESET: OutlineGlow.Preset = OutlineGlow.Preset.ARCANE_GOLD
 const FADE_IN_TIME: float = 0.24
 const FADE_OUT_TIME: float = 0.16
 const STATES: Array[String] = ["normal", "hover", "pressed", "hover_pressed", "disabled"]
-const FILL: Color = HotkeysTabView.KEYCAP_BG
-const FILL_HOVER: Color = HotkeysTabView.KEYCAP_HOVER_BG
-const FILL_PRESSED: Color = HotkeysTabView.KEYCAP_PRESSED_BG
-const EDGE: Color = HotkeysTabView.KEYCAP_BORDER
-const EDGE_HOVER: Color = HotkeysTabView.KEYCAP_ACTIVE_BORDER
-const FILL_DISABLED: Color = SettingsRowChrome.CONTROL_DISABLED_BG
-const EDGE_DISABLED: Color = SettingsRowChrome.CONTROL_DISABLED_BORDER
-const INK: Color = DebugMenuPopup.READOUT_COLOR
+const FILL: Color = UiPalette.KEYCAP_BG
+const FILL_HOVER: Color = UiPalette.KEYCAP_HOVER_BG
+const FILL_PRESSED: Color = UiPalette.KEYCAP_PRESSED_BG
+const EDGE: Color = UiPalette.KEYCAP_BORDER
+const EDGE_HOVER: Color = UiPalette.KEYCAP_ACTIVE_BORDER
+const FILL_DISABLED: Color = UiPalette.KEYCAP_DISABLED_BG
+const EDGE_DISABLED: Color = UiPalette.KEYCAP_DISABLED_BORDER
+const INK: Color = UiPalette.READOUT_COLOR
 ## The warning tone the HUD already gives a hand that would overflow: the press hands the turn
 ## to the enemy, and the ink says so.
-const INK_HOVER: Color = DebugMenuPopup.OVERFLOW_COLOR
-const INK_DISABLED: Color = HotkeysTabView.CAPTION_COLOR
+const INK_HOVER: Color = UiPalette.OVERFLOW_COLOR
+const INK_DISABLED: Color = UiPalette.CAPTION_COLOR
 #endregion
 
 #region Private Variables
@@ -123,7 +123,6 @@ func disappear() -> void:
 ## widget, so a language change has to reach it where it stands.
 func refresh_text() -> void:
 	text = TranslationLoader.translate_key(TEXT_KEY, TEXT_SOURCE)
-	_fit_to_text()
 
 
 ## Whether the plate is lighting the end of the turn as the only move left.
@@ -203,15 +202,6 @@ func _edge(state: String) -> Color:
 	if state == "hover" or state == "pressed" or state == "hover_pressed" or _ready_lit:
 		return EDGE_HOVER
 	return EDGE
-
-
-# WRAP: the bar is the word plus its padding, parked flush in the corner of the frame holding it.
-func _fit_to_text() -> void:
-	var wanted: Vector2 = get_combined_minimum_size()
-	offset_left = -wanted.x
-	offset_top = -wanted.y
-	offset_right = 0.0
-	offset_bottom = 0.0
 
 
 func _kill_fade() -> void:

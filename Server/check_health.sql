@@ -16,6 +16,20 @@
 -- file (see OPS_RUNBOOK.md section 4):
 --   select * from public.check_telemetry_health(p_window_hours => 6);
 --
+-- The one argument this file does pass is the *traffic expectation*, from `-v expect_traffic`:
+--
+--   psql -v ON_ERROR_STOP=1 -v expect_traffic=false -d "$DB" -f Server/check_health.sql
+--
+-- Omitted, it is `true`, which is the launch-safe posture: no run in the window on a store that
+-- has ever received one is a broken pipeline (023), and a store that never had traffic stays
+-- quiet. `false` says this deployment has no players yet - `ingest_stalled` then reports `ok` and
+-- names the last arrival, so a paused window is visible instead of silent, while every other
+-- check keeps its severity. The expectation is a policy of the deployment, not a property of the
+-- store, which is why it arrives here rather than as a column or a default: the verdict function
+-- keeps the strict default, and a caller that forgets the flag is judged as a live game is.
+-- `.github/workflows/health_check.yml` reads it from `EXPECT_LIVE_TRAFFIC` and probes the ingest
+-- path itself with an empty batch, so turning the expectation off leaves the pipeline watched.
+--
 -- It always prints exactly one `telemetry-health-summary critical=N warning=M` line before it
 -- exits - on the healthy path and on the failing one alike - so the workflow that polls it can
 -- alert on a *warning* without re-parsing the human-oriented check lines, and a new check can be
@@ -27,13 +41,23 @@
 
 \set ON_ERROR_STOP on
 
+-- psql substitutes `:'expect_traffic'` into the SQL text but not inside a dollar-quoted body, so
+-- the flag rides in a session setting the block below reads instead. `\gset` is what keeps the
+-- call's one-row result out of the output the workflow greps.
+\if :{?expect_traffic}
+\else
+\set expect_traffic true
+\endif
+select set_config('telemetry.expect_traffic', coalesce(nullif(:'expect_traffic', ''), 'true'), false) as applied \gset
+
 do $$
 declare
     r        record;
     critical int := 0;
     warned   int := 0;
+    expect   boolean := coalesce(current_setting('telemetry.expect_traffic', true), 'true')::boolean;
 begin
-    for r in select * from public.check_telemetry_health() loop
+    for r in select * from public.check_telemetry_health(p_expect_traffic => expect) loop
         if r.severity = 'ok' then
             raise notice 'ok        %  %', rpad(r.check_name, 22), r.observed;
         else

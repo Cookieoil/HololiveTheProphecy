@@ -90,25 +90,20 @@ const PADDING: int = 10
 const CORNER_RADIUS: int = 0
 ## Accent border width, shared with the hover tooltip slab (HudTooltipTheme.tres).
 const BORDER_WIDTH: int = 2
-## Tab header size. The theme's 16 px does not fit five headers in the panel's width: the last
-## two were clipped into a scrolling strip, where they could not be clicked at all - and one of
-## them is the Screen tab, whose display tools are the reason to open the palette on a monitor.
-const TAB_FONT_SIZE: int = 12
-## The palette fits five tabs into 336 px, so its tabs keep a tighter horizontal padding
-## than the options window's.
-const TAB_PADDING: float = 5.0
 const ROW_SEPARATION: int = 5
 const BUTTON_MIN_SIZE: Vector2 = Vector2(0.0, 26.0)
 
-## Palette lifted from SkillTooltipPopup so the tools read as part of the HUD.
-const PANEL_BG: Color = Color(0.07, 0.08, 0.11, 0.97)
-const PANEL_BORDER: Color = Color(0.45, 0.78, 0.95, 0.5)
-const TITLE_COLOR: Color = Color(0.55, 0.86, 1.0)
-const SECTION_COLOR: Color = Color(0.62, 0.72, 0.85)
-const READOUT_COLOR: Color = Color(0.80, 0.85, 0.93)
-const OVERFLOW_COLOR: Color = Color(1.0, 0.55, 0.45)
-const READY_COLOR: Color = Color(0.55, 1.0, 0.68)
-const LOCKED_COLOR: Color = Color(1.0, 0.72, 0.35)
+## The shared HUD theme. The palette hangs off its own CanvasLayer, so no ancestor hands it one.
+const HUD_THEME: Theme = preload("res://Scenes/HUD/HudPanelTheme.tres")
+## Palette tokens, shared through `UiPalette` so the tools read as part of the HUD.
+const PANEL_BG: Color = UiPalette.PANEL_BG
+const PANEL_BORDER: Color = UiPalette.PANEL_BORDER
+const TITLE_COLOR: Color = UiPalette.TITLE_COLOR
+const SECTION_COLOR: Color = UiPalette.SECTION_COLOR
+const READOUT_COLOR: Color = UiPalette.READOUT_COLOR
+const OVERFLOW_COLOR: Color = UiPalette.OVERFLOW_COLOR
+const READY_COLOR: Color = UiPalette.READY_COLOR
+const LOCKED_COLOR: Color = UiPalette.LOCKED_COLOR
 #endregion
 
 #region Public Variables
@@ -151,6 +146,7 @@ var _flag_toggles: Dictionary[String, CheckButton] = {}
 func _init() -> void:
 	name = "DebugMenuPopup"
 	visible = false
+	theme = HUD_THEME
 	custom_minimum_size = Vector2(PANEL_WIDTH, PANEL_HEIGHT)
 	# CLICK: opaque; menu blocks the hand cards behind it.
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -326,9 +322,8 @@ func _build_layout() -> void:
 
 	var tabs := TabContainer.new()
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	tabs.add_theme_font_size_override("font_size", TAB_FONT_SIZE)
+	tabs.theme_type_variation = &"HudCompactTabs"
 	column.add_child(tabs)
-	HudOptionsChrome.style_tabs(tabs, TAB_PADDING)
 
 	_build_cards_tab(tabs)
 	_build_resources_tab(tabs)

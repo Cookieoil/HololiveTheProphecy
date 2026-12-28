@@ -28,20 +28,12 @@ enum Tab { ITEMS, STONES }
 #region Constants
 const CHIP_GAP: int = 6
 const ROW_FONT_SIZE: int = 12
-const BORDER_WIDTH: int = 1
-const CORNER_RADIUS: int = 0
-const PAD: int = 8
 ## Two rows of chips under the switch, so a tray with a few pieces in it still shows them without a
 ## scroll.
 const MIN_HEIGHT: float = 132.0
-## The shorter tray the window asks for when the grid had to shrink to fit the viewport: one chip
-## row, with the rest of the pile behind the tray's own scroll.
+## The shorter tray the window asks for when the detail column's full floors do not fit the body:
+## one chip row, with the rest of the pile behind the tray's own scroll.
 const COMPACT_HEIGHT: float = 96.0
-## The tray lights up while a piece is over it: the one surface in the window that takes a *drag*
-## has to say so before the player lets go, or the drop is a guess. White, because the tray itself
-## refuses a piece rather than accepting one - the colour says *here*, not *yes*.
-const DROP_BORDER: Color = Color.WHITE
-const DROP_WIDTH: int = 2
 ## What the chip that is about to appear is drawn at: enough to read, plainly not there yet.
 const PREVIEW_ALPHA: float = 0.45
 ## How long the chip of a slot that has just been filled takes to fade back in, in seconds. Only used
@@ -91,7 +83,7 @@ func _init() -> void:
 	custom_minimum_size = Vector2(0.0, MIN_HEIGHT)
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	add_theme_stylebox_override("panel", _well_box(false))
+	theme_type_variation = &"HudInventoryWell"
 	gui_input.connect(_on_well_input)
 
 	var column: VBoxContainer = VBoxContainer.new()
@@ -231,7 +223,7 @@ func set_drop_preview(item_id: String, active: bool) -> void:
 	if _drop_item_id == wanted:
 		return
 	_drop_item_id = wanted
-	add_theme_stylebox_override("panel", _well_box(active))
+	theme_type_variation = &"HudInventoryDropWell" if active else &"HudInventoryWell"
 	_refresh_preview()
 
 
@@ -286,6 +278,7 @@ func _tab_button(tab: int) -> Button:
 	button.name = "StashTabItems" if tab == Tab.ITEMS else "StashTabStones"
 	button.focus_mode = Control.FOCUS_NONE
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.theme_type_variation = &"HudInventorySegment"
 	button.add_theme_font_size_override("font_size", TAB_FONT_SIZE)
 	button.pressed.connect(set_tab.bind(tab))
 	return button
@@ -304,11 +297,9 @@ func _refresh_tabs() -> void:
 			KEY_TAB_STONES if stone else KEY_TAB_ITEMS,
 			SOURCE_TAB_STONES if stone else SOURCE_TAB_ITEMS
 		) % (stone_count() if stone else item_count())
-		for state_name: String in ["normal", "hover", "pressed", "disabled"]:
-			var lit: bool = state_name == "hover" or state_name == "pressed"
-			button.add_theme_stylebox_override(
-				state_name, InventoryChrome.segment_box(tab == _tab, lit)
-			)
+		button.theme_type_variation = (
+			&"HudInventorySegmentSelected" if tab == _tab else &"HudInventorySegment"
+		)
 
 
 func _refresh_preview() -> void:
@@ -328,22 +319,22 @@ func _refresh_preview() -> void:
 
 
 func _chip(item_id: String, instance_id: int) -> Control:
-	var chip: PanelContainer = InventoryItemVisuals.chip_panel(state.item_definitions(), item_id)
-	chip.name = "StashItem_%d" % instance_id if instance_id > 0 else "StashChip"
-	chip.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	chip.tooltip_text = InventoryItemVisuals.item_name(state.item_definitions(), item_id)
+	var panel: PanelContainer = InventoryItemVisuals.chip_panel(state.item_definitions(), item_id)
+	panel.name = "StashItem_%d" % instance_id if instance_id > 0 else "StashChip"
+	panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	panel.tooltip_text = InventoryItemVisuals.item_name(state.item_definitions(), item_id)
 	if instance_id > 0:
 		var instance: PlacedItem = state.inventory.find(instance_id)
 		if instance != null:
-			chip.set_meta(HudTooltipOverlay.TOOLTIP_BUILDER_META, _tooltip_for.bind(instance))
+			panel.set_meta(HudTooltipOverlay.TOOLTIP_BUILDER_META, _tooltip_for.bind(instance))
 	if instance_id > 0 and instance_id == _lifted_id:
-		chip.modulate = Color(1.0, 1.0, 1.0, 0.0)
-		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.modulate = Color(1.0, 1.0, 1.0, 0.0)
+		panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	else:
-		chip.mouse_filter = Control.MOUSE_FILTER_STOP
-	chip.gui_input.connect(_on_chip_input.bind(instance_id))
-	chip.mouse_entered.connect(_on_chip_entered.bind(instance_id))
-	return chip
+		panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel.gui_input.connect(_on_chip_input.bind(instance_id))
+	panel.mouse_entered.connect(_on_chip_entered.bind(instance_id))
+	return panel
 
 
 func _tooltip_for(instance: PlacedItem) -> Control:
@@ -399,13 +390,6 @@ func _kill_fill() -> void:
 	if _fill_tween != null and _fill_tween.is_valid():
 		_fill_tween.kill()
 	_fill_tween = null
-
-
-func _well_box(lit: bool) -> StyleBoxFlat:
-	var box: StyleBoxFlat = InventoryChrome.well_box(PAD, CORNER_RADIUS, DROP_WIDTH if lit else BORDER_WIDTH)
-	if lit:
-		box.border_color = DROP_BORDER
-	return box
 
 
 func _clear_row() -> void:

@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Architecture gate: the layer direction and tree-path rules prose states but no gate checked.
+"""Architecture gate: the layer direction, tree-path and authored-art rules prose states without
+a gate.
+
+The art rule exists because a view once grew its own icon: a GDScript pixel mask (`set_pixel`)
+standing in for an asset nobody drew, which reads as an invented glyph on screen and cannot be
+swapped by an artist. Every UI icon must arrive as an authored `Texture2D`.
 
 `AGENTS.md` and `.agents/adr/0001-pure-core-logic.md` say the pure-logic layers point only
 downward, and that no script reaches into a hardcoded tree path. Those sentences are enforced
@@ -21,6 +26,11 @@ that points at a layer is the same promise as a preload), matched by directory, 
 a rename inside the layer cannot hide it. What is deliberately ignored: `addons/`, `Trash/`,
 generated captures and anything under `Tools/` or `GDTest/`, which inspect the tree on purpose.
 
+Two UI-table rules: a shipped view may not assign a CanvasLayer band as a raw integer
+(`Scenes/HUD/UiLayers.gd` is the table), and may not borrow a shared colour token off the widget
+that declares one (`Scenes/HUD/UiPalette.gd` is the table). A literal band and a
+`DebugMenuPopup.PANEL_BG` are both how a view ends up coupled to a sibling it never owned.
+
 Usage:
     python Tools/arch_lint.py            # repo root inferred from this file
     python Tools/arch_lint.py --root .   # explicit root
@@ -36,7 +46,7 @@ import re
 import sys
 
 # Generated output, third-party code and scratch space are never linted.
-EXCLUDED_PARTS = {"addons", ".godot", "Trash", "bin", "reports", "__pycache__"}
+EXCLUDED_PARTS = {"addons", ".godot", "Trash", "bin", "reports", "__pycache__", "Playground"}
 
 # Tools and tests drive the tree deliberately (the playtest walks the live scene, the
 # fixtures build one), so only the shipped layers are judged for a hardcoded tree path.
@@ -57,6 +67,63 @@ MANAGER_FORBIDDEN = ("Scenes", "Shaders")
 ## when the scene is reparented or embedded under a second root. Signal Up, Call Down exists
 ## to remove the need for it.
 ABSOLUTE_TREE_PATH = re.compile(r"""["']/root/""")
+
+## A shipped view may not draw its own art. `set_pixel()` inside `Scenes/` is how a synthesized
+## icon gets born: a hand-written pixel mask standing in for an asset nobody authored, which an
+## artist cannot swap from the Inspector and which never matches the hand-drawn set. The one
+## allowlisted file draws an anti-aliased slider thumb - chrome geometry, not a semantic icon -
+## and is named here rather than exempted by a rule.
+PROCEDURAL_PIXEL = re.compile(r"""\bset_pixelv?\s*\(""")
+ART_DRAWING_LAYER = "Scenes"
+ART_DRAWING_ALLOWED = {"Scenes/HUD/SettingsRowChrome.gd"}
+
+## The shipped view layer. Every UI-table invariant below is judged only here: the tooling and
+## the suites drive the tree deliberately, and the pure-logic layers have their own rules.
+VIEW_LAYER = "Scenes"
+
+## A view may not pick its own CanvasLayer band as a raw integer: the z-order table is
+## `Scenes/HUD/UiLayers.gd`, and a literal here is a band no other window can read. The `.tscn`
+## scenes are exempt because the editor writes their layer values.
+CANVAS_LAYER_LITERAL = re.compile(
+    r"""\.layer\s*=\s*-?\d+\b|const\s+\w*LAYER\w*\s*:\s*int\s*=\s*-?\d+\b"""
+)
+LAYER_TABLE_SCRIPT = "Scenes/HUD/UiLayers.gd"
+
+## A view may not read a shared colour token off the widget that happens to declare one: the
+## debug palette, the bindings page and the tooltip slab keep those names only for the suites
+## that pin them (`GDTest/` is exempt). Production UI reads `UiPalette` instead.
+PALETTE_TABLE_SCRIPT = "Scenes/HUD/UiPalette.gd"
+PALETTE_TOKEN_OWNERS = ("DebugMenuPopup", "HotkeysTabView", "HudTooltip")
+PALETTE_TOKEN_NAMES = (
+    "BODY_COLOR",
+    "BOLT_ON_BG",
+    "BOLT_ON_BORDER",
+    "CAPTION_COLOR",
+    "CAPTURE_COLOR",
+    "KEYCAP_ACTIVE_BORDER",
+    "KEYCAP_BG",
+    "KEYCAP_BORDER",
+    "KEYCAP_HOVER_BG",
+    "KEYCAP_PRESSED_BG",
+    "LOCKED_COLOR",
+    "OVERFLOW_COLOR",
+    "PANEL_BG",
+    "PANEL_BORDER",
+    "QUICK_CAST_ON_COLOR",
+    "READY_COLOR",
+    "READOUT_COLOR",
+    "SECTION_COLOR",
+    "TITLE_COLOR",
+)
+## The palette token a borrowed name maps to, where the widget's own name differs.
+PALETTE_TOKEN_TARGETS: dict[str, str] = {"BODY_COLOR": "READOUT_COLOR"}
+BORROWED_PALETTE_TOKEN = re.compile(
+    r"""\b("""
+    + "|".join(PALETTE_TOKEN_OWNERS)
+    + r""")\s*\.\s*("""
+    + "|".join(PALETTE_TOKEN_NAMES)
+    + r""")\b"""
+)
 
 COMMENT_LINE = re.compile(r"^[ \t]*#")
 
@@ -134,6 +201,59 @@ def _check_tree_paths(rel: str, parts: tuple[str, ...], lines: list[str], errors
         )
 
 
+def _check_procedural_art(
+    rel: str, parts: tuple[str, ...], lines: list[str], errors: list[str]
+) -> None:
+    """Fails a shipped view that draws pixels instead of loading an authored texture."""
+    if not parts or parts[0] != ART_DRAWING_LAYER or rel in ART_DRAWING_ALLOWED:
+        return
+    for line_no, line in enumerate(lines, start=1):
+        if COMMENT_LINE.match(line) or not PROCEDURAL_PIXEL.search(line):
+            continue
+        errors.append(
+            f"{rel}:{line_no}: ERROR: `set_pixel()` draws a glyph in code, so no artist can "
+            f"swap it and it cannot match the hand-drawn icon set.\n"
+            f"  FIX: load an authored `Texture2D` - `res://Scenes/BattleScene/Assets/icon.svg` "
+            f"while the icon is a placeholder, or a catalog entry - into an `@export` slot."
+        )
+
+
+def _check_canvas_layer_literals(
+    rel: str, parts: tuple[str, ...], lines: list[str], errors: list[str]
+) -> None:
+    """Fails a shipped view that hands a CanvasLayer a raw integer band."""
+    if not parts or parts[0] != VIEW_LAYER or rel == LAYER_TABLE_SCRIPT:
+        return
+    for line_no, line in enumerate(lines, start=1):
+        if COMMENT_LINE.match(line) or not CANVAS_LAYER_LITERAL.search(line):
+            continue
+        errors.append(
+            f"{rel}:{line_no}: ERROR: a CanvasLayer band as a raw integer. The z-order table "
+            f"is `{LAYER_TABLE_SCRIPT}`, so a literal here is a band no other window can read.\n"
+            f"  FIX: name the band in `{LAYER_TABLE_SCRIPT}` and assign `UiLayers.<BAND>`."
+        )
+
+
+def _check_borrowed_palette(
+    rel: str, parts: tuple[str, ...], path: pathlib.Path, lines: list[str], errors: list[str]
+) -> None:
+    """Fails a view that reads a shared colour token off the widget that declares it."""
+    if not parts or parts[0] != VIEW_LAYER:
+        return
+    for line_no, line in enumerate(lines, start=1):
+        if COMMENT_LINE.match(line):
+            continue
+        match = BORROWED_PALETTE_TOKEN.search(line)
+        if not match or path.stem == match.group(1):
+            continue
+        target = PALETTE_TOKEN_TARGETS.get(match.group(2), match.group(2))
+        errors.append(
+            f"{rel}:{line_no}: ERROR: `{match.group(0)}` borrows a shared colour token off "
+            f"{match.group(1)}, so shipped UI depends on that widget's surface.\n"
+            f"  FIX: read `UiPalette.{target}` from `{PALETTE_TABLE_SCRIPT}` instead."
+        )
+
+
 def lint(root: pathlib.Path) -> int:
     """Judge every first-party script; returns 0 when the invariants hold."""
     errors: list[str] = []
@@ -145,6 +265,9 @@ def lint(root: pathlib.Path) -> int:
         lines = path.read_text(encoding="utf-8").splitlines()
         _check_layers(rel, parts, lines, errors)
         _check_tree_paths(rel, parts, lines, errors)
+        _check_procedural_art(rel, parts, lines, errors)
+        _check_canvas_layer_literals(rel, parts, lines, errors)
+        _check_borrowed_palette(rel, parts, path, lines, errors)
 
     if checked == 0:
         errors.append(

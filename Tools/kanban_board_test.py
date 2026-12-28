@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import atexit
 import contextlib
+import datetime
 import io
 import json
 import pathlib
@@ -352,6 +353,83 @@ check("the media folder itself is not a media path",
 check("...and a backslash is refused, the same rule the Godot mirror applies",
       kanban_board.media_path(prefix_root, "kanban_media/sub\\a.png") is None,
       repr(kanban_board.media_path(prefix_root, "kanban_media/sub\\a.png")))
+
+# A closed task leaves the board after 30 days; its #code stays claimed.
+def days_ago(days: int) -> str:
+    moment = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=days)
+    return moment.isoformat(timespec="seconds")
+
+
+done_root = fresh("done-stamp")
+board = make_board()
+seed(board, 1, "finished", "s3")
+seed(board, 2, "open", "s1")
+write(done_root, board)
+code, out, err = run(["--root", str(done_root), "move", "2", "--stage", "done"])
+moved = json.loads((done_root / kanban_board.BOARD_NAME).read_text(encoding="utf-8"))
+stamped = next(task for task in moved["tasks"] if task["code"] == 2)
+check("moving a task into a closing column stamps completed_at",
+      code == 0 and bool(stamped.get("completed_at")), out + err + repr(stamped))
+code, out, err = run(["--root", str(done_root), "move", "2", "--stage", "backend"])
+reopened = json.loads((done_root / kanban_board.BOARD_NAME).read_text(encoding="utf-8"))
+back = next(task for task in reopened["tasks"] if task["code"] == 2)
+check("...and moving it back out clears the stamp, so an old date cannot archive it",
+      code == 0 and back.get("completed_at") == "", out + err + repr(back))
+
+prune_board = make_board()
+seed(prune_board, 1, "recent", "s3")
+seed(prune_board, 2, "stale", "s3")
+seed(prune_board, 3, "live", "s1")
+prune_board["stages"][2]["tasks"] = ["t1", "t2"]
+prune_board["tasks"][0]["completed_at"] = days_ago(29)
+prune_board["tasks"][1]["completed_at"] = days_ago(31)
+prune_board["tasks"][2]["completed_at"] = days_ago(45)
+prune_board["next_code"] = 4
+counts = kanban_board.prune_completed_tasks(prune_board)
+titles = sorted(str(task["title"]) for task in prune_board["tasks"])
+check("prune archives the task closed 31 days ago and keeps the 29-day one",
+      counts == {"stamped": 0, "cleared": 1, "archived": 1} and titles == ["live", "recent"],
+      repr(counts) + repr(titles))
+check("...removes it from every stage list", prune_board["stages"][2]["tasks"] == ["t1"],
+      repr(prune_board["stages"][2]["tasks"]))
+check("...and clears the stamp of a task that is not in a closing column",
+      prune_board["tasks"][1].get("completed_at") == "", repr(prune_board["tasks"][1]))
+
+grace_board = make_board()
+seed(grace_board, 1, "legacy done", "s3")
+grace = kanban_board.prune_completed_tasks(grace_board)
+check("a done task with no completed_at gets a grace period instead of being deleted",
+      grace["stamped"] == 1 and len(grace_board["tasks"]) == 1, repr(grace))
+check("...and the stamp is readable back as a datetime",
+      kanban_board.parse_stamp(grace_board["tasks"][0].get("completed_at")) is not None,
+      repr(grace_board["tasks"][0].get("completed_at")))
+check("...and a stamp this tool writes reads back unchanged",
+      kanban_board.parse_stamp("2026-12-21T10:00:00+00:00").isoformat() == "2026-12-21T10:00:00+00:00",
+      repr(kanban_board.parse_stamp("2026-12-21T10:00:00+00:00")))
+check("an unreadable stamp is treated as missing, never as an archive today",
+      kanban_board.parse_stamp("yesterday") is None, "yesterday parsed")
+
+prune_cli_root = fresh("prune-cli")
+board = make_board()
+seed(board, 1, "old closed", "s3")
+seed(board, 2, "fresh closed", "s3")
+board["stages"][2]["tasks"] = ["t1", "t2"]
+board["tasks"][0]["completed_at"] = days_ago(40)
+board["tasks"][1]["completed_at"] = days_ago(2)
+board["next_code"] = 3
+write(prune_cli_root, board)
+code, out, err = run(["--root", str(prune_cli_root), "prune", "--dry-run"])
+untouched = json.loads((prune_cli_root / kanban_board.BOARD_NAME).read_text(encoding="utf-8"))
+check("prune --dry-run reports the archive without writing it",
+      code == 0 and "would prune 1" in out and len(untouched["tasks"]) == 2, out + err)
+code, out, err = run(["--root", str(prune_cli_root), "prune"])
+after = json.loads((prune_cli_root / kanban_board.BOARD_NAME).read_text(encoding="utf-8"))
+check("prune archives it on disk and names the #code it held",
+      code == 0 and [task["code"] for task in after["tasks"]] == [2] and "#1" in out, out + err)
+check("...and next_code never moves back, so a handle is never recycled",
+      after.get("next_code") == 3, repr(after.get("next_code")))
+shown = kanban_board.show_json(after, 2, after["tasks"][0])
+check("show reports the closing stamp", bool(shown.get("completed_at")), repr(shown))
 
 failed = [name for name, passed, _detail in results if not passed]
 for name, passed, detail in results:

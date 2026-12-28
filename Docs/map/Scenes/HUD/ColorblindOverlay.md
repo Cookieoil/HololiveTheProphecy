@@ -8,7 +8,7 @@
 Sections: Constants · Public Variables · Private Variables · Lifecycle Methods · Public Methods · Private Methods
 
 Constants:
-- L13 `LAYER_INDEX: int = 40` — Above the settings window (25), the result cutscene (30) and the consent gate (35), so the correction covers every screen the player can be looking at.
+- L13 `LAYER_INDEX: int = UiLayers.COLORBLIND_FILTER` — Above the settings window (25), the result cutscene (30) and the consent gate (35), so the correction covers every screen the player can be looking at.
 - L14 `FILTER_SHADER: Shader`
 - L15 `MODE_PARAMETER: StringName = &"mode"`
 - L16 `INTENSITY_PARAMETER: StringName = &"intensity"`
@@ -26,7 +26,7 @@ Private:
 - L30-34 `_init`
 - L54-68 `_build`
 
-Uses: —
+Uses: UiLayers
 Used by: GDTest/ColorblindOverlayTest.gd, Scenes/BattleScene/DisplayOptionBinding.gd
 Loads: res://Shaders/ColorblindFilter.gdshader
 

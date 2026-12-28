@@ -13,9 +13,9 @@ extends SceneTree
 ## first, and the detail lives in sibling files and per-script pages, so reading
 ## one script's API never costs the whole codebase.
 ##
-## res://addons/, res://Trash/, res://bin/, res://reports/ and res://.godot/ are
-## ignored, as are files sitting directly in the project root, so only game code
-## ends up in the index and the output is identical on every checkout.
+## res://addons/, res://Trash/, res://bin/, res://reports/, res://Playground/ and
+## res://.godot/ are ignored, as are files sitting directly in the project root, so only game
+## code ends up in the index and the output is identical on every checkout.
 ##
 ## Usage:
 ##   godot --headless --path . --script res://Tools/gen_code_index.gd
@@ -67,6 +67,7 @@ const EXCLUDED_DIRS: PackedStringArray = [
 	"res://reports/",
 	"res://Trash/",
 	"res://bin/",
+	"res://Playground/",
 ]
 
 ## Only the overview needs a cap; everything else scales with the codebase.
