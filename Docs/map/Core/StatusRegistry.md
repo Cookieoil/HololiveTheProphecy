@@ -48,6 +48,6 @@ Private:
 - L226-241 `_read_file`
 
 Uses: ModifierKeys
-Used by: Core/DataLoader.gd, Core/Hooks/StatusModifierAdapter.gd, Core/Unit.gd, GDTest/DataLoaderTest.gd, GDTest/KeywordGlossaryTest.gd, GDTest/StatusCatalogTest.gd, GDTest/StatusRegistryTest.gd, GDTest/UnitHudReadabilityTest.gd, Scenes/BattleUnit/UnitStatusStrip.gd, Skills/KeywordGlossary.gd, Tools/GameDataValidator.gd, Tools/ItemRules.gd
+Used by: Core/DataLoader.gd, Core/Hooks/StatusModifierAdapter.gd, Core/Unit.gd, GDTest/DataLoaderTest.gd, GDTest/GameDataValidatorTest.gd, GDTest/KeywordGlossaryTest.gd, GDTest/StatusCatalogTest.gd, GDTest/StatusRegistryTest.gd, GDTest/UnitHudReadabilityTest.gd, Scenes/BattleUnit/UnitStatusStrip.gd, Skills/KeywordGlossary.gd, Tools/GameDataValidator.gd, Tools/ItemRules.gd
 Loads: res://Data/json/statuses.json
 

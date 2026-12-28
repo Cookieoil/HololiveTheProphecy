@@ -3317,7 +3317,7 @@ _arg_value	func	Tools/review_diff.gd:100-105	(name: String, fallback: String) ->
 _arg_value	func	Tools/simulate_runs.gd:202-207	(flag_name: String, fallback: String) -> String
 _arg_value	func	Tools/triage.gd:57-62	(name: String, fallback: String) -> String
 _arm_damage_chip	func	Scenes/BattleUnit/UnitHealthBar.gd:442-452	() -> void
-_array_field	func	Tools/GameDataValidator.gd:326-336	(source: Dictionary, key: String, context: String, required: bool) -> Array
+_array_field	func	Tools/GameDataValidator.gd:328-338	(source: Dictionary, key: String, context: String, required: bool) -> Array
 _array_from	func	Core/GameState.gd:722-727	(config: Dictionary, key: String) -> Array
 _array_of	func	Core/Save/RunSaveSerializer.gd:679-683	static (value: Variant) -> Array
 _array_of	func	GDTest/TelemetryDecisionTest.gd:61-66	(source: Dictionary, key: String) -> Array
@@ -3442,7 +3442,7 @@ _bonus_label	func	Scenes/HUD/UnitInspectorPanel.gd:569-570	(entry: Dictionary) -
 _bonus_label_of	func	Skills/SkillPreviewFormatter.gd:188-196	static (skill: SkillData) -> String
 _bonus_line	func	Scenes/HUD/UnitInspectorPanel.gd:525-533	(entry: Dictionary, bonus: String, pre_stripped: bool = false) -> String
 _bonus_words	func	GDTest/InventoryWindowPlaytestTest.gd:142-148	(popup: InventoryPopup) -> String
-_bool_field	func	Tools/GameDataValidator.gd:300-308	(source: Dictionary, key: String, context: String, default_value: bool) -> bool
+_bool_field	func	Tools/GameDataValidator.gd:302-310	(source: Dictionary, key: String, context: String, default_value: bool) -> bool
 _bool_of	func	Core/Save/RunSaveSerializer.gd:652-662	static (value: Variant, fallback: bool) -> bool
 _bool_of	func	GDTest/GameplaySettingsTest.gd:200-205	(source: Dictionary, key: String) -> bool
 _bool_of	func	GDTest/KeywordGlossaryTest.gd:78-83	(card: Dictionary, key: String) -> bool
@@ -3712,13 +3712,13 @@ _check_declaration_coverage	func	Tools/check_navigation.gd:303-323	(rows: Array[
 _check_description	func	Tools/ItemRules.gd:371-381	static (entry: Dictionary, context: String, errors: Array[String]) -> void
 _check_dimension	func	Tools/ItemRules.gd:638-648	static (config: Dictionary, key: String, errors: Array[String]) -> void
 _check_echo_block	func	Tools/ItemRules.gd:237-245	static (block: Dictionary, context: String, errors: Array[String]) -> void
-_check_effect_enums	func	Tools/GameDataValidator.gd:519-529	(context: String, effect: Dictionary) -> Dictionary
-_check_effect_id	func	Tools/GameDataValidator.gd:532-543	(context: String, effect: Dictionary, effect_id_owners: Dictionary, seen_effect_ids: Dictionary) -> void
+_check_effect_enums	func	Tools/GameDataValidator.gd:521-531	(context: String, effect: Dictionary) -> Dictionary
+_check_effect_id	func	Tools/GameDataValidator.gd:534-545	(context: String, effect: Dictionary, effect_id_owners: Dictionary, seen_effect_ids: Dictionary) -> void
 _check_effect_keys	func	Tools/ItemRules.gd:112-119	static (block: Dictionary, context: String, errors: Array[String]) -> void
-_check_effect_numbers	func	Tools/GameDataValidator.gd:546-571	(context: String, effect: Dictionary) -> Dictionary
-_check_effect_status	func	Tools/GameDataValidator.gd:588-596	(context: String, effect: Dictionary, action: String) -> void
-_check_effect_targeting	func	Tools/GameDataValidator.gd:574-585	(context: String, action: String, target_mode: String, target_count: int, card_count: int) -> void
-_check_effect_value_warnings	func	Tools/GameDataValidator.gd:599-608	(context: String, fields: Dictionary, numbers: Dictionary, action: String) -> void
+_check_effect_numbers	func	Tools/GameDataValidator.gd:548-573	(context: String, effect: Dictionary) -> Dictionary
+_check_effect_status	func	Tools/GameDataValidator.gd:590-598	(context: String, effect: Dictionary, action: String) -> void
+_check_effect_targeting	func	Tools/GameDataValidator.gd:576-587	(context: String, action: String, target_mode: String, target_count: int, card_count: int) -> void
+_check_effect_value_warnings	func	Tools/GameDataValidator.gd:601-610	(context: String, fields: Dictionary, numbers: Dictionary, action: String) -> void
 _check_empower	func	Tools/ItemRules.gd:202-223	static (block: Dictionary, primary: bool, context: String, errors: Array[String]) -> void
 _check_entry	func	Tools/ItemRules.gd:60-82	static (item_id: String, raw: Variant, errors: Array[String], warnings: Array[String]) -> void
 _check_grant_list	func	Tools/ItemRules.gd:611-635	static (config: Dictionary, key: String, definitions: Dictionary, errors: Array[String]) -> void
@@ -3888,7 +3888,7 @@ _config_decklist	func	Core/GameState.gd:683-700	(config: Dictionary) -> Array
 _config_int	func	Core/GameState.gd:660-661	(config: Dictionary, key: String, fallback: int) -> int
 _config_int_list	func	Core/GameState.gd:703-711	(config: Dictionary, key: String) -> Array[int]
 _config_line	func	Tools/ValidationReporter.gd:171-183	static (message: String, raw_text: Dictionary, paths: Dictionary) -> int
-_config_text	func	GDTest/GameDataValidatorTest.gd:706-710	() -> String
+_config_text	func	GDTest/GameDataValidatorTest.gd:728-732	() -> String
 _config_value	func	Scenes/BattleScene/RunSaveBinding.gd:124-129	(key: String) -> Dictionary
 _config_with	func	GDTest/DataLoaderTest.gd:27-30	(key: String, value: Variant) -> Dictionary
 _config_without	func	GDTest/DataLoaderTest.gd:33-36	(key: String) -> Dictionary
@@ -4037,11 +4037,11 @@ _dict	func	Tools/DiffReviewParser.gd:512-516	static (raw: Variant) -> Dictionary
 _dict	func	Tools/OneWayDoorClassifier.gd:130-134	static (raw: Variant) -> Dictionary
 _dict	func	Tools/TriageParser.gd:429-433	static (raw: Variant) -> Dictionary
 _dict	func	Tools/WeakenedAssertionRule.gd:174-178	static (raw: Variant) -> Dictionary
-_dict_bool	func	Tools/GameDataValidator.gd:211-216	(source: Dictionary, key: String, fallback: bool) -> bool
+_dict_bool	func	Tools/GameDataValidator.gd:213-218	(source: Dictionary, key: String, fallback: bool) -> bool
 _dict_from	func	Core/GameState.gd:714-719	(config: Dictionary, key: String) -> Dictionary
-_dict_int	func	Tools/GameDataValidator.gd:200-208	(source: Dictionary, key: String, fallback: int) -> int
+_dict_int	func	Tools/GameDataValidator.gd:202-210	(source: Dictionary, key: String, fallback: int) -> int
 _dict_of	func	Core/Save/RunSaveSerializer.gd:672-676	static (value: Variant) -> Dictionary
-_dict_string	func	Tools/GameDataValidator.gd:219-220	(source: Dictionary, key: String) -> String
+_dict_string	func	Tools/GameDataValidator.gd:221-222	(source: Dictionary, key: String) -> String
 _diff_path	func	Tools/DiffReviewParser.gd:530-540	static (raw: String) -> String
 _dimension	func	Tools/ItemRules.gd:670-672	static (config: Dictionary, key: String, fallback: int) -> int
 _dir	var	GDTest/RunSaveCheckpointTest.gd:22-22	: String = ""
@@ -4192,7 +4192,7 @@ _echo	func	Core/Inventory/StoneEffect.gd:383-389	static (compiled: CompiledItemE
 _echo_verb	func	Core/Inventory/StoneText.gd:278-283	static (block: Dictionary) -> String
 _edge	func	Scenes/HUD/ConvertButton.gd:181-186	(state: String) -> Color
 _edge	func	Scenes/HUD/EndTurnButton.gd:199-204	(state: String) -> Color
-_effect	func	GDTest/GameDataValidatorTest.gd:16-39	(effect_id: int, extra: Dictionary = {}) -> Dictionary
+_effect	func	GDTest/GameDataValidatorTest.gd:20-43	(effect_id: int, extra: Dictionary = {}) -> Dictionary
 _effect	func	GDTest/ItemRulesTest.gd:46-47	(block: Dictionary) -> Dictionary
 _effect_ids	func	Skills/KeywordGlossary.gd:186-195	static (skill: SkillData, is_merged: bool) -> PackedStringArray
 _effect_keys	var	Tools/GameDataValidator.gd:86-86	: PackedStringArray = PackedStringArray()
@@ -4250,12 +4250,12 @@ _entry_count	func	Core/Unit.gd:345-349	(entry_raw: Variant) -> int
 _entry_for_match	func	Scenes/HUD/TooltipIconCatalog.gd:258-266	(match_result: RegExMatch, index: Dictionary[String, TooltipIconEntry]) -> TooltipIconEntry
 _entry_is_debuff	func	Scenes/BattleUnit/StatusIconCatalog.gd:228-235	(entry_raw: Variant, status_id: String) -> bool
 _enum_contains	func	Tools/dataBuilder.gd:514-521	(enums: Dictionary, enum_name: String, value: String) -> bool
-_enum_field	func	Tools/GameDataValidator.gd:311-323	(source: Dictionary, key: String, context: String, allowed: PackedStringArray, default_value: String, required: bool) -> String
+_enum_field	func	Tools/GameDataValidator.gd:313-325	(source: Dictionary, key: String, context: String, allowed: PackedStringArray, default_value: String, required: bool) -> String
 _environment_marker	func	Core/Input/SteamInputDetector.gd:208-219	static (probe_data: Dictionary) -> String
 _equipment	func	GDTest/ItemSocketTest.gd:19-86	() -> Dictionary
 _erase	func	Core/Inventory/GridInventory.gd:449-453	(instance: PlacedItem) -> void
 _error_text	func	GDTest/DataLoaderTest.gd:63-65	(config_json: Dictionary, units: Dictionary = {}) -> String
-_errors	func	GDTest/GameDataValidatorTest.gd:101-102	(bundle: Dictionary) -> PackedStringArray
+_errors	func	GDTest/GameDataValidatorTest.gd:105-106	(bundle: Dictionary) -> PackedStringArray
 _errors	func	GDTest/ItemRulesTest.gd:50-51	(definitions: Dictionary, config: Dictionary = {}) -> String
 _errors	var	Core/DataLoader.gd:86-86	: PackedStringArray = PackedStringArray()
 _errors	var	Tools/validate_gameData.gd:61-61	: PackedStringArray = PackedStringArray()
@@ -4587,7 +4587,7 @@ _handle_merge	func	Managers/GameManager.gd:435-438	(a: Card, b: Card) -> void
 _handle_motion	func	Scenes/BattleScene/BattleControllerInput.gd:170-181	(event: InputEventJoypadMotion) -> bool
 _handle_play	func	Managers/GameManager.gd:335-399	(card: Card, ally: Unit) -> void
 _handle_touch	func	Scenes/HUD/BattleOverlayController.gd:165-176	(touch: InputEventScreenTouch) -> void
-_has	func	GDTest/GameDataValidatorTest.gd:117-121	(entries: PackedStringArray, needle: String) -> bool
+_has	func	GDTest/GameDataValidatorTest.gd:121-125	(entries: PackedStringArray, needle: String) -> bool
 _has_arg	func	Tools/FontProbe.gd:146-147	(flag_name: String) -> bool
 _has_assertion	func	Tools/DiffReviewParser.gd:439-446	static (text: String) -> bool
 _has_band	func	GDTest/SettingsChromePlaytestTest.gd:139-141	(root: Node, title: String) -> bool
@@ -4776,14 +4776,14 @@ _instant_offered	var	Managers/TelemetryManager.gd:84-84	: Dictionary = {}
 _instantiate_battle_scene	func	GDTest/HudTooltipTest.gd:77-89	() -> Node
 _instantiate_controller	func	GDTest/BattleOverlayControllerTest.gd:28-30	() -> BattleOverlayController
 _int	func	Managers/TelemetryManager.gd:731-732	(value: Variant, fallback: int = 0) -> int
-_int_field	func	Tools/GameDataValidator.gd:277-284	(source: Dictionary, key: String, context: String, default_value: int, required: bool) -> int
+_int_field	func	Tools/GameDataValidator.gd:279-286	(source: Dictionary, key: String, context: String, default_value: int, required: bool) -> int
 _int_of	func	Core/Save/RunSaveSerializer.gd:633-649	static (value: Variant, fallback: int) -> int
 _int_of	func	GDTest/GameplaySettingsTest.gd:189-197	(source: Dictionary, key: String, fallback: int) -> int
 _int_of	func	GDTest/KeywordGlossaryTest.gd:67-75	(card: Dictionary, key: String) -> int
 _int_of	func	GDTest/TelemetryDecisionTest.gd:49-50	(source: Dictionary, key: String) -> int
 _int_of	func	Scenes/HUD/KeywordTooltipStack.gd:285-293	(card: Dictionary, key: String) -> int
 _int_of	func	Skills/KeywordGlossary.gd:304-312	static (source: Dictionary, key: String) -> int
-_int_value	func	Tools/GameDataValidator.gd:254-274	(raw: Variant, context: String, fallback: int) -> int
+_int_value	func	Tools/GameDataValidator.gd:256-276	(raw: Variant, context: String, fallback: int) -> int
 _intended_body	func	Scenes/HUD/UnitInspectorPanel.gd:502-503	() -> String
 _intent_cache	var	Scenes/BattleScene/BattleScene.gd:122-122	: Dictionary[Unit, Dictionary] = {}
 _intent_data	func	Scenes/HUD/UnitInspectorPanel.gd:496-499	() -> Dictionary
@@ -4854,7 +4854,7 @@ _is_safe_name	func	Tools/PlaytestActions.gd:207-217	static (name: String) -> boo
 _is_showing	var	Scenes/HUD/BattleResultOverlay.gd:105-105	: bool = false
 _is_sign	func	Skills/KitProseFormatter.gd:168-169	static (glyph: String) -> bool
 _is_skill_anim	func	Scenes/BattleUnit/UnitUI.gd:525-529	(anim: StringName) -> bool
-_is_snake_case_id	func	Tools/GameDataValidator.gd:223-226	(text: String) -> bool
+_is_snake_case_id	func	Tools/GameDataValidator.gd:225-228	(text: String) -> bool
 _is_success	func	Managers/TelemetryUploader.gd:545-546	(result: int, code: int) -> bool
 _is_target_highlighted	var	Scenes/BattleUnit/UnitUI.gd:95-95	: bool = false
 _is_traditional	func	Core/Localization/FontFallbackPlan.gd:212-216	static (language: String) -> bool
@@ -4886,7 +4886,7 @@ _keycap_edge	func	Scenes/HUD/HotkeysTabView.gd:361-364	(state: String) -> Color
 _keycap_fill	func	Scenes/HUD/HotkeysTabView.gd:353-358	(state: String) -> Color
 _keycap_for	func	Tools/PlaytestRunner.gd:689-692	(action_id: String) -> Control
 _keycode	func	Tools/PlaytestRunner.gd:639-643	(key_name: String) -> Key
-_keys_of	func	Tools/GameDataValidator.gd:193-197	(source: Dictionary) -> PackedStringArray
+_keys_of	func	Tools/GameDataValidator.gd:195-199	(source: Dictionary) -> PackedStringArray
 _keyword	func	Core/Localization/TranslationLoader.gd:147-151	static (line: String) -> String
 _keyword	var	Scenes/HUD/TooltipInspectionState.gd:56-56	: bool = false
 _keyword_anchor	func	Scenes/HUD/UnitInspectorPanel.gd:627-632	(source: RichTextLabel) -> Rect2
@@ -4969,7 +4969,7 @@ _line	func	Tools/FontProbe.gd:406-416	(row: ProbeRow) -> String
 _line_findings	func	Tools/DiffReviewParser.gd:559-581	static (file: Dictionary) -> Array[Dictionary]
 _line_of	func	Tools/ValidationReporter.gd:186-199	static (raw_text: Dictionary, path: String, needle: String, occurrence: int, from_line: int = 0) -> int
 _line_totals	func	Tools/DiffReviewParser.gd:782-788	static (files: Array[Dictionary]) -> Dictionary
-_lines	func	GDTest/GameDataValidatorTest.gd:109-114	(report: Dictionary, key: String) -> PackedStringArray
+_lines	func	GDTest/GameDataValidatorTest.gd:113-118	(report: Dictionary, key: String) -> PackedStringArray
 _lines_of	func	Managers/TelemetryUploader.gd:389-394	(read: Dictionary) -> int
 _link_pattern	var	Skills/KeywordGlossary.gd:88-88	: RegEx = null
 _link_plain_run	func	Scenes/HUD/TooltipIconCatalog.gd:237-255	(run: String, keyword_rx: RegEx, index: Dictionary[String, TooltipIconEntry], icon_size: int) -> String
@@ -5949,7 +5949,7 @@ _recipe_of	func	Core/Inventory/ItemDefinition.gd:216-226	static (entry: Dictiona
 _reconcile_window	func	Scenes/BattleScene/DisplayOptionBinding.gd:491-506	() -> void
 _record	func	GDTest/DisplayModePlanTest.gd:14-19	(fullscreen: bool, index: int, resolution: Vector2i) -> GraphicsSettings
 _record	func	Tools/PlaytestRunner.gd:172-177	(step_name: String, ok: bool, detail: String) -> void
-_record_effect_flow	func	Tools/GameDataValidator.gd:611-619	(producers: Dictionary, consumers: PackedStringArray, target_mode: String, value_source: String, store_value: bool) -> void
+_record_effect_flow	func	Tools/GameDataValidator.gd:613-621	(producers: Dictionary, consumers: PackedStringArray, target_mode: String, value_source: String, store_value: bool) -> void
 _record_error	func	Tools/PlaytestActions.gd:191-204	static (step: Dictionary) -> String
 _record_follows	var	Tools/PlaytestRunner.gd:64-64	: bool = false
 _record_report	func	Tools/PlaytestRunner.gd:646-647	(step_name: String, report: Dictionary) -> void
@@ -6070,7 +6070,7 @@ _replace_ci	func	Skills/KitProseFormatter.gd:176-179	static (text: String, needl
 _replay	func	Tools/simulate_runs.gd:68-75	(seed_value: int) -> void
 _repo_path	func	Tools/ValidationReporter.gd:129-132	static (res_path: String) -> String
 _repo_path	func	Tools/check_scripts.gd:95-98	(res_path: String) -> String
-_report	func	GDTest/GameDataValidatorTest.gd:95-98	(bundle: Dictionary) -> Dictionary
+_report	func	GDTest/GameDataValidatorTest.gd:99-102	(bundle: Dictionary) -> Dictionary
 _report	func	GDTest/TriageParserTest.gd:20-41	() -> Dictionary
 _report	func	Tools/FontProbe.gd:427-443	() -> void
 _report	func	Tools/UiInteractionDriver.gd:494-495	(ok: bool, reason: String, hit: Control) -> Dictionary
@@ -6082,7 +6082,7 @@ _report_staleness	func	Tools/gen_code_index.gd:219-240	(artifacts: Dictionary) -
 _report_unknown_keys	func	Core/FeatureFlags.gd:188-195	static (flag_name: String, entry: Dictionary, errors: PackedStringArray) -> void
 _request_fallback_action	func	Scenes/BattleUnit/SpinePortrait.gd:263-273	(anim: StringName, duration: float, lead_seconds: float) -> bool
 _requested_scripts	func	Tools/check_scripts.gd:57-67	() -> PackedStringArray
-_require_effect_keys	func	Tools/GameDataValidator.gd:339-342	(effect: Dictionary, context: String) -> void
+_require_effect_keys	func	Tools/GameDataValidator.gd:341-344	(effect: Dictionary, context: String) -> void
 _require_text	func	Tools/ItemRules.gd:361-368	static (entry: Dictionary, key: String, context: String, errors: Array[String]) -> void
 _reroll_and_show_intents	func	Managers/GameManager.gd:547-549	() -> void
 _reset_and_discard	func	Core/GameState.gd:216-225	(card: Card) -> void
@@ -6454,7 +6454,7 @@ _sits_inside	func	GDTest/UnitHudReadabilityTest.gd:124-126	(outer: Rect2, inner:
 _size_text	func	Tools/FontProbe.gd:419-420	(size: Vector2i) -> String
 _sizes	func	GDTest/DisplayOptionBindingTest.gd:164-168	(count: int) -> Array[Vector2i]
 _skill	func	GDTest/CameraChoreographyTest.gd:36-42	(skill_id: String) -> SkillData
-_skill	func	GDTest/GameDataValidatorTest.gd:42-54	(effects: Array, extra: Dictionary = {}) -> Dictionary
+_skill	func	GDTest/GameDataValidatorTest.gd:46-58	(effects: Array, extra: Dictionary = {}) -> Dictionary
 _skill	func	GDTest/KeywordGlossaryTest.gd:29-50	(description: String, blocks: Array = [], merged_description: String = "", merged_blocks: Array = [], merged_mode: SkillData.MergedMode = SkillData.MergedMode.AND_BASE_FIRST) -> SkillData
 _skill	func	GDTest/KitProseFormatterTest.gd:16-23	(id: String, description: String, merged: String, mode: SkillData.MergedMode) -> SkillData
 _skill	func	GDTest/TelemetryDecisionTest.gd:11-15	(skill_id: String) -> SkillData
@@ -6465,7 +6465,7 @@ _skill_keys	var	Tools/GameDataValidator.gd:87-87	: PackedStringArray = PackedStr
 _skill_meta	var	Tools/GameDataValidator.gd:96-96	: Dictionary = {}
 _skills_box	onready	Scenes/HUD/UnitInspectorPanel.gd:137-137	: VBoxContainer
 _skills_line	func	Tools/ValidationReporter.gd:135-146	static (message: String, raw_text: Dictionary, paths: Dictionary) -> int
-_skills_text	func	GDTest/GameDataValidatorTest.gd:663-678	() -> String
+_skills_text	func	GDTest/GameDataValidatorTest.gd:685-700	() -> String
 _skip_workbook	var	Tools/validate_gameData.gd:63-63	: bool = false
 _slab	var	Scenes/HUD/HudTooltipOverlay.gd:43-43	: PanelContainer
 _slide_tween	var	Scenes/Cards/CardUI.gd:81-81	: Tween
@@ -6578,6 +6578,7 @@ _status	func	Core/Input/SteamInputDetector.gd:189-198	static (active: bool, sour
 _status	func	Core/Inventory/StoneRunner.gd:150-159	static (event: HookEvent, side: String, payload: Dictionary) -> bool
 _status_catalog	var	Scenes/HUD/UnitInspectorPanel.gd:106-106	: StatusIconCatalog
 _status_def	func	Core/Unit.gd:319-320	(status_id: String) -> Dictionary
+_status_entry	func	GDTest/GameDataValidatorTest.gd:16-17	() -> Dictionary
 _status_ids	var	Tools/GameDataValidator.gd:83-83	: PackedStringArray = PackedStringArray()
 _status_key	func	Core/Telemetry/TelemetryConsent.gd:162-167	(value: int) -> String
 _status_label	var	Scenes/HUD/DebugMenuPopup.gd:122-122	: Label
@@ -6636,7 +6637,7 @@ _stored	func	GDTest/RunSaveCheckpointTest.gd:120-121	() -> Dictionary
 _stored_percent	func	GDTest/FeatureFlagsTest.gd:155-171	(normalized: Dictionary, flag_name: String) -> int
 _stored_snapshot	func	GDTest/RunSaveResumePlaytestTest.gd:140-141	() -> Dictionary
 _strict	var	Tools/validate_gameData.gd:64-64	: bool = false
-_string_field	func	Tools/GameDataValidator.gd:287-297	(source: Dictionary, key: String, context: String, required: bool) -> String
+_string_field	func	Tools/GameDataValidator.gd:289-299	(source: Dictionary, key: String, context: String, required: bool) -> String
 _string_of	func	Core/Save/RunSaveSerializer.gd:665-669	static (value: Variant, fallback: String = "") -> String
 _string_of	func	GDTest/KeywordInspectionTest.gd:209-210	(data: Dictionary, key: String) -> String
 _strings_of	func	Core/Input/SteamInputDetector.gd:272-282	static (raw: Variant) -> PackedStringArray
@@ -6883,7 +6884,7 @@ _unescape	func	Core/Localization/TranslationLoader.gd:166-178	static (text: Stri
 _unhandled_input	func	Scenes/BattleScene/BattleScene.gd:762-765	(event: InputEvent) -> void
 _unhandled_key_input	func	Scenes/BattleScene/BattleScene.gd:738-759	(event: InputEvent) -> void
 _unit	func	GDTest/DebugCommandRunnerTest.gd:22-28	(display_name: String, is_enemy: bool, max_hp: int = 20) -> Unit
-_unit	func	GDTest/GameDataValidatorTest.gd:57-68	(is_enemy: bool, skill_id: String, extra: Dictionary = {}) -> Dictionary
+_unit	func	GDTest/GameDataValidatorTest.gd:61-72	(is_enemy: bool, skill_id: String, extra: Dictionary = {}) -> Dictionary
 _unit	func	GDTest/GridInventoryTest.gd:215-222	(unit_id: String, is_ally: bool = true, slot: int = 0) -> Unit
 _unit	func	GDTest/HookPipelineTest.gd:148-155	(unit_id: String, is_ally: bool = true, slot: int = 0, max_hp: int = 20) -> Unit
 _unit	func	GDTest/ImpactPolicyTest.gd:15-22	(hp: int, is_enemy: bool = true) -> Unit
@@ -6905,7 +6906,7 @@ _units	func	GDTest/DataLoaderTest.gd:50-55	() -> Dictionary
 _units	func	GDTest/UnitInspectorPlaytestTest.gd:604-610	() -> Dictionary[Unit, UnitUI]
 _units_of	func	Scenes/HUD/BattleOverlayController.gd:273-277	(uis: Array[UnitUI]) -> Array[Unit]
 _units_of	func	Tools/SnapshotRunner.gd:484-492	(scene: BattleScene) -> Dictionary[Unit, UnitUI]
-_units_text	func	GDTest/GameDataValidatorTest.gd:682-689	() -> String
+_units_text	func	GDTest/GameDataValidatorTest.gd:704-711	() -> String
 _units_to_ui	var	Scenes/HUD/BattleOverlayController.gd:31-31	: Dictionary[Unit, UnitUI] = {}
 _unknown_key_problems	func	Core/StatusRegistry.gd:157-163	static (context: String, def: Dictionary, allowed_keys: PackedStringArray) -> PackedStringArray
 _unquote	func	Core/Localization/TranslationLoader.gd:162-163	static (text: String) -> String
@@ -6922,31 +6923,31 @@ _upload_endpoint	func	Managers/TelemetryManager.gd:722-723	() -> String
 _uploader_at	func	GDTest/TelemetryUploaderAuthTest.gd:42-58	(root: String, responses: Array, calls: Array[String]) -> TelemetryUploader
 _used_by_files	func	Tools/check_navigation.gd:725-735	(page_res_path: String) -> Array
 _used_skill_ids	var	Tools/GameDataValidator.gd:93-93	: Dictionary = {}
-_valid_bundle	func	GDTest/GameDataValidatorTest.gd:71-89	() -> Dictionary
+_valid_bundle	func	GDTest/GameDataValidatorTest.gd:75-93	() -> Dictionary
 _valid_config	func	GDTest/DataLoaderTest.gd:15-24	() -> Dictionary
 _validate_bundle	func	Tools/validate_gameData.gd:207-208	(bundle: Dictionary) -> void
-_validate_camera_preset	func	Tools/GameDataValidator.gd:413-421	(entry: Dictionary, context: String) -> void
-_validate_categories	func	Tools/GameDataValidator.gd:424-440	(categories: Array, context: String) -> void
-_validate_config	func	Tools/GameDataValidator.gd:769-792	(config_json: Dictionary) -> void
-_validate_config_allies	func	Tools/GameDataValidator.gd:852-880	(config_json: Dictionary) -> void
-_validate_decklist	func	Tools/GameDataValidator.gd:795-827	(config_json: Dictionary) -> void
-_validate_dice_progression	func	Tools/GameDataValidator.gd:830-849	(config_json: Dictionary) -> void
-_validate_effect	func	Tools/GameDataValidator.gd:491-516	(context: String, effect: Dictionary, producers: Dictionary, consumers: PackedStringArray, effect_id_owners: Dictionary, seen_effect_ids: Dictionary) -> void
-_validate_effects	func	Tools/GameDataValidator.gd:443-488	(skill_id: String, effects: Array, effect_id_owners: Dictionary) -> void
-_validate_items	func	Tools/GameDataValidator.gd:883-888	(items_json: Dictionary) -> void
+_validate_camera_preset	func	Tools/GameDataValidator.gd:415-423	(entry: Dictionary, context: String) -> void
+_validate_categories	func	Tools/GameDataValidator.gd:426-442	(categories: Array, context: String) -> void
+_validate_config	func	Tools/GameDataValidator.gd:771-794	(config_json: Dictionary) -> void
+_validate_config_allies	func	Tools/GameDataValidator.gd:854-882	(config_json: Dictionary) -> void
+_validate_decklist	func	Tools/GameDataValidator.gd:797-829	(config_json: Dictionary) -> void
+_validate_dice_progression	func	Tools/GameDataValidator.gd:832-851	(config_json: Dictionary) -> void
+_validate_effect	func	Tools/GameDataValidator.gd:493-518	(context: String, effect: Dictionary, producers: Dictionary, consumers: PackedStringArray, effect_id_owners: Dictionary, seen_effect_ids: Dictionary) -> void
+_validate_effects	func	Tools/GameDataValidator.gd:445-490	(skill_id: String, effects: Array, effect_id_owners: Dictionary) -> void
+_validate_items	func	Tools/GameDataValidator.gd:885-890	(items_json: Dictionary) -> void
 _validate_loaded_units	func	Tools/validate_gameData.gd:318-345	(units_json: Dictionary, label: String, loaded: Dictionary) -> void
 _validate_loader_consistency	func	Tools/validate_gameData.gd:288-316	(database: GameDatabase) -> void
 _validate_runtime_json	func	Tools/validate_gameData.gd:193-204	() -> void
-_validate_skill	func	Tools/GameDataValidator.gd:365-410	(skill_id: String, entry: Dictionary, effect_id_owners: Dictionary) -> void
-_validate_skill_usage	func	Tools/GameDataValidator.gd:697-708	() -> void
-_validate_skills	func	Tools/GameDataValidator.gd:346-362	(skill_entries: Dictionary) -> void
-_validate_statuses	func	Tools/GameDataValidator.gd:892-894	(statuses_json: Dictionary) -> void
-_validate_unit_collisions	func	Tools/GameDataValidator.gd:691-694	() -> void
-_validate_unit_entry	func	Tools/GameDataValidator.gd:646-665	(context: String, entry: Dictionary, label: String, is_enemy_file: bool) -> void
-_validate_unit_skills	func	Tools/GameDataValidator.gd:668-688	(context: String, entry: Dictionary, is_enemy_file: bool) -> int
-_validate_units	func	Tools/GameDataValidator.gd:622-643	(units_json: Dictionary, label: String, is_enemy_file: bool, id_bucket: Dictionary) -> void
-_validate_wave_enemy	func	Tools/GameDataValidator.gd:742-766	(wave_context: String, item_raw: Variant, index: int) -> void
-_validate_waves	func	Tools/GameDataValidator.gd:711-739	(waves_json: Dictionary) -> void
+_validate_skill	func	Tools/GameDataValidator.gd:367-412	(skill_id: String, entry: Dictionary, effect_id_owners: Dictionary) -> void
+_validate_skill_usage	func	Tools/GameDataValidator.gd:699-710	() -> void
+_validate_skills	func	Tools/GameDataValidator.gd:348-364	(skill_entries: Dictionary) -> void
+_validate_statuses	func	Tools/GameDataValidator.gd:894-896	(statuses_json: Dictionary) -> void
+_validate_unit_collisions	func	Tools/GameDataValidator.gd:693-696	() -> void
+_validate_unit_entry	func	Tools/GameDataValidator.gd:648-667	(context: String, entry: Dictionary, label: String, is_enemy_file: bool) -> void
+_validate_unit_skills	func	Tools/GameDataValidator.gd:670-690	(context: String, entry: Dictionary, is_enemy_file: bool) -> int
+_validate_units	func	Tools/GameDataValidator.gd:624-645	(units_json: Dictionary, label: String, is_enemy_file: bool, id_bucket: Dictionary) -> void
+_validate_wave_enemy	func	Tools/GameDataValidator.gd:744-768	(wave_context: String, item_raw: Variant, index: int) -> void
+_validate_waves	func	Tools/GameDataValidator.gd:713-741	(waves_json: Dictionary) -> void
 _validate_workbook	func	Tools/validate_gameData.gd:156-187	() -> void
 _value_at	func	GDTest/GameStateMergeTest.gd:16-18	(state: GameState, index: int) -> int
 _value_label	var	Scenes/Cards/CardAnimator.gd:63-63	: Label
@@ -7032,8 +7033,8 @@ _wait_until_hidden	func	GDTest/ConvertButtonTest.gd:134-135	(plate: ConvertButto
 _wait_until_hidden	func	GDTest/EndTurnButtonTest.gd:122-126	(plate: EndTurnButton) -> void
 _warn	func	Tools/validate_gameData.gd:141-143	(message: String) -> void
 _warn_duplicate_id	func	Tools/dataBuilder.gd:412-427	(entry: Dictionary, row_number: int, primary_key: String, seen_ids: Dictionary, sheet_name: String, enabled: bool) -> void
-_warn_unknown_keys	func	Tools/GameDataValidator.gd:246-251	(source: Dictionary, known: PackedStringArray, context: String, extra: PackedStringArray) -> void
-_warnings	func	GDTest/GameDataValidatorTest.gd:105-106	(bundle: Dictionary) -> PackedStringArray
+_warn_unknown_keys	func	Tools/GameDataValidator.gd:248-253	(source: Dictionary, known: PackedStringArray, context: String, extra: PackedStringArray) -> void
+_warnings	func	GDTest/GameDataValidatorTest.gd:109-110	(bundle: Dictionary) -> PackedStringArray
 _warnings	func	GDTest/ItemRulesTest.gd:54-55	(definitions: Dictionary, config: Dictionary = {}) -> String
 _warnings	var	Tools/validate_gameData.gd:62-62	: PackedStringArray = PackedStringArray()
 _was_dead	var	Scenes/BattleUnit/UnitHealthBar.gd:154-154	: bool = false
@@ -7049,7 +7050,7 @@ _waves	func	GDTest/DeterminismTest.gd:86-90	() -> Array
 _waves	func	GDTest/TelemetryTest.gd:229-233	() -> Array
 _waves	func	GDTest/TurnLoopTest.gd:177-183	(wave_zero: UnitData, wave_one: UnitData = null) -> Array
 _waves_line	func	Tools/ValidationReporter.gd:157-168	static (message: String, raw_text: Dictionary, paths: Dictionary) -> int
-_waves_text	func	GDTest/GameDataValidatorTest.gd:693-702	() -> String
+_waves_text	func	GDTest/GameDataValidatorTest.gd:715-724	() -> String
 _weakened_test_fixture	func	GDTest/DiffReviewOwnerSummaryTest.gd:49-59	() -> String
 _weight_of	func	GDTest/UiFontCoverageTest.gd:36-44	(theme: Theme, item: StringName) -> float
 _where	func	GDTest/DiffReviewAssertionTest.gd:21-29	(result: Dictionary, rule: String) -> String
@@ -7068,13 +7069,13 @@ _wire_layout	func	Scenes/HUD/InventoryPopup.gd:245-248	() -> void
 _wire_layout	func	Scenes/HUD/PileViewerPopup.gd:286-289	() -> void
 _wire_layout	func	Scenes/HUD/SettingsPopup.gd:399-408	() -> void
 _wire_tooltip	func	Scenes/HUD/BattleOverlayController.gd:525-533	() -> void
-_with_ally	func	GDTest/GameDataValidatorTest.gd:132-137	(patch: Dictionary) -> Dictionary
-_with_config	func	GDTest/GameDataValidatorTest.gd:140-144	(patch: Dictionary) -> Dictionary
-_with_effect	func	GDTest/GameDataValidatorTest.gd:156-163	(patch: Dictionary) -> Dictionary
-_with_extra_effect	func	GDTest/GameDataValidatorTest.gd:166-172	(effect: Dictionary) -> Dictionary
+_with_ally	func	GDTest/GameDataValidatorTest.gd:136-141	(patch: Dictionary) -> Dictionary
+_with_config	func	GDTest/GameDataValidatorTest.gd:144-148	(patch: Dictionary) -> Dictionary
+_with_effect	func	GDTest/GameDataValidatorTest.gd:160-167	(patch: Dictionary) -> Dictionary
+_with_extra_effect	func	GDTest/GameDataValidatorTest.gd:170-176	(effect: Dictionary) -> Dictionary
 _with_shard	func	GDTest/ItemRulesTest.gd:42-43	(entry: Dictionary) -> Dictionary
-_with_skill	func	GDTest/GameDataValidatorTest.gd:124-129	(patch: Dictionary) -> Dictionary
-_with_wave	func	GDTest/GameDataValidatorTest.gd:147-153	(patch: Dictionary) -> Dictionary
+_with_skill	func	GDTest/GameDataValidatorTest.gd:128-133	(patch: Dictionary) -> Dictionary
+_with_wave	func	GDTest/GameDataValidatorTest.gd:151-157	(patch: Dictionary) -> Dictionary
 _withheld_hp	var	Scenes/BattleUnit/UnitHealthBar.gd:149-149	: float = 0.0
 _withheld_shield	var	Scenes/BattleUnit/UnitHealthBar.gd:150-150	: float = 0.0
 _without_holes	func	Core/PileSummary.gd:133-138	static (cards: Array[Card]) -> Array[Card]
@@ -7301,8 +7302,8 @@ archive_path	func	Managers/TelemetryUploader.gd:231-232	() -> String
 area	func	Core/Inventory/ItemShape.gd:77-78	() -> int
 area	func	Scenes/BattleScene/BattleControllerInput.gd:79-80	() -> Area
 art	onready	Scenes/Cards/CardUI.gd:101-101	: TextureRect
-as_array	func	Tools/GameDataValidator.gd:184-188	static (value: Variant) -> Array
-as_dict	func	Tools/GameDataValidator.gd:176-180	static (value: Variant) -> Dictionary
+as_array	func	Tools/GameDataValidator.gd:186-190	static (value: Variant) -> Array
+as_dict	func	Tools/GameDataValidator.gd:178-182	static (value: Variant) -> Dictionary
 ask_pick_cards	func	Core/GameUI.gd:109-112	(_cards: Array[Card], _count: int) -> Array[Card]
 ask_pick_cards	func	Scenes/BattleScene/BattleScene.gd:405-429	(cards: Array[Card], count: int) -> Array[Card]
 ask_pick_targets	func	Core/GameUI.gd:103-106	(_units: Array[Unit], _count: int) -> Array[Unit]
@@ -7616,7 +7617,7 @@ closed	signal	Scenes/HUD/PileViewerPopup.gd:28-28
 closed	signal	Scenes/HUD/UnitInspectorPanel.gd:19-19	
 collect	func	Skills/KeywordGlossary.gd:99-123	static (skill: SkillData, is_merged: bool, catalog: TooltipIconCatalog = null) -> Array[Dictionary]
 collect	func	Tools/TriageParser.gd:52-66	static (report: Dictionary, markers: Array[Dictionary], ratchet_warnings: PackedStringArray) -> Array[Dictionary]
-collect_allowlists	func	Tools/GameDataValidator.gd:231-243	() -> void
+collect_allowlists	func	Tools/GameDataValidator.gd:233-245	() -> void
 collect_keys	func	Tools/CodeIndexParser.gd:810-823	static (values: Array, depth: int) -> PackedStringArray
 color_for	func	Scenes/BattleUnit/FloatingCombatText.gd:171-182	static (kind: String) -> Color
 colorblind_enabled	func	Core/Accessibility/AccessibilitySettings.gd:121-122	() -> bool
@@ -7863,7 +7864,7 @@ export_xlsx_to_json	func	Tools/dataBuilder.gd:158-175	(xlsx_path: String = DEFAU
 extract_between	func	Tools/CodeIndexParser.gd:620-628	static (text: String, prefix: String, suffix: String) -> String
 extract_unit_statuses	func	Scenes/BattleUnit/StatusIconCatalog.gd:99-112	(unit: Object) -> Array[Dictionary]
 face_style	func	Scenes/Cards/CardFace.gd:87-99	static () -> StyleBoxFlat
-fail	func	Tools/GameDataValidator.gd:146-147	(message: String) -> void
+fail	func	Tools/GameDataValidator.gd:148-149	(message: String) -> void
 fallback_anim_seconds	func	Scenes/BattleScene/BattleStage.gd:264-271	static (rank: int) -> float
 fallback_category_catalog	export	Scenes/HUD/TooltipIconCatalog.gd:52-52	: CardIconCatalog = null
 fallback_skill_seconds	func	Scenes/BattleUnit/SpinePortrait.gd:344-351	static (rank: int) -> float
@@ -8825,7 +8826,7 @@ reset	func	Core/StatusRegistry.gd:126-128	static () -> void
 reset	func	Core/Telemetry/TelemetryConsent.gd:97-102	() -> void
 reset	func	Scenes/BattleUnit/UnitHealthBar.gd:253-274	(unit: Unit) -> void
 reset	func	Scenes/BattleUnit/UnitStatusStrip.gd:75-79	() -> void
-reset	func	Tools/GameDataValidator.gd:131-141	() -> void
+reset	func	Tools/GameDataValidator.gd:133-143	() -> void
 reset_draw_lighting	func	Scenes/Cards/CardAnimator.gd:352-358	() -> void
 reset_hover_immediate	func	Scenes/Cards/CardAnimator.gd:189-198	() -> void
 reset_id_counter	func	Core/Card.gd:19-20	static () -> void
@@ -9367,7 +9368,7 @@ test_a_blow_at_the_threshold_is_felt_at_once	func	GDTest/ImpactPolicyTest.gd:65-
 test_a_board_click_switches_the_unit_and_moves_the_gold_ring	func	GDTest/UnitInspectorPlaytestTest.gd:224-238	() -> void
 test_a_board_with_no_done_column_archives_nothing	func	GDTest/KanbanPluginTest.gd:374-386	() -> void
 test_a_bonus_line_never_repeats_its_own_label	func	GDTest/UnitInspectorPlaytestTest.gd:294-306	() -> void
-test_a_boolean_where_a_number_belongs_is_an_error	func	GDTest/GameDataValidatorTest.gd:201-204	() -> void
+test_a_boolean_where_a_number_belongs_is_an_error	func	GDTest/GameDataValidatorTest.gd:205-208	() -> void
 test_a_boss_template_wears_the_boss_frame	func	GDTest/UnitHealthBarTest.gd:408-416	() -> void
 test_a_broken_json_script_is_refused	func	GDTest/PlaytestActionsTest.gd:74-77	() -> void
 test_a_buff_and_a_debuff_are_read_into_the_sort	func	GDTest/PileSummaryTest.gd:29-37	() -> void
@@ -9387,8 +9388,8 @@ test_a_canvas_drawn_below_one_is_supersampled_at_two	func	GDTest/FontOversamplin
 test_a_capture_inside_the_reports_tree_is_guarded_at_the_shared_root	func	GDTest/ReportsDirTest.gd:34-49	() -> void
 test_a_capture_outside_the_reports_tree_is_guarded_at_itself	func	GDTest/ReportsDirTest.gd:52-60	() -> void
 test_a_captured_run_is_what_the_next_launch_loads	func	GDTest/RunSaveCheckpointTest.gd:126-134	() -> void
-test_a_card_action_ignoring_unit_targets_is_a_warning	func	GDTest/GameDataValidatorTest.gd:364-367	() -> void
-test_a_card_action_without_a_card_count_is_an_error	func	GDTest/GameDataValidatorTest.gd:356-361	() -> void
+test_a_card_action_ignoring_unit_targets_is_a_warning	func	GDTest/GameDataValidatorTest.gd:368-371	() -> void
+test_a_card_action_without_a_card_count_is_an_error	func	GDTest/GameDataValidatorTest.gd:360-365	() -> void
 test_a_card_built_after_a_restore_never_reuses_a_loaded_id	func	GDTest/RunSaveSerializerTest.gd:430-443	() -> void
 test_a_card_claims_only_the_bar_it_was_handed_to	func	GDTest/CardMergeAnimationTest.gd:585-594	() -> void
 test_a_card_leaves_while_the_callout_stays	func	GDTest/TooltipInspectionStateTest.gd:92-101	() -> void
@@ -9440,7 +9441,7 @@ test_a_corrupt_file_leaves_the_shipped_bindings_alone	func	GDTest/HotkeySettings
 test_a_corrupt_file_leaves_the_shipped_defaults_alone	func	GDTest/AccessibilitySettingsTest.gd:152-158	() -> void
 test_a_corrupt_file_leaves_the_shipped_defaults_alone	func	GDTest/GraphicsSettingsTest.gd:158-165	() -> void
 test_a_corrupt_file_needs_the_prompt_and_never_grants	func	GDTest/TelemetryConsentTest.gd:117-124	() -> void
-test_a_count_the_target_mode_ignores_is_a_warning	func	GDTest/GameDataValidatorTest.gd:350-353	() -> void
+test_a_count_the_target_mode_ignores_is_a_warning	func	GDTest/GameDataValidatorTest.gd:354-357	() -> void
 test_a_craft_the_parts_cannot_pay_for_changes_nothing	func	GDTest/GridInventoryTest.gd:185-190	() -> void
 test_a_crafted_item_arrives_with_its_slots_open	func	GDTest/ItemSocketTest.gd:254-263	() -> void
 test_a_crash_orphan_in_the_spool_is_promoted_when_a_server_is_configured	func	GDTest/TelemetryUploaderTest.gd:708-716	() -> void
@@ -9461,14 +9462,14 @@ test_a_debug_build_keeps_the_tools_available	func	GDTest/DebugMenuTest.gd:768-76
 test_a_debug_command_taints_the_run	func	GDTest/TelemetryTest.gd:471-485	() -> void
 test_a_debug_spawn_does_not_move_the_enemy_intent_stream	func	GDTest/RunRngTest.gd:143-149	() -> void
 test_a_deck_shuffle_does_not_move_the_enemy_intent_stream	func	GDTest/RunRngTest.gd:133-140	() -> void
-test_a_deck_smaller_than_a_starting_hand_is_a_warning	func	GDTest/GameDataValidatorTest.gd:613-616	() -> void
-test_a_decklist_count_below_one_is_an_error	func	GDTest/GameDataValidatorTest.gd:607-610	() -> void
+test_a_deck_smaller_than_a_starting_hand_is_a_warning	func	GDTest/GameDataValidatorTest.gd:635-638	() -> void
+test_a_decklist_count_below_one_is_an_error	func	GDTest/GameDataValidatorTest.gd:629-632	() -> void
 test_a_decklist_count_of_zero_is_dropped_without_a_diagnostic	func	GDTest/DataLoaderTest.gd:164-169	() -> void
 test_a_decklist_entry_that_is_not_a_pair_is_reported	func	GDTest/DataLoaderTest.gd:146-151	() -> void
 test_a_decklist_pair_of_floats_becomes_ints	func	GDTest/DataLoaderTest.gd:180-183	() -> void
 test_a_decklist_pair_with_one_value_is_reported	func	GDTest/DataLoaderTest.gd:154-159	() -> void
-test_a_decklist_pair_with_the_wrong_arity_is_an_error	func	GDTest/GameDataValidatorTest.gd:595-598	() -> void
-test_a_decklist_value_below_one_is_an_error	func	GDTest/GameDataValidatorTest.gd:601-604	() -> void
+test_a_decklist_pair_with_the_wrong_arity_is_an_error	func	GDTest/GameDataValidatorTest.gd:617-620	() -> void
+test_a_decklist_value_below_one_is_an_error	func	GDTest/GameDataValidatorTest.gd:623-626	() -> void
 test_a_deep_cut_on_a_corner_unit_stays_inside_the_plane_budget	func	GDTest/StageCameraRigTest.gd:211-220	() -> void
 test_a_deep_status_stack_is_shown_as_99_plus	func	GDTest/UnitHealthBarTest.gd:326-335	() -> void
 test_a_default_recorder_never_collects_headless	func	GDTest/TelemetryConsentTest.gd:336-345	() -> void
@@ -9480,15 +9481,15 @@ test_a_degenerate_pool_stays_on_the_base_ruler	func	GDTest/HealthBarTicksTest.gd
 test_a_deploy_workflow_is_a_one_way_door	func	GDTest/OneWayDoorReviewTest.gd:92-95	() -> void
 test_a_destructive_migration_is_a_one_way_door	func	GDTest/OneWayDoorReviewTest.gd:71-75	() -> void
 test_a_device_transform_change_asks_for_one_more_redraw	func	GDTest/UnitHealthBarTest.gd:218-223	() -> void
-test_a_diagnostic_that_names_no_file_has_no_path	func	GDTest/GameDataValidatorTest.gd:723-727	() -> void
-test_a_dice_progression_that_shrinks_is_a_warning	func	GDTest/GameDataValidatorTest.gd:631-634	() -> void
-test_a_dice_size_below_one_is_an_error	func	GDTest/GameDataValidatorTest.gd:625-628	() -> void
+test_a_diagnostic_that_names_no_file_has_no_path	func	GDTest/GameDataValidatorTest.gd:745-749	() -> void
+test_a_dice_progression_that_shrinks_is_a_warning	func	GDTest/GameDataValidatorTest.gd:653-656	() -> void
+test_a_dice_size_below_one_is_an_error	func	GDTest/GameDataValidatorTest.gd:647-650	() -> void
 test_a_different_seed_deals_a_different_battle	func	GDTest/DeterminismTest.gd:201-208	() -> void
 test_a_different_seed_moves_every_stream	func	GDTest/RunRngTest.gd:95-99	() -> void
 test_a_discard_chronology_reads_the_newest_card_either_way_round	func	GDTest/PileSummaryTest.gd:98-108	() -> void
 test_a_dismiss_clears_the_pin_the_term_and_the_phase	func	GDTest/TooltipInspectionStateTest.gd:194-202	() -> void
 test_a_dismiss_click_never_presses_end_turn	func	GDTest/UnitInspectorPlaytestTest.gd:499-512	() -> void
-test_a_divisor_below_one_is_an_error	func	GDTest/GameDataValidatorTest.gd:300-303	() -> void
+test_a_divisor_below_one_is_an_error	func	GDTest/GameDataValidatorTest.gd:304-307	() -> void
 test_a_doc_block_on_a_private_declaration_is_flagged	func	GDTest/DiffReviewCommentTest.gd:73-95	() -> void
 test_a_docs_mention_of_the_flag_registry_is_not_a_feature_gate	func	GDTest/DiffReviewTest.gd:504-535	() -> void
 test_a_done_column_is_data_not_a_title_match	func	GDTest/KanbanPluginTest.gd:110-116	() -> void
@@ -9505,10 +9506,10 @@ test_a_dragged_piece_is_previewed_in_the_slot_it_will_take	func	GDTest/Inventory
 test_a_drained_run_is_sent_gzip_through_the_raw_transport	func	GDTest/TelemetryUploaderTest.gd:678-693	() -> void
 test_a_draw_pile_refuses_the_chronology_it_must_never_print	func	GDTest/PileSummaryTest.gd:111-118	() -> void
 test_a_drop_is_refused_when_it_overlaps_or_leaves_the_grid	func	GDTest/GridInventoryTest.gd:87-94	() -> void
-test_a_duplicate_effect_id_across_skills_is_a_warning	func	GDTest/GameDataValidatorTest.gd:277-283	() -> void
-test_a_duplicate_effect_id_inside_a_skill_is_an_error	func	GDTest/GameDataValidatorTest.gd:269-272	() -> void
-test_a_duplicate_order_in_the_same_trigger_is_a_warning	func	GDTest/GameDataValidatorTest.gd:286-289	() -> void
-test_a_duplicate_starting_ally_is_an_error	func	GDTest/GameDataValidatorTest.gd:637-640	() -> void
+test_a_duplicate_effect_id_across_skills_is_a_warning	func	GDTest/GameDataValidatorTest.gd:281-287	() -> void
+test_a_duplicate_effect_id_inside_a_skill_is_an_error	func	GDTest/GameDataValidatorTest.gd:273-276	() -> void
+test_a_duplicate_order_in_the_same_trigger_is_a_warning	func	GDTest/GameDataValidatorTest.gd:290-293	() -> void
+test_a_duplicate_starting_ally_is_an_error	func	GDTest/GameDataValidatorTest.gd:659-662	() -> void
 test_a_failed_read_does_not_cache_an_empty_table	func	GDTest/StatusRegistryTest.gd:112-118	() -> void
 test_a_faked_ui_click_blocks_under_strict_and_says_so	func	GDTest/DiffReviewOwnerSummaryTest.gd:158-164	() -> void
 test_a_far_plane_takes_less_of_the_camera_than_a_near_one	func	GDTest/StageCameraRigTest.gd:101-114	() -> void
@@ -9521,14 +9522,14 @@ test_a_finished_item_that_cannot_fit_goes_to_the_stash_rather_than_vanishing	fun
 test_a_finished_voice_frees_its_slot	func	GDTest/AudioSystemTest.gd:353-365	() -> void
 test_a_fixed_ratio_letterboxes_the_canvas	func	GDTest/DisplayModePlanTest.gd:58-65	() -> void
 test_a_fixed_ratio_letterboxes_the_canvas	func	GDTest/DisplayOptionBindingTest.gd:328-335	() -> void
-test_a_fixed_value_action_with_no_amount_is_a_warning	func	GDTest/GameDataValidatorTest.gd:394-397	() -> void
+test_a_fixed_value_action_with_no_amount_is_a_warning	func	GDTest/GameDataValidatorTest.gd:416-419	() -> void
 test_a_fixture_defining_the_handler_is_not_flagged	func	GDTest/DiffReviewTest.gd:286-297	() -> void
 test_a_flag_spreads_across_buckets	func	GDTest/FeatureFlagsTest.gd:69-74	() -> void
 test_a_flag_with_too_few_runs_is_left_alone	func	GDTest/TriageParserTest.gd:111-115	() -> void
 test_a_flat_highest_card_bonus_states_its_rate	func	GDTest/KitProseFormatterTest.gd:76-82	() -> void
 test_a_float_from_json_becomes_an_int	func	GDTest/DataLoaderTest.gd:130-133	() -> void
 test_a_foreground_plane_is_one_prop_not_a_tiled_row	func	GDTest/BattleStagePlaytestTest.gd:269-281	() -> void
-test_a_fractional_number_is_an_error	func	GDTest/GameDataValidatorTest.gd:207-210	() -> void
+test_a_fractional_number_is_an_error	func	GDTest/GameDataValidatorTest.gd:211-214	() -> void
 test_a_fragment_may_not_declare_a_mechanic	func	GDTest/ItemRulesTest.gd:117-121	() -> void
 test_a_fragment_may_not_offer_a_socket	func	GDTest/ItemRulesTest.gd:124-126	() -> void
 test_a_full_battle_records_run_wave_turn_and_decision_events	func	GDTest/TelemetryTest.gd:251-285	() -> void
@@ -9647,14 +9648,14 @@ test_a_merge_during_playback_records_its_own_decision_and_leaves_the_play_alone	
 test_a_merge_plate_is_rendered_at_the_canvas_density	func	GDTest/CardDrawAnimationTest.gd:275-281	() -> void
 test_a_merge_sort_reads_the_ladder_from_either_end	func	GDTest/PileSummaryTest.gd:79-95	() -> void
 test_a_merge_with_no_release_starts_from_the_cards_own_slot	func	GDTest/CardMergeAnimationTest.gd:244-257	() -> void
-test_a_merged_effect_without_a_description_is_a_warning	func	GDTest/GameDataValidatorTest.gd:451-454	() -> void
+test_a_merged_effect_without_a_description_is_a_warning	func	GDTest/GameDataValidatorTest.gd:473-476	() -> void
 test_a_merged_skill_is_framed_by_its_merged_effects	func	GDTest/CameraChoreographyTest.gd:265-280	() -> void
 test_a_meta_round_trips_its_term	func	GDTest/KeywordGlossaryTest.gd:415-421	() -> void
 test_a_minus_one_reads_as_a_minus_sign	func	GDTest/KitProseFormatterTest.gd:97-99	() -> void
 test_a_missing_directory_is_not_an_error	func	GDTest/TranslationLoaderTest.gd:129-130	() -> void
-test_a_missing_is_enemy_is_a_warning	func	GDTest/GameDataValidatorTest.gd:492-498	() -> void
+test_a_missing_is_enemy_is_a_warning	func	GDTest/GameDataValidatorTest.gd:514-520	() -> void
 test_a_missing_primary_falls_back_and_still_reports_a_save	func	GDTest/RunSaveStoreTest.gd:95-102	() -> void
-test_a_missing_required_effect_key_is_an_error	func	GDTest/GameDataValidatorTest.gd:246-254	() -> void
+test_a_missing_required_effect_key_is_an_error	func	GDTest/GameDataValidatorTest.gd:250-258	() -> void
 test_a_missing_scalar_falls_back_to_the_game_state_default	func	GDTest/DataLoaderTest.gd:98-105	() -> void
 test_a_missing_skill_collects_nothing	func	GDTest/KeywordGlossaryTest.gd:255-257	() -> void
 test_a_missing_wave_transition_mode_defaults_to_a_full_turn	func	GDTest/DataLoaderTest.gd:123-126	() -> void
@@ -9674,11 +9675,11 @@ test_a_name_that_is_not_snake_case_is_refused	func	GDTest/PlaytestFlagsTest.gd:6
 test_a_named_monitor_ignores_which_one_is_primary	func	GDTest/DisplayModePlanTest.gd:191-197	() -> void
 test_a_named_preset_wins_and_an_unknown_one_falls_back	func	GDTest/CameraChoreographyTest.gd:286-300	() -> void
 test_a_nearly_unused_ally_is_reported_and_sorts_first	func	GDTest/TriageParserTest.gd:79-89	() -> void
-test_a_negative_fixed_amount_is_a_warning	func	GDTest/GameDataValidatorTest.gd:400-403	() -> void
-test_a_negative_multiplier_is_an_error	func	GDTest/GameDataValidatorTest.gd:306-309	() -> void
-test_a_negative_order_is_an_error	func	GDTest/GameDataValidatorTest.gd:292-295	() -> void
+test_a_negative_fixed_amount_is_a_warning	func	GDTest/GameDataValidatorTest.gd:422-425	() -> void
+test_a_negative_multiplier_is_an_error	func	GDTest/GameDataValidatorTest.gd:310-313	() -> void
+test_a_negative_order_is_an_error	func	GDTest/GameDataValidatorTest.gd:296-299	() -> void
 test_a_negative_skill_bonus_is_a_broken_invariant	func	GDTest/DeterminismTest.gd:331-335	() -> void
-test_a_negative_target_count_is_an_error	func	GDTest/GameDataValidatorTest.gd:324-327	() -> void
+test_a_negative_target_count_is_an_error	func	GDTest/GameDataValidatorTest.gd:328-331	() -> void
 test_a_negative_turn_turns_anticlockwise	func	GDTest/GridInventoryTest.gd:76-78	() -> void
 test_a_new_disclosure_version_re_asks_everyone	func	GDTest/TelemetryConsentTest.gd:110-114	() -> void
 test_a_new_overlay_is_hidden_so_the_extra_pass_costs_nothing	func	GDTest/ColorblindOverlayTest.gd:17-20	() -> void
@@ -9690,20 +9691,20 @@ test_a_new_test_above_a_relaxed_assertion_does_not_hide_it	func	GDTest/DiffRevie
 test_a_new_test_adding_assertions_is_not_flagged	func	GDTest/DiffReviewAssertionTest.gd:125-132	() -> void
 test_a_new_test_without_an_assertion_is_flagged_and_promoted_by_strict	func	GDTest/DiffReviewTest.gd:831-839	() -> void
 test_a_non_numeric_scalar_falls_back_to_its_default	func	GDTest/DataLoaderTest.gd:136-139	() -> void
-test_a_non_object_skill_entry_is_an_error	func	GDTest/GameDataValidatorTest.gd:228-233	() -> void
-test_a_non_snake_case_unit_id_is_a_warning	func	GDTest/GameDataValidatorTest.gd:523-528	() -> void
+test_a_non_object_skill_entry_is_an_error	func	GDTest/GameDataValidatorTest.gd:232-237	() -> void
+test_a_non_snake_case_unit_id_is_a_warning	func	GDTest/GameDataValidatorTest.gd:545-550	() -> void
 test_a_non_string_description_is_rejected	func	GDTest/FeatureFlagsTest.gd:305-314	() -> void
-test_a_non_string_display_name_is_an_error	func	GDTest/GameDataValidatorTest.gd:236-239	() -> void
+test_a_non_string_display_name_is_an_error	func	GDTest/GameDataValidatorTest.gd:240-243	() -> void
 test_a_nonsense_scale_still_answers_a_number	func	GDTest/FontOversamplingTest.gd:40-42	() -> void
 test_a_nonsense_turn_budget_is_clamped	func	GDTest/DataLoaderTest.gd:110-120	() -> void
-test_a_numeric_string_is_a_warning_not_an_error	func	GDTest/GameDataValidatorTest.gd:215-219	() -> void
+test_a_numeric_string_is_a_warning_not_an_error	func	GDTest/GameDataValidatorTest.gd:219-223	() -> void
 test_a_one_way_door_stops_before_merge	func	GDTest/DiffReviewOwnerSummaryTest.gd:131-135	() -> void
 test_a_parity_sort_groups_the_two_skills_and_flips_with_the_direction	func	GDTest/PileSummaryTest.gd:70-76	() -> void
 test_a_parked_flag_is_not_forced_back_on	func	GDTest/PlaytestFlagsTest.gd:104-110	() -> void
 test_a_part_closed_frame_only_ghosts_the_chrome	func	GDTest/CinematicChromeTest.gd:41-52	() -> void
 test_a_partial_snapshot_keeps_everything_it_does_not_carry	func	GDTest/HotkeySettingsTest.gd:254-260	() -> void
 test_a_pending_skill_bonus_shows_up_in_the_fingerprint	func	GDTest/DeterminismTest.gd:297-303	() -> void
-test_a_pick_n_mode_without_a_count_is_an_error	func	GDTest/GameDataValidatorTest.gd:344-347	() -> void
+test_a_pick_n_mode_without_a_count_is_an_error	func	GDTest/GameDataValidatorTest.gd:348-351	() -> void
 test_a_piece_dragged_past_the_grids_edge_reads_refused	func	GDTest/InventoryDragPlaytestTest.gd:147-196	() -> void
 test_a_piece_dragged_to_the_stash_previews_there_and_lands	func	GDTest/InventoryPlaytestTest.gd:694-721	() -> void
 test_a_piece_is_grabbed_where_the_pointer_is	func	GDTest/InventoryPlaytestTest.gd:727-762	() -> void
@@ -9759,6 +9760,7 @@ test_a_refused_batch_is_quarantined_and_the_drain_continues	func	GDTest/Telemetr
 test_a_refused_drag_does_not_stash_the_piece_on_the_next_click	func	GDTest/InventoryGuardPlaytestTest.gd:339-370	() -> void
 test_a_refused_move_leaves_the_item_where_it_was	func	GDTest/GridInventoryTest.gd:113-118	() -> void
 test_a_regeneration_status_prints_its_own_round_heal	func	GDTest/KeywordGlossaryTest.gd:233-243	() -> void
+test_a_rejected_batch_breaks_the_refusal_streak	func	GDTest/TelemetryUploaderAuthTest.gd:203-235	() -> void
 test_a_release_build_never_mounts_the_overlay	func	GDTest/DebugMenuTest.gd:774-786	() -> void
 test_a_release_build_refuses_a_debug_command	func	GDTest/DebugMenuTest.gd:791-799	() -> void
 test_a_release_opens_the_letterbox_with_the_picture	func	GDTest/StageCameraRigTest.gd:491-501	() -> void
@@ -9811,7 +9813,7 @@ test_a_scene_change_asks_for_the_interaction_proof_too	func	GDTest/DiffReviewTes
 test_a_scene_or_shader_change_asks_for_visual_proof	func	GDTest/DiffReviewTest.gd:722-727	() -> void
 test_a_scrub_without_a_usable_value_is_refused	func	GDTest/PlaytestActionsTest.gd:119-130	() -> void
 test_a_second_cut_takes_over_from_the_first	func	GDTest/StageCameraRigTest.gd:242-249	() -> void
-test_a_second_run_starts_from_a_clean_slate	func	GDTest/GameDataValidatorTest.gd:188-196	() -> void
+test_a_second_run_starts_from_a_clean_slate	func	GDTest/GameDataValidatorTest.gd:192-200	() -> void
 test_a_second_write_keeps_the_first_as_the_fallback	func	GDTest/RunSaveStoreTest.gd:84-92	() -> void
 test_a_segment_rect_stays_inside_the_bar	func	GDTest/UnitHealthBarTest.gd:228-240	() -> void
 test_a_self_shield_after_a_hit_leaves_the_camera_on_what_it_hit	func	GDTest/SkillCameraTargetsTest.gd:64-76	() -> void
@@ -9877,9 +9879,11 @@ test_a_status_badge_explains_the_status_and_its_live_count	func	GDTest/UnitHudRe
 test_a_status_badge_is_square	func	GDTest/UnitHudReadabilityTest.gd:276-300	() -> void
 test_a_status_badge_row_does_not_shift_the_health_bar_or_portrait	func	GDTest/UnitHudReadabilityTest.gd:255-271	() -> void
 test_a_status_card_prints_the_number_the_rules_use	func	GDTest/KeywordGlossaryTest.gd:164-174	() -> void
+test_a_status_carried_by_the_bundle_is_accepted	func	GDTest/GameDataValidatorTest.gd:382-386	() -> void
 test_a_status_definition_can_change_damage_taken	func	GDTest/HookPipelineTest.gd:265-278	() -> void
-test_a_status_id_outside_apply_status_is_a_warning	func	GDTest/GameDataValidatorTest.gd:382-385	() -> void
+test_a_status_id_outside_apply_status_is_a_warning	func	GDTest/GameDataValidatorTest.gd:404-407	() -> void
 test_a_status_mechanic_must_name_a_shipped_status	func	GDTest/ItemRulesTest.gd:166-169	() -> void
+test_a_status_only_on_disk_is_unknown_to_a_bundle_with_its_own_table	func	GDTest/GameDataValidatorTest.gd:391-395	() -> void
 test_a_status_shows_up_in_the_fingerprint	func	GDTest/DeterminismTest.gd:286-294	() -> void
 test_a_status_tick_does_not_shake_the_picture	func	GDTest/ImpactPolicyTest.gd:46-49	() -> void
 test_a_still_rig_never_drifts	func	GDTest/StageCameraRigTest.gd:322-329	() -> void
@@ -9906,7 +9910,7 @@ test_a_tapped_term_opens_only_its_own_card	func	GDTest/TooltipInspectionPlaytest
 test_a_tapped_term_pins_the_callout_and_names_its_card	func	GDTest/TooltipInspectionStateTest.gd:140-148	() -> void
 test_a_target_prompt_leaves_the_panel_closed	func	GDTest/UnitInspectorPlaytestTest.gd:445-450	() -> void
 test_a_target_prompt_offers_both_sides_of_the_board	func	GDTest/SkillContextFactoryTest.gd:221-233	() -> void
-test_a_targeted_action_without_a_target_mode_is_an_error	func	GDTest/GameDataValidatorTest.gd:338-341	() -> void
+test_a_targeted_action_without_a_target_mode_is_an_error	func	GDTest/GameDataValidatorTest.gd:342-345	() -> void
 test_a_task_closed_today_is_stamped_then_archived_after_thirty_days	func	GDTest/KanbanPluginTest.gd:323-346	() -> void
 test_a_task_that_never_closed_is_never_archived	func	GDTest/KanbanPluginTest.gd:349-357	() -> void
 test_a_term_is_only_ever_listed_once	func	GDTest/KeywordGlossaryTest.gd:116-124	() -> void
@@ -9933,13 +9937,13 @@ test_a_twist_stone_keeps_the_items_beat_and_replaces_its_payoff	func	GDTest/Item
 test_a_twist_stone_keeps_the_items_beat_and_swaps_its_payoff	func	GDTest/StoneTextTest.gd:151-154	() -> void
 test_a_twist_stone_pays_its_effect_on_the_beat_the_item_already_owned	func	GDTest/ItemSocketTest.gd:557-566	() -> void
 test_a_typoed_key_is_rejected_instead_of_defaulting_to_full_rollout	func	GDTest/FeatureFlagsTest.gd:131-143	() -> void
-test_a_unit_id_in_both_files_is_an_error	func	GDTest/GameDataValidatorTest.gd:515-520	() -> void
+test_a_unit_id_in_both_files_is_an_error	func	GDTest/GameDataValidatorTest.gd:537-542	() -> void
 test_a_unit_name_normalises_to_its_asset_key	func	GDTest/UnitHealthBarTest.gd:316-321	() -> void
-test_a_unit_referencing_an_unknown_skill_is_an_error	func	GDTest/GameDataValidatorTest.gd:501-504	() -> void
-test_a_unit_with_no_usable_skill_is_an_error	func	GDTest/GameDataValidatorTest.gd:507-510	() -> void
+test_a_unit_referencing_an_unknown_skill_is_an_error	func	GDTest/GameDataValidatorTest.gd:523-526	() -> void
+test_a_unit_with_no_usable_skill_is_an_error	func	GDTest/GameDataValidatorTest.gd:529-532	() -> void
 test_a_unit_without_statuses_reads_as_healthy	func	GDTest/DeterminismTest.gd:340-344	() -> void
 test_a_valid_rollout_percent_is_kept	func	GDTest/FeatureFlagsTest.gd:191-203	() -> void
-test_a_value_cap_below_minus_one_is_an_error	func	GDTest/GameDataValidatorTest.gd:312-315	() -> void
+test_a_value_cap_below_minus_one_is_an_error	func	GDTest/GameDataValidatorTest.gd:316-319	() -> void
 test_a_value_lands_as_a_bool	func	GDTest/PlaytestFlagsTest.gd:14-20	() -> void
 test_a_value_modifier_reaches_the_enemy_intent	func	GDTest/HookPipelineTest.gd:324-330	() -> void
 test_a_value_sort_reads_from_either_end	func	GDTest/PileSummaryTest.gd:60-67	() -> void
@@ -9948,11 +9952,11 @@ test_a_victory_has_no_killed_by	func	GDTest/TelemetryTest.gd:736-747	() -> void
 test_a_virtual_pad_environment_entry_is_enough	func	GDTest/SteamInputDetectorTest.gd:93-101	() -> void
 test_a_virtual_pad_name_or_valve_guid_is_recognised	func	GDTest/SteamInputDetectorTest.gd:104-115	() -> void
 test_a_wave_cleared_during_the_enemy_turn_still_ticks_the_round	func	GDTest/TurnLoopTest.gd:669-694	() -> void
-test_a_wave_hp_override_below_one_is_an_error	func	GDTest/GameDataValidatorTest.gd:561-570	() -> void
-test_a_wave_index_mismatch_is_a_warning	func	GDTest/GameDataValidatorTest.gd:575-578	() -> void
-test_a_wave_spawning_an_ally_is_an_error	func	GDTest/GameDataValidatorTest.gd:549-552	() -> void
-test_a_wave_spawning_an_unknown_unit_is_an_error	func	GDTest/GameDataValidatorTest.gd:555-558	() -> void
-test_a_wave_without_an_enemies_key_is_an_error	func	GDTest/GameDataValidatorTest.gd:539-546	() -> void
+test_a_wave_hp_override_below_one_is_an_error	func	GDTest/GameDataValidatorTest.gd:583-592	() -> void
+test_a_wave_index_mismatch_is_a_warning	func	GDTest/GameDataValidatorTest.gd:597-600	() -> void
+test_a_wave_spawning_an_ally_is_an_error	func	GDTest/GameDataValidatorTest.gd:571-574	() -> void
+test_a_wave_spawning_an_unknown_unit_is_an_error	func	GDTest/GameDataValidatorTest.gd:577-580	() -> void
+test_a_wave_without_an_enemies_key_is_an_error	func	GDTest/GameDataValidatorTest.gd:561-568	() -> void
 test_a_weakened_assertion_blocks_and_names_itself	func	GDTest/DiffReviewOwnerSummaryTest.gd:138-142	() -> void
 test_a_well_picked_skill_is_not_reported	func	GDTest/TriageParserTest.gd:72-76	() -> void
 test_a_whole_enemy_phase_never_teleports_the_picture	func	GDTest/BattleStagePlaytestTest.gd:727-761	() -> void
@@ -9979,7 +9983,7 @@ test_a_zero_multiplier_is_an_immunity_not_a_no_op	func	GDTest/HookPipelineTest.g
 test_a_zero_rollout_counts_as_parked	func	GDTest/PlaytestFlagsTest.gd:139-144	() -> void
 test_a_zero_spool_cap_keeps_only_the_new_run	func	GDTest/TelemetryUploaderTest.gd:867-877	() -> void
 test_a_zero_strength_keeps_the_layer_hidden_whatever_the_mode	func	GDTest/ColorblindOverlayTest.gd:41-44	() -> void
-test_a_zero_value_cap_is_a_warning	func	GDTest/GameDataValidatorTest.gd:318-321	() -> void
+test_a_zero_value_cap_is_a_warning	func	GDTest/GameDataValidatorTest.gd:322-325	() -> void
 test_a_zoom_cut_returns_to_neutral	func	GDTest/StageCameraRigTest.gd:142-150	() -> void
 test_a_zoom_cut_rises_holds_and_falls	func	GDTest/StageCameraRigTest.gd:172-188	() -> void
 test_absorbed_damage_still_names_the_attempted_number_in_hp_colour	func	GDTest/EffectBlockMessageTest.gd:77-87	() -> void
@@ -10003,7 +10007,7 @@ test_an_ally_kit_links_the_terms_either_slot_names	func	GDTest/KeywordInspection
 test_an_ally_kit_names_both_slots_and_leaves_the_value_unresolved	func	GDTest/KeywordInspectionTest.gd:153-164	() -> void
 test_an_ally_kit_with_no_skills_is_empty	func	GDTest/KeywordInspectionTest.gd:183-187	() -> void
 test_an_ally_shield_survives_the_enemy_turn_and_clears_at_the_next_turn_start	func	GDTest/TurnLoopTest.gd:398-416	() -> void
-test_an_ally_skill_with_a_threshold_is_a_warning	func	GDTest/GameDataValidatorTest.gd:439-442	() -> void
+test_an_ally_skill_with_a_threshold_is_a_warning	func	GDTest/GameDataValidatorTest.gd:461-464	() -> void
 test_an_animation_clip_traces_its_length_and_loop	func	GDTest/PlaytestRecorderTest.gd:74-91	() -> void
 test_an_answered_non_auth_status_breaks_the_refusal_streak	func	GDTest/TelemetryUploaderAuthTest.gd:162-197	() -> void
 test_an_area_skill_hands_the_camera_the_side_it_reached	func	GDTest/SkillCameraTargetsTest.gd:96-116	() -> void
@@ -10023,9 +10027,9 @@ test_an_empty_ally_list_is_reported	func	GDTest/DataLoaderTest.gd:230-235	() -> 
 test_an_empty_bank_makes_every_play_a_silent_no_op	func	GDTest/AudioSystemTest.gd:287-293	() -> void
 test_an_empty_candidate_list_never_prompts	func	GDTest/SkillContextFactoryTest.gd:204-216	() -> void
 test_an_empty_config_reports_it_and_builds_nothing	func	GDTest/DataLoaderTest.gd:91-93	() -> void
-test_an_empty_decklist_is_an_error	func	GDTest/GameDataValidatorTest.gd:589-592	() -> void
+test_an_empty_decklist_is_an_error	func	GDTest/GameDataValidatorTest.gd:611-614	() -> void
 test_an_empty_decklist_is_reported	func	GDTest/DataLoaderTest.gd:172-177	() -> void
-test_an_empty_dice_progression_is_an_error	func	GDTest/GameDataValidatorTest.gd:619-622	() -> void
+test_an_empty_dice_progression_is_an_error	func	GDTest/GameDataValidatorTest.gd:641-644	() -> void
 test_an_empty_dice_progression_is_reported	func	GDTest/DataLoaderTest.gd:194-199	() -> void
 test_an_empty_path_prepares_nothing	func	GDTest/ReportsDirTest.gd:83-86	() -> void
 test_an_empty_registry_leaves_the_tab_without_toggles	func	GDTest/DebugFlagsTest.gd:46-52	() -> void
@@ -10040,16 +10044,16 @@ test_an_empty_statuses_read_is_reported_and_does_not_seed_the_registry	func	GDTe
 test_an_empty_subtitle_or_footer_collapses_its_slot	func	GDTest/HudTooltipTest.gd:159-184	() -> void
 test_an_empty_term_never_replaces_the_one_being_read	func	GDTest/TooltipInspectionStateTest.gd:115-120	() -> void
 test_an_empty_test_does_not_borrow_the_next_tests_assertion	func	GDTest/DiffReviewTest.gd:652-670	() -> void
-test_an_empty_wave_is_an_error	func	GDTest/GameDataValidatorTest.gd:533-536	() -> void
+test_an_empty_wave_is_an_error	func	GDTest/GameDataValidatorTest.gd:555-558	() -> void
 test_an_endgame_pool_keeps_a_bounded_ruler	func	GDTest/HealthBarTicksTest.gd:59-69	() -> void
 test_an_enemy_action_leans_the_planes_and_leaves_the_board_still	func	GDTest/BattleStagePlaytestTest.gd:526-554	() -> void
-test_an_enemy_as_a_starting_ally_is_an_error	func	GDTest/GameDataValidatorTest.gd:643-646	() -> void
+test_an_enemy_as_a_starting_ally_is_an_error	func	GDTest/GameDataValidatorTest.gd:665-668	() -> void
 test_an_enemy_is_never_prompted_and_flashes_hostile	func	GDTest/SkillContextFactoryTest.gd:275-297	() -> void
 test_an_enemy_rect_holds_the_point_for_the_inspector	func	GDTest/AllyKitHitTestTest.gd:105-110	() -> void
 test_an_enemy_scoped_item_names_the_side_its_payload_lands_on	func	GDTest/StoneTextTest.gd:135-139	() -> void
 test_an_enemy_scoped_item_touches_the_other_side	func	GDTest/GridInventoryTest.gd:241-247	() -> void
 test_an_enemy_shield_survives_the_player_phase_and_clears_before_the_enemy_acts	func	GDTest/TurnLoopTest.gd:421-435	() -> void
-test_an_enemy_skill_with_merged_effects_and_no_threshold_is_a_warning	func	GDTest/GameDataValidatorTest.gd:431-436	() -> void
+test_an_enemy_skill_with_merged_effects_and_no_threshold_is_a_warning	func	GDTest/GameDataValidatorTest.gd:453-458	() -> void
 test_an_enemy_turn_wipe_ends_the_battle_before_the_round_tick	func	GDTest/TurnLoopTest.gd:554-573	() -> void
 test_an_event_larger_than_the_budget_becomes_its_own_batch	func	GDTest/TelemetryUploaderTest.gd:522-534	() -> void
 test_an_explicit_argument_still_reaches_a_parked_flag	func	GDTest/PlaytestFlagsTest.gd:121-131	() -> void
@@ -10059,8 +10063,8 @@ test_an_idle_bar_asks_for_no_redraw	func	GDTest/UnitHealthBarTest.gd:741-749	() 
 test_an_immediate_skip_advance_spawns_the_next_wave_inside_the_player_phase	func	GDTest/TurnLoopTest.gd:523-547	() -> void
 test_an_immediate_skip_wave_clear_spawns_the_next_wave_and_continues	func	GDTest/BattleEndTest.gd:272-280	() -> void
 test_an_instant_merge_that_did_not_apply_does_not_count_against_the_turn	func	GDTest/TelemetryTest.gd:357-381	() -> void
-test_an_invalid_trigger_is_an_error	func	GDTest/GameDataValidatorTest.gd:263-266	() -> void
-test_an_is_enemy_mismatch_is_an_error	func	GDTest/GameDataValidatorTest.gd:478-481	() -> void
+test_an_invalid_trigger_is_an_error	func	GDTest/GameDataValidatorTest.gd:267-270	() -> void
+test_an_is_enemy_mismatch_is_an_error	func	GDTest/GameDataValidatorTest.gd:500-503	() -> void
 test_an_item_can_be_picked_up_and_moved_to_another_cell	func	GDTest/InventoryPlaytestTest.gd:220-236	() -> void
 test_an_item_changes_a_played_skills_damage	func	GDTest/HookPipelineTest.gd:391-400	() -> void
 test_an_item_handed_back_to_the_stash_grants_nothing	func	GDTest/GridInventoryTest.gd:121-127	() -> void
@@ -10076,7 +10080,7 @@ test_an_overlapping_caller_is_released_at_its_lead_not_at_the_end	func	GDTest/Sp
 test_an_override_beats_the_rollout	func	GDTest/FeatureFlagsTest.gd:274-283	() -> void
 test_an_override_forces_either_answer_for_tooling	func	GDTest/SteamInputDetectorTest.gd:129-133	() -> void
 test_an_override_that_forces_off_survives_a_parked_switch	func	GDTest/PlaytestFlagsTest.gd:147-153	() -> void
-test_an_oversized_target_count_is_a_warning	func	GDTest/GameDataValidatorTest.gd:330-333	() -> void
+test_an_oversized_target_count_is_a_warning	func	GDTest/GameDataValidatorTest.gd:334-337	() -> void
 test_an_ultimate_arrives_closer_and_darker_than_the_cut_below_it	func	GDTest/CameraChoreographyTest.gd:161-166	() -> void
 test_an_ultimate_beat_outlives_a_skill_beat	func	GDTest/SpinePortraitFallbackTest.gd:120-131	() -> void
 test_an_ultimate_closes_the_frame_further_than_a_signature_cut	func	GDTest/CameraChoreographyTest.gd:171-186	() -> void
@@ -10088,25 +10092,25 @@ test_an_uninitialised_client_cannot_open_the_configurator	func	GDTest/SteamInput
 test_an_unknown_action_is_refused_by_name	func	GDTest/PlaytestActionsTest.gd:48-51	() -> void
 test_an_unknown_ally_is_reported_and_dropped	func	GDTest/DataLoaderTest.gd:206-211	() -> void
 test_an_unknown_but_well_formed_name_is_still_accepted	func	GDTest/PlaytestFlagsTest.gd:76-82	() -> void
-test_an_unknown_card_category_is_a_warning	func	GDTest/GameDataValidatorTest.gd:457-460	() -> void
+test_an_unknown_card_category_is_a_warning	func	GDTest/GameDataValidatorTest.gd:479-482	() -> void
 test_an_unknown_command_is_reported_instead_of_crashing	func	GDTest/DebugCommandRunnerTest.gd:141-147	() -> void
 test_an_unknown_component_is_an_error	func	GDTest/ItemRulesTest.gd:84-88	() -> void
-test_an_unknown_enum_value_is_an_error	func	GDTest/GameDataValidatorTest.gd:257-260	() -> void
+test_an_unknown_enum_value_is_an_error	func	GDTest/GameDataValidatorTest.gd:261-264	() -> void
 test_an_unknown_flag_is_off	func	GDTest/FeatureFlagsTest.gd:89-93	() -> void
 test_an_unknown_id_reads_the_fallback	func	GDTest/StatusRegistryTest.gd:25-29	() -> void
 test_an_unknown_key_falls_back_to_the_source	func	GDTest/TranslationLoaderTest.gd:135-137	() -> void
-test_an_unknown_key_is_a_warning	func	GDTest/GameDataValidatorTest.gd:222-225	() -> void
+test_an_unknown_key_is_a_warning	func	GDTest/GameDataValidatorTest.gd:226-229	() -> void
 test_an_unknown_key_is_a_warning_not_a_silent_no_op	func	GDTest/ItemRulesTest.gd:192-195	() -> void
 test_an_unknown_key_on_a_step_is_refused	func	GDTest/PlaytestActionsTest.gd:54-57	() -> void
 test_an_unknown_key_survives_the_build	func	GDTest/DataLoaderTest.gd:85-88	() -> void
 test_an_unknown_kind_round_trips	func	GDTest/HookPipelineTest.gd:193-195	() -> void
 test_an_unknown_locale_falls_back_to_the_shipped_one	func	GDTest/LanguageSettingsTest.gd:86-92	() -> void
-test_an_unknown_starting_ally_is_an_error	func	GDTest/GameDataValidatorTest.gd:649-652	() -> void
+test_an_unknown_starting_ally_is_an_error	func	GDTest/GameDataValidatorTest.gd:671-674	() -> void
 test_an_unknown_status_id_is_never_a_card	func	GDTest/KeywordGlossaryTest.gd:127-131	() -> void
 test_an_unknown_status_ticks_without_an_effect_and_keeps_its_badge	func	GDTest/StatusCatalogTest.gd:154-161	() -> void
 test_an_unknown_tier_is_an_error	func	GDTest/ItemRulesTest.gd:80-81	() -> void
 test_an_unknown_top_level_key_is_rejected	func	GDTest/FeatureFlagsTest.gd:295-302	() -> void
-test_an_unknown_wave_transition_mode_is_an_error	func	GDTest/GameDataValidatorTest.gd:655-658	() -> void
+test_an_unknown_wave_transition_mode_is_an_error	func	GDTest/GameDataValidatorTest.gd:677-680	() -> void
 test_an_unowned_parent_does_not_supply_the_rows	func	GDTest/BattleOverlayControllerTest.gd:133-141	() -> void
 test_an_unplugged_monitor_does_not_read_as_a_move	func	GDTest/GraphicsSettingsTest.gd:273-279	() -> void
 test_an_unreadable_display_carries_no_usable_rect	func	GDTest/DisplayModePlanTest.gd:262-267	() -> void
@@ -10114,13 +10118,13 @@ test_an_unreadable_display_is_not_clamped	func	GDTest/DisplayModePlanTest.gd:163
 test_an_unreadable_retry_after_falls_back_to_the_default_backoff	func	GDTest/TelemetryUploaderTest.gd:363-379	() -> void
 test_an_unreadable_rollout_percent_fails_closed	func	GDTest/FeatureFlagsTest.gd:176-188	() -> void
 test_an_unreadable_run_file_is_quarantined_instead_of_archived	func	GDTest/TelemetryUploaderTest.gd:600-610	() -> void
-test_an_unreferenced_skill_is_a_warning	func	GDTest/GameDataValidatorTest.gd:421-426	() -> void
+test_an_unreferenced_skill_is_a_warning	func	GDTest/GameDataValidatorTest.gd:443-448	() -> void
 test_an_unrelated_annotation_cancels_the_pending_export	func	GDTest/CodeIndexTest.gd:187-199	() -> void
 test_an_unrelated_notification_is_ignored	func	GDTest/DisplayScaleKeeperTest.gd:44-50	() -> void
 test_an_untranslated_catalog_registers_nothing	func	GDTest/TranslationLoaderTest.gd:122-124	() -> void
 test_apply_saves_and_cancel_reverts	func	GDTest/AudioSystemTest.gd:682-714	() -> void
-test_apply_status_with_an_empty_status_is_an_error	func	GDTest/GameDataValidatorTest.gd:376-379	() -> void
-test_apply_status_with_an_unknown_status_is_an_error	func	GDTest/GameDataValidatorTest.gd:370-373	() -> void
+test_apply_status_with_an_empty_status_is_an_error	func	GDTest/GameDataValidatorTest.gd:398-401	() -> void
+test_apply_status_with_an_unknown_status_is_an_error	func	GDTest/GameDataValidatorTest.gd:374-377	() -> void
 test_apply_wears_an_outline_only_while_there_are_unsaved_changes	func	GDTest/AudioSystemTest.gd:593-614	() -> void
 test_applying_a_stop_keeps_it_and_defaults_put_the_shipped_pace_back	func	GDTest/GeneralTabPlaytestTest.gd:208-235	() -> void
 test_applying_the_language_keeps_it_and_defaults_put_english_back	func	GDTest/GeneralTabPlaytestTest.gd:138-166	() -> void
@@ -10151,7 +10155,7 @@ test_build_buff_2_shows_value_positive_preview	func	GDTest/AllyKitTest.gd:244-26
 test_build_healer_1_shows_shield_slam_preview	func	GDTest/AllyKitTest.gd:218-242	() -> void
 test_build_striker_2_shows_shield_category	func	GDTest/AllyKitTest.gd:270-293	() -> void
 test_button_lookup_ignores_a_release	func	GDTest/ControllerSettingsTest.gd:121-128	() -> void
-test_cached_targeting_without_a_producer_is_a_warning	func	GDTest/GameDataValidatorTest.gd:409-412	() -> void
+test_cached_targeting_without_a_producer_is_a_warning	func	GDTest/GameDataValidatorTest.gd:431-434	() -> void
 test_cancelling_a_hold_restores_the_lifted_item_to_the_grid	func	GDTest/InventoryDragPlaytestTest.gd:202-228	() -> void
 test_cancelling_the_beat_releases_its_waiter	func	GDTest/SpinePortraitFallbackTest.gd:190-199	() -> void
 test_card_back_wears_the_emblem_image	func	GDTest/CardDrawAnimationTest.gd:149-166	() -> void
@@ -10358,7 +10362,7 @@ test_gzip_is_on_by_default	func	GDTest/TelemetryUploaderTest.gd:668-673	() -> vo
 test_gzip_off_sends_plain_utf8_without_an_encoding_header	func	GDTest/TelemetryUploaderTest.gd:617-628	() -> void
 test_gzip_on_sends_compressed_body_that_decompresses_to_the_json	func	GDTest/TelemetryUploaderTest.gd:633-648	() -> void
 test_hand_cap_stepper_clamps_at_both_ends	func	GDTest/DebugMenuTest.gd:550-559	() -> void
-test_hand_size_below_one_is_an_error	func	GDTest/GameDataValidatorTest.gd:583-586	() -> void
+test_hand_size_below_one_is_an_error	func	GDTest/GameDataValidatorTest.gd:605-608	() -> void
 test_hand_tools_on_an_empty_hand_do_not_crash	func	GDTest/DebugMenuTest.gd:524-532	() -> void
 test_handing_the_chrome_back_stops_the_writes	func	GDTest/CinematicChromeTest.gd:86-98	() -> void
 test_header_drag_ignores_other_mouse_buttons	func	GDTest/DebugMenuTest.gd:386-396	() -> void
@@ -10386,7 +10390,7 @@ test_hunk_start_line_reads_the_new_file_side	func	GDTest/DiffReviewTest.gd:126-1
 test_icon_only_mode_replaces_the_keyword_with_a_pure_glyph	func	GDTest/TooltipIconCatalogTest.gd:69-79	() -> void
 test_injected_scene_root_binds_both_entity_rows	func	GDTest/BattleOverlayControllerTest.gd:119-127	() -> void
 test_inner_class_is_listed_without_flattening_members	func	GDTest/CodeIndexTest.gd:245-262	() -> void
-test_is_boss_on_an_ally_is_an_error	func	GDTest/GameDataValidatorTest.gd:486-489	() -> void
+test_is_boss_on_an_ally_is_an_error	func	GDTest/GameDataValidatorTest.gd:508-511	() -> void
 test_is_switched_off_matches_the_kill_switch_and_a_zero_rollout	func	GDTest/FeatureFlagsTest.gd:320-325	() -> void
 test_is_switched_off_says_false_for_what_it_cannot_judge	func	GDTest/FeatureFlagsTest.gd:330-334	() -> void
 test_it_is_a_refcounted_helper_not_a_node	func	GDTest/ColorUtilsTest.gd:21-22	() -> void
@@ -10422,15 +10426,15 @@ test_linkify_wraps_the_terms_the_prose_names	func	GDTest/KeywordGlossaryTest.gd:
 test_living_caster_still_fires_effects	func	GDTest/EnemySkillBalanceTest.gd:151-167	() -> void
 test_markdown_report_leads_with_the_blast_radius	func	GDTest/DiffReviewTest.gd:551-554	() -> void
 test_markdown_report_lists_the_findings	func	GDTest/DiffReviewTest.gd:230-234	() -> void
-test_max_hp_below_one_is_an_error	func	GDTest/GameDataValidatorTest.gd:465-468	() -> void
-test_max_moxie_below_one_is_an_error	func	GDTest/GameDataValidatorTest.gd:471-474	() -> void
+test_max_hp_below_one_is_an_error	func	GDTest/GameDataValidatorTest.gd:487-490	() -> void
+test_max_moxie_below_one_is_an_error	func	GDTest/GameDataValidatorTest.gd:493-496	() -> void
 test_member_doc_is_not_the_file_summary	func	GDTest/CodeIndexTest.gd:103-106	() -> void
 test_menu_starts_closed_and_toggles	func	GDTest/DebugMenuTest.gd:150-158	() -> void
 test_merge_pose_math_matches_pinned_samples	func	GDTest/CardMergeAnimationTest.gd:600-646	() -> void
 test_merged_card_appears_in_place_instead_of_flying_in	func	GDTest/CardDrawAnimationTest.gd:213-225	() -> void
 test_merged_card_is_placed_at_its_model_slot	func	GDTest/CardDrawAnimationTest.gd:299-314	() -> void
 test_merged_effects_add_their_terms_to_the_chain	func	GDTest/KeywordGlossaryTest.gd:272-281	() -> void
-test_merged_mode_or_without_merged_effects_is_a_warning	func	GDTest/GameDataValidatorTest.gd:445-448	() -> void
+test_merged_mode_or_without_merged_effects_is_a_warning	func	GDTest/GameDataValidatorTest.gd:467-470	() -> void
 test_message_log_is_a_bbcode_rich_text_label	func	GDTest/MessageLogTest.gd:29-36	() -> void
 test_modifiers_run_in_layer_order	func	GDTest/HookPipelineTest.gd:242-251	() -> void
 test_moving_a_feature_flag_line_keeps_the_switch	func	GDTest/OneWayDoorReviewTest.gd:119-131	() -> void
@@ -10442,7 +10446,7 @@ test_music_crossfades_between_two_decks	func	GDTest/AudioSystemTest.gd:381-388	(
 test_mute_all_and_unfocused_mute_reach_the_server	func	GDTest/AudioSystemTest.gd:270-284	() -> void
 test_mute_rules_cover_the_bus_the_switch_and_the_focus	func	GDTest/AudioSystemTest.gd:159-175	() -> void
 test_names_status_matches_the_prose_forms	func	GDTest/KeywordGlossaryTest.gd:198-201	() -> void
-test_negating_a_none_condition_is_a_warning	func	GDTest/GameDataValidatorTest.gd:388-391	() -> void
+test_negating_a_none_condition_is_a_warning	func	GDTest/GameDataValidatorTest.gd:410-413	() -> void
 test_new_run_starts_a_fresh_board	func	GDTest/RunSaveResumePlaytestTest.gd:217-232	() -> void
 test_next_skill_bonus_accumulates	func	GDTest/DebugMenuTest.gd:562-568	() -> void
 test_no_ally_under_a_point_reads_as_nothing	func	GDTest/AllyKitHitTestTest.gd:66-68	() -> void
@@ -10602,7 +10606,7 @@ test_status_tools_apply_and_clear	func	GDTest/DebugMenuTest.gd:677-688	() -> voi
 test_statuses_clear_when_a_unit_dies	func	GDTest/StatusCatalogTest.gd:51-57	() -> void
 test_steam_input_locks_every_chip_and_says_so	func	GDTest/BattleControllerPlaytestTest.gd:104-118	() -> void
 test_step_promotes_by_decade_past_ten_majors	func	GDTest/HealthBarTicksTest.gd:13-25	() -> void
-test_stored_value_without_a_producer_is_a_warning	func	GDTest/GameDataValidatorTest.gd:415-418	() -> void
+test_stored_value_without_a_producer_is_a_warning	func	GDTest/GameDataValidatorTest.gd:437-440	() -> void
 test_strip_bonus_label_drops_the_authored_rule_label	func	GDTest/KitProseFormatterTest.gd:122-126	() -> void
 test_strip_bonus_label_keeps_prose_that_carries_no_label	func	GDTest/KitProseFormatterTest.gd:129-130	() -> void
 test_strip_literals_keeps_the_lines_shape	func	GDTest/CodeIndexTest.gd:363-369	() -> void
@@ -10628,7 +10632,7 @@ test_the_bar_rescales_for_shield_and_chip_and_back	func	GDTest/UnitHealthBarTest
 test_the_battle_scene_mounts_the_cutscene_above_every_other_layer	func	GDTest/BattleEndTest.gd:652-666	() -> void
 test_the_board_holds_its_invariants_across_many_seeds	func	GDTest/DeterminismTest.gd:251-254	() -> void
 test_the_bonus_line_is_label_free_and_readable_on_its_own	func	GDTest/KitProseFormatterTest.gd:163-176	() -> void
-test_the_breaker_outlives_the_node_a_scene_reload_rebuilds	func	GDTest/TelemetryUploaderAuthTest.gd:202-224	() -> void
+test_the_breaker_outlives_the_node_a_scene_reload_rebuilds	func	GDTest/TelemetryUploaderAuthTest.gd:240-262	() -> void
 test_the_build_is_named_even_without_a_key	func	GDTest/TelemetryUploaderTest.gd:470-475	() -> void
 test_the_bulk_cast_buttons_explain_themselves	func	GDTest/SettingsChromePlaytestTest.gd:99-110	() -> void
 test_the_bundled_faces_cover_every_script_they_carry	func	GDTest/UiFontCoverageTest.gd:92-109	() -> void
@@ -10688,10 +10692,10 @@ test_the_defeat_banner_swaps_to_its_own_emblem_and_text	func	GDTest/BattleEndTes
 test_the_density_is_capped_and_never_reduced	func	GDTest/FontOversamplingTest.gd:26-29	() -> void
 test_the_density_row_forces_the_factor_and_returns_to_the_policy	func	GDTest/DisplayDebugPlaytestTest.gd:130-157	() -> void
 test_the_density_row_offers_every_advertised_factor	func	GDTest/DebugMenuTest.gd:327-348	() -> void
-test_the_diagnostic_file_maps_a_message_to_its_repo_path	func	GDTest/GameDataValidatorTest.gd:714-719	() -> void
-test_the_diagnostic_line_locates_a_config_key	func	GDTest/GameDataValidatorTest.gd:751-756	() -> void
-test_the_diagnostic_line_locates_a_skill_and_its_effect	func	GDTest/GameDataValidatorTest.gd:730-736	() -> void
-test_the_diagnostic_line_locates_a_unit_and_a_wave	func	GDTest/GameDataValidatorTest.gd:739-748	() -> void
+test_the_diagnostic_file_maps_a_message_to_its_repo_path	func	GDTest/GameDataValidatorTest.gd:736-741	() -> void
+test_the_diagnostic_line_locates_a_config_key	func	GDTest/GameDataValidatorTest.gd:773-778	() -> void
+test_the_diagnostic_line_locates_a_skill_and_its_effect	func	GDTest/GameDataValidatorTest.gd:752-758	() -> void
+test_the_diagnostic_line_locates_a_unit_and_a_wave	func	GDTest/GameDataValidatorTest.gd:761-770	() -> void
 test_the_dice_progression_is_coerced_to_ints	func	GDTest/DataLoaderTest.gd:188-191	() -> void
 test_the_dimming_and_header_copy_keep_their_scene_values	func	GDTest/InventoryStyleTest.gd:369-388	() -> void
 test_the_discard_pile_reads_most_recent_first	func	GDTest/PileSummaryTest.gd:40-47	() -> void
@@ -10959,7 +10963,7 @@ test_the_stage_unsubscribes_from_the_bus_when_the_scene_leaves	func	GDTest/Battl
 test_the_stashed_starting_stone_can_be_carried_into_the_bag	func	GDTest/InventoryWindowPlaytestTest.gd:465-491	() -> void
 test_the_status_order_does_not_change_the_fingerprint	func	GDTest/DeterminismTest.gd:308-318	() -> void
 test_the_steam_api_with_a_connected_pad_wins	func	GDTest/SteamInputDetectorTest.gd:55-64	() -> void
-test_the_step_summary_reports_the_result_and_the_counts	func	GDTest/GameDataValidatorTest.gd:759-771	() -> void
+test_the_step_summary_reports_the_result_and_the_counts	func	GDTest/GameDataValidatorTest.gd:781-793	() -> void
 test_the_steppers_wrap_in_both_directions	func	GDTest/AccessibilitySettingsTest.gd:87-98	() -> void
 test_the_steppers_wrap_in_both_directions	func	GDTest/GraphicsSettingsTest.gd:87-103	() -> void
 test_the_storage_override_is_what_a_bare_store_uses	func	GDTest/RunSaveStoreTest.gd:139-143	() -> void
@@ -10993,7 +10997,7 @@ test_the_ultimate_row_wears_its_own_badge	func	GDTest/UnitInspectorPlaytestTest.
 test_the_unit_body_box_is_empty	func	GDTest/UnitUIStyleTest.gd:49-59	() -> void
 test_the_unit_row_is_untouched_while_the_board_rests	func	GDTest/StageCameraRigTest.gd:132-137	() -> void
 test_the_unit_row_travels_with_the_camera	func	GDTest/StageCameraRigTest.gd:119-124	() -> void
-test_the_valid_bundle_is_clean	func	GDTest/GameDataValidatorTest.gd:179-183	() -> void
+test_the_valid_bundle_is_clean	func	GDTest/GameDataValidatorTest.gd:183-187	() -> void
 test_the_value_sort_button_reads_the_draw_pile_from_either_end	func	GDTest/PileViewerPlaytestTest.gd:271-299	() -> void
 test_the_vendored_settings_resource_loads_as_the_renamed_class	func	GDTest/VendoredPluginsSmokeTest.gd:52-59	() -> void
 test_the_victory_banner_uses_its_placeholder_emblem_and_flat_colours	func	GDTest/BattleEndTest.gd:542-555	() -> void
@@ -11121,7 +11125,7 @@ turn_dice_progression	var	Core/GameState.gd:21-21	: Array[int] = [6, 10, 14, 18]
 turn_lean_range	var	Core/Stage/BattleCameraRig.gd:89-89	: Vector2 = TURN_LEAN
 turn_number	var	Core/GameState.gd:55-55	: int = 0
 turn_started	signal	Managers/EventBus.gd:7-7	(turn_number: int)
-type_name	func	Tools/GameDataValidator.gd:157-172	static (value: Variant) -> String
+type_name	func	Tools/GameDataValidator.gd:159-174	static (value: Variant) -> String
 ui	var	Managers/GameManager.gd:7-7	: GameUI
 ui_scale	var	Core/Accessibility/AccessibilityProfile.gd:39-39	: float = 1.0
 ui_scale_percent	var	Core/Accessibility/AccessibilitySettings.gd:59-59	: int = DEFAULT_SCALE
@@ -11167,7 +11171,7 @@ use_custom_color	export	Scenes/HUD/TooltipIconEntry.gd:29-29	: bool = true
 use_override_spine	export	Scenes/BattleUnit/UnitUI.gd:34-34	: bool = false
 v_box	onready	Scenes/BattleUnit/UnitUI.gd:73-73	: VBoxContainer
 validate	func	Core/StatusRegistry.gd:133-148	static (defs: Dictionary) -> PackedStringArray
-validate	func	Tools/GameDataValidator.gd:107-125	(bundle: Dictionary) -> Dictionary
+validate	func	Tools/GameDataValidator.gd:107-127	(bundle: Dictionary) -> Dictionary
 validate	func	Tools/PlaytestActions.gd:154-164	static (step: Dictionary) -> String
 value_buff	var	Core/Card.gd:15-15	: int = 0
 value_cap	export	Skills/EffectBlock.gd:100-100	: int = -1 # a negative value disables the cap
@@ -11201,7 +11205,7 @@ vsync_prev	var	Scenes/HUD/GraphicsTabView.gd:60-60	: Button
 vsync_title	func	Core/Graphics/GraphicsSettings.gd:226-227	() -> String
 wait_finished	func	Scenes/BattleScene/HudIntroFade.gd:80-83	() -> void
 wants_interaction	func	Scenes/HUD/TooltipInspectionState.gd:215-216	() -> bool
-warn	func	Tools/GameDataValidator.gd:151-153	(message: String) -> void
+warn	func	Tools/GameDataValidator.gd:153-155	(message: String) -> void
 warning_label	var	Scenes/HUD/ResumeRunPrompt.gd:55-55	: Label
 warnings	var	Tools/GameDataValidator.gd:59-59	: PackedStringArray = PackedStringArray()
 warnings	var	Tools/dataBuilder.gd:100-100	: PackedStringArray = []
