@@ -47,7 +47,7 @@ Private:
 - L129-135 `_badge_rects`
 - L138-144 `_badge_row_count`
 
-Uses: AccessibilityProfile, BattleSpeedProfile, FloatingCombatText, Unit, UnitData, UnitHpReadout, UnitStatusStrip, UnitUI
+Uses: AccessibilityProfile, BattleSpeedProfile, FloatingCombatText, StatusRegistry, Unit, UnitData, UnitHpReadout, UnitStatusStrip, UnitUI
 Used by: —
 Loads: res://Scenes/BattleUnit/UnitUI.tscn, res://
 

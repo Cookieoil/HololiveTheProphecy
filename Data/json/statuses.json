@@ -1,0 +1,16 @@
+{
+	"regeneration": {
+		"is_debuff": false,
+		"count_mode": "duration",
+		"tick_kind": "heal",
+		"tick_scale": "flat",
+		"tick_amount": 3
+	},
+	"gloom": {
+		"is_debuff": true,
+		"count_mode": "stacks",
+		"tick_kind": "damage",
+		"tick_scale": "per_stack",
+		"tick_amount": 1
+	}
+}

@@ -57,7 +57,7 @@ Private:
 - L665-667 `_capacity`
 - L670-672 `_dimension`
 
-Uses: GameDataValidator, GridInventory, ItemDefinition, ItemShape, ModifierKeys, StoneEffect, Unit
+Uses: GameDataValidator, GridInventory, ItemDefinition, ItemShape, ModifierKeys, StatusRegistry, StoneEffect
 Used by: GDTest/ItemRulesTest.gd, Tools/GameDataValidator.gd
 Loads: —
 

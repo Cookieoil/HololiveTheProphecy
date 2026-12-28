@@ -67,6 +67,8 @@ var config: Dictionary = {}
 ## Item definitions (items.json) as parsed, so a recipe and a starting grant can be checked
 ## against them.
 var items: Dictionary = {}
+## Status definitions (statuses.json) as parsed, so each entry's shape can be checked.
+var statuses: Dictionary = {}
 #endregion
 
 
@@ -110,6 +112,7 @@ func validate(bundle: Dictionary) -> Dictionary:
 	waves = as_dict(bundle.get("waves", {}))
 	config = as_dict(bundle.get("config", {}))
 	items = as_dict(bundle.get("items", {}))
+	statuses = as_dict(bundle.get("statuses", {}))
 	_validate_skills(skills)
 	_validate_units(allies, "allies.json", false, _ally_ids)
 	_validate_units(enemies, "enemies.json", true, _enemy_ids)
@@ -118,6 +121,7 @@ func validate(bundle: Dictionary) -> Dictionary:
 	_validate_waves(waves)
 	_validate_config(config)
 	_validate_items(items)
+	_validate_statuses(statuses)
 	return {"errors": errors.duplicate(), "warnings": warnings.duplicate()}
 
 
@@ -232,7 +236,7 @@ func collect_allowlists() -> void:
 	_card_select_modes = _keys_of(DataLoader.CARD_SELECT_MAP)
 	_card_mod_types = _keys_of(DataLoader.CARD_MOD_MAP)
 	_merged_modes = _keys_of(DataLoader.MERGED_MODE_MAP)
-	_status_ids = _keys_of(Unit.STATUS_DEFS)
+	_status_ids = _keys_of(StatusRegistry.all_defs())
 	_wave_modes = _keys_of(GameState.WAVE_MODE_MAP)
 	_effect_keys = _keys_of(DataBuilder.EFFECT_DEFAULTS)
 	_skill_keys = _keys_of(DataBuilder.SKILL_DEFAULTS)
@@ -882,4 +886,10 @@ func _validate_items(items_json: Dictionary) -> void:
 		fail(str(raw_message))
 	for raw_message: Variant in as_array(report.get("warnings", [])):
 		warn(str(raw_message))
+
+
+# The rule lives on StatusRegistry so the schema and the data share one owner.
+func _validate_statuses(statuses_json: Dictionary) -> void:
+	for message: String in StatusRegistry.validate(statuses_json):
+		fail(message)
 #endregion

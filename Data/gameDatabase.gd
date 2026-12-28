@@ -15,6 +15,9 @@ extends Resource
 ## `{id: {display_name, description, tier, cost, shape, recipe, scope, <ModifierKeys key>}}`.
 ## Read by `Core/Hooks/ItemModifier.gd` for every item placed in the run's grid inventory.
 @export var items: Dictionary = {}
+## Status definitions from statuses.json, keyed by status id:
+## `{id: {is_debuff, count_mode, tick_kind, tick_scale, tick_amount}}` (see Core/StatusRegistry.gd).
+@export var statuses: Dictionary = {}
 ## Staged feature flags from features.json, keyed by flag name:
 ## `{name: {enabled, rollout_percent, description, canary}}` (see Core/FeatureFlags.gd).
 ## Deliberately not part of `balance_hash`: the flags a run used are recorded on

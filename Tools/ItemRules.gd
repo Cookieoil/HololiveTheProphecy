@@ -333,10 +333,10 @@ static func _check_payload(
 	if action != StoneEffect.ACTION_STATUS:
 		return
 	var status_id: String = str(block.get(StoneEffect.KEY_STATUS, "")).strip_edges()
-	if Unit.STATUS_DEFS.has(status_id):
+	if StatusRegistry.has_status(status_id):
 		return
 	var known: PackedStringArray = PackedStringArray()
-	for raw_id: Variant in Unit.STATUS_DEFS.keys():
+	for raw_id: Variant in StatusRegistry.all_defs().keys():
 		known.append(str(raw_id))
 	errors.append("%s: unknown status_id '%s' (expected one of: %s)" % [
 		context, status_id, ", ".join(known)

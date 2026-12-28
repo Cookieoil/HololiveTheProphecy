@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/GameDataValidator.gd` — `class_name GameDataValidator` extends `RefCounted`
 
-`886` lines · [back to the map](../../CODEBASE_MAP.md)
+`896` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Pure schema and semantic rules for the game data in res://Data/json/. Split out of Tools/validate_gameData.gd, which had grown the rules, the file I/O, the CLI…
 
@@ -32,78 +32,80 @@ State:
 - L65 `waves: Dictionary = {}`
 - L66 `config: Dictionary = {}`
 - L69 `items: Dictionary = {}` — Item definitions (items.json) as parsed, so a recipe and a starting grant can be checked against them.
-- L74 `_actions: PackedStringArray = PackedStringArray()`
-- L75 `_target_modes: PackedStringArray = PackedStringArray()`
-- L76 `_value_sources: PackedStringArray = PackedStringArray()`
-- L77 `_conditions: PackedStringArray = PackedStringArray()`
-- L78 `_card_select_modes: PackedStringArray = PackedStringArray()`
-- L79 `_card_mod_types: PackedStringArray = PackedStringArray()`
-- L80 `_merged_modes: PackedStringArray = PackedStringArray()`
-- L81 `_status_ids: PackedStringArray = PackedStringArray()`
-- L82 `_wave_modes: PackedStringArray = PackedStringArray()`
-- L84 `_effect_keys: PackedStringArray = PackedStringArray()`
-- L85 `_skill_keys: PackedStringArray = PackedStringArray()`
-- L86 `_unit_keys: PackedStringArray = PackedStringArray()`
-- L88 `_skill_ids: Dictionary = {}`
-- L89 `_ally_ids: Dictionary = {}`
-- L90 `_enemy_ids: Dictionary = {}`
-- L91 `_used_skill_ids: Dictionary = {}`
-- L92 `_enemy_skill_ids: Dictionary = {}`
-- L93 `_ally_skill_ids: Dictionary = {}`
-- L94 `_skill_meta: Dictionary = {}`
-- L96 `_id_pattern: RegEx = null`
+- L71 `statuses: Dictionary = {}` — Status definitions (statuses.json) as parsed, so each entry's shape can be checked.
+- L76 `_actions: PackedStringArray = PackedStringArray()`
+- L77 `_target_modes: PackedStringArray = PackedStringArray()`
+- L78 `_value_sources: PackedStringArray = PackedStringArray()`
+- L79 `_conditions: PackedStringArray = PackedStringArray()`
+- L80 `_card_select_modes: PackedStringArray = PackedStringArray()`
+- L81 `_card_mod_types: PackedStringArray = PackedStringArray()`
+- L82 `_merged_modes: PackedStringArray = PackedStringArray()`
+- L83 `_status_ids: PackedStringArray = PackedStringArray()`
+- L84 `_wave_modes: PackedStringArray = PackedStringArray()`
+- L86 `_effect_keys: PackedStringArray = PackedStringArray()`
+- L87 `_skill_keys: PackedStringArray = PackedStringArray()`
+- L88 `_unit_keys: PackedStringArray = PackedStringArray()`
+- L90 `_skill_ids: Dictionary = {}`
+- L91 `_ally_ids: Dictionary = {}`
+- L92 `_enemy_ids: Dictionary = {}`
+- L93 `_used_skill_ids: Dictionary = {}`
+- L94 `_enemy_skill_ids: Dictionary = {}`
+- L95 `_ally_skill_ids: Dictionary = {}`
+- L96 `_skill_meta: Dictionary = {}`
+- L98 `_id_pattern: RegEx = null`
 
 Public API:
-- L105-121 `validate(bundle: Dictionary) -> Dictionary` — Validates one already-parsed bundle and returns what it found. Starts from a clean slate, so a second call cannot accumulate the first call's diagnostics.
-- L127-137 `reset() -> void` — Clears every diagnostic and every cross-file registry, so a run starts from a clean slate. The allowlists are re-collected as well, because they are what a rule…
-- L142-143 `fail(message: String) -> void` — Records one problem. Public because the runner reports its own failures - a missing file, a workbook that will not parse, a DataLoader error - into the same lis…
-- L147-149 `warn(message: String) -> void` — Records one warning, de-duplicated. Public for the same reason as `fail`.
-- L153-168 `static type_name(value: Variant) -> String` — Describes a JSON value for a diagnostic: "number", "string", "object", ...
-- L172-176 `static as_dict(value: Variant) -> Dictionary` — Reads a Dictionary out of a parsed JSON value, or {} when it is anything else.
-- L180-184 `static as_array(value: Variant) -> Array` — Reads an Array out of a parsed JSON value, or [] when it is anything else.
-- L227-239 `collect_allowlists() -> void` — Pulls every allowlist straight from the runtime so validation can never drift away away from what DataLoader, EffectBlock and Unit actually accept.
+- L107-125 `validate(bundle: Dictionary) -> Dictionary` — Validates one already-parsed bundle and returns what it found. Starts from a clean slate, so a second call cannot accumulate the first call's diagnostics.
+- L131-141 `reset() -> void` — Clears every diagnostic and every cross-file registry, so a run starts from a clean slate. The allowlists are re-collected as well, because they are what a rule…
+- L146-147 `fail(message: String) -> void` — Records one problem. Public because the runner reports its own failures - a missing file, a workbook that will not parse, a DataLoader error - into the same lis…
+- L151-153 `warn(message: String) -> void` — Records one warning, de-duplicated. Public for the same reason as `fail`.
+- L157-172 `static type_name(value: Variant) -> String` — Describes a JSON value for a diagnostic: "number", "string", "object", ...
+- L176-180 `static as_dict(value: Variant) -> Dictionary` — Reads a Dictionary out of a parsed JSON value, or {} when it is anything else.
+- L184-188 `static as_array(value: Variant) -> Array` — Reads an Array out of a parsed JSON value, or [] when it is anything else.
+- L231-243 `collect_allowlists() -> void` — Pulls every allowlist straight from the runtime so validation can never drift away away from what DataLoader, EffectBlock and Unit actually accept.
 
 Private:
-- L189-193 `_keys_of`
-- L196-204 `_dict_int`
-- L207-212 `_dict_bool`
-- L215-216 `_dict_string`
-- L219-222 `_is_snake_case_id`
-- L242-247 `_warn_unknown_keys`
-- L250-270 `_int_value`
-- L273-280 `_int_field`
-- L283-293 `_string_field`
-- L296-304 `_bool_field`
-- L307-319 `_enum_field`
-- L322-332 `_array_field`
-- L335-338 `_require_effect_keys`
-- L342-358 `_validate_skills`
-- L361-406 `_validate_skill`
-- L409-417 `_validate_camera_preset`
-- L420-436 `_validate_categories`
-- L439-484 `_validate_effects`
-- L487-512 `_validate_effect`
-- L515-525 `_check_effect_enums`
-- L528-539 `_check_effect_id`
-- L542-567 `_check_effect_numbers`
-- L570-581 `_check_effect_targeting`
-- L584-592 `_check_effect_status`
-- L595-604 `_check_effect_value_warnings`
-- L607-615 `_record_effect_flow`
-- L618-639 `_validate_units`
-- L642-661 `_validate_unit_entry`
-- L664-684 `_validate_unit_skills`
-- L687-690 `_validate_unit_collisions`
-- L693-704 `_validate_skill_usage`
-- L707-735 `_validate_waves`
-- L738-762 `_validate_wave_enemy`
-- L765-788 `_validate_config`
-- L791-823 `_validate_decklist`
-- L826-845 `_validate_dice_progression`
-- L848-876 `_validate_config_allies`
-- L879-884 `_validate_items`
+- L193-197 `_keys_of`
+- L200-208 `_dict_int`
+- L211-216 `_dict_bool`
+- L219-220 `_dict_string`
+- L223-226 `_is_snake_case_id`
+- L246-251 `_warn_unknown_keys`
+- L254-274 `_int_value`
+- L277-284 `_int_field`
+- L287-297 `_string_field`
+- L300-308 `_bool_field`
+- L311-323 `_enum_field`
+- L326-336 `_array_field`
+- L339-342 `_require_effect_keys`
+- L346-362 `_validate_skills`
+- L365-410 `_validate_skill`
+- L413-421 `_validate_camera_preset`
+- L424-440 `_validate_categories`
+- L443-488 `_validate_effects`
+- L491-516 `_validate_effect`
+- L519-529 `_check_effect_enums`
+- L532-543 `_check_effect_id`
+- L546-571 `_check_effect_numbers`
+- L574-585 `_check_effect_targeting`
+- L588-596 `_check_effect_status`
+- L599-608 `_check_effect_value_warnings`
+- L611-619 `_record_effect_flow`
+- L622-643 `_validate_units`
+- L646-665 `_validate_unit_entry`
+- L668-688 `_validate_unit_skills`
+- L691-694 `_validate_unit_collisions`
+- L697-708 `_validate_skill_usage`
+- L711-739 `_validate_waves`
+- L742-766 `_validate_wave_enemy`
+- L769-792 `_validate_config`
+- L795-827 `_validate_decklist`
+- L830-849 `_validate_dice_progression`
+- L852-880 `_validate_config_allies`
+- L883-888 `_validate_items`
+- L892-894 `_validate_statuses`
 
-Uses: CameraChoreography, DataBuilder, DataLoader, GameState, ItemRules, Unit
+Uses: CameraChoreography, DataBuilder, DataLoader, GameState, ItemRules, StatusRegistry
 Used by: GDTest/GameDataValidatorTest.gd, Tools/ItemRules.gd, Tools/validate_gameData.gd
 Loads: —
 

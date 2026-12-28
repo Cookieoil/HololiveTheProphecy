@@ -181,16 +181,10 @@ static func chip_count_text(status_id: String, count: int) -> String:
 	return TranslationLoader.translate_key("ui.status.count_stacks", "×%d") % count
 
 
-## The count mode `Unit.STATUS_DEFS` declares for `status_id`, defaulting to stacks for an id
-## the table does not know yet.
+## The count mode `statuses.json` declares for `status_id`, defaulting to stacks for an id
+## the file does not know yet.
 static func count_mode_of(status_id: String) -> String:
-	if not Unit.STATUS_DEFS.has(status_id):
-		return Unit.DEFAULT_COUNT_MODE
-	var raw: Variant = Unit.STATUS_DEFS[status_id]
-	if not (raw is Dictionary):
-		return Unit.DEFAULT_COUNT_MODE
-	var def: Dictionary = raw
-	return str(def.get("count_mode", Unit.DEFAULT_COUNT_MODE))
+	return StatusRegistry.get_def_string(status_id, "count_mode", Unit.DEFAULT_COUNT_MODE)
 #endregion
 
 #region Private Methods

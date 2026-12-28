@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleUnit/UnitStatusStrip.gd` — `class_name UnitStatusStrip` extends `RefCounted`
 
-`259` lines · [back to the map](../../../CODEBASE_MAP.md)
+`253` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Owns the status badge strip of one `UnitUI`: which statuses are shown, the signature that says when the strip has to rebuild, the reaction delay before a change…
 
@@ -42,13 +42,13 @@ Public API:
 - L147-160 `static tooltip_for(status_id: String, count: int = 0) -> String` — The `HudTooltip` payload one badge carries: the glossary title, the live count when one is passed, and the definition on the second line, or the humanised id al…
 - L165-170 `static count_text(status_id: String, count: int) -> String` — The count suffix one tooltip title carries: stacks read as a multiplier and rounds as the remaining duration, so a badge capped at "99+" still reveals its real…
 - L176-181 `static chip_count_text(status_id: String, count: int) -> String` — The count a chip prints beside the status name: the round count with no parenthetical, so `Regeneration · 3` stays a badge instead of a sentence. The full phras…
-- L186-193 `static count_mode_of(status_id: String) -> String` — The count mode `Unit.STATUS_DEFS` declares for `status_id`, defaulting to stacks for an id the table does not know yet.
+- L186-187 `static count_mode_of(status_id: String) -> String` — The count mode `statuses.json` declares for `status_id`, defaulting to stacks for an id the file does not know yet.
 
 Private:
-- L197-205 `_signature`
-- L208-257 `_create_badge`
+- L191-199 `_signature`
+- L202-251 `_create_badge`
 
-Uses: KeywordGlossary, StatusIconCatalog, TranslationLoader, Unit
+Uses: KeywordGlossary, StatusIconCatalog, StatusRegistry, TranslationLoader, Unit
 Used by: GDTest/UnitHealthBarTest.gd, GDTest/UnitHudReadabilityTest.gd, Scenes/BattleUnit/UnitUI.gd, Scenes/HUD/UnitInspectorPanel.gd
 Loads: —
 

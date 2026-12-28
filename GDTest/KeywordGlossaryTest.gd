@@ -169,9 +169,30 @@ func test_a_status_card_prints_the_number_the_rules_use() -> void:
 	if cards.is_empty():
 		return
 	var body: String = str(cards[0]["body"])
-	assert_str(body).contains(str(Unit.GLOOM_DAMAGE_PER_STACK))
+	assert_str(body).contains(str(StatusRegistry.get_def_int("gloom", "tick_amount", 0)))
 	assert_bool(body.contains("%d")).is_false()
 	assert_bool(_bool_of(cards[0], "is_debuff")).is_true()
+
+
+## Every `{status, field}` a card prints has to exist in the shipped statuses, or the card would
+## print the fallback 0 for a rule the game no longer declares.
+func test_every_value_spec_resolves_against_the_shipped_statuses() -> void:
+	var missing: PackedStringArray = PackedStringArray()
+	for raw_id: Variant in KeywordGlossary.KEYWORDS.keys():
+		var term_id: String = str(raw_id)
+		var entry: Dictionary = KeywordGlossary.KEYWORDS[raw_id]
+		var specs: Variant = entry.get("values", [])
+		if not (specs is Array):
+			continue
+		for raw_spec: Variant in specs:
+			if not (raw_spec is Dictionary):
+				continue
+			var spec: Dictionary = raw_spec
+			var status_id: String = str(spec.get("status", ""))
+			var field: String = str(spec.get("field", ""))
+			if not StatusRegistry.get_def(status_id).has(field):
+				missing.append("%s -> %s.%s" % [term_id, status_id, field])
+	assert_str("\n".join(missing)).is_equal("")
 
 
 func test_names_status_matches_the_prose_forms() -> void:
@@ -218,7 +239,7 @@ func test_a_regeneration_status_prints_its_own_round_heal() -> void:
 	assert_bool(card.is_empty()).is_false()
 	if card.is_empty():
 		return
-	assert_str(str(card.get("body", ""))).contains(str(Unit.REGENERATION_HEAL_PER_TICK))
+	assert_str(str(card.get("body", ""))).contains(str(StatusRegistry.get_def_int("regeneration", "tick_amount", 0)))
 	assert_bool(_bool_of(card, "is_debuff")).is_false()
 
 
