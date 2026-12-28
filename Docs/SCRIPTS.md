@@ -150,15 +150,15 @@
 | [`Scenes/HUD/PauseMenuOverlay.gd`](map/Scenes/HUD/PauseMenuOverlay.md) | `PauseMenuOverlay` | 145 | The pause menu: the short stack of actions a player reaches… |
 | [`Scenes/HUD/PileViewerPopup.gd`](map/Scenes/HUD/PileViewerPopup.md) | `PileViewerPopup` | 607 | The Deck / Discard pile viewer, opened from the two top-bar… |
 | [`Scenes/HUD/ResumeRunPrompt.gd`](map/Scenes/HUD/ResumeRunPrompt.md) | `ResumeRunPrompt` | 217 | The launch-time offer to continue the run the player was in.… |
-| [`Scenes/HUD/SettingsPopup.gd`](map/Scenes/HUD/SettingsPopup.md) | `SettingsPopup` | 818 | The options window, opened from the top bar's Settings icon.… |
-| [`Scenes/HUD/SettingsRowChrome.gd`](map/Scenes/HUD/SettingsRowChrome.md) | `SettingsRowChrome` | 321 | Shared row chrome for the record-backed options pages. Graph… |
+| [`Scenes/HUD/SettingsPopup.gd`](map/Scenes/HUD/SettingsPopup.md) | `SettingsPopup` | 721 | The options window, opened from the top bar's Settings icon.… |
+| [`Scenes/HUD/SettingsRowChrome.gd`](map/Scenes/HUD/SettingsRowChrome.md) | `SettingsRowChrome` | 303 | Shared row chrome for the record-backed options pages. Graph… |
 | [`Scenes/HUD/SkillTooltipPopup.gd`](map/Scenes/HUD/SkillTooltipPopup.md) | `SkillTooltipPopup` | 413 | A term the player pointed at inside the body, so its card ca… |
 | [`Scenes/HUD/SoundTabView.gd`](map/Scenes/HUD/SoundTabView.md) | `SoundTabView` | 311 | The Sound page of the options window: one row per audio bus,… |
 | [`Scenes/HUD/TelemetryConsentPopup.gd`](map/Scenes/HUD/TelemetryConsentPopup.md) | `TelemetryConsentPopup` | 336 | First-launch disclosure for gameplay telemetry: a full-scree… |
 | [`Scenes/HUD/TooltipIconCatalog.gd`](map/Scenes/HUD/TooltipIconCatalog.md) | `TooltipIconCatalog` | 362 | Inline icon registry for tooltip descriptions (SkillTooltipP… |
 | [`Scenes/HUD/TooltipIconEntry.gd`](map/Scenes/HUD/TooltipIconEntry.md) | `TooltipIconEntry` | 129 | One tooltip keyword/icon rule, consumed by TooltipIconCatalo… |
 | [`Scenes/HUD/TooltipInspectionState.gd`](map/Scenes/HUD/TooltipInspectionState.md) | `TooltipInspectionState` | 258 | What an open skill callout is doing, and when it belongs off… |
-| [`Scenes/HUD/UiLayers.gd`](map/Scenes/HUD/UiLayers.md) | `UiLayers` | 42 | The battle scene's `CanvasLayer` bands, low to high, as one… |
+| [`Scenes/HUD/UiLayers.gd`](map/Scenes/HUD/UiLayers.md) | `UiLayers` | 43 | The battle scene's `CanvasLayer` bands, low to high, as one… |
 | [`Scenes/HUD/UiPalette.gd`](map/Scenes/HUD/UiPalette.md) | `UiPalette` | 51 | The one table of colour tokens shared by the battle HUD, the… |
 | [`Scenes/HUD/UnitInspectorChrome.gd`](map/Scenes/HUD/UnitInspectorChrome.md) | `UnitInspectorChrome` | 231 | The flat chrome the unit frame draws: the square panel, its… |
 | [`Scenes/HUD/UnitInspectorPanel.gd`](map/Scenes/HUD/UnitInspectorPanel.md) | `UnitInspectorPanel` | 790 | The unit frame: one panel beside the unit it reads, every sk… |
@@ -203,7 +203,7 @@
 | [`Tools/validate_gameData.gd`](map/Tools/validate_gameData.md) | `GameDataValidatorRunner` | 363 | Headless, offline validator for the whole game-data pipeline… |
 | [`Tools/xlsx_reader.gd`](map/Tools/xlsx_reader.md) | `XlsxReader` | 172 | Reads an .xlsx workbook (a zip of XML parts) into { sheet_na… |
 
-## Tests at a glance (127)
+## Tests at a glance (128)
 
 | Script | class_name | lines | role |
 | --- | --- | --- | --- |
@@ -213,7 +213,7 @@
 | [`GDTest/AgentReferenceLibraryTest.gd`](map/GDTest/AgentReferenceLibraryTest.md) | `AgentReferenceLibraryTest` | 316 | Locks the agent reference library: `GLOSSARY.md` and the `.a… |
 | [`GDTest/AllyKitHitTestTest.gd`](map/GDTest/AllyKitHitTestTest.md) | `AllyKitHitTestTest` | 167 | Locks down which board click opens an ally's kit: the unit u… |
 | [`GDTest/AllyKitTest.gd`](map/GDTest/AllyKitTest.md) | `AllyKitTest` | 361 | Tests for the MOBA-style pure-skill rework of all ally kits.… |
-| [`GDTest/AudioSystemTest.gd`](map/GDTest/AudioSystemTest.md) | `AudioSystemTest` | 801 | Locks the audio system end to end: - the settings model: def… |
+| [`GDTest/AudioSystemTest.gd`](map/GDTest/AudioSystemTest.md) | `AudioSystemTest` | 803 | Locks the audio system end to end: - the settings model: def… |
 | [`GDTest/BattleControllerPlaytestTest.gd`](map/GDTest/BattleControllerPlaytestTest.md) | `BattleControllerPlaytestTest` | 275 | Locks the player's own pad route through the battle scene: m… |
 | [`GDTest/BattleEndTest.gd`](map/GDTest/BattleEndTest.md) | `BattleEndTest` | 693 | Locks the end of a battle: - a unit that dies never keeps Mo… |
 | [`GDTest/BattleOverlayControllerTest.gd`](map/GDTest/BattleOverlayControllerTest.md) | `BattleOverlayControllerTest` | 173 | Locks how the overlay finds the scene it belongs to. `Battle… |
@@ -267,7 +267,7 @@
 | [`GDTest/HotkeySettingsTest.gd`](map/GDTest/HotkeySettingsTest.md) | `HotkeySettingsTest` | 286 | Locks the keyboard-bindings model (Core/Input/HotkeySettings… |
 | [`GDTest/HudIntroFadeTest.gd`](map/GDTest/HudIntroFadeTest.md) | `HudIntroFadeTest` | 95 | Locks the opening fade (Scenes/BattleScene/HudIntroFade.gd):… |
 | [`GDTest/HudTooltipOverlayPlaytestTest.gd`](map/GDTest/HudTooltipOverlayPlaytestTest.md) | `HudTooltipOverlayPlaytestTest` | 354 | Locks where a hovered top-bar widget's tooltip is drawn, thr… |
-| [`GDTest/HudTooltipTest.gd`](map/GDTest/HudTooltipTest.md) | `HudTooltipTest` | 811 | Locks the top-bar hover tooltips (HudTooltip) and the slab t… |
+| [`GDTest/HudTooltipTest.gd`](map/GDTest/HudTooltipTest.md) | `HudTooltipTest` | 813 | Locks the top-bar hover tooltips (HudTooltip) and the slab t… |
 | [`GDTest/ImpactPolicyTest.gd`](map/GDTest/ImpactPolicyTest.md) | `ImpactPolicyTest` | 116 | Locks what a landed hit is worth to the camera (Core/Stage/I… |
 | [`GDTest/InventoryDragPlaytestTest.gd`](map/GDTest/InventoryDragPlaytestTest.md) | `InventoryDragPlaytestTest` | 317 | Locks the bag's drag gestures through real input: a piece li… |
 | [`GDTest/InventoryGuardPlaytestTest.gd`](map/GDTest/InventoryGuardPlaytestTest.md) | `InventoryGuardPlaytestTest` | 873 | Locks the bag window's guard rails through real input: a loc… |
@@ -303,7 +303,8 @@
 | [`GDTest/RunSaveResumePlaytestTest.gd`](map/GDTest/RunSaveResumePlaytestTest.md) | `RunSaveResumePlaytestTest` | 296 | Locks the player's own route back into a stored run: the off… |
 | [`GDTest/RunSaveSerializerTest.gd`](map/GDTest/RunSaveSerializerTest.md) | `RunSaveSerializerTest` | 556 | Locks the run snapshot (Core/Save/RunSaveSerializer.gd) agai… |
 | [`GDTest/RunSaveStoreTest.gd`](map/GDTest/RunSaveStoreTest.md) | `RunSaveStoreTest` | 154 | Locks the crash-safe half of the run checkpoint (Core/Save/R… |
-| [`GDTest/SettingsChromePlaytestTest.gd`](map/GDTest/SettingsChromePlaytestTest.md) | `SettingsChromePlaytestTest` | 148 | Locks the chrome the options window wears above and around i… |
+| [`GDTest/SettingsChromePlaytestTest.gd`](map/GDTest/SettingsChromePlaytestTest.md) | `SettingsChromePlaytestTest` | 150 | Locks the chrome the options window wears above and around i… |
+| [`GDTest/SettingsPopupStyleTest.gd`](map/GDTest/SettingsPopupStyleTest.md) | `SettingsPopupStyleTest` | 297 | Locks the options window's shell to its scene and the shared… |
 | [`GDTest/SettingsViewportPlaytestTest.gd`](map/GDTest/SettingsViewportPlaytestTest.md) | `SettingsViewportPlaytestTest` | 193 | Holds the options window inside the screen the player is act… |
 | [`GDTest/SkillCameraTargetsTest.gd`](map/GDTest/SkillCameraTargetsTest.md) | `SkillCameraTargetsTest` | 118 | Locks what a camera cue is handed after a skill resolves (Sk… |
 | [`GDTest/SkillContextFactoryTest.gd`](map/GDTest/SkillContextFactoryTest.md) | `SkillContextFactoryTest` | 346 | Locks Managers/SkillContextFactory.gd directly: the callable… |

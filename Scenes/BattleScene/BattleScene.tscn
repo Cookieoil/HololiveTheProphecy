@@ -12,7 +12,7 @@
 [ext_resource type="Script" path="res://Scenes/HUD/HudTooltipOverlay.gd" id="10_hudtip_overlay"]
 [ext_resource type="Script" path="res://Scenes/HUD/EndTurnButton.gd" id="11_endturn"]
 [ext_resource type="Script" path="res://Scenes/HUD/ConvertButton.gd" id="12_convert"]
-[ext_resource type="Script" path="res://Scenes/HUD/SettingsPopup.gd" id="13_settings"]
+[ext_resource type="PackedScene" path="res://Scenes/HUD/SettingsPopup.tscn" id="13_settings"]
 [ext_resource type="Script" path="res://Scenes/HUD/BattleResultOverlay.gd" id="14_result"]
 [ext_resource type="Theme" path="res://Scenes/HUD/HudPanelTheme.tres" id="15_hudtheme"]
 
@@ -379,10 +379,8 @@ unique_name_in_owner = true
 unique_name_in_owner = true
 layer = 25
 
-[node name="SettingsPopup" type="PanelContainer" parent="SettingsLayer"]
+[node name="SettingsPopup" parent="SettingsLayer" instance=ExtResource("13_settings")]
 unique_name_in_owner = true
-visible = false
-script = ExtResource("13_settings")
 
 [node name="ResultLayer" type="CanvasLayer" parent="."]
 unique_name_in_owner = true

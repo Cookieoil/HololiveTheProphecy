@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/SettingsRowChrome.gd` — `class_name SettingsRowChrome` extends `RefCounted`
 
-`321` lines · [back to the map](../../../CODEBASE_MAP.md)
+`303` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Shared row chrome for the record-backed options pages. Graphics and Accessibility are two pages of one window, so a setting on either page has to be the same wi…
 
@@ -51,20 +51,19 @@ Public API:
 - L169-180 `static make_stepper(row: HBoxContainer, tooltip: String, on_prev: Callable, on_next: Callable) -> HBoxContainer` — The `<` value `>` control every cyclic option uses, added to `row` and returned with its arrows at child 0 and 2 and its value label at child 1.
 - L184-192 `static make_step_button(text: String, tooltip: String, handler: Callable) -> Button` — One arrow of a stepper.
 - L196-203 `static make_readout(width: float) -> Label` — A right-aligned value label, the same shape the Sound page gives its readouts.
-- L210-221 `static wrap_scrollable(page: Control, title: String) -> ScrollContainer` — Wraps a page so its rows scroll instead of clipping when the window is short (150% UI scale on 720p leaves a viewport shorter than the options window, drawing r…
-- L227-231 `static style_control(control: Control) -> void` — Gives a button-shaped control the panel's chrome, so it is the same surface as a keycap instead of a rounded widget from the built-in theme - and makes it a rea…
-- L237-238 `static attach_focus_ring(control: Control) -> void` — Puts the window's focus ring on a control built outside this file - a slider, an icon button, the window's own footer - so every focusable thing in the window i…
+- L209-213 `static style_control(control: Control) -> void` — Gives a button-shaped control the panel's chrome, so it is the same surface as a keycap instead of a rounded widget from the built-in theme - and makes it a rea…
+- L219-220 `static attach_focus_ring(control: Control) -> void` — Puts the window's focus ring on a control built outside this file - a slider, an icon button, the window's own footer - so every focusable thing in the window i…
 
 Private:
-- L244-258 `_make_segment_stop`
-- L261-270 `_style_segment`
-- L273-278 `_segment_box`
-- L281-288 `_make_value_label`
-- L291-301 `_control_box`
-- L304-311 `_control_fill`
-- L314-319 `_control_edge`
+- L226-240 `_make_segment_stop`
+- L243-252 `_style_segment`
+- L255-260 `_segment_box`
+- L263-270 `_make_value_label`
+- L273-283 `_control_box`
+- L286-293 `_control_fill`
+- L296-301 `_control_edge`
 
 Uses: CanvasDropdown, HotkeysTabView, HudOptionsChrome, UiPalette
-Used by: GDTest/UiTokensTest.gd, Scenes/HUD/AccessibilityTabView.gd, Scenes/HUD/DisplayRevertDialog.gd, Scenes/HUD/GeneralTabView.gd, Scenes/HUD/GraphicsTabView.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SoundTabView.gd
+Used by: GDTest/UiTokensTest.gd, Scenes/HUD/AccessibilityTabView.gd, Scenes/HUD/DisplayRevertDialog.gd, Scenes/HUD/GeneralTabView.gd, Scenes/HUD/GraphicsTabView.gd, Scenes/HUD/SoundTabView.gd
 Loads: —
 
