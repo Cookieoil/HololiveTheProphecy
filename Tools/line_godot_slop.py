@@ -54,11 +54,13 @@ which leaves slack for the next PR to fill back in.
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import pathlib
 import re
 import subprocess
 import sys
+from typing import Any
 
 # Generated output, third-party code and scratch space are never linted.
 EXCLUDED_PARTS = {"addons", ".godot", "Trash", "bin", "reports", "__pycache__", "Playground"}
@@ -1334,6 +1336,27 @@ def _check_added(
     return messages
 
 
+def _clone_check() -> Any:
+    """The sibling clone gate, loaded by path so no caller depends on `sys.path`."""
+    path = pathlib.Path(__file__).with_name("clone_check.py")
+    if not path.is_file():
+        return None
+    spec = importlib.util.spec_from_file_location("clone_check", path)
+    if spec is None or spec.loader is None:
+        return None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _clone_findings(root: pathlib.Path, diff_text: str, extra) -> list[str]:
+    """Duplicated functions/blocks the change adds, judged by Tools/clone_check.py."""
+    module = _clone_check()
+    if module is None:
+        return []
+    return list(module.diff_duplicates(root, diff_text, extra))
+
+
 def lint_diff(root: pathlib.Path, staged: bool, base: str | None = None) -> int:
     """The `--diff` mode: refuses the commentary this change adds, not the commentary it inherits.
 
@@ -1349,11 +1372,9 @@ def lint_diff(root: pathlib.Path, staged: bool, base: str | None = None) -> int:
             return 1
         print("Anti-slop diff check: no git baseline to compare against (no HEAD, or git missing).")
         return 0
-    errors = _check_added(
-        diff_text,
-        None if staged else _untracked_lines(root),
-        None if staged else root,
-    )
+    extra = None if staged else _untracked_lines(root)
+    errors = _check_added(diff_text, extra, None if staged else root)
+    errors.extend(_clone_findings(root, diff_text, extra))
     if errors:
         print("\n".join(errors))
         print(f"\nAnti-slop diff check failed: {len(errors)} violation(s).")

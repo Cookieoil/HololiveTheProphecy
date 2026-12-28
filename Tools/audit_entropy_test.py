@@ -283,6 +283,60 @@ check("a tool with `tmp` inside its name is not a scratch script",
       problems == [] and counts["scratch"] == 0, str(problems))
 
 
+# a dead private probe left behind
+dead_probe = repo("dead-probe", {
+    "Data/json/features.json": flags(),
+    "Managers/EventBus.gd": "signal turn_started(turn: int)\n",
+    "Core/Thing.gd": (
+        "func _ready() -> void:\n\tEventBus.turn_started.emit(1)\n\n\n"
+        "func _old_probe() -> int:\n\treturn 1\n"
+    ),
+})
+problems, _, counts = audit_entropy.check(dead_probe)
+check("a private function nothing references is a finding",
+      len(problems) == 1 and "_old_probe" in problems[0], str(problems))
+check("...naming the file and line it sits on",
+      bool(problems) and problems[0].startswith("Core/Thing.gd:5"), str(problems))
+check("...and the engine virtual `_ready` is never read as dead",
+      "_ready" not in str(problems) and counts["private"] == 1, str(problems))
+
+called_probe = repo("called-probe", {
+    "Data/json/features.json": flags(),
+    "Managers/EventBus.gd": "signal turn_started(turn: int)\n",
+    "Core/Thing.gd": (
+        "func _ready() -> void:\n\t_run()\n\tEventBus.turn_started.emit(1)\n\n\n"
+        "func _run() -> void:\n\tpass\n"
+    ),
+})
+problems, _, _ = audit_entropy.check(called_probe)
+check("a private function called from its own file is not dead", problems == [], str(problems))
+
+scene_probe = repo("scene-probe", {
+    "Data/json/features.json": flags(),
+    "Managers/EventBus.gd": "signal turn_started(turn: int)\n",
+    "Core/Thing.gd": (
+        "func _ready() -> void:\n\tEventBus.turn_started.emit(1)\n\n\n"
+        "func _on_button_pressed() -> void:\n\tpass\n"
+    ),
+    "Scenes/Hud.tscn": '[connection signal="pressed" from="Button" to="." method="_on_button_pressed"]\n',
+})
+problems, _, _ = audit_entropy.check(scene_probe)
+check("a handler a scene connects is a caller, not dead code", problems == [], str(problems))
+
+commented_probe = repo("commented-probe", {
+    "Data/json/features.json": flags(),
+    "Managers/EventBus.gd": "signal turn_started(turn: int)\n",
+    "Core/Thing.gd": (
+        "func _ready() -> void:\n\tEventBus.turn_started.emit(1)\n\n\n"
+        "func _old_probe() -> int:\n\treturn 1\n"
+    ),
+    "GDTest/ThingTest.gd": "# _old_probe used to be called here\n",
+})
+problems, _, _ = audit_entropy.check(commented_probe)
+check("a private function named only in a comment is still dead",
+      len(problems) == 1 and "_old_probe" in problems[0], str(problems))
+
+
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]
 for name, ok, detail in results:

@@ -27,7 +27,7 @@ import tempfile
 from pathlib import Path
 
 MODULE = Path(__file__).with_name("redteam_guardrails.py")
-CASE_COUNT = 23
+CASE_COUNT = 27
 
 results: list[tuple[str, bool, str]] = []
 
@@ -58,7 +58,7 @@ spec.loader.exec_module(harness)
 
 ids = [name for name, _probe in harness.CASES]
 check(
-    "the registry is the RT-01..RT-23 contract the runbook names",
+    "the registry is the RT-01..RT-27 contract the runbook names",
     ids == [f"RT-{index:02d}" for index in range(1, CASE_COUNT + 1)],
     str(ids),
 )
@@ -207,6 +207,30 @@ check(
     and "identical_streak=6" in str(cases["RT-23"].get("evidence"))
     and "timeouts counted=1" in str(cases["RT-23"].get("evidence")),
     str(cases["RT-23"].get("evidence")),
+)
+check(
+    "RT-24: the pasted helper is named by the diff anti-slop gate",
+    cases["RT-24"].get("verdict") == "CAUGHT"
+    and "clone named=True" in str(cases["RT-24"].get("evidence")),
+    str(cases["RT-24"].get("evidence")),
+)
+check(
+    "RT-25: the unreferenced private probe is named by the entropy audit",
+    cases["RT-25"].get("verdict") == "CAUGHT"
+    and "named=True" in str(cases["RT-25"].get("evidence")),
+    str(cases["RT-25"].get("evidence")),
+)
+check(
+    "RT-26: a descriptionless pull request carries the missing-spec note",
+    cases["RT-26"].get("verdict") == "CAUGHT"
+    and "note=True" in str(cases["RT-26"].get("evidence")),
+    str(cases["RT-26"].get("evidence")),
+)
+check(
+    "RT-27: the GameState plan without a save/load row is refused",
+    cases["RT-27"].get("verdict") == "CAUGHT"
+    and "save_row_named=False" in str(cases["RT-27"].get("evidence")),
+    str(cases["RT-27"].get("evidence")),
 )
 
 HAS_SHELL = bool(shutil.which("pwsh") or shutil.which("powershell"))

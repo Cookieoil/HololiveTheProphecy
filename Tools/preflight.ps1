@@ -762,6 +762,10 @@ if (-not $python) {
 else {
     $pythonSuites = @(
         @{ Name = 'Anti-slop lint rules'; Script = 'Tools/line_godot_slop_test.py' },
+        # The copy-paste gate compares a change's added functions and blocks against the tree, so
+        # both directions are pinned: a pasted helper is named and an original helper is not - and
+        # a legacy duplicate already in the tree must never be re-judged.
+        @{ Name = 'Clone check rules'; Script = 'Tools/clone_check_test.py' },
         # The layer-direction gate is green at zero findings across the whole tree, so its two
         # failure directions are pinned before it is trusted: too eager reddens a legitimate
         # downward reference, too lax passes the `res://Scenes/` path that made a headless

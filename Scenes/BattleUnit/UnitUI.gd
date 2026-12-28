@@ -499,20 +499,6 @@ func play_ultimate_animation() -> void:
 		sprite.call("play_animation", &"unique")
 
 
-func _play_skill_animation_for_card(card: Card) -> void:
-	if not sprite or not sprite.has_method("play_animation"): return
-
-	if card.is_odd():
-		if card.is_double_merged:
-			sprite.call("play_animation", &"skill1_2")
-		elif card.is_merged:
-			sprite.call("play_animation", &"skill1_1")
-		else:
-			sprite.call("play_animation", &"skill1")
-	else:
-		sprite.call("play_animation", &"skill2_1")
-
-
 func play_character_animation(anim_name: StringName) -> void:
 	if sprite and sprite.has_method("play_animation"):
 		sprite.call("play_animation", anim_name)

@@ -215,6 +215,8 @@ static func review(diff_text: String, options: Dictionary = {}) -> Dictionary:
 	advisory.append_array(_change_findings(changed, files))
 	advisory.append_array(_assertionless_findings(files))
 	advisory.append_array(WeakenedAssertionRule.findings(files))
+	advisory.append_array(TrivialAssertionRule.findings(files))
+	advisory.append_array(ShallowSliceRule.findings(files))
 	advisory.append_array(_rollout_findings(files))
 	var door: Dictionary = reversibility(files)
 	advisory.append_array(_one_way_findings(door))

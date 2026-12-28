@@ -116,7 +116,7 @@ messages = payload["messages"]
 system = messages[0]["content"]
 user = messages[1]["content"]
 check(
-    "the system prompt names all five semantic categories",
+    "the system prompt names all six semantic categories",
     all(category in system for category in fresh_review.CATEGORY_IDS),
     system,
 )
@@ -802,6 +802,43 @@ check(
     and "did not run" in skip_out.read_text(encoding="utf-8")
     and skip_transport.calls == [],
     skip_out.read_text(encoding="utf-8"),
+)
+
+# removable redundancy + spec oracle
+check(
+    "the reviewer contract carries the removable_redundancy category",
+    "removable_redundancy" in fresh_review.CATEGORY_IDS
+    and "removable_redundancy" in fresh_review.system_prompt()
+    and "removable_redundancy" in json.dumps(fresh_review.ANSWER_SCHEMA),
+    json.dumps(fresh_review.ANSWER_SCHEMA),
+)
+bare_transport = FakeTransport(answer(high_finding()))
+bare_code, bare_report = fresh_review.run(
+    review_text="",
+    diff_text=DIFF,
+    title="feat: x",
+    body="",
+    api_key="k-test",
+    transport=bare_transport,
+)
+check(
+    "a pull request with no body gets the missing-spec note instead of a silent spec pass",
+    bare_code == 1 and "No pull-request description" in bare_report and "spec_drift" in bare_report,
+    bare_report,
+)
+described_transport = FakeTransport(answer(high_finding()))
+_fresh_code, described_report = fresh_review.run(
+    review_text="",
+    diff_text=DIFF,
+    title="feat: x",
+    body="The deck draws one card per turn.",
+    api_key="k-test",
+    transport=described_transport,
+)
+check(
+    "...and a described change gets no such note",
+    "No pull-request description" not in described_report,
+    described_report,
 )
 
 

@@ -52,6 +52,7 @@ def scratch(name: str) -> Path:
         "\n".join(f"# line {number}" for number in range(1, 21)) + "\n", encoding="utf-8"
     )
     (root / "Core" / "Card.gd").write_text("\n".join("var x: int" for _ in range(30)) + "\n", encoding="utf-8")
+    (root / "Core" / "GameState.gd").write_text("\n".join("var x: int" for _ in range(30)) + "\n", encoding="utf-8")
     (root / "GDTest" / "CardTest.gd").write_text("extends GdUnitTestSuite\n", encoding="utf-8")
     (root / "GDTest" / "BattleScenePlaytestTest.gd").write_text(
         'const DRIVER := preload("res://Tools/UiInteractionDriver.gd")\n', encoding="utf-8"
@@ -224,6 +225,33 @@ core = edited(core, "`Scenes/HUD/EndTurnButton.gd:1-20`", "`Core/Card.gd:1-10`")
 core = edited(core, "`Scenes/HUD/EndTurnButton.gd:1-8`", "`Core/Card.gd:1-8`")
 messages, _, _ = verdict(core, ROOT)
 check("...while a core-only change needs no such proof", messages == [], str(messages))
+
+micro_core = core[:core.index("### Edge Cases")] + core[core.index("## Output Format"):]
+messages, _, _ = verdict(micro_core, ROOT, "micro")
+check("a micro plan touching Core/ still owes the edge-case table",
+      named(messages, "must carry the `### Edge Cases` table even at `--tier micro`"), str(messages))
+messages, _, _ = verdict(micro_core, ROOT)
+check("...and a standard plan without the table is refused for the same reason",
+      named(messages, "must carry the `### Edge Cases` table"), str(messages))
+
+save_plan = edited(core, "`Core/Card.gd`", "`Core/GameState.gd`")
+save_plan = edited(save_plan, "`Core/Card.gd:1-10`", "`Core/GameState.gd:1-10`")
+save_plan = edited(save_plan, "`Core/Card.gd:1-8`", "`Core/GameState.gd:1-8`")
+messages, _, _ = verdict(save_plan, ROOT)
+check("a GameState plan needs an edge-case row naming the save/load round-trip",
+      named(messages, "save/load round-trip"), str(messages))
+save_rows = save_plan.replace(
+    "| idle | scene reload | - | fading | alpha resets to 0 |",
+    "| idle | save then load | - | fading | the field survives the round-trip |",
+)
+messages, _, _ = verdict(save_rows, ROOT)
+check("...and naming the round-trip row clears the finding",
+      not named(messages, "save/load round-trip"), str(messages))
+
+no_cancel = PLAN.replace("cancel pressed", "click elsewhere")
+messages, _, _ = verdict(no_cancel, ROOT)
+check("a Scenes/ plan needs an edge-case row naming cancel or abort",
+      named(messages, "cancel/abort or close"), str(messages))
 
 messages, _, _ = verdict(PLAN + "- is the curve right?\n", ROOT)
 check("a non-empty Open Questions is refused, so a guess cannot hide in it",
