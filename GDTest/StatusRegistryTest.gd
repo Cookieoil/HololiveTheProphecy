@@ -54,3 +54,71 @@ func test_validate_rejects_a_non_positive_tick_amount() -> void:
 		"bad": {"is_debuff": false, "count_mode": "stacks", "tick_kind": "damage", "tick_amount": 0},
 	})
 	assert_int(problems.size()).is_equal(1)
+
+
+## A fractional amount is a data error, not the floor the tick loop would silently apply.
+func test_validate_rejects_a_fractional_tick_amount() -> void:
+	var problems: PackedStringArray = StatusRegistry.validate({
+		"bad": {"is_debuff": false, "count_mode": "stacks", "tick_kind": "damage", "tick_amount": 2.5},
+	})
+	assert_int(problems.size()).is_equal(1)
+	assert_str(problems[0]).contains("tick_amount")
+
+
+## A misspelled key would otherwise be ignored, and the status would silently tick nothing.
+func test_validate_rejects_an_unknown_key() -> void:
+	var problems: PackedStringArray = StatusRegistry.validate({
+		"bad": {
+			"is_debuff": true, "count_mode": "stacks",
+			"tick_kind": "damage", "tick_amount": 1, "tick_scaled": "per_stack",
+		},
+	})
+	assert_int(problems.size()).is_equal(1)
+	assert_str(problems[0]).contains("tick_scaled")
+
+
+func test_validate_rejects_tick_fields_without_a_tick_kind() -> void:
+	var problems: PackedStringArray = StatusRegistry.validate({
+		"bad": {"is_debuff": true, "count_mode": "stacks", "tick_amount": 2},
+	})
+	assert_int(problems.size()).is_equal(1)
+	assert_str(problems[0]).contains("tick_amount")
+
+
+func test_validate_allows_the_modifier_keys_a_status_may_declare() -> void:
+	var def: Dictionary = {
+		"is_debuff": true, "count_mode": "stacks", "tick_kind": "damage", "tick_amount": 1,
+	}
+	def[ModifierKeys.stage_key(ModifierKeys.PREFIX_DAMAGE_TAKEN, ModifierKeys.KEY_MULTIPLIER)] = 1.5
+	def[ModifierKeys.KEY_SCALE_PER_STACK] = true
+
+	var problems: PackedStringArray = StatusRegistry.validate({"fine": def})
+
+	assert_str("\n".join(problems)).is_equal("")
+
+
+## A read that cannot happen must not leave an empty table cached as the truth: the next
+## lookup has to retry the file, and the failure is pushed as an error naming the path.
+func test_a_failed_read_does_not_cache_an_empty_table() -> void:
+	StatusRegistry.reset()
+
+	var loaded: bool = StatusRegistry.load_from("res://Data/json/no_such_statuses.json")
+
+	assert_bool(loaded).is_false()
+	assert_bool(StatusRegistry.has_status("gloom")).is_true()
+
+
+## `DataLoader` seeds the registry from the same parsed dictionary it stores on the database, so
+## a reload cannot leave combat ticking values the database no longer carries.
+func test_a_data_reload_seeds_the_registry_from_the_database() -> void:
+	StatusRegistry.set_defs({"fixture": {"is_debuff": false, "count_mode": "stacks"}})
+	DataLoader.reload()
+
+	var database: GameDatabase = DataLoader.load_database()
+
+	assert_bool(StatusRegistry.has_status("fixture")).is_false()
+	assert_int(StatusRegistry.get_def_int("regeneration", "tick_amount", 0)).is_equal(3)
+	assert_int(StatusRegistry.get_def_int("gloom", "tick_amount", 0)).is_equal(1)
+	assert_str(StatusRegistry.get_def_string("gloom", "tick_kind", "")).is_equal("damage")
+	assert_int(StatusRegistry.all_defs().size()).is_equal(database.statuses.size())
+	assert_int(StatusRegistry.all_defs().size()).is_equal(2)

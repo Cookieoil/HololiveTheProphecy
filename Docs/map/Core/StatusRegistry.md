@@ -1,47 +1,50 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/StatusRegistry.gd` — `class_name StatusRegistry` extends `RefCounted`
 
-`177` lines · [back to the map](../../CODEBASE_MAP.md)
+`221` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > The mechanical definition of every status, read from res://Data/json/statuses.json. `statuses.json` is the single source of truth for what a status *does*: `is_…
 
 Sections: Constants · Private Variables · Public Methods · Private Methods
 
 Constants:
-- L14 `STATUSES_PATH: String = "res://Data/json/statuses.json"`
-- L16 `COUNT_MODE_DURATION: String = "duration"` — The count modes a status definition may declare.
-- L17 `COUNT_MODE_STACKS: String = "stacks"`
-- L18 `DEFAULT_COUNT_MODE: String = COUNT_MODE_STACKS`
-- L19 `COUNT_MODES: PackedStringArray = [COUNT_MODE_DURATION, COUNT_MODE_STACKS]`
-- L21 `TICK_NONE: String = "none"` — What a status does at the end of a round. `none` only counts down.
-- L22 `TICK_HEAL: String = "heal"`
-- L23 `TICK_DAMAGE: String = "damage"`
-- L25 `TICK_SCALE_FLAT: String = "flat"` — How a tick's amount scales: once per round, or once per stack held.
-- L26 `TICK_SCALE_PER_STACK: String = "per_stack"`
-- L28 `TICK_KINDS: PackedStringArray = [TICK_NONE, TICK_HEAL, TICK_DAMAGE]` — Every value `tick_kind` and `tick_scale` may take, so a test can hold the table to it.
-- L29 `TICK_SCALES: PackedStringArray = [TICK_SCALE_FLAT, TICK_SCALE_PER_STACK]`
+- L16 `STATUSES_PATH: String = "res://Data/json/statuses.json"`
+- L18 `COUNT_MODE_DURATION: String = "duration"` — The count modes a status definition may declare.
+- L19 `COUNT_MODE_STACKS: String = "stacks"`
+- L20 `DEFAULT_COUNT_MODE: String = COUNT_MODE_STACKS`
+- L21 `COUNT_MODES: PackedStringArray = [COUNT_MODE_DURATION, COUNT_MODE_STACKS]`
+- L23 `TICK_NONE: String = "none"` — What a status does at the end of a round. `none` only counts down.
+- L24 `TICK_HEAL: String = "heal"`
+- L25 `TICK_DAMAGE: String = "damage"`
+- L27 `TICK_SCALE_FLAT: String = "flat"` — How a tick's amount scales: once per round, or once per stack held.
+- L28 `TICK_SCALE_PER_STACK: String = "per_stack"`
+- L30 `TICK_KINDS: PackedStringArray = [TICK_NONE, TICK_HEAL, TICK_DAMAGE]` — Every value `tick_kind` and `tick_scale` may take, so a test can hold the table to it.
+- L31 `TICK_SCALES: PackedStringArray = [TICK_SCALE_FLAT, TICK_SCALE_PER_STACK]`
+- L33 `SCHEMA_KEYS: PackedStringArray = [` — The keys this schema owns; a definition may also declare any `ModifierKeys.keys()` entry.
 
 State:
-- L33 `_defs: Dictionary = {}`
-- L34 `_loaded: bool = false`
+- L39 `_defs: Dictionary = {}`
+- L40 `_loaded: bool = false`
 
 Public API:
-- L39-41 `static all_defs() -> Dictionary` — Every status definition, keyed by status id.
-- L45-51 `static get_def(status_id: String) -> Dictionary` — The definition for one status id, or `{}` when the file does not name it.
-- L55-57 `static has_status(status_id: String) -> bool` — True when `statuses.json` names `status_id`.
-- L61-72 `static get_def_int(status_id: String, key: String, fallback: int) -> int` — One integer field of a status definition, or `fallback` when it is absent or not a number.
-- L76-84 `static get_def_bool(status_id: String, key: String, fallback: bool) -> bool` — One boolean field of a status definition, or `fallback` when it is absent or not a bool.
-- L88-92 `static get_def_string(status_id: String, key: String, fallback: String) -> String` — One string field of a status definition, or `fallback` when it is absent.
-- L96-98 `static set_defs(defs: Dictionary) -> void` — Replaces the cache with `defs`, so a suite can drive a fixture without a file on disk.
-- L102-104 `static reset() -> void` — Drops the cache, so the next read re-reads `statuses.json`.
-- L109-142 `static validate(defs: Dictionary) -> PackedStringArray` — Every problem a `statuses.json` bundle has, so a malformed entry is a data error rather than a silent no-op at round end.
+- L45-47 `static all_defs() -> Dictionary` — Every status definition, keyed by status id.
+- L51-57 `static get_def(status_id: String) -> Dictionary` — The definition for one status id, or `{}` when the file does not name it.
+- L61-63 `static has_status(status_id: String) -> bool` — True when `statuses.json` names `status_id`.
+- L67-78 `static get_def_int(status_id: String, key: String, fallback: int) -> int` — One integer field of a status definition, or `fallback` when it is absent or not a number.
+- L82-90 `static get_def_bool(status_id: String, key: String, fallback: bool) -> bool` — One boolean field of a status definition, or `fallback` when it is absent or not a bool.
+- L94-98 `static get_def_string(status_id: String, key: String, fallback: String) -> String` — One string field of a status definition, or `fallback` when it is absent.
+- L103-105 `static set_defs(defs: Dictionary) -> void` — Replaces the cache with `defs`, so a suite can drive a fixture without a file on disk and `DataLoader` can seed the registry from what it stored on the database…
+- L111-118 `static load_from(path: String) -> bool` — Reads `path` and caches its definitions, so the shipped file and a fixture share one reader. Returns false - leaving the cache untouched - when the file cannot…
+- L122-124 `static reset() -> void` — Drops the cache, so the next read re-reads `statuses.json`.
+- L129-171 `static validate(defs: Dictionary) -> PackedStringArray` — Every problem a `statuses.json` bundle has, so a malformed entry is a data error rather than a silent no-op at round end.
 
 Private:
-- L146-153 `_as_int`
-- L156-160 `_ensure_loaded`
-- L163-175 `_read_statuses`
+- L176-186 `_positive_whole`
+- L189-194 `_allowed_keys`
+- L197-200 `_ensure_loaded`
+- L204-219 `_read_file`
 
-Uses: —
-Used by: Core/Hooks/StatusModifierAdapter.gd, Core/Unit.gd, GDTest/KeywordGlossaryTest.gd, GDTest/StatusCatalogTest.gd, GDTest/StatusRegistryTest.gd, GDTest/UnitHudReadabilityTest.gd, Scenes/BattleUnit/UnitStatusStrip.gd, Skills/KeywordGlossary.gd, Tools/GameDataValidator.gd, Tools/ItemRules.gd
+Uses: ModifierKeys
+Used by: Core/DataLoader.gd, Core/Hooks/StatusModifierAdapter.gd, Core/Unit.gd, GDTest/KeywordGlossaryTest.gd, GDTest/StatusCatalogTest.gd, GDTest/StatusRegistryTest.gd, GDTest/UnitHudReadabilityTest.gd, Scenes/BattleUnit/UnitStatusStrip.gd, Skills/KeywordGlossary.gd, Tools/GameDataValidator.gd, Tools/ItemRules.gd
 Loads: res://Data/json/statuses.json
 

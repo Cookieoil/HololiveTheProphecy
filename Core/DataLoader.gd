@@ -122,6 +122,7 @@ static func load_database() -> GameDatabase:
 	database.config = _build_config(_read_json_object(CONFIG_PATH), database.units, database.items)
 	database.flags = _build_flags(_read_json_object(FLAGS_PATH))
 	database.statuses = _read_json_object(STATUSES_PATH)
+	StatusRegistry.set_defs(database.statuses)
 	database.balance_hash = _compute_balance_hash()
 	if database.skills.is_empty():
 		_errors.append("[DataLoader] skills.json produced no skills")

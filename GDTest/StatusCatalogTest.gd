@@ -131,49 +131,13 @@ func test_catalog_falls_back_to_properties_named_like_a_buff() -> void:
 
 #region The tick table
 ## A malformed entry is a data bug that would otherwise read as a silent no-op: the round
-## would tick the status, find no usable effect and move on without an error anywhere.
+## would tick the status, find no usable effect and move on without an error anywhere. The
+## schema rule lives on `StatusRegistry`; this pins the shipped file against it.
 func test_every_status_def_is_well_formed() -> void:
-	var problems: PackedStringArray = PackedStringArray()
 	var defs: Dictionary = StatusRegistry.all_defs()
 	assert_int(defs.size()).is_greater(0)
 
-	for raw_id: Variant in defs.keys():
-		var status_id: String = str(raw_id)
-		var raw_def: Variant = defs[raw_id]
-		if not (raw_def is Dictionary):
-			problems.append("%s: definition is not a dictionary" % status_id)
-			continue
-		var def: Dictionary = raw_def
-
-		if not (def.get("is_debuff", null) is bool):
-			problems.append("%s: is_debuff is not a bool" % status_id)
-		var count_mode: String = str(def.get("count_mode", ""))
-		if count_mode != Unit.COUNT_MODE_DURATION and count_mode != Unit.COUNT_MODE_STACKS:
-			problems.append("%s: count_mode '%s' is not duration or stacks" % [status_id, count_mode])
-		var tick_kind: String = str(def.get("tick_kind", Unit.TICK_NONE))
-		if not Unit.TICK_KINDS.has(tick_kind):
-			problems.append("%s: tick_kind '%s' is not on Unit.TICK_KINDS" % [status_id, tick_kind])
-			continue
-		var tick_scale: String = str(def.get("tick_scale", Unit.TICK_SCALE_FLAT))
-		if not Unit.TICK_SCALES.has(tick_scale):
-			problems.append("%s: tick_scale '%s' is not on Unit.TICK_SCALES" % [status_id, tick_scale])
-		if tick_kind == Unit.TICK_NONE:
-			continue
-		var amount_raw: Variant = def.get("tick_amount", null)
-		var amount: int = 0
-		if amount_raw is int:
-			var int_amount: int = amount_raw
-			amount = int_amount
-		elif amount_raw is float:
-			var float_amount: float = amount_raw
-			amount = int(float_amount)
-		else:
-			problems.append("%s: tick_amount must be a number" % status_id)
-			continue
-		if amount <= 0:
-			problems.append("%s: tick_amount must be positive (found %d)" % [status_id, amount])
-
-	assert_str("\n".join(problems)).is_equal("")
+	assert_str("\n".join(StatusRegistry.validate(defs))).is_equal("")
 
 
 ## Unit re-states the vocabulary StatusRegistry owns, so the two copies must not drift.

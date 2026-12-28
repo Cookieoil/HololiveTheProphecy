@@ -13,7 +13,7 @@
 | [`Core/Audio/AudioSettings.gd`](map/Core/Audio/AudioSettings.md) | `AudioSettings` | 250 | The player's mixer settings, plus the maths that turns them… |
 | [`Core/Audio/SoundBank.gd`](map/Core/Audio/SoundBank.md) | `SoundBank` | 50 | Semantic catalogue of every sound the game can play, keyed b… |
 | [`Core/Card.gd`](map/Core/Card.md) | `Card` | 91 | One card in a deck. An instance is created and destroyed as… |
-| [`Core/DataLoader.gd`](map/Core/DataLoader.md) | `DataLoader` | 556 | Runtime loader for the game data JSON files in res://Data/js… |
+| [`Core/DataLoader.gd`](map/Core/DataLoader.md) | `DataLoader` | 557 | Runtime loader for the game data JSON files in res://Data/js… |
 | [`Core/DiceRoller.gd`](map/Core/DiceRoller.md) | `DiceRoller` | 16 | Static utility for dice rolls. Every roll takes the run's ge… |
 | [`Core/EnemyIntent.gd`](map/Core/EnemyIntent.md) | `EnemyIntent` | 58 | Pre-rolled intent for one enemy this turn. Created when the… |
 | [`Core/FeatureFlags.gd`](map/Core/FeatureFlags.md) | `FeatureFlags` | 334 | Registry and deterministic evaluator for staged feature flag… |
@@ -60,7 +60,7 @@
 | [`Core/Stage/ImpactPolicy.gd`](map/Core/Stage/ImpactPolicy.md) | `ImpactPolicy` | 53 | How hard a landed hit shakes the picture: the share of a tar… |
 | [`Core/Stage/StageLayerDef.gd`](map/Core/Stage/StageLayerDef.md) | `StageLayerDef` | 82 | One plane of the battle stage: a texture, how strongly it se… |
 | [`Core/Stage/StageTheme.gd`](map/Core/Stage/StageTheme.md) | `StageTheme` | 60 | The set of parallax planes a battle stage is built from, plu… |
-| [`Core/StatusRegistry.gd`](map/Core/StatusRegistry.md) | `StatusRegistry` | 177 | The mechanical definition of every status, read from res://D… |
+| [`Core/StatusRegistry.gd`](map/Core/StatusRegistry.md) | `StatusRegistry` | 221 | The mechanical definition of every status, read from res://D… |
 | [`Core/Telemetry/HttpBatchSink.gd`](map/Core/Telemetry/HttpBatchSink.md) | `HttpBatchSink` | 49 | Stage 2 telemetry sink: the same crash-safe, per-event spool… |
 | [`Core/Telemetry/JsonlFileSink.gd`](map/Core/Telemetry/JsonlFileSink.md) | `JsonlFileSink` | 125 | Stage 1 telemetry sink: appends one JSON object per line to… |
 | [`Core/Telemetry/TelemetryConsent.gd`](map/Core/Telemetry/TelemetryConsent.md) | `TelemetryConsent` | 193 | Explicit opt-in gate for gameplay telemetry. The player is a… |
@@ -310,8 +310,8 @@
 | [`GDTest/SkillContextFactoryTest.gd`](map/GDTest/SkillContextFactoryTest.md) | `SkillContextFactoryTest` | 346 | Locks Managers/SkillContextFactory.gd directly: the callable… |
 | [`GDTest/SpinePortraitFallbackTest.gd`](map/GDTest/SpinePortraitFallbackTest.md) | `SpinePortraitFallbackTest` | 221 | Locks the beat a unit with no playable clip still gets (Scen… |
 | [`GDTest/StageCameraRigTest.gd`](map/GDTest/StageCameraRigTest.md) | `StageCameraRigTest` | 590 | Locks the arithmetic behind the multi-plane battle backdrop… |
-| [`GDTest/StatusCatalogTest.gd`](map/GDTest/StatusCatalogTest.md) | `StatusCatalogTest` | 230 | Tests for the buff/debuff status system: Unit.statuses + Sta… |
-| [`GDTest/StatusRegistryTest.gd`](map/GDTest/StatusRegistryTest.md) | `StatusRegistryTest` | 57 | Locks `Core/StatusRegistry.gd`: the lazy read of `statuses.j… |
+| [`GDTest/StatusCatalogTest.gd`](map/GDTest/StatusCatalogTest.md) | `StatusCatalogTest` | 194 | Tests for the buff/debuff status system: Unit.statuses + Sta… |
+| [`GDTest/StatusRegistryTest.gd`](map/GDTest/StatusRegistryTest.md) | `StatusRegistryTest` | 125 | Locks `Core/StatusRegistry.gd`: the lazy read of `statuses.j… |
 | [`GDTest/SteamInputDetectorTest.gd`](map/GDTest/SteamInputDetectorTest.md) | `SteamInputDetectorTest` | 140 | Locks the Steam Input rules (Core/Input/SteamInputDetector.g… |
 | [`GDTest/StoneTextTest.gd`](map/GDTest/StoneTextTest.md) | `StoneTextTest` | 265 | Locks the wording the inventory panel draws for a socketed i… |
 | [`GDTest/TelemetryConsentTest.gd`](map/GDTest/TelemetryConsentTest.md) | `TelemetryConsentTest` | 347 | Locks the telemetry opt-in gate: - an unanswered consent is… |

@@ -8,7 +8,9 @@ extends RefCounted
 ## A status with no `tick_kind` only counts down; an id the file does not name ticks nothing.
 ##
 ## Loaded lazily and cached, so a headless test can `set_defs()` a fixture and `reset()` the
-## cache afterwards without standing a whole database up.
+## cache afterwards without standing a whole database up. `DataLoader.load_database()` seeds it
+## from the dictionary it stores on the database, so a reload cannot leave combat on older
+## values, and a read that fails is pushed as an error instead of caching an empty table.
 
 #region Constants
 const STATUSES_PATH: String = "res://Data/json/statuses.json"
@@ -27,6 +29,10 @@ const TICK_SCALE_PER_STACK: String = "per_stack"
 ## Every value `tick_kind` and `tick_scale` may take, so a test can hold the table to it.
 const TICK_KINDS: PackedStringArray = [TICK_NONE, TICK_HEAL, TICK_DAMAGE]
 const TICK_SCALES: PackedStringArray = [TICK_SCALE_FLAT, TICK_SCALE_PER_STACK]
+## The keys this schema owns; a definition may also declare any `ModifierKeys.keys()` entry.
+const SCHEMA_KEYS: PackedStringArray = [
+	"is_debuff", "count_mode", "tick_kind", "tick_scale", "tick_amount",
+]
 #endregion
 
 #region Private Variables
@@ -92,10 +98,24 @@ static func get_def_string(status_id: String, key: String, fallback: String) -> 
 	return str(def[key])
 
 
-## Replaces the cache with `defs`, so a suite can drive a fixture without a file on disk.
+## Replaces the cache with `defs`, so a suite can drive a fixture without a file on disk and
+## `DataLoader` can seed the registry from what it stored on the database.
 static func set_defs(defs: Dictionary) -> void:
 	_defs = defs.duplicate(true)
 	_loaded = true
+
+
+## Reads `path` and caches its definitions, so the shipped file and a fixture share one reader.
+## Returns false - leaving the cache untouched - when the file cannot be read, with the reason
+## pushed as an error instead of reading as "every status ticks nothing".
+static func load_from(path: String) -> bool:
+	var loaded: Variant = _read_file(path)
+	if loaded == null:
+		return false
+	var defs: Dictionary = loaded
+	_defs = defs
+	_loaded = true
+	return true
 
 
 ## Drops the cache, so the next read re-reads `statuses.json`.
@@ -108,6 +128,7 @@ static func reset() -> void:
 ## than a silent no-op at round end.
 static func validate(defs: Dictionary) -> PackedStringArray:
 	var problems: PackedStringArray = PackedStringArray()
+	var allowed_keys: PackedStringArray = _allowed_keys()
 	for raw_id: Variant in defs.keys():
 		var status_id: String = str(raw_id)
 		var context: String = "statuses.json: '%s'" % status_id
@@ -116,6 +137,10 @@ static func validate(defs: Dictionary) -> PackedStringArray:
 			problems.append("%s: definition must be an object" % context)
 			continue
 		var def: Dictionary = raw_def
+		for raw_key: Variant in def.keys():
+			var key: String = str(raw_key)
+			if not allowed_keys.has(key):
+				problems.append("%s: unknown key '%s' (typo?)" % [context, key])
 		if not (def.get("is_debuff", null) is bool):
 			problems.append("%s: 'is_debuff' must be a bool" % context)
 		var count_mode: String = str(def.get("count_mode", ""))
@@ -135,42 +160,61 @@ static func validate(defs: Dictionary) -> PackedStringArray:
 				context, tick_scale, ", ".join(TICK_SCALES)
 			])
 		if tick_kind == TICK_NONE:
+			if def.has("tick_scale") or def.has("tick_amount"):
+				problems.append("%s: declares 'tick_scale'/'tick_amount' with tick_kind '%s'" % [
+					context, TICK_NONE
+				])
 			continue
 		var amount: Variant = def.get("tick_amount", null)
-		if _as_int(amount) <= 0:
+		if _positive_whole(amount) <= 0:
 			problems.append("%s: 'tick_amount' must be a positive whole number" % context)
 	return problems
 #endregion
 
 #region Private Methods
-static func _as_int(value: Variant) -> int:
+# RULE: a fractional tick_amount (2.5) is a data error, not the floor int(float) would apply.
+static func _positive_whole(value: Variant) -> int:
 	if value is int:
 		var int_value: int = value
-		return int_value
+		return int_value if int_value > 0 else 0
 	if value is float:
 		var float_value: float = value
-		return int(float_value)
+		if float_value != floorf(float_value):
+			return 0
+		var whole: int = int(float_value)
+		return whole if whole > 0 else 0
 	return 0
+
+
+static func _allowed_keys() -> PackedStringArray:
+	var keys: PackedStringArray = SCHEMA_KEYS.duplicate()
+	for key: String in ModifierKeys.keys():
+		if not keys.has(key):
+			keys.append(key)
+	return keys
 
 
 static func _ensure_loaded() -> void:
 	if _loaded:
 		return
-	_loaded = true
-	_defs = _read_statuses()
+	load_from(STATUSES_PATH)
 
 
-static func _read_statuses() -> Dictionary:
-	if not FileAccess.file_exists(STATUSES_PATH):
-		return {}
-	var file: FileAccess = FileAccess.open(STATUSES_PATH, FileAccess.READ)
+# ERR: a failed read pushes the path and reason and returns null; never an empty table.
+static func _read_file(path: String) -> Variant:
+	if not FileAccess.file_exists(path):
+		push_error("[StatusRegistry] missing data file: %s" % path)
+		return null
+	var file: FileAccess = FileAccess.open(path, FileAccess.READ)
 	if file == null:
-		return {}
+		push_error("[StatusRegistry] cannot open %s (error %d)" % [path, FileAccess.get_open_error()])
+		return null
 	var text: String = file.get_as_text()
 	file.close()
 	var parsed: Variant = JSON.parse_string(text)
 	if not (parsed is Dictionary):
-		return {}
+		push_error("[StatusRegistry] %s does not contain a JSON object at its root" % path)
+		return null
 	var data: Dictionary = parsed
 	return data
 #endregion

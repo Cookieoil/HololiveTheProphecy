@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/StatusRegistryTest.gd` — `class_name StatusRegistryTest` extends `GdUnitTestSuite`
 
-`57` lines · [back to the map](../../CODEBASE_MAP.md)
+`125` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks `Core/StatusRegistry.gd`: the lazy read of `statuses.json`, the typed accessors, the `set_defs()`/`reset()` test seam, and the schema rule `validate()` ap…
 
@@ -14,8 +14,14 @@ Public API:
 - L41-42 `test_validate_accepts_the_shipped_file() -> void`
 - L45-49 `test_validate_rejects_a_malformed_entry() -> void`
 - L52-56 `test_validate_rejects_a_non_positive_tick_amount() -> void`
+- L60-65 `test_validate_rejects_a_fractional_tick_amount() -> void` — A fractional amount is a data error, not the floor the tick loop would silently apply.
+- L69-77 `test_validate_rejects_an_unknown_key() -> void` — A misspelled key would otherwise be ignored, and the status would silently tick nothing.
+- L80-85 `test_validate_rejects_tick_fields_without_a_tick_kind() -> void`
+- L88-97 `test_validate_allows_the_modifier_keys_a_status_may_declare() -> void`
+- L102-108 `test_a_failed_read_does_not_cache_an_empty_table() -> void` — A read that cannot happen must not leave an empty table cached as the truth: the next lookup has to retry the file, and the failure is pushed as an error naming…
+- L113-124 `test_a_data_reload_seeds_the_registry_from_the_database() -> void` — `DataLoader` seeds the registry from the same parsed dictionary it stores on the database, so a reload cannot leave combat ticking values the database no longer…
 
-Uses: StatusRegistry
+Uses: DataLoader, GameDatabase, ModifierKeys, StatusRegistry
 Used by: —
-Loads: —
+Loads: res://Data/json/no_such_statuses.json
 
