@@ -13,6 +13,7 @@ extends GdUnitTestSuite
 ## square, evenly padded and never expanded.
 
 const SCENE_PATH: String = "res://Scenes/BattleScene/BattleScene.tscn"
+const POPUP_SCENE_PATH: String = "res://Scenes/HUD/SettingsPopup.tscn"
 const SCRIPT_PATH: String = "res://Scenes/HUD/HudTooltip.gd"
 const THEME_PATH: String = "res://Scenes/HUD/UiTheme.tres"
 ## The General page's two records, pointed at a folder this suite never creates: the loader
@@ -462,9 +463,9 @@ func _inventory_payloads() -> Array[Dictionary]:
 		"payload": InventoryBinding.SOURCE_BUTTON_TOOLTIP_UNBOUND,
 	})
 	out.append({
-		"where": "InventoryBodyView.SOURCE_ROTATE_HINT",
+		"where": "InventoryPopup.SOURCE_ROTATE_HINT",
 		"payload": InventoryItemVisuals.copy(
-			InventoryBodyView.KEY_ROTATE_HINT, InventoryBodyView.SOURCE_ROTATE_HINT
+			InventoryPopup.KEY_ROTATE_HINT, InventoryPopup.SOURCE_ROTATE_HINT
 		),
 	})
 	return out
@@ -494,7 +495,8 @@ func test_every_microcopy_tooltip_fits_the_written_budget() -> void:
 			if root != null:
 				_collect_payloads(root, payloads)
 
-	var popup: SettingsPopup = SettingsPopup.new()
+	var packed: PackedScene = load(POPUP_SCENE_PATH) as PackedScene
+	var popup: SettingsPopup = packed.instantiate() as SettingsPopup
 	add_child(popup)
 	auto_free(popup)
 	popup.refresh_hotkeys(HotkeySettings.new(GENERAL_DIR.path_join("hotkeys.json")))

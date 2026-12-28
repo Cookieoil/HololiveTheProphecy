@@ -1089,7 +1089,7 @@ def refuse(arguments: argparse.Namespace, source: str, message: str, hint: str =
     return 2
 
 
-def main(argv: list[str]) -> int:
+def main(argv: list[str]) -> int: # noqa: C901 - legacy: complexity 33, do not grow
     # A CJK or em-dash bullet is ordinary summary text, and Windows encodes a redirected stdout
     # with the ANSI page: without this the check dies on its own report instead of printing it.
     # `getattr` because the test harness swaps in a StringIO, which has nothing to reconfigure.

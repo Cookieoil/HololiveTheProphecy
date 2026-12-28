@@ -33,8 +33,8 @@ const ROW_SEPARATION: int = 8
 const CAPTION_SIZE: int = 12
 const VALUE_SIZE: int = 12
 const BUTTON_STATES: Array[String] = ["normal", "hover", "pressed", "disabled"]
-const SECTION_COLOR: Color = DebugMenuPopup.SECTION_COLOR
-const READOUT_COLOR: Color = DebugMenuPopup.READOUT_COLOR
+const SECTION_COLOR: Color = UiPalette.SECTION_COLOR
+const READOUT_COLOR: Color = UiPalette.READOUT_COLOR
 ## A muted channel's number, so silence reads as a state rather than as a volume of zero.
 const MUTED_COLOR: Color = Color(1.0, 0.72, 0.35)
 ## Icon buttons draw no chrome, so hovering brightens the glyph instead - the same cue the
@@ -136,7 +136,7 @@ func _build_channel_row(bus: String) -> void:
 	slider.step = 1.0
 	slider.value = 0.0
 	SettingsRowChrome.attach_focus_ring(slider)
-	HudOptionsChrome.style_slider(slider)
+	SettingsRowChrome.style_slider(slider)
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	slider.custom_minimum_size = Vector2(SLIDER_MIN_WIDTH, 0.0)
 	slider.tooltip_text = "%s\nDrag to set this channel's volume." % _bus_title(bus)

@@ -443,8 +443,11 @@ func _check_scenes() -> void:
 			continue
 		var page_text: String = _read(page)
 		for node_name: String in _scan_node_names(_read_lines(res_path)):
-			if not page_text.contains(node_name + " `"):
-				missing_nodes.append("%s: %s" % [repo_path_value, node_name])
+			if page_text.contains(node_name + " `"):
+				continue
+			if page_text.contains(node_name + " instance of `"):
+				continue
+			missing_nodes.append("%s: %s" % [repo_path_value, node_name])
 	_check(missing_pages.is_empty(), "scene(s) without a page: %s" % _join(missing_pages))
 	_check(missing_nodes.is_empty(), "scene node(s) missing from their page: %s" % _join(missing_nodes))
 

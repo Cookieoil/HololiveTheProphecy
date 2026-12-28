@@ -35,11 +35,15 @@ const MAX_CHANGED_LINES: int = 400
 ## here: this repo names suites by behaviour (GDTest/TelemetryTest.gd covers
 ## GameManager, GDTest/UiSnapshotTest.gd covers BattleScene), so a filename match
 ## would fail a change that is in fact covered. It stays advisory, for a human.
+## `synthetic_ui_bypass` is here because a test that fakes the click proves nothing
+## about a player being able to click it (ADR 0004).
 const STRICT_RULES: Array[String] = [
 	"undocumented_api",
 	"core_purity",
 	"assertionless_test",
+	"weakened_assertion",
 	"junk_comment",
+	"synthetic_ui_bypass",
 ]
 ## Comment shapes that always rot, mirrored from Tools/line_godot_slop.py (the gate)
 ## but reported on the exact added line: a divider banner, a file-path header, a doc
@@ -210,6 +214,7 @@ static func review(diff_text: String, options: Dictionary = {}) -> Dictionary:
 			advisory.append(risk)
 	advisory.append_array(_change_findings(changed, files))
 	advisory.append_array(_assertionless_findings(files))
+	advisory.append_array(WeakenedAssertionRule.findings(files))
 	advisory.append_array(_rollout_findings(files))
 	var door: Dictionary = reversibility(files)
 	advisory.append_array(_one_way_findings(door))

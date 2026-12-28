@@ -13,9 +13,9 @@ Root script: `Scenes/BattleUnit/UnitUI.gd`
       - StatusIconsGrid `GridContainer`
       - SkillPreview `VBoxContainer`
         - Skill1Row `HBoxContainer`
-          - Icons `HBoxContainer`
+          - Skill1Icons `HBoxContainer`
         - Skill2Row `HBoxContainer`
-          - Icons `HBoxContainer`
+          - Skill2Icons `HBoxContainer`
     - IntentLabel `Label`
     - HealthShieldContainer `Control`
       - HpReadout `HBoxContainer`

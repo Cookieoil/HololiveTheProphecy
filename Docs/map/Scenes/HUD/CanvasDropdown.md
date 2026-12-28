@@ -20,14 +20,14 @@ Constants:
 - L31 `BORDER_WIDTH: int = 1`
 - L33 `CHEVRON_WIDTH: float = 18.0` — The arrow drawn on the trigger, so the control still reads as a list without the theme's icon.
 - L34 `CHEVRON_HALF: float = 3.5`
-- L35 `CHEVRON_COLOR: Color = Color(0.58, 0.66, 0.78)`
-- L36 `LIST_BG: Color = DebugMenuPopup.PANEL_BG`
-- L37 `LIST_BORDER: Color = DebugMenuPopup.PANEL_BORDER`
-- L38 `ROW_BG: Color = SettingsRowChrome.CONTROL_BG`
-- L39 `ROW_HOVER_BG: Color = SettingsRowChrome.CONTROL_HOVER_BG`
-- L40 `ROW_BORDER: Color = SettingsRowChrome.CONTROL_BORDER`
-- L41 `ROW_ACTIVE_BORDER: Color = SettingsRowChrome.CONTROL_ACTIVE_BORDER`
-- L42 `ROW_TEXT: Color = DebugMenuPopup.READOUT_COLOR`
+- L35 `CHEVRON_COLOR: Color = UiPalette.CAPTION_COLOR`
+- L36 `LIST_BG: Color = UiPalette.PANEL_BG`
+- L37 `LIST_BORDER: Color = UiPalette.PANEL_BORDER`
+- L38 `ROW_BG: Color = UiPalette.KEYCAP_BG`
+- L39 `ROW_HOVER_BG: Color = UiPalette.KEYCAP_HOVER_BG`
+- L40 `ROW_BORDER: Color = UiPalette.KEYCAP_BORDER`
+- L41 `ROW_ACTIVE_BORDER: Color = UiPalette.KEYCAP_ACTIVE_BORDER`
+- L42 `ROW_TEXT: Color = UiPalette.READOUT_COLOR`
 - L43 `ROW_STATES: Array[String] = ["normal", "hover", "pressed"]`
 
 State:
@@ -76,7 +76,7 @@ Private:
 - L363-364 `_on_row_pressed`
 - L367-371 `_on_catcher_gui_input`
 
-Uses: DebugMenuPopup, SettingsRowChrome
-Used by: GDTest/CanvasDropdownPlaytestTest.gd, GDTest/DisplayRevertPlaytestTest.gd, Scenes/HUD/GeneralTabView.gd, Scenes/HUD/GraphicsTabView.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SettingsRowChrome.gd
+Uses: UiPalette
+Used by: GDTest/CanvasDropdownPlaytestTest.gd, GDTest/DisplayRevertPlaytestTest.gd, GDTest/SettingsRowStyleTest.gd, Scenes/HUD/GeneralTabView.gd, Scenes/HUD/GraphicsTabView.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SettingsRowChrome.gd
 Loads: —
 

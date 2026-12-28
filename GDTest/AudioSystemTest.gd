@@ -18,6 +18,7 @@ const BUS_UI: String = AudioSettings.BUS_UI
 const CUE_ID: StringName = &"test_cue"
 const SCENE_PATH: String = "res://Scenes/BattleScene/BattleScene.tscn"
 const BANK_PATH: String = "res://Data/Audio/SoundBank.tres"
+const POPUP_SCENE_PATH: String = "res://Scenes/HUD/SettingsPopup.tscn"
 
 var _temp_dir: String = ""
 var _settings_path: String = ""
@@ -102,7 +103,8 @@ func _make_manager() -> AudioManager:
 
 
 func _make_popup() -> SettingsPopup:
-	var popup: SettingsPopup = SettingsPopup.new()
+	var packed: PackedScene = load(POPUP_SCENE_PATH) as PackedScene
+	var popup: SettingsPopup = packed.instantiate() as SettingsPopup
 	add_child(popup)
 	auto_free(popup)
 	return popup

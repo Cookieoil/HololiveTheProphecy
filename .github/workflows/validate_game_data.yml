@@ -16,7 +16,10 @@ on:
   # No `paths:` filter on purpose: the `validate` job is a *required* status
   # check on main, and a required check that never runs would leave every pull
   # request stuck on "Expected — Waiting for status to be reported".
+  # `ready_for_review` is listed because a draft skips the paid fresh review, and
+  # without it clicking "Ready for review" would leave the draft run's green check.
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
   workflow_dispatch:
@@ -127,6 +130,15 @@ jobs:
       - name: Anti-slop lint
         timeout-minutes: 2
         run: python3 Tools/line_godot_slop.py --strict
+
+      # The whole-tree ratchet above only holds a total, so a file with slack can absorb a
+      # narrated comment, a >450-line new game script or an imperative UI screen. This is the
+      # added-line rule against the pull request's base commit: the same check the pre-commit
+      # hook runs locally, made unbypassable. Pull requests only - a push to main has no base.
+      - name: Anti-slop diff (pull request)
+        if: github.event_name == 'pull_request'
+        timeout-minutes: 2
+        run: python3 Tools/line_godot_slop.py --diff --base ${{ github.event.pull_request.base.sha }}
 
       # The layer direction AGENTS.md and ADR 0001 promise: Core/ and Skills/ name no
       # manager, scene or shader, Managers/ names no scene or shader, and no shipped script
@@ -256,6 +268,10 @@ jobs:
           # failures are pinned: a duplicate #code, a formatting drift, and media the editor
           # imports and the export plugin ships.
           python3 Tools/kanban_board_test.py
+          # The export scrubber rewrites the finished binary pack players unpack, so its offset
+          # maths, metadata scrubbers and both audit directions are pinned: a wrong rebuild
+          # corrupts the game, a lax audit passes the leak it exists to stop.
+          python3 Tools/sanitize_export_test.py
           # The pre-edit hydrator hands a turn its files from four indexes at once, so the join that
           # answers "nothing to know" when it failed, and the ADR nobody hinted, are pinned.
           python3 Tools/hydrate_test.py
@@ -269,6 +285,10 @@ jobs:
           # and the committed plan it reads is linted here too, not only on the machine that wrote it.
           python3 Tools/sprint_tracker_test.py
           python3 Tools/sprint_tracker.py --check
+          # The fresh review is the one gate whose answer comes from a model, so its prompt
+          # contract, its parser and its block-only-on-high threshold are pinned offline: the
+          # suite never opens a socket, so a red check is this tool and not the network.
+          python3 Tools/fresh_review_test.py
 
       # The Python tooling is a gate suite in its own right - every script whose output is
       # read as evidence - and nothing checked it statically: an undefined name or a
@@ -553,12 +573,21 @@ jobs:
 
   # Second-pass review: a diff-scoped report posted on the pull request, so the first
   # look at a change is a summary plus a short list of review-worthy items instead of a
-  # raw diff. Advisory by design - the hard gates (`validate`, `Scripts and tests`) are
-  # the blockers - and it never fails a fork build, which only gets a read-only token.
+  # raw diff. `--strict` promotes the high-signal rules (undocumented API, Core/ purity,
+  # assertionless or weakened tests, faked UI clicks) to blocking, so a pull request that
+  # weakens its own proof fails here; the upload and comment steps still run on `always()`
+  # so the report is posted even when the check is red. A change to a gate itself is
+  # named in the plain-English owner summary at the top of that report. It never fails a
+  # fork build's token use, which only gets a read-only token.
+  #
+  # It waits for `validate` so the paid model call is held back on a pull request that already
+  # failed the deterministic gates, but the job itself still runs even then (`!cancelled()`)
+  # because the free deterministic report and the safety-gate owner summary are what a failing
+  # pull request most needs to read; only the fresh-review step checks `needs.validate.result`.
   review:
     name: Second-pass review
-    if: github.event_name == 'pull_request'
-    needs: version
+    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+    needs: [version, validate]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -588,7 +617,58 @@ jobs:
         run: |
           godot --headless --path . --script res://Tools/review_diff.gd -- \
             --base ${{ github.event.pull_request.base.sha }} \
-            --format markdown --adversarial --output review.md
+            --format markdown --adversarial --strict --output review.md
+
+      # The same brief handed to a second model that never saw the authoring conversation:
+      # the gates above prove the mechanical shapes, and nothing else reads the diff with fresh
+      # eyes (`Tools/fresh_review.py`). The secret is the switch - without `FRESH_REVIEW_API_KEY`
+      # the step exits 0 and writes a did-not-run note into `review.md` so the required check is
+      # unaffected and the comment says why nothing was read; a fork pull request gets no secret
+      # either. The guard lives in `run:` because a step's `if:` is evaluated before that step's
+      # own `env:` block, so `env.FRESH_REVIEW_API_KEY` there would always read empty. A
+      # `high`-confidence semantic finding exits 1, which fails this required check before merge;
+      # a missing diff or an unreachable endpoint exits 0 and says so in the report instead of
+      # passing silently. The URL, model, temperature, output cap and reasoning effort are
+      # optional repository variables (any OpenAI-compatible chat-completions endpoint; OpenRouter
+      # gets structured outputs, a reasoning cap and `data_collection: deny`). Draft pull requests
+      # and a failed `validate` are skipped with a note so neither spends model tokens; the job
+      # itself still runs so the deterministic report is posted.
+      #
+      # The generated index (`Docs/`), the `.po` catalogs and lockfiles/import metadata are
+      # excluded from the diff: git emits paths alphabetically, so a regenerated `Docs/symbols.tsv`
+      # would sit in front of every script and spend the whole diff budget before the code the
+      # PR actually changed. `core.quotepath=false` keeps non-ASCII paths unquoted so the
+      # grounding filter matches them.
+      - name: Fresh review (second model)
+        env:
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
+          VALIDATE_RESULT: ${{ needs.validate.result }}
+          FRESH_REVIEW_API_KEY: ${{ secrets.FRESH_REVIEW_API_KEY }}
+          FRESH_REVIEW_API_URL: ${{ vars.FRESH_REVIEW_API_URL }}
+          FRESH_REVIEW_MODEL: ${{ vars.FRESH_REVIEW_MODEL }}
+          FRESH_REVIEW_TEMPERATURE: ${{ vars.FRESH_REVIEW_TEMPERATURE }}
+          FRESH_REVIEW_MAX_TOKENS: ${{ vars.FRESH_REVIEW_MAX_TOKENS }}
+          FRESH_REVIEW_REASONING_EFFORT: ${{ vars.FRESH_REVIEW_REASONING_EFFORT }}
+        timeout-minutes: 5
+        run: |
+          if [ "${PR_DRAFT:-false}" = "true" ]; then
+            python3 Tools/fresh_review.py --skip-reason "draft pull request" \
+              --out fresh_review.md --append-to review.md
+            exit 0
+          fi
+          if [ "${VALIDATE_RESULT:-}" != "success" ]; then
+            python3 Tools/fresh_review.py --skip-reason "the validate job did not pass" \
+              --out fresh_review.md --append-to review.md
+            exit 0
+          fi
+          if [ -z "${FRESH_REVIEW_API_KEY:-}" ]; then
+            python3 Tools/fresh_review.py --skip-reason "the FRESH_REVIEW_API_KEY secret is unset" \
+              --out fresh_review.md --append-to review.md
+            exit 0
+          fi
+          git -c core.quotepath=false diff -U3 ${{ github.event.pull_request.base.sha }}...HEAD -- . ':!Docs/' ':!*.po' ':!*.lock' ':!*.import' > pr.diff
+          python3 Tools/fresh_review.py --review review.md --diff pr.diff \
+            --event "$GITHUB_EVENT_PATH" --out fresh_review.md --append-to review.md
 
       - name: Upload the review
         if: always()
@@ -601,6 +681,7 @@ jobs:
 
       # One sticky comment: edited in place on each push instead of spamming the thread.
       - name: Comment on the pull request
+        if: always()
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}

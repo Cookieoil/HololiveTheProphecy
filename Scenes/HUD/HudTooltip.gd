@@ -36,8 +36,8 @@ const WRAP_BREAK_FLAGS: int = (
 	TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
 )
 ## Text colours. The slab itself is the tooltip theme's (HudTooltipTheme.tres).
-const TITLE_COLOR: Color = Color(0.55, 0.86, 1.0)
-const BODY_COLOR: Color = Color(0.80, 0.85, 0.93)
+const TITLE_COLOR: Color = UiPalette.TITLE_COLOR
+const BODY_COLOR: Color = UiPalette.READOUT_COLOR
 ## The same two for a high-contrast reader: both lines are lifted to near-white so the
 ## description no longer sits close to the slab's own value.
 const TITLE_COLOR_CONTRAST: Color = Color(0.74, 0.96, 1.0)

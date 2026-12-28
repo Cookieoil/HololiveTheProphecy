@@ -48,36 +48,36 @@ extends GameUI
 ## rollout in features.json (see Core/FeatureFlags.gd). Empty in a normal run.
 @export var flag_overrides: Dictionary = {}
 
-@onready var hand_bar: HandBar = $HUD/HandBar
-@onready var allies_container: HBoxContainer = $EntityOverlay/AlliesRow
-@onready var enemies_container: HBoxContainer = $EntityOverlay/EnemiesRow
+@onready var hand_bar: HandBar = %HandBar
+@onready var allies_container: HBoxContainer = %AlliesRow
+@onready var enemies_container: HBoxContainer = %EnemiesRow
 
-@onready var battle_overlay: BattleOverlayController = $BattleOverlay
+@onready var battle_overlay: BattleOverlayController = %BattleOverlay
 
-@onready var wave_value_label: Label = $HUD/TopBar/Margin/HBox/LeftGroup/WaveStat/Value
-@onready var dice_value_label: Label = $HUD/TopBar/Margin/HBox/LeftGroup/DiceStat/Value
-@onready var actions_value_label: Label = $HUD/TopBar/Margin/HBox/CenterGroup/ActionsStat/Value
-@onready var merges_value_label: Label = $HUD/TopBar/Margin/HBox/CenterGroup/MergesStat/Value
-@onready var deck_value_label: Label = $HUD/TopBar/Margin/HBox/CenterGroup/DeckStat/Value
-@onready var discard_value_label: Label = $HUD/TopBar/Margin/HBox/CenterGroup/DiscardStat/Value
-@onready var convert_button: ConvertButton = $HUD/EndTurnAnchor/ConvertButton
-@onready var end_turn_button: EndTurnButton = $HUD/EndTurnAnchor/EndTurnButton
-@onready var settings_button: Button = $HUD/TopBar/Margin/HBox/RightGroup/SettingsButton
-@onready var log_label: RichTextLabel = $HUD/MessageLog
+@onready var wave_value_label: Label = %WaveValue
+@onready var dice_value_label: Label = %DiceValue
+@onready var actions_value_label: Label = %ActionsValue
+@onready var merges_value_label: Label = %MergesValue
+@onready var deck_value_label: Label = %DeckValue
+@onready var discard_value_label: Label = %DiscardValue
+@onready var convert_button: ConvertButton = %ConvertButton
+@onready var end_turn_button: EndTurnButton = %EndTurnButton
+@onready var settings_button: Button = %SettingsButton
+@onready var log_label: RichTextLabel = %MessageLog
 
-@onready var debug_layer: CanvasLayer = $DebugLayer
-@onready var debug_button: Button = $DebugLayer/DebugButton
+@onready var debug_layer: CanvasLayer = %DebugLayer
+@onready var debug_button: Button = %DebugButton
 
 var game_manager: GameManager
 ## Tester overlay, built in code and mounted on `debug_layer`.
 var debug_menu: DebugMenuPopup
-## End-of-battle cutscene, built in code and mounted on its own top layer.
-var result_overlay: BattleResultOverlay
-var result_layer: CanvasLayer
+## End-of-battle cutscene the scene mounts on `ResultLayer` (30).
+@onready var result_overlay: BattleResultOverlay = %BattleResultOverlay
+@onready var result_layer: CanvasLayer = %ResultLayer
 ## Copies the rendered battle into the back buffer, so the cutscene's backdrop
 ## shader can grade what is behind it (a CanvasItem screen texture needs a
 ## BackBufferCopy drawn in front of the reader).
-var result_back_buffer: BackBufferCopy
+@onready var result_back_buffer: BackBufferCopy = %ResultBackBuffer
 ## First-launch telemetry disclosure, built in code and mounted on its own top layer so it owns
 ## the screen until the player answers. `consent_gate` owns the popup, the layer and the
 ## uploader; the field below is the popup itself, which every playtest clicks.
@@ -106,10 +106,11 @@ var stage_binding: StageBinding = StageBinding.new()
 ## The opening fade: the chrome arrives with the first state instead of being on screen at
 ## the launch frame. `get_player_action()` awaits it.
 var hud_intro: HudIntroFade = HudIntroFade.new()
-## The options window, built in code and mounted on its own layer (25): above the
+## The options window the scene mounts on `SettingsLayer` (25): above the
 ## HUD and the debug palette, below the result cutscene and the consent gate.
-var settings_popup: SettingsPopup
-var settings_layer: CanvasLayer
+@onready var settings_popup: SettingsPopup = %SettingsPopup
+@onready var settings_layer: CanvasLayer = %SettingsLayer
+
 var _settings_snapshot: Dictionary = {}
 var _settings_hotkey_snapshot: Dictionary = {}
 ## The units a pending `ask_pick_targets()` prompt is offering, empty when no
@@ -626,13 +627,6 @@ func _setup_audio() -> void:
 
 
 func _setup_settings_menu() -> void:
-	settings_layer = CanvasLayer.new()
-	settings_layer.name = "SettingsLayer"
-	settings_layer.layer = 25
-	add_child(settings_layer)
-
-	settings_popup = SettingsPopup.new()
-	settings_popup.name = "SettingsPopup"
 	settings_popup.volume_changed.connect(_on_settings_volume_changed)
 	settings_popup.bus_mute_toggled.connect(_on_settings_bus_mute_toggled)
 	settings_popup.mute_all_toggled.connect(_on_settings_mute_all_toggled)
@@ -645,7 +639,6 @@ func _setup_settings_menu() -> void:
 	settings_popup.hotkey_quick_cast_all.connect(_on_settings_hotkey_quick_cast_all)
 	settings_popup.hotkey_indicator_toggled.connect(_on_settings_hotkey_indicator_toggled)
 	settings_popup.hotkey_switch_on_press_toggled.connect(_on_settings_hotkey_switch_on_press_toggled)
-	settings_layer.add_child(settings_popup)
 	display_options.setup(self, settings_popup, display_settings_dir_override)
 	general_options.setup(self, settings_popup, language_settings_path_override)
 
@@ -866,23 +859,10 @@ func _debug_target_entry(code: String, unit: Unit, slot: int, is_ally: bool) -> 
 
 
 #region Battle Result
-# LAYER: result cutscene CanvasLayer 30 above HUD/rails/tooltip/debug; built in code.
 func _setup_result_overlay() -> void:
-	result_layer = CanvasLayer.new()
-	result_layer.name = "ResultLayer"
-	result_layer.layer = 30
-	add_child(result_layer)
-
-	result_back_buffer = BackBufferCopy.new()
-	result_back_buffer.name = "ResultBackBuffer"
-	result_back_buffer.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
-	result_layer.add_child(result_back_buffer)
-
-	result_overlay = BattleResultOverlay.new()
 	result_overlay.victory_icon = victory_icon
 	result_overlay.defeat_icon = defeat_icon
 	result_overlay.restart_requested.connect(_on_restart_requested)
-	result_layer.add_child(result_overlay)
 
 
 func _on_restart_requested() -> void:

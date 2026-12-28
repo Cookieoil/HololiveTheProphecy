@@ -1,13 +1,12 @@
 class_name SettingsPopup
 extends PanelContainer
-## The options window, opened from the top bar's Settings icon. Built in code and drawn
-## in the debug palette's chrome, so the two surfaces read as one HUD.
+## The options window, opened from the top bar's Settings icon. Its shell - the panel, the
+## header, the tab strip and the footer - is `Scenes/HUD/SettingsPopup.tscn` on
+## `HudPanelTheme.tres`; the six pages under the strip are still `Scenes/HUD/*TabView.gd`.
 ##
 ## View-only: it renders the records it is handed and asks for a change with a typed
 ## signal, so BattleScene can preview a slider drag and Cancel can put the previous value
-## back. Six pages (General, Sound, Graphics, Accessibility, Hotkeys, Controller) live in
-## `Scenes/HUD/*TabView.gd`; the tab strip is a TabContainer, so a Game page is one builder
-## call away.
+## back. The tab strip is a TabContainer, so a Game page is one builder call away.
 ##
 ## Reachable without a mouse: every control is a Tab stop with the same focus ring,
 ## opening puts the keyboard on the strip (Left/Right change page from the first press) and
@@ -74,31 +73,14 @@ const PANEL_WIDTH: float = 560.0
 const PANEL_HEIGHT: float = 536.0
 ## Screen space the panel keeps clear on every edge when the screen is smaller than it is.
 const VIEWPORT_MARGIN: float = 16.0
+## The panel's content margin, which `_content_width` adds to the border on both sides.
 const PADDING: int = 12
-## Square corners (0 px): the panel and the hover tooltip slabs are one flat surface.
-const CORNER_RADIUS: int = 0
 ## Accent border width, shared with the debug palette and the hover tooltip slab.
 const BORDER_WIDTH: int = 2
-const ROW_SEPARATION: int = 8
-const FOOTER_BUTTON_SIZE: Vector2 = Vector2(110.0, 30.0)
-## The canvas layer a page's dropdown list is drawn on. Above this window (25) so a list is never
-## cut off by the page that holds it, and below the result cutscene (30) and the consent gate (35),
-## because a list must never cover the two surfaces that own the screen.
-const DROPDOWN_LAYER: int = 27
 ## The thin outline the Apply button wears while the mix has unsaved changes.
 const APPLY_OUTLINE_WIDTH: int = 1
 const APPLY_OUTLINE_COLOR: Color = Color(1.0, 1.0, 1.0, 0.9)
 const BUTTON_STATES: Array[String] = ["normal", "hover", "pressed", "disabled"]
-
-## Palette lifted from the debug palette, so the two panels are provably one chrome.
-const PANEL_BG: Color = DebugMenuPopup.PANEL_BG
-const PANEL_BORDER: Color = DebugMenuPopup.PANEL_BORDER
-const TITLE_COLOR: Color = DebugMenuPopup.TITLE_COLOR
-
-const TITLE_TEXT: String = "≡ SETTINGS"
-const RESTORE_TEXT: String = "Restore Defaults"
-const APPLY_TEXT: String = "Apply"
-const CANCEL_TEXT: String = "Cancel"
 #endregion
 
 #region Public Variables
@@ -131,29 +113,21 @@ var accessibility_view: AccessibilityTabView
 #endregion
 
 #region Private Variables
-var _tabs: TabContainer
 var _dragging: bool = false
-var _dropdown_layer: CanvasLayer
-var _dropdown_host: Control
-var _column: VBoxContainer
 var _dirty: bool = false
 var _tab_ring: bool = false
 #endregion
 
+#region Onready Variables
+@onready var _column: VBoxContainer = %Column
+@onready var _tabs: TabContainer = %Tabs
+@onready var _dropdown_host: Control = %DropdownHost
+#endregion
+
+
 #region Lifecycle Methods
-func _init() -> void:
-	name = "SettingsPopup"
-	visible = false
-	custom_minimum_size = Vector2(PANEL_WIDTH, PANEL_HEIGHT)
-	# CLICK: opaque; window blocks the hand cards behind it.
-	mouse_filter = Control.MOUSE_FILTER_STOP
-	_seat_centered()
-	_build_layout()
-	_build_dropdown_host()
-	_apply_chrome()
-
-
 func _ready() -> void:
+	_wire_layout()
 	var viewport: Viewport = get_viewport()
 	if viewport != null and not viewport.size_changed.is_connected(_fit_to_viewport):
 		viewport.size_changed.connect(_fit_to_viewport)
@@ -422,31 +396,38 @@ func _move_by(delta: Vector2, panel_size: Vector2 = Vector2.ZERO) -> void:
 	offset_bottom = offset_top + height
 
 
-func _apply_chrome() -> void:
-	var box := StyleBoxFlat.new()
-	box.bg_color = PANEL_BG
-	box.border_color = PANEL_BORDER
-	box.set_border_width_all(BORDER_WIDTH)
-	box.set_corner_radius_all(CORNER_RADIUS)
-	box.content_margin_left = float(PADDING)
-	box.content_margin_right = float(PADDING)
-	box.content_margin_top = float(PADDING)
-	box.content_margin_bottom = float(PADDING)
-	add_theme_stylebox_override("panel", box)
+func _wire_layout() -> void:
+	_bind_scene_nodes()
+	_build_general_tab()
+	_build_sound_tab()
+	_build_graphics_tab()
+	_build_accessibility_tab()
+	_build_hotkeys_tab()
+	_build_controller_tab()
+	_attach_dropdowns()
+	_connect_layout()
 
 
-func _build_dropdown_host() -> void:
-	_dropdown_layer = CanvasLayer.new()
-	_dropdown_layer.name = "SettingsDropdownLayer"
-	_dropdown_layer.layer = DROPDOWN_LAYER
-	add_child(_dropdown_layer)
-	_dropdown_host = Control.new()
-	_dropdown_host.name = "SettingsDropdownHost"
-	_dropdown_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_dropdown_layer.add_child(_dropdown_host)
-	_dropdown_host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	if _tabs == null:
-		return
+func _bind_scene_nodes() -> void:
+	header = %Header
+	restore_button = %RestoreButton
+	close_button = %CloseButton
+	apply_button = %ApplyButton
+	cancel_button = %CancelButton
+	var strip: TabBar = _tab_strip()
+	if strip != null:
+		strip.focus_mode = Control.FOCUS_ALL
+
+
+func _connect_layout() -> void:
+	header.gui_input.connect(_on_header_gui_input)
+	restore_button.pressed.connect(_on_restore_pressed)
+	close_button.pressed.connect(_on_close_pressed)
+	apply_button.pressed.connect(_on_apply_pressed)
+	cancel_button.pressed.connect(_on_cancel_pressed)
+
+
+func _attach_dropdowns() -> void:
 	for node: Node in _tabs.find_children("*", "CanvasDropdown", true, false):
 		var dropdown: CanvasDropdown = node as CanvasDropdown
 		if dropdown != null:
@@ -520,133 +501,55 @@ func _release_focus() -> void:
 	holder.release_focus()
 
 
-func _build_layout() -> void:
-	_column = VBoxContainer.new()
-	_column.add_theme_constant_override("separation", ROW_SEPARATION)
-	add_child(_column)
-
-	_column.add_child(_build_header())
-
-	_tabs = TabContainer.new()
-	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_column.add_child(_tabs)
-	HudOptionsChrome.style_tabs(_tabs)
-	# FOCUS: engine focus box suppressed; it boxes the tab the window opens on.
-	_tabs.add_theme_stylebox_override("tab_focus", StyleBoxEmpty.new())
-	var strip: TabBar = _tab_strip()
-	if strip != null:
-		strip.focus_mode = Control.FOCUS_ALL
-	_build_general_tab(_tabs)
-	_build_sound_tab(_tabs)
-	_build_graphics_tab(_tabs)
-	_build_accessibility_tab(_tabs)
-	_build_hotkeys_tab(_tabs)
-	_build_controller_tab(_tabs)
-
-	_column.add_child(_build_footer())
-
-
-func _build_header() -> HBoxContainer:
-	header = HBoxContainer.new()
-	header.add_theme_constant_override("separation", ROW_SEPARATION)
-	header.mouse_filter = Control.MOUSE_FILTER_STOP
-	header.mouse_default_cursor_shape = Control.CURSOR_MOVE
-	header.tooltip_text = "Drag to move the settings window"
-	header.gui_input.connect(_on_header_gui_input)
-
-	var title := Label.new()
-	title.text = TITLE_TEXT
-	title.add_theme_font_size_override("font_size", 13)
-	title.add_theme_color_override("font_color", TITLE_COLOR)
-	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(title)
-
-	restore_button = Button.new()
-	restore_button.text = RESTORE_TEXT
-	restore_button.custom_minimum_size = Vector2(0.0, 24.0)
-	restore_button.tooltip_text = "Restore Defaults\nReset every page to its shipped value."
-	restore_button.pressed.connect(_on_restore_pressed)
-	SettingsRowChrome.attach_focus_ring(restore_button)
-	header.add_child(restore_button)
-
-	close_button = Button.new()
-	close_button.text = "X"
-	close_button.custom_minimum_size = Vector2(28.0, 24.0)
-	close_button.tooltip_text = "Close\nKeep the changes and close."
-	close_button.pressed.connect(_on_close_pressed)
-	SettingsRowChrome.attach_focus_ring(close_button)
-	header.add_child(close_button)
-	return header
-
-
-func _build_general_tab(tabs: TabContainer) -> void:
+func _build_general_tab() -> void:
 	general_view = GeneralTabView.new()
 	general_view.language_changed.connect(_on_language_changed)
 	general_view.battle_speed_changed.connect(_on_battle_speed_changed)
-	tabs.add_child(SettingsRowChrome.wrap_scrollable(general_view, GeneralTabView.TAB_TITLE))
+	_mount_page(%General as ScrollContainer, general_view)
 
 
-func _build_sound_tab(tabs: TabContainer) -> void:
+func _build_sound_tab() -> void:
 	sound_view = SoundTabView.new()
 	sound_view.volume_changed.connect(_on_sound_volume_changed)
 	sound_view.bus_mute_toggled.connect(_on_sound_mute_toggled)
 	sound_view.mute_all_toggled.connect(_on_sound_mute_all_toggled)
 	sound_view.mute_unfocused_toggled.connect(_on_sound_mute_unfocused_toggled)
-	tabs.add_child(SettingsRowChrome.wrap_scrollable(sound_view, SoundTabView.TAB_TITLE))
+	_mount_page(%Sound as ScrollContainer, sound_view)
 
 
-func _build_graphics_tab(tabs: TabContainer) -> void:
+func _build_graphics_tab() -> void:
 	graphics_view = GraphicsTabView.new()
 	graphics_view.settings_changed.connect(_on_graphics_changed)
-	tabs.add_child(SettingsRowChrome.wrap_scrollable(graphics_view, GraphicsTabView.TAB_TITLE))
+	_mount_page(%Graphics as ScrollContainer, graphics_view)
 
 
-func _build_accessibility_tab(tabs: TabContainer) -> void:
+func _build_accessibility_tab() -> void:
 	accessibility_view = AccessibilityTabView.new()
 	accessibility_view.settings_changed.connect(_on_accessibility_changed)
-	tabs.add_child(SettingsRowChrome.wrap_scrollable(accessibility_view, AccessibilityTabView.TAB_TITLE))
+	_mount_page(%Accessibility as ScrollContainer, accessibility_view)
 
 
-func _build_hotkeys_tab(tabs: TabContainer) -> void:
+func _build_hotkeys_tab() -> void:
 	hotkeys_view = HotkeysTabView.new()
 	hotkeys_view.binding_change_requested.connect(_on_hotkey_bound)
 	hotkeys_view.quick_cast_change_requested.connect(_on_hotkey_quick_cast_toggled)
 	hotkeys_view.quick_cast_all_requested.connect(_on_hotkey_quick_cast_all)
 	hotkeys_view.indicator_change_requested.connect(_on_hotkey_indicator_toggled)
 	hotkeys_view.switch_on_press_change_requested.connect(_on_hotkey_switch_on_press_toggled)
-	tabs.add_child(SettingsRowChrome.wrap_scrollable(hotkeys_view, HotkeysTabView.TAB_TITLE))
+	_mount_page(%Hotkeys as ScrollContainer, hotkeys_view)
 
 
-func _build_controller_tab(tabs: TabContainer) -> void:
+func _build_controller_tab() -> void:
 	controller_view = ControllerTabView.new()
 	controller_view.controller_enabled_requested.connect(_on_controller_enabled_toggled)
 	controller_view.binding_change_requested.connect(_on_controller_bound)
 	controller_view.steam_configurator_requested.connect(_on_steam_configurator_requested)
-	tabs.add_child(SettingsRowChrome.wrap_scrollable(controller_view, ControllerTabView.TAB_TITLE))
+	_mount_page(%Controller as ScrollContainer, controller_view)
 
 
-func _build_footer() -> HBoxContainer:
-	var footer := HBoxContainer.new()
-	footer.alignment = BoxContainer.ALIGNMENT_END
-	footer.add_theme_constant_override("separation", ROW_SEPARATION)
-
-	apply_button = Button.new()
-	apply_button.text = APPLY_TEXT
-	apply_button.custom_minimum_size = FOOTER_BUTTON_SIZE
-	apply_button.tooltip_text = "Apply\nSave every page and close."
-	apply_button.pressed.connect(_on_apply_pressed)
-	SettingsRowChrome.attach_focus_ring(apply_button)
-	footer.add_child(apply_button)
-
-	cancel_button = Button.new()
-	cancel_button.text = CANCEL_TEXT
-	cancel_button.custom_minimum_size = FOOTER_BUTTON_SIZE
-	cancel_button.tooltip_text = "Cancel\nDiscard every change made here."
-	cancel_button.pressed.connect(_on_cancel_pressed)
-	SettingsRowChrome.attach_focus_ring(cancel_button)
-	footer.add_child(cancel_button)
-	return footer
+static func _mount_page(page: ScrollContainer, view: Control) -> void:
+	view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	page.add_child(view)
 
 
 func _set_page_hidden(title: String, hide_page: bool) -> void:

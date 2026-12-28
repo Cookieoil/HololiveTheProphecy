@@ -1,0 +1,152 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scenes/HUD/SettingsPopup.gd" id="1_popup"]
+[ext_resource type="Theme" path="res://Scenes/HUD/HudPanelTheme.tres" id="2_hudtheme"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_settings_tab_focus"]
+
+[node name="SettingsPopup" type="PanelContainer"]
+visible = false
+custom_minimum_size = Vector2(560, 536)
+layout_mode = 3
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -280.0
+offset_top = -268.0
+offset_right = 280.0
+offset_bottom = 268.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2_hudtheme")
+theme_type_variation = &"HudSettingsPanel"
+script = ExtResource("1_popup")
+
+[node name="Column" type="VBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Header" type="HBoxContainer" parent="Column"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 0
+mouse_default_cursor_shape = 13
+tooltip_text = "Drag to move the settings window"
+theme_override_constants/separation = 8
+
+[node name="TitleLabel" type="Label" parent="Column/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_type_variation = &"HudSettingsTitle"
+text = "≡ SETTINGS"
+
+[node name="RestoreButton" type="Button" parent="Column/Header"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+theme_type_variation = &"HudSettingsButton"
+tooltip_text = "Restore Defaults\nReset every page to its shipped value."
+text = "Restore Defaults"
+
+[node name="CloseButton" type="Button" parent="Column/Header"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(28, 24)
+layout_mode = 2
+theme_type_variation = &"HudSettingsButton"
+tooltip_text = "Close\nKeep the changes and close."
+text = "X"
+
+[node name="Tabs" type="TabContainer" parent="Column"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_type_variation = &"HudOptionsTabs"
+theme_override_styles/tab_focus = SubResource("StyleBoxEmpty_settings_tab_focus")
+
+[node name="General" type="ScrollContainer" parent="Column/Tabs"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+follow_focus = true
+horizontal_scroll_mode = 0
+
+[node name="Sound" type="ScrollContainer" parent="Column/Tabs"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+follow_focus = true
+horizontal_scroll_mode = 0
+
+[node name="Graphics" type="ScrollContainer" parent="Column/Tabs"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+follow_focus = true
+horizontal_scroll_mode = 0
+
+[node name="Accessibility" type="ScrollContainer" parent="Column/Tabs"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+follow_focus = true
+horizontal_scroll_mode = 0
+
+[node name="Hotkeys" type="ScrollContainer" parent="Column/Tabs"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+follow_focus = true
+horizontal_scroll_mode = 0
+
+[node name="Controller" type="ScrollContainer" parent="Column/Tabs"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+follow_focus = true
+horizontal_scroll_mode = 0
+
+[node name="Footer" type="HBoxContainer" parent="Column"]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 2
+
+[node name="ApplyButton" type="Button" parent="Column/Footer"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(110, 30)
+layout_mode = 2
+theme_type_variation = &"HudSettingsButton"
+tooltip_text = "Apply\nSave every page and close."
+text = "Apply"
+
+[node name="CancelButton" type="Button" parent="Column/Footer"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(110, 30)
+layout_mode = 2
+theme_type_variation = &"HudSettingsButton"
+tooltip_text = "Cancel\nDiscard every change made here."
+text = "Cancel"
+
+[node name="DropdownLayer" type="CanvasLayer" parent="."]
+layer = 27
+
+[node name="DropdownHost" type="Control" parent="DropdownLayer"]
+unique_name_in_owner = true
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+

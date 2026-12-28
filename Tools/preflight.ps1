@@ -257,11 +257,23 @@ function Write-GateSummary {
             if ($pending) { $head += ' + uncommitted changes' }
         }
     }
+    # SYNC: Tools/verify_done.ps1 reads this line; a deleted file has no mtime to judge.
+    $deleted = @()
+    if ($gitExe) {
+        $deleted = @(
+            @(& $gitExe.Source 'diff' '--name-only' '--diff-filter=D' 'HEAD' 2>$null) +
+            @(& $gitExe.Source 'diff' '--cached' '--name-only' '--diff-filter=D' 'HEAD' 2>$null)
+        ) | ForEach-Object { ([string]$_).Trim() -replace '\\', '/' } |
+            Where-Object { $_ } | Sort-Object -Unique
+    }
     $path = Join-Path $directory 'last_gate_summary.txt'
     $lines = @(
         ('# Tools/preflight.ps1 - ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + ' - mode: ' + $mode + ' - HEAD ' + $head),
         '# result<TAB>gate<TAB>first line of failure output (read by Tools/session_context.ps1)'
     )
+    if ($deleted.Count -gt 0) {
+        $lines += ('# deleted: ' + ($deleted -join ', '))
+    }
     if ($Scoped -and -not $Fast) {
         $scopeText = ($script:scopeDomains -join ',')
         if (-not $scopeText) { $scopeText = 'none' }
@@ -908,6 +920,10 @@ else {
         # formatting drift that turns one edit into a whole-file diff, and media the editor would
         # import and the export plugin would ship.
         @{ Name = 'Kanban board CLI'; Script = 'Tools/kanban_board_test.py' },
+        # The export scrubber rewrites the finished binary pack players unpack, so its
+        # offset maths, metadata scrubbers and both audit directions are pinned: a wrong
+        # rebuild corrupts the game, a lax audit passes the leak it exists to stop.
+        @{ Name = 'Export pack sanitizer'; Script = 'Tools/sanitize_export_test.py' },
         # The pace ledger asks a human to stop working, so both ways it can be wrong are pinned: an
         # alarm on a healthy day, and a bedtime read off the wrong clock or the agent's own output.
         @{ Name = 'Sprint pace guard'; Script = 'Tools/sprint_tracker_test.py' },
@@ -936,7 +952,11 @@ else {
         # digest that names no file sends the next turn looking, a transcript with invented stamps
         # cites a lie. The strip, the caption pick, the three transcript shapes and the write are
         # pinned offline - the suite fetches nothing, so a red gate is this tool and not the network.
-        @{ Name = 'Research ingest'; Script = 'Tools/fetch_research_test.py' }
+        @{ Name = 'Research ingest'; Script = 'Tools/fetch_research_test.py' },
+        # The fresh review is the one gate whose answer comes from a model, so its prompt
+        # contract, its parser and its block-only-on-high threshold are pinned offline - the
+        # suite never opens a socket, so a red gate here is this tool and not the network.
+        @{ Name = 'Fresh review contract'; Script = 'Tools/fresh_review_test.py' }
     )
     if ($script:scopeDomains -contains 'tools') {
         if ($SequentialPython) {

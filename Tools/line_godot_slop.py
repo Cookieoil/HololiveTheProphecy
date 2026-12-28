@@ -39,6 +39,7 @@ Usage:
     python Tools/line_godot_slop.py --root .   # explicit root
     python Tools/line_godot_slop.py --strict   # warnings are fatal too
     python Tools/line_godot_slop.py --files Core/Card.gd Scenes/HUD/Bar.gd   # one edit's files
+    python Tools/line_godot_slop.py --diff --base origin/main   # a pull request's range
 
 `--files` is the after-edit loop, not the gate: it lints only the scripts it is handed,
 skips the checks that need the whole tree (the steering-doc caps and the stale-baseline
@@ -1038,18 +1039,23 @@ DIFF_HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 DIFF_PATH_SUFFIXES = (".gd", ".py", ".ps1")
 
 
-def _git_diff(root: pathlib.Path, staged: bool) -> str | None:
+def _git_diff(root: pathlib.Path, staged: bool, base: str | None = None) -> str | None:
     """The change against `HEAD` as diff text, or None when there is no baseline to compare.
 
     `git diff HEAD` is the working tree *and* the index against the last commit, which is the
-    set an edit-in-progress occupies; `--cached` narrows it to what a commit would carry. A
-    checkout with no commit yet has no `HEAD`, and that is a skip rather than a failure: there
-    is nothing for the check to compare the edit against.
+    set an edit-in-progress occupies; `--cached` narrows it to what a commit would carry. An
+    explicit `base` ref (a pull request's base commit) diffs `<base>...HEAD` instead - the
+    committed range a CI checkout carries - so the gate can judge what a pull request adds
+    rather than what the working tree happens to hold. A checkout with no commit yet has no
+    `HEAD`, and that is a skip rather than a failure: there is nothing to compare against.
     """
     args = ["git", "-C", str(root), "diff", "-U0", "--no-color", "--no-ext-diff"]
-    if staged:
-        args.append("--cached")
-    args.append("HEAD")
+    if base is not None:
+        args.append(f"{base}...HEAD")
+    else:
+        if staged:
+            args.append("--cached")
+        args.append("HEAD")
     try:
         completed = subprocess.run(
             args, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False
@@ -1328,14 +1334,19 @@ def _check_added(
     return messages
 
 
-def lint_diff(root: pathlib.Path, staged: bool) -> int:
+def lint_diff(root: pathlib.Path, staged: bool, base: str | None = None) -> int:
     """The `--diff` mode: refuses the commentary this change adds, not the commentary it inherits.
 
     Untracked new scripts are judged as if every line were added, because `git diff HEAD` cannot
-    see them until `git add` - which is the turn the junk comment was written.
+    see them until `git add` - which is the turn the junk comment was written. An explicit
+    `--base` that cannot be diffed fails instead of passing: a gate that silently skips its run
+    is worse than one that is red, so an unfetched base ref has to stop a pull request.
     """
-    diff_text = _git_diff(root, staged)
+    diff_text = _git_diff(root, staged, base)
     if diff_text is None:
+        if base is not None:
+            print(f"Anti-slop diff check: could not diff `{base}...HEAD` (is the ref fetched?).")
+            return 1
         print("Anti-slop diff check: no git baseline to compare against (no HEAD, or git missing).")
         return 0
     errors = _check_added(
@@ -1561,11 +1572,24 @@ def main() -> int:
         action="store_true",
         help="With --diff: judge the index (what a commit would carry) instead of the working tree.",
     )
+    parser.add_argument(
+        "--base",
+        default=None,
+        metavar="REF",
+        help=(
+            "With --diff: judge `<REF>...HEAD` (a pull request's base commit) instead of the "
+            "working tree. A ref git cannot diff fails the check rather than skipping it."
+        ),
+    )
     args = parser.parse_args()
+    if args.staged and args.base:
+        parser.error("--staged compares the index against HEAD; --base compares a committed range.")
     if args.staged and not args.diff:
         parser.error("--staged only narrows --diff; pass --diff too.")
+    if args.base and not args.diff:
+        parser.error("--base only narrows --diff; pass --diff too.")
     if args.diff:
-        return lint_diff(args.root.resolve(), args.staged)
+        return lint_diff(args.root.resolve(), args.staged, args.base)
     return lint(args.root.resolve(), args.strict, args.files)
 
 

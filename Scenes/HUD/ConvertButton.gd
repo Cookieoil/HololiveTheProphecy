@@ -31,18 +31,18 @@ const BORDER_WIDTH: int = 2
 const FADE_IN_TIME: float = 0.24
 const FADE_OUT_TIME: float = 0.16
 const STATES: Array[String] = ["normal", "hover", "pressed", "hover_pressed", "disabled"]
-const FILL: Color = HotkeysTabView.KEYCAP_BG
-const FILL_HOVER: Color = HotkeysTabView.KEYCAP_HOVER_BG
-const FILL_PRESSED: Color = HotkeysTabView.KEYCAP_PRESSED_BG
-const EDGE: Color = HotkeysTabView.KEYCAP_BORDER
-const EDGE_HOVER: Color = HotkeysTabView.KEYCAP_ACTIVE_BORDER
-const FILL_DISABLED: Color = SettingsRowChrome.CONTROL_DISABLED_BG
-const EDGE_DISABLED: Color = SettingsRowChrome.CONTROL_DISABLED_BORDER
-const INK: Color = DebugMenuPopup.READOUT_COLOR
+const FILL: Color = UiPalette.KEYCAP_BG
+const FILL_HOVER: Color = UiPalette.KEYCAP_HOVER_BG
+const FILL_PRESSED: Color = UiPalette.KEYCAP_PRESSED_BG
+const EDGE: Color = UiPalette.KEYCAP_BORDER
+const EDGE_HOVER: Color = UiPalette.KEYCAP_ACTIVE_BORDER
+const FILL_DISABLED: Color = UiPalette.KEYCAP_DISABLED_BG
+const EDGE_DISABLED: Color = UiPalette.KEYCAP_DISABLED_BORDER
+const INK: Color = UiPalette.READOUT_COLOR
 ## The accent tone a hover lifts the ink to. Not the End Turn plate's warning amber: this press
 ## spends an action rather than the whole turn.
-const INK_HOVER: Color = HudTooltip.TITLE_COLOR
-const INK_DISABLED: Color = HotkeysTabView.CAPTION_COLOR
+const INK_HOVER: Color = UiPalette.TITLE_COLOR
+const INK_DISABLED: Color = UiPalette.CAPTION_COLOR
 #endregion
 
 #region Private Variables

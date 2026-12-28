@@ -17,9 +17,12 @@ extends RefCounted
 const FLAG_NAME: String = "unit_inspector"
 ## Above the HUD (2) and the tester palette (20), below the options window (25), the result
 ## cutscene (30) and the consent gate (35): the inspector is combat chrome.
-const LAYER: int = 24
+const LAYER: int = UiLayers.COMBAT_WINDOW
 const POPUP_NAME: String = "UnitInspectorPopup"
 const STACK_NAME: String = "UnitInspectorKeywordStack"
+## The surface this binding mounts: the frame's fixed node tree and its chrome live in the scene
+## and the shared `Scenes/HUD/HudPanelTheme.tres`, so `UnitInspectorPanel.gd` keeps state only.
+const INSPECTOR_SCENE: PackedScene = preload("res://Scenes/HUD/UnitInspectorPanel.tscn")
 #endregion
 
 #region Public Variables
@@ -63,7 +66,7 @@ func setup(
 	layer.layer = LAYER
 	root.add_child(layer)
 
-	popup = UnitInspectorPanel.new()
+	popup = INSPECTOR_SCENE.instantiate() as UnitInspectorPanel
 	popup.name = POPUP_NAME
 	layer.add_child(popup)
 	popup.set_catalogs(

@@ -37,4 +37,13 @@ select = [
     "EXE", # a shebang that is not on the first line, so it is never honoured
     "PLW", # pylint warnings, including subprocess.run without an explicit check
     "BLE", # a blind `except Exception`
+    "C90", # McCabe complexity: a gate script that grows a 40-branch body is unreadable evidence
 ]
+
+[lint.mccabe]
+# A real ceiling: 20 branches is the outer edge of a readable gate script, so a new function
+# above it fails. The functions that predate the rule carry an inline `# noqa: C901 - legacy:
+# complexity N` on their own `def` line (11 of them, each naming the measured score); the
+# exemption covers that function only, never a new one, and a wider bypass means editing this
+# file, which Tools/DiffReviewFormatter.gd reports as a safety-gate change on the pull request.
+max-complexity = 20

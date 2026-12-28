@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/UnitInspectorSkillRow.gd` — `class_name UnitInspectorSkillRow` extends `PanelContainer`
 
-`128` lines · [back to the map](../../../CODEBASE_MAP.md)
+`137` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > One skill of the kit as a hairline-separated row rather than a box inside a box. The parity badge opens the row in the word and ink the hand already taught, the…
 
@@ -22,19 +22,19 @@ State:
 - L32 `_title_row: HBoxContainer`
 
 Public API:
-- L38-47 `setup(p_slot: String, intended: bool, last: bool) -> void` — Lays the row down: its own chrome, the title line and the column the prose lands in.
-- L51-52 `add_parity(text: String, ink: Color) -> void` — The parity badge, drawn before the title so the rule reads first.
-- L56-61 `add_title(text: String, ink: Color) -> void` — The slot title, in the frame's title ink; it takes whatever width the row has left.
-- L65-66 `add_badge(text: String, pill_name: String, label_name: String, ink: Color) -> void` — A badge on the right of the title line - this turn's skill, or a charged Ultimate.
-- L70-76 `add_subtitle(text: String) -> void` — A quiet line under the title, for the skills whose kit names a condition to meet.
-- L80-86 `add_body(bbcode: String, width: float, color: Color) -> void` — The skill's prose, in the column under the title and at the frame's reading width.
-- L90-96 `add_bonus(bbcode: String, width: float) -> void` — The authored bonus line under the prose, in the muted ink so it never outranks it.
+- L38-50 `setup(p_slot: String, intended: bool, last: bool) -> void` — Lays the row down: its own chrome, the title line and the column the prose lands in.
+- L54-55 `add_parity(text: String, ink: Color, variation: StringName) -> void` — The parity badge, drawn before the title so the rule reads first.
+- L59-64 `add_title(text: String, ink: Color) -> void` — The slot title, in the frame's title ink; it takes whatever width the row has left.
+- L68-71 `add_badge(text: String, pill_name: String, label_name: String, ink: Color, variation: StringName) -> void` — A badge on the right of the title line - this turn's skill, or a charged Ultimate.
+- L75-83 `add_subtitle(text: String) -> void` — A quiet line under the title, for the skills whose kit names a condition to meet.
+- L87-93 `add_body(bbcode: String, width: float, color: Color) -> void` — The skill's prose, in the column under the title and at the frame's reading width.
+- L97-103 `add_bonus(bbcode: String, width: float) -> void` — The authored bonus line under the prose, in the muted ink so it never outranks it.
 
 Private:
-- L101-111 `_pill`
-- L114-127 `_rich`
+- L108-120 `_pill`
+- L123-136 `_rich`
 
-Uses: UnitInspectorChrome
+Uses: UnitInspectorPanel
 Used by: GDTest/UnitInspectorStyleTest.gd, Scenes/HUD/UnitInspectorPanel.gd
 Loads: —
 

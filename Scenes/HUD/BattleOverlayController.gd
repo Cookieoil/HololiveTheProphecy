@@ -2,6 +2,9 @@ class_name BattleOverlayController
 extends Node
 ## Builds E1–E3 on the left, A1–A3 on the right, manages the tooltip layer,
 ## and safely bridges UnitUI hover & wave transitions without freed-instance errors.
+##
+## The rails and the tooltip layer are `Scenes/HUD/BattleOverlayController.tscn`; this script owns
+## the state and the wiring.
 
 signal ally_ultimate_requested(ally: Unit)
 
@@ -21,13 +24,6 @@ var unit_inspector: UnitInspectorBinding = UnitInspectorBinding.new()
 ## stand-in. The rows are resolved from it, never by walking up the tree.
 var scene_root: Node
 
-var _rail_layer: CanvasLayer
-var _enemy_rail: VBoxContainer
-var _ally_rail: VBoxContainer
-
-var _tooltip_layer: CanvasLayer
-var _tooltip: SkillTooltipPopup
-var _keyword_stack: KeywordTooltipStack
 var _inspection: TooltipInspectionState = TooltipInspectionState.new()
 var _chain: Array[Dictionary] = []
 
@@ -46,12 +42,18 @@ var _pointer_seen: bool = false
 var _escape_swallowed: bool = false
 var _anchor_rect: Rect2 = Rect2()
 
+#region Onready Variables
+@onready var _enemy_rail: VBoxContainer = %EnemyMoxieRail
+@onready var _ally_rail: VBoxContainer = %AllyMoxieRail
+@onready var _tooltip: SkillTooltipPopup = %SkillTooltipPopup
+@onready var _keyword_stack: KeywordTooltipStack = %KeywordTooltipStack
+#endregion
+
 
 func _ready() -> void:
 	if tooltip_icon_catalog == null:
 		tooltip_icon_catalog = TooltipIconCatalog.new()
-	_build_rails()
-	_build_tooltip()
+	_wire_tooltip()
 	EventBus.ultimate_cast.connect(_on_ultimate_cast)
 	EventBus.wave_started.connect(_on_wave_or_turn_changed)
 	EventBus.turn_started.connect(_on_wave_or_turn_changed)
@@ -520,61 +522,12 @@ func _clear_container(box: Container) -> void:
 #region Internal Builders & Signal Handlers
 
 
-func _build_rails() -> void:
-	_rail_layer = CanvasLayer.new()
-	_rail_layer.name = "MoxieRailsLayer"
-	_rail_layer.layer = 3
-	add_child(_rail_layer)
-
-	var rail_w: float = MoxieOrbUI.MEDALLION_SIZE.x + 16.0
-	var side_gap: float = 14.0
-
-	_enemy_rail = VBoxContainer.new()
-	_enemy_rail.name = "EnemyMoxieRail"
-	_enemy_rail.anchor_top = 0.5
-	_enemy_rail.anchor_bottom = 0.5
-	_enemy_rail.offset_left = side_gap
-	_enemy_rail.offset_right = side_gap + rail_w
-	_enemy_rail.offset_top = -205.0
-	_enemy_rail.offset_bottom = 135.0
-	_enemy_rail.alignment = BoxContainer.ALIGNMENT_CENTER
-	_enemy_rail.add_theme_constant_override("separation", 8)
-	_enemy_rail.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_rail_layer.add_child(_enemy_rail)
-
-	_ally_rail = VBoxContainer.new()
-	_ally_rail.name = "AllyMoxieRail"
-	_ally_rail.anchor_left = 1.0
-	_ally_rail.anchor_right = 1.0
-	_ally_rail.anchor_top = 0.5
-	_ally_rail.anchor_bottom = 0.5
-	_ally_rail.offset_left = -(side_gap + rail_w)
-	_ally_rail.offset_right = -side_gap
-	_ally_rail.offset_top = -205.0
-	_ally_rail.offset_bottom = 135.0
-	_ally_rail.alignment = BoxContainer.ALIGNMENT_CENTER
-	_ally_rail.add_theme_constant_override("separation", 8)
-	_ally_rail.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_rail_layer.add_child(_ally_rail)
-
-
-func _build_tooltip() -> void:
-	_tooltip_layer = CanvasLayer.new()
-	_tooltip_layer.name = "TooltipLayer"
-	_tooltip_layer.layer = 10
-	add_child(_tooltip_layer)
-
-	_tooltip = SkillTooltipPopup.new()
+func _wire_tooltip() -> void:
 	_tooltip.icon_catalog = icon_catalog
-	_tooltip_layer.add_child(_tooltip)
 	_tooltip.keyword_hover_started.connect(_on_keyword_hover_started.bind(0))
 	_tooltip.keyword_hover_ended.connect(_on_keyword_hover_ended.bind(0))
 	_tooltip.keyword_clicked.connect(_on_keyword_clicked.bind(0))
-
-	_keyword_stack = KeywordTooltipStack.new()
-	_keyword_stack.name = "KeywordTooltipStack"
 	_keyword_stack.icon_catalog = tooltip_icon_catalog
-	_tooltip_layer.add_child(_keyword_stack)
 	_keyword_stack.keyword_hover_started.connect(_on_keyword_hover_started)
 	_keyword_stack.keyword_hover_ended.connect(_on_keyword_hover_ended)
 	_keyword_stack.keyword_clicked.connect(_on_keyword_clicked)

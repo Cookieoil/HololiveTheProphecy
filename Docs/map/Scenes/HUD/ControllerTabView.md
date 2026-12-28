@@ -33,21 +33,21 @@ Constants:
 - L45 `ROW_SEPARATION: int = HotkeysTabView.ROW_SEPARATION`
 - L46 `CORNER_RADIUS: int = HotkeysTabView.CORNER_RADIUS`
 - L47 `BUTTON_STATES: Array[String]`
-- L48 `CAPTION_COLOR: Color = HotkeysTabView.CAPTION_COLOR`
-- L49 `CAPTURE_COLOR: Color = HotkeysTabView.CAPTURE_COLOR`
-- L50 `CHIP_BG: Color = HotkeysTabView.KEYCAP_BG`
-- L51 `CHIP_HOVER_BG: Color = HotkeysTabView.KEYCAP_HOVER_BG`
-- L52 `CHIP_PRESSED_BG: Color = HotkeysTabView.KEYCAP_PRESSED_BG`
-- L53 `CHIP_BORDER: Color = HotkeysTabView.KEYCAP_BORDER`
-- L54 `CHIP_ACTIVE_BORDER: Color = HotkeysTabView.KEYCAP_ACTIVE_BORDER`
+- L48 `CAPTION_COLOR: Color = UiPalette.CAPTION_COLOR`
+- L49 `CAPTURE_COLOR: Color = UiPalette.CAPTURE_COLOR`
+- L50 `CHIP_BG: Color = UiPalette.KEYCAP_BG`
+- L51 `CHIP_HOVER_BG: Color = UiPalette.KEYCAP_HOVER_BG`
+- L52 `CHIP_PRESSED_BG: Color = UiPalette.KEYCAP_PRESSED_BG`
+- L53 `CHIP_BORDER: Color = UiPalette.KEYCAP_BORDER`
+- L54 `CHIP_ACTIVE_BORDER: Color = UiPalette.KEYCAP_ACTIVE_BORDER`
 - L56 `LOCKED_BG: Color = Color(0.09, 0.10, 0.13, 1.0)` — A locked page reads as inert slate rather than as a broken set of buttons.
 - L57 `LOCKED_BORDER: Color = Color(0.24, 0.27, 0.32, 0.9)`
 - L58 `LOCKED_TEXT: Color = Color(0.44, 0.49, 0.56)`
-- L59 `STEAM_ON_COLOR: Color = Color(0.45, 0.95, 1.0)`
-- L60 `STEAM_OFF_COLOR: Color = Color(0.58, 0.66, 0.78)`
+- L59 `STEAM_ON_COLOR: Color = UiPalette.QUICK_CAST_ON_COLOR`
+- L60 `STEAM_OFF_COLOR: Color = UiPalette.CAPTION_COLOR`
 - L61 `STEAM_ON_BG: Color = Color(0.08, 0.20, 0.27, 1.0)`
-- L62 `STEAM_ON_BORDER: Color = Color(0.45, 0.95, 1.0)`
-- L63 `STEAM_OFF_BG: Color = Color(0.11, 0.14, 0.20, 1.0)`
+- L62 `STEAM_ON_BORDER: Color = UiPalette.BOLT_ON_BORDER`
+- L63 `STEAM_OFF_BG: Color = UiPalette.KEYCAP_BG`
 - L64 `STEAM_OFF_BORDER: Color = Color(0.34, 0.42, 0.54, 0.9)`
 - L65 `STATUS_FONT_SIZE: int = 11`
 
@@ -102,7 +102,7 @@ Private:
 - L431-434 `_on_enabled_toggled`
 - L437-438 `_on_steam_pressed`
 
-Uses: ControllerSettings, HotkeysTabView, HudOptionsChrome, SteamInputDetector
+Uses: ControllerSettings, HotkeysTabView, SettingsRowChrome, SteamInputDetector, UiPalette
 Used by: GDTest/BattleControllerPlaytestTest.gd, GDTest/HudTooltipTest.gd, GDTest/SettingsChromePlaytestTest.gd, Scenes/HUD/SettingsPopup.gd, Tools/SnapshotRunner.gd
 Loads: —
 

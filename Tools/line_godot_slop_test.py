@@ -27,6 +27,7 @@ import importlib.util
 import io
 import json
 import shutil
+import subprocess
 import tempfile
 from pathlib import Path
 
@@ -932,6 +933,49 @@ check("an untracked new 500-line game script is refused at birth",
       any("over the 450-line ceiling" in m for m in slop._check_added("", UNTRACKED_BIG)),
       str(slop._check_added("", UNTRACKED_BIG)))
 
+if shutil.which("git") is not None:
+    BASE_REPO = Path(tempfile.mkdtemp(prefix="slop-base-"))
+
+    def base_git(*args: str) -> str:
+        completed = subprocess.run(
+            ["git", "-C", str(BASE_REPO), *args],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
+        )
+        return completed.stdout.strip()
+
+    def lint_base(base: str) -> tuple[int, str]:
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            code = slop.lint_diff(BASE_REPO, False, base)
+        return code, buffer.getvalue()
+
+    try:
+        base_git("init", "-q")
+        base_git("config", "user.email", "slop-test@example.invalid")
+        base_git("config", "user.name", "Slop Test")
+        tracked = BASE_REPO / "Managers" / "Thing.gd"
+        tracked.parent.mkdir(parents=True, exist_ok=True)
+        tracked.write_text("extends RefCounted\nvar health: int = 1\n", encoding="utf-8")
+        base_git("add", "Managers/Thing.gd")
+        base_git("-c", "commit.gpgsign=false", "commit", "-q", "-m", "base")
+        base_ref = base_git("rev-parse", "HEAD")
+        tracked.write_text(
+            "extends RefCounted\nvar health: int = 1\n# Update health\nupdate_health(unit)\n",
+            encoding="utf-8",
+        )
+        base_git("add", "Managers/Thing.gd")
+        base_git("-c", "commit.gpgsign=false", "commit", "-q", "-m", "head")
+        code, output = lint_base(base_ref)
+        check("--base judges the committed range against that ref",
+              code == 1 and "restates the line below it" in output, output)
+        code, output = lint_base("HEAD")
+        check("--base over an empty range passes",
+              code == 0 and "passed" in output, output)
+        code, output = lint_base("refs/heads/never-fetched")
+        check("an unreachable --base fails loudly instead of skipping the gate",
+              code == 1 and "could not diff" in output, output)
+    finally:
+        shutil.rmtree(BASE_REPO, ignore_errors=True)
 
 
 clear()

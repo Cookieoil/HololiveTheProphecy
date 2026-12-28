@@ -11,8 +11,8 @@ extends Control
 ## it describes. It flips and clamps at the screen edges and clears the top bar, the hand strip
 ## and both Moxie rails, so inspecting a unit never disables casting an Ultimate.
 ##
-## Built in code like the pile viewer, so no `.tscn` is hand-edited, and view-only: it reads a
-## unit, the run, the rolled intents and the anchor rect it is handed, and asks for nothing.
+## The surface is `Scenes/HUD/UnitInspectorPanel.tscn` on `HudPanelTheme.tres`; view-only, so it
+## reads a unit, the run, the rolled intents and the anchor rect it is handed, and asks for nothing.
 
 #region Signals
 ## The frame closed itself (its close button).
@@ -41,8 +41,7 @@ const TOP_BAR_CLEARANCE: float = 76.0
 const HAND_BAR_CLEARANCE: float = 207.0
 const SCREEN_MARGIN: float = 12.0
 ## The panel's own border and padding, added on top of the blocks it carries.
-const FRAME_INSET: float = float(UnitInspectorChrome.PADDING) * 2.0 \
-	+ float(UnitInspectorChrome.BORDER_WIDTH) * 2.0
+const FRAME_INSET: float = float(PADDING) * 2.0 + float(BORDER_WIDTH) * 2.0
 ## The Moxie orb rail sits on the screen edge and its ally orbs are clickable (the free
 ## Ultimate), so the frame stops short of it: inspecting a unit never disables casting one.
 const RAIL_CLEARANCE: float = 88.0
@@ -56,12 +55,25 @@ const BEAK_CORNER_MARGIN: float = 16.0
 const ROW_SEPARATION: int = 8
 const SECTION_SEPARATION: int = 10
 const FADE_TIME: float = 0.12
+const PADDING: int = 16
+const BORDER_WIDTH: int = 1
+const ACCENT_HEIGHT: float = 3.0
+const ROW_TEXT_INSET: float = 20.0
 
 const PORTRAIT_SIZE: float = 56.0
 const STATUS_ICON_SIZE: float = 16.0
 const TITLE_FONT_SIZE: int = 16
 const MUTED_FONT_SIZE: int = 12
 
+const PANEL_BG: Color = Color(0.078, 0.072, 0.102, 0.97)
+const PANEL_RIM: Color = Color(1, 1, 1, 0.13)
+const TITLE_COLOR: Color = Color(0.96, 0.97, 1)
+const SECTION_COLOR: Color = Color(0.66, 0.74, 0.88)
+const MUTED_COLOR: Color = Color(0.62, 0.68, 0.79)
+const THIS_TURN_INK: Color = Color(1, 0.78, 0.36)
+const ULTIMATE_INK: Color = Color(0.84, 0.72, 1)
+const SHIELD_INK: Color = Color(0.52, 0.76, 1)
+const ENEMY_INK: Color = Color(0.98, 0.55, 0.52)
 const BODY_COLOR: Color = Color(0.86, 0.90, 0.97)
 const BODY_COLOR_CONTRAST: Color = Color(1.0, 1.0, 1.0)
 
@@ -88,18 +100,7 @@ const SOURCE_NO_SKILL: String = "No description."
 
 
 #region Private Variables
-var _panel: PanelContainer
-var _column: VBoxContainer
-var _top_accent: Panel
 var _beak: DirectionalBeak
-var _portrait_frame: PanelContainer
-var _portrait: TextureRect
-var _name_label: Label
-var _close_button: Button
-var _vitals: UnitInspectorVitals
-var _statuses_margin: MarginContainer
-var _statuses_row: HFlowContainer
-var _skills_box: VBoxContainer
 
 var _card_catalog: CardIconCatalog
 var _status_catalog: StatusIconCatalog
@@ -123,17 +124,34 @@ var _fitting: bool = false
 #endregion
 
 
+#region Onready Variables
+@onready var _panel: PanelContainer = %Panel
+@onready var _column: VBoxContainer = %Column
+@onready var _top_accent: Panel = %TopAccent
+@onready var _portrait: TextureRect = %Portrait
+@onready var _name_label: Label = %UnitName
+@onready var _close_button: Button = %CloseButton
+@onready var _vitals: UnitInspectorVitals = %Vitals
+@onready var _statuses_margin: MarginContainer = %StatusMargin
+@onready var _statuses_row: HFlowContainer = %StatusChips
+@onready var _skills_box: VBoxContainer = %Skills
+#endregion
+
+
 #region Lifecycle Methods
-func _init() -> void:
-	name = "UnitInspectorPanel"
-	visible = false
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_build_layout()
-
-
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_close_button.tooltip_text = "%s\n%s" % [
+		_copy(KEY_CLOSE, SOURCE_CLOSE),
+		_copy("ui.unit_inspector.close_body", "Close this unit's frame."),
+	]
+	_close_button.pressed.connect(close_panel)
+	_vitals.set_icon_catalog(_tooltip_catalog)
+	_skills_box.minimum_size_changed.connect(_fit_to_viewport)
+	_beak = DirectionalBeak.new()
+	_beak.name = "Beak"
+	_beak.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_beak)
 	var viewport: Viewport = get_viewport()
 	if viewport != null and not viewport.size_changed.is_connected(_fit_to_viewport):
 		viewport.size_changed.connect(_fit_to_viewport)
@@ -142,6 +160,16 @@ func _ready() -> void:
 
 
 #region Public Methods
+## A bare label the caller sizes and tints, never the theme, so a caption matches the card it
+## sits in rather than the global default.
+static func styled_label(font_size: int, color: Color) -> Label:
+	var text: Label = Label.new()
+	text.add_theme_font_size_override("font_size", font_size)
+	text.add_theme_color_override("font_color", color)
+	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return text
+
+
 ## Hands the panel the three catalogs its badges and inline icons resolve through.
 func set_catalogs(
 	card_catalog: CardIconCatalog,
@@ -292,114 +320,14 @@ func refresh_accessibility() -> void:
 
 
 #region Private Methods
-func _build_layout() -> void:
-	_panel = PanelContainer.new()
-	_panel.name = "Panel"
-	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	_panel.add_theme_stylebox_override("panel", UnitInspectorChrome.panel_box())
-	add_child(_panel)
-
-	_column = VBoxContainer.new()
-	_column.name = "Column"
-	_column.add_theme_constant_override("separation", SECTION_SEPARATION)
-	_panel.add_child(_column)
-
-	_build_header()
-	_build_statuses()
-	_build_skills()
-
-	_top_accent = Panel.new()
-	_top_accent.name = "TopAccent"
-	_top_accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_top_accent.add_theme_stylebox_override("panel", UnitInspectorChrome.accent_bar(true))
-	add_child(_top_accent)
-
-	_beak = DirectionalBeak.new()
-	_beak.name = "Beak"
-	_beak.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_beak)
-
-
-func _build_header() -> void:
-	var row: HBoxContainer = HBoxContainer.new()
-	row.name = "Header"
-	row.add_theme_constant_override("separation", 12)
-	_column.add_child(row)
-
-	_portrait_frame = PanelContainer.new()
-	_portrait_frame.name = "PortraitFrame"
-	_portrait_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_portrait_frame.custom_minimum_size = Vector2(PORTRAIT_SIZE, PORTRAIT_SIZE)
-	_portrait_frame.add_theme_stylebox_override("panel", UnitInspectorChrome.portrait_box())
-	row.add_child(_portrait_frame)
-
-	_portrait = TextureRect.new()
-	_portrait.name = "Portrait"
-	_portrait.custom_minimum_size = Vector2(PORTRAIT_SIZE, PORTRAIT_SIZE)
-	_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_portrait.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_portrait_frame.add_child(_portrait)
-
-	var titles: VBoxContainer = VBoxContainer.new()
-	titles.name = "Titles"
-	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	titles.add_theme_constant_override("separation", 5)
-	row.add_child(titles)
-
-	var title_row: HBoxContainer = HBoxContainer.new()
-	title_row.name = "TitleRow"
-	title_row.add_theme_constant_override("separation", 8)
-	titles.add_child(title_row)
-
-	_name_label = UnitInspectorChrome.label(TITLE_FONT_SIZE, UnitInspectorChrome.TITLE_COLOR)
-	_name_label.name = "UnitName"
-	_name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	title_row.add_child(_name_label)
-
-	_close_button = Button.new()
-	_close_button.name = "CloseButton"
-	_close_button.text = "×"
-	_close_button.tooltip_text = "%s\n%s" % [
-		_copy(KEY_CLOSE, SOURCE_CLOSE),
-		_copy("ui.unit_inspector.close_body", "Close this unit's frame."),
-	]
-	_close_button.focus_mode = Control.FOCUS_ALL
-	_close_button.pressed.connect(close_panel)
-	UnitInspectorChrome.style_close_button(_close_button)
-	title_row.add_child(_close_button)
-
-	_vitals = UnitInspectorVitals.new()
-	_vitals.set_icon_catalog(_tooltip_catalog)
-	titles.add_child(_vitals)
-
-
-func _build_statuses() -> void:
-	var margin: MarginContainer = MarginContainer.new()
-	margin.name = "StatusMargin"
-	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	margin.visible = false
-	_column.add_child(margin)
-	_statuses_margin = margin
-
-	_statuses_row = HFlowContainer.new()
-	_statuses_row.name = "StatusChips"
-	_statuses_row.add_theme_constant_override("h_separation", 6)
-	_statuses_row.add_theme_constant_override("v_separation", 4)
-	_statuses_row.mouse_filter = Control.MOUSE_FILTER_PASS
-	_statuses_row.visible = false
-	margin.add_child(_statuses_row)
-
-
-func _build_skills() -> void:
-	_skills_box = VBoxContainer.new()
-	_skills_box.name = "Skills"
-	_skills_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_skills_box.add_theme_constant_override("separation", 5)
-	_skills_box.minimum_size_changed.connect(_fit_to_viewport)
-	_column.add_child(_skills_box)
+static func _portrait_of(unit: Unit, portraits: Dictionary[Unit, Texture2D]) -> Texture2D:
+	var raw: Variant = portraits.get(unit)
+	if raw is Texture2D:
+		var texture: Texture2D = raw
+		return texture
+	if unit != null and unit.data != null and unit.data.portrait != null:
+		return unit.data.portrait
+	return UnitUI.PLACEHOLDER_ICON
 
 
 func _render_all() -> void:
@@ -412,13 +340,11 @@ func _render_all() -> void:
 
 func _render_header() -> void:
 	var ally: bool = _selected == null or _selected.is_ally
-	_panel.add_theme_stylebox_override("panel", UnitInspectorChrome.panel_box())
-	_top_accent.add_theme_stylebox_override("panel", UnitInspectorChrome.accent_bar(ally))
-	_beak.ink = UnitInspectorChrome.PANEL_BG
-	_portrait_frame.add_theme_stylebox_override("panel", UnitInspectorChrome.portrait_box())
+	_top_accent.theme_type_variation = &"HudInspectorAccentAlly" if ally else &"HudInspectorAccentEnemy"
+	_beak.ink = PANEL_BG
 	var name_line: String = _name_of(_selected)
 	_name_label.text = name_line if not name_line.is_empty() else _copy(KEY_TITLE, SOURCE_TITLE)
-	_portrait.texture = UnitInspectorChrome.portrait_of(_selected, _portraits)
+	_portrait.texture = _portrait_of(_selected, _portraits)
 
 
 func _render_statuses() -> void:
@@ -441,12 +367,12 @@ func _make_status_chip(entry: Dictionary) -> Control:
 	var count: int = _to_int(entry.get("count", 1))
 	var raw_debuff: Variant = entry.get("is_debuff", false)
 	var debuff: bool = raw_debuff == true
-	var ink: Color = UnitInspectorChrome.ENEMY_INK if debuff else UnitInspectorChrome.SHIELD_INK
+	var ink: Color = ENEMY_INK if debuff else SHIELD_INK
 	var chip: PanelContainer = PanelContainer.new()
 	chip.name = "Status" + id.capitalize()
 	chip.mouse_filter = Control.MOUSE_FILTER_PASS
 	chip.tooltip_text = UnitStatusStrip.tooltip_for(id, count)
-	chip.add_theme_stylebox_override("panel", UnitInspectorChrome.chip_box(ink))
+	chip.theme_type_variation = &"HudInspectorChipDebuff" if debuff else &"HudInspectorChipShield"
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 4)
 	chip.add_child(row)
@@ -463,7 +389,7 @@ func _make_status_chip(entry: Dictionary) -> Control:
 	var caption: String = _status_title(id)
 	if count > 1:
 		caption = "%s %s" % [caption, UnitStatusStrip.chip_count_text(id, count)]
-	var text: Label = UnitInspectorChrome.label(MUTED_FONT_SIZE, ink)
+	var text: Label = styled_label(MUTED_FONT_SIZE, ink)
 	text.text = caption
 	row.add_child(text)
 	return chip
@@ -496,23 +422,21 @@ func _make_skill_row(
 	row.setup(slot, intended, last)
 	var parity: String = _parity_tag(slot)
 	if not parity.is_empty():
-		row.add_parity(parity, _slot_ink(slot))
-	row.add_title(_skill_header(slot), UnitInspectorChrome.TITLE_COLOR)
+		row.add_parity(parity, _slot_ink(slot), _slot_pill(slot))
+	row.add_title(_skill_header(slot), TITLE_COLOR)
 	if intended:
 		row.add_badge(
 			_copy(KEY_THIS_TURN, SOURCE_THIS_TURN), "ThisTurnPill", "ThisTurn",
-			UnitInspectorChrome.THIS_TURN_INK
+			THIS_TURN_INK, &"HudInspectorPillThisTurn"
 		)
 	elif _ultimate_ready(slot):
 		row.add_badge(
 			_copy(KEY_READY, SOURCE_READY), "ReadyPill", "Ready",
-			UnitInspectorChrome.ULTIMATE_INK
+			ULTIMATE_INK, &"HudInspectorPillUltimate"
 		)
 	row.add_subtitle(_card_subtitle(intended))
 
-	var text_width: float = maxf(
-		120.0, _frame_width() - FRAME_INSET - UnitInspectorChrome.ROW_TEXT_INSET
-	)
+	var text_width: float = maxf(120.0, _frame_width() - FRAME_INSET - ROW_TEXT_INSET)
 	row.add_body(_card_body(entry, intended), text_width, _body_color())
 	var bonus: String = _card_bonus(entry, intended)
 	if not bonus.is_empty():
@@ -542,8 +466,14 @@ func _parity_tag(slot: String) -> String:
 
 func _slot_ink(slot: String) -> Color:
 	if slot == SLOT_ULTIMATE:
-		return UnitInspectorChrome.ULTIMATE_INK
+		return ULTIMATE_INK
 	return CardFace.TAG_ODD_COLOR if slot == SLOT_SKILL_1 else CardFace.TAG_EVEN_COLOR
+
+
+func _slot_pill(slot: String) -> StringName:
+	if slot == SLOT_ULTIMATE:
+		return &"HudInspectorPillUltimate"
+	return &"HudInspectorPillOdd" if slot == SLOT_SKILL_1 else &"HudInspectorPillEven"
 
 
 func _ultimate_ready(slot: String) -> bool:
@@ -599,7 +529,7 @@ func _bonus_line(entry: Dictionary, bonus: String, pre_stripped: bool = false) -
 	if not pre_stripped and stripped == bonus:
 		return "[b]%s[/b]" % _linked(bonus)
 	return "[b][color=%s]%s[/color][/b]  ·  %s" % [
-		_ink(UnitInspectorChrome.SECTION_COLOR), _bonus_label(entry), _linked(stripped)
+		_ink(SECTION_COLOR), _bonus_label(entry), _linked(stripped)
 	]
 
 
@@ -777,7 +707,7 @@ func _place_accent(spot: Vector2, width: float) -> void:
 	if _top_accent == null:
 		return
 	_top_accent.position = spot
-	_top_accent.size = Vector2(width, UnitInspectorChrome.ACCENT_HEIGHT)
+	_top_accent.size = Vector2(width, ACCENT_HEIGHT)
 
 
 func _place_beak(spot: Vector2, width: float, height: float) -> void:
@@ -870,8 +800,8 @@ func _on_detail_meta_hover(meta: Variant, source: RichTextLabel, started: bool) 
 ## the rim's hairline, so the frame and its pointer read as one shape rather than two boxes.
 class DirectionalBeak:
 	extends Control
-	var ink: Color = UnitInspectorChrome.PANEL_BG
-	var rim: Color = UnitInspectorChrome.PANEL_RIM
+	var ink: Color = UnitInspectorPanel.PANEL_BG
+	var rim: Color = UnitInspectorPanel.PANEL_RIM
 	## The panel sits left of its unit, so the wedge points right.
 	var points_right: bool = false
 	## The unit's centre, in this control's own space.

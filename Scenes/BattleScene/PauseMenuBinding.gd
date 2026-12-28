@@ -6,7 +6,7 @@ extends RefCounted
 ## inventory bindings are: the scene stays the seam every subsystem hangs from, and this half
 ## needs the scene only for its canvas and the turn machine it ends. What it owns is the
 ## *surface and the route* - which layer the menu is mounted on, when it opens and closes, and
-## the hand-off to the options window - while `Scenes/HUD/PauseMenuOverlay.gd` draws it and
+## the hand-off to the options window - while `Scenes/HUD/PauseMenuOverlay.tscn` draws it and
 ## `Managers/GameManager.gd` is the only thing that can end a run.
 ##
 ## Save and Quit deliberately writes through `GameManager.checkpoint_now()`, which refuses
@@ -20,8 +20,11 @@ extends RefCounted
 const FLAG_NAME: String = "pause_menu"
 ## Above the HUD and the tester palette, below the options window it opens (25), the result
 ## cutscene (30) and the consent gate (35).
-const LAYER: int = 24
+const LAYER: int = UiLayers.COMBAT_WINDOW
 const LAYER_NAME: String = "PauseMenuLayer"
+## The surface this binding mounts: the card layout and row chrome live in the scene and the
+## shared `Scenes/HUD/HudPanelTheme.tres`, so `PauseMenuOverlay.gd` only keeps state.
+const OVERLAY_SCENE: PackedScene = preload("res://Scenes/HUD/PauseMenuOverlay.tscn")
 #endregion
 
 #region Public Variables
@@ -47,8 +50,9 @@ func setup(scene: BattleScene) -> void:
 	layer.name = LAYER_NAME
 	layer.layer = LAYER
 	scene.add_child(layer)
-	overlay = PauseMenuOverlay.new()
-	overlay.name = PauseMenuOverlay.OVERLAY_NAME
+	overlay = OVERLAY_SCENE.instantiate() as PauseMenuOverlay
+	if overlay == null:
+		return
 	overlay.resume_requested.connect(_on_resume_requested)
 	overlay.settings_requested.connect(_on_settings_requested)
 	overlay.give_up_confirmed.connect(_on_give_up_confirmed)

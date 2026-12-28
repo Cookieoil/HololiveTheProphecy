@@ -17,9 +17,10 @@ this skill is the procedure.
    `godot --headless --path . --script res://Tools/review_diff.gd -- --base <fixed-point> --strict`
    — it prints the blast radius, the **reversibility** (`one_way` vs. `two_way`), the staged-flag
    status, and the blocking/advisory findings. Fix the `--strict` failures (`undocumented_api`,
-   `core_purity`, `assertionless_test`) before a human reads it. Reversibility is a different
-   question from blast radius: a one-file deploy workflow or a destructive migration is a
-   one-way door even when the diff is tiny, and a large trunk refactor behind a flag is not.
+   `core_purity`, `assertionless_test`, `weakened_assertion`, `junk_comment`,
+   `synthetic_ui_bypass`) before a human reads it. Reversibility is a different question from
+   blast radius: a one-file deploy workflow or a destructive migration is a one-way door even
+   when the diff is tiny, and a large trunk refactor behind a flag is not.
 
 3. **Standards axis.** Does the diff conform to `AGENTS.md`, `.agents/standards/` and the
    ADRs? Cite the rule for each finding. Then apply the smell baseline — each is a labelled
@@ -37,10 +38,12 @@ this skill is the procedure.
 
 6. **Adversarial pass for a trunk change or a one-way door.** Add `-- --adversarial` and hand a
    fresh reviewer only the brief, the diff, the touched map pages and `GLOSSARY.md`, asking it
-   to break the change. A one-way door (`reversibility: one_way` — a destructive migration, a
-   deploy workflow, a live external surface, a removed kill switch) needs this pass and an
-   explicit human sign-off **whatever its blast radius**, because a revert does not undo it.
-   See `standards/review.md`.
+   to break the change. CI does that handoff on its own for every non-draft pull request that
+   passes `validate` when `FRESH_REVIEW_API_KEY` is set (`Tools/fresh_review.py`,
+   `standards/review.md`). A one-way
+   door (`reversibility: one_way` — a destructive migration, a deploy workflow, a live external
+   surface, a removed kill switch) needs this pass and an explicit human sign-off **whatever
+   its blast radius**, because a revert does not undo it. See `standards/review.md`.
 
 ## Architecture gate (four questions)
 

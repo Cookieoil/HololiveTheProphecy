@@ -219,6 +219,28 @@ check("a deletion has no timestamp, so it invalidates at once", code == 1, str(c
 check("...and says it was deleted rather than edited",
       "Core/Gone.gd (deleted since the sweep)" in out, out)
 
+# A deletion the sweep recorded in the ledger header is not a later edit.
+recorded = repo("deleted-recorded")
+(recorded / "Core").mkdir()
+(recorded / "Core" / "Gone.gd").write_text("# doomed\n", encoding="utf-8")
+git(recorded, "add", "Core/Gone.gd")
+git(recorded, "-c", "user.name=t", "-c", "user.email=t@e", "commit", "-q", "-m", "src")
+(recorded / "Core" / "Gone.gd").unlink()
+write_ledger(recorded, full_header(recorded) + "# deleted: Core/Gone.gd\n" + "".join(REQUIRED))
+git(recorded, "add", "-A")
+code, out = run(recorded, ("-Staged",))
+check("a deletion the sweep recorded in the ledger rides a staged commit", code == 0, out)
+
+# The header names one path, not a blanket amnesty: a second deletion after the sweep still fails.
+(recorded / "Core" / "Late.gd").write_text("# late\n", encoding="utf-8")
+git(recorded, "add", "Core/Late.gd")
+git(recorded, "-c", "user.name=t", "-c", "user.email=t@e", "commit", "-q", "-m", "late")
+(recorded / "Core" / "Late.gd").unlink()
+git(recorded, "add", "-A")
+code, out = run(recorded, ("-Staged",))
+check("...while a deletion the ledger never recorded still fails the stop gate",
+      code == 1 and "Core/Late.gd (deleted since the sweep)" in out, out)
+
 # ------------------------------------ state the sweep wrote is not a source change
 noise = repo("noise")
 noise_mtime = write_ledger(noise, full_header(noise) + "".join(REQUIRED))
