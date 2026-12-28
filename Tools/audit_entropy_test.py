@@ -336,6 +336,19 @@ problems, _, _ = audit_entropy.check(commented_probe)
 check("a private function named only in a comment is still dead",
       len(problems) == 1 and "_old_probe" in problems[0], str(problems))
 
+masked_probe = repo("masked-probe", {
+    "Data/json/features.json": flags(),
+    "Managers/EventBus.gd": "signal turn_started(turn: int)\n",
+    "Core/Thing.gd": (
+        "func _ready() -> void:\n\tEventBus.turn_started.emit(1)\n\n\n"
+        "func _old_probe() -> int:\n\treturn 1\n"
+    ),
+    "GDTest/SharedHelper.gd": "func _old_probe() -> int:\n\treturn 2\n",
+})
+problems, _, _ = audit_entropy.check(masked_probe)
+check("a same-named test helper does not mask a dead runtime private",
+      len(problems) == 1 and problems[0].startswith("Core/Thing.gd"), str(problems))
+
 
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]

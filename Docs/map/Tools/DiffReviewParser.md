@@ -106,6 +106,6 @@ Private:
 - L843-852 `_finding`
 
 Uses: CodeIndexParser, OneWayDoorClassifier, ShallowSliceRule, TrivialAssertionRule, WeakenedAssertionRule
-Used by: GDTest/DiffReviewAssertionTest.gd, GDTest/DiffReviewCommentTest.gd, GDTest/DiffReviewOwnerSummaryTest.gd, GDTest/DiffReviewSliceTest.gd, GDTest/DiffReviewTautologyTest.gd, GDTest/DiffReviewTest.gd, GDTest/OneWayDoorReviewTest.gd, Tools/DiffReviewFormatter.gd, Tools/review_diff.gd
+Used by: GDTest/DiffReviewAssertionTest.gd, GDTest/DiffReviewCommentTest.gd, GDTest/DiffReviewOwnerSummaryTest.gd, GDTest/DiffReviewScopeTest.gd, GDTest/DiffReviewSliceTest.gd, GDTest/DiffReviewTautologyTest.gd, GDTest/DiffReviewTest.gd, GDTest/OneWayDoorReviewTest.gd, Tools/DiffReviewFormatter.gd, Tools/review_diff.gd
 Loads: res://
 

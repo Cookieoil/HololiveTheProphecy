@@ -143,7 +143,46 @@ messages = clone_check.diff_duplicates(
     new_file_diff("Core/A.gd", COERCER) + new_file_diff("Core/B.gd", COERCER),
 )
 check("two new copies in one change are paired",
-      len(messages) >= 1 and any("Core/B.gd" in item for item in messages), str(messages))
+      len(messages) == 1
+      and any(item.startswith("Core/B.gd:") and "duplicates" in item for item in messages)
+      and any("Core/A.gd" in item for item in messages), str(messages))
+
+# an added line never stitches two blocks into a phantom duplicate
+STITCH_LEFT = """\tvar a1: int = compute_one(1)
+\tvar a2: int = compute_two(a1)
+\tvar a3: int = compute_three(a2)
+\tif a3 > 10:
+\t\ta3 = 10
+"""
+STITCH_INSERT = """\tvar extra_one: int = 1
+\tvar extra_two: int = extra_one + 1
+\tvar extra_three: int = extra_two + 1
+\tvar extra_four: int = extra_three + 1
+\tvar extra_five: int = extra_four + 1
+"""
+STITCH_RIGHT = """\tvar b1: int = resolve_one(a3)
+\tvar b2: int = resolve_two(b1)
+\tif b2 < 0:
+\t\tb2 = 0
+\tapply_damage(b2)
+"""
+stitched_owner = repo("stitch", {
+    "Scenes/A.gd": "extends Node\n\nfunc keep() -> void:\n" + STITCH_LEFT + STITCH_INSERT + STITCH_RIGHT,
+    "Scenes/B.gd": "extends Node\n\nfunc run() -> void:\n" + STITCH_LEFT + STITCH_RIGHT,
+})
+stitch_diff = "\n".join([
+    "diff --git a/Scenes/A.gd b/Scenes/A.gd",
+    "--- a/Scenes/A.gd",
+    "+++ b/Scenes/A.gd",
+    "@@ -8,0 +9,5 @@",
+    *("+" + line for line in STITCH_INSERT.splitlines()),
+    "",
+])
+messages = clone_check.diff_duplicates(
+    stitched_owner,
+    stitch_diff + new_file_diff("Scenes/B.gd", "extends Node\n\nfunc run() -> void:\n" + STITCH_LEFT + STITCH_RIGHT),
+)
+check("an added line never stitches two blocks into a phantom duplicate", messages == [], str(messages))
 
 # a copied block is named
 BLOCK = """extends Node
@@ -162,9 +201,20 @@ func run() -> void:
 \treturn
 """
 BLOCK_COPY = BLOCK.replace("func run() -> void:", "func go() -> void:")
+BLOCK_PADDED = BLOCK.replace(
+    "func run() -> void:",
+    "func go() -> void:\n"
+    "\tvar pad: int = compute_zero()\n"
+    "\tvar extra: int = pad + 1\n"
+    "\tvar guard: int = clamp_zero(extra)\n"
+    "\tvar total: int = guard + pad",
+)
 block_owner = repo("block", {"Scenes/A.gd": BLOCK, "Scenes/B.gd": BLOCK_COPY})
-messages = clone_check.diff_duplicates(block_owner, new_file_diff("Scenes/B.gd", BLOCK_COPY))
+padded_owner = repo("block-padded", {"Scenes/A.gd": BLOCK, "Scenes/B.gd": BLOCK_PADDED})
+messages = clone_check.diff_duplicates(padded_owner, new_file_diff("Scenes/B.gd", BLOCK_PADDED))
 check("a copied inline block is a finding", any("line block" in item for item in messages), str(messages))
+check("...and a whole-function copy is reported once, not also as a block",
+      len(clone_check.diff_duplicates(block_owner, new_file_diff("Scenes/B.gd", BLOCK_COPY))) == 1)
 
 # the tree report never fails
 rows = clone_check.tree_duplicates(block_owner, limit=5)
@@ -201,6 +251,13 @@ def run_cli(root: Path, *arguments: str) -> tuple[int, str]:
     return code, buffer.getvalue()
 
 
+def git_add(root: Path, *paths: str) -> bool:
+    completed = subprocess.run(
+        ["git", "-C", str(root), "add", "--", *paths], capture_output=True, text=True, check=False
+    )
+    return completed.returncode == 0
+
+
 git_root = repo("git", {"Core/Unit.gd": OWNER})
 if git_fixture(git_root):
     (git_root / "Core" / "Deck.gd").write_text(COERCER, encoding="utf-8")
@@ -212,6 +269,19 @@ if git_fixture(git_root):
     check("...and 0 once the new helper carries its own logic", code == 0, printed[-300:])
 else:
     check("git is available to build the CLI fixture", False, "git fixture failed")
+
+staged_root = repo("git-staged", {"Core/Unit.gd": OWNER})
+if git_fixture(staged_root):
+    (staged_root / "Core" / "Deck.gd").write_text(COERCER, encoding="utf-8")
+    staged = git_add(staged_root, "Core/Deck.gd")
+    (staged_root / "Core" / "Deck.gd").write_text(FRESH, encoding="utf-8")
+    code, printed = run_cli(staged_root, "--diff", "--staged")
+    check("--staged judges the index blob, not the working copy",
+          staged and code == 1 and "_coerce_int" in printed, printed[-300:])
+    code, printed = run_cli(staged_root, "--diff")
+    check("...while a plain --diff still judges the working copy", code == 0, printed[-300:])
+else:
+    check("git is available to build the staged fixture", False, "git fixture failed")
 
 # summary
 failures = [entry for entry in results if not entry[1]]

@@ -1,0 +1,226 @@
+#!/usr/bin/env python3
+"""Regression suite for Tools/mutate_diff.py - the diff-scoped mutation check itself.
+
+    python Tools/mutate_diff_test.py
+
+Every case pins both directions: a mutant the suite misses is reported, a mutant the suite
+kills is silent, and the gates that cannot judge (a red baseline, a missing suite, a timeout)
+say so instead of returning a green zero.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+MODULE = Path(__file__).with_name("mutate_diff.py")
+WORK = Path(tempfile.mkdtemp(prefix="mutate-diff-test-"))
+
+spec = importlib.util.spec_from_file_location("mutate_diff", MODULE)
+mutate_diff = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mutate_diff)
+
+results: list[tuple[str, bool, str]] = []
+
+
+def check(name: str, condition: bool, detail: str = "") -> None:
+    results.append((name, bool(condition), detail))
+
+
+def repo(name: str, files: dict[str, str]) -> Path:
+    root = WORK / name
+    if root.exists():
+        shutil.rmtree(root)
+    for relative, text in files.items():
+        (root / relative).parent.mkdir(parents=True, exist_ok=True)
+        (root / relative).write_text(text, encoding="utf-8")
+    return root
+
+
+def git(root: Path, *arguments: str) -> bool:
+    completed = subprocess.run(
+        ["git", "-C", str(root), *arguments], capture_output=True, text=True, check=False
+    )
+    return completed.returncode == 0
+
+
+def git_fixture(root: Path) -> bool:
+    identity = ("-c", "user.email=mutate@example.invalid", "-c", "user.name=mutate")
+    return (
+        git(root, "-c", "init.defaultBranch=main", "init", "--quiet")
+        and git(root, *identity, "add", "--all")
+        and git(root, *identity, "commit", "--quiet", "-m", "fixture")
+    )
+
+
+# the line flips themselves
+flip_checks = (
+    ("a boundary flip turns `>=` into `>`", "\tif count >= 3:", ("\tif count > 3:", ">= -> >")),
+    ("an equality flip turns `==` into `!=`", '\tif state == "idle":', ('\tif state != "idle":', "== -> !=")),
+    ("a boolean literal flips", "\tvar flag: bool = true", ("\tvar flag: bool = false", "true -> false")),
+    ("a conjunction flips", "\tif a and b:", ("\tif a or b:", "and -> or")),
+)
+for label, source_line, expected in flip_checks:
+    check(label, mutate_diff._line_mutant(source_line) == expected, str(mutate_diff._line_mutant(source_line)))
+
+quiet_checks = (
+    ("a literal inside quotes is data, not a mutant", '\tvar note: String = "a or b"'),
+    ("a comment is not a mutant", "\t# if count >= 3:"),
+    ("a function signature is not a mutant", "func apply(count: int = 3) -> void:"),
+    ("an arrow return type is not a comparison", "\tvar cb: Callable = func() -> void: pass"),
+    ("a plain statement is not a mutant", "\treturn count"),
+)
+for label, source_line in quiet_checks:
+    check(label, mutate_diff._line_mutant(source_line) is None, str(mutate_diff._line_mutant(source_line)))
+
+BASE = """extends RefCounted
+
+
+func clamp(count: int) -> int:
+\tif count > 10:
+\t\treturn 10
+\treturn count
+"""
+
+CHANGED = """extends RefCounted
+
+
+func clamp(count: int) -> int:
+\tif count == 0:
+\t\treturn 0
+\tif count > 10:
+\t\treturn 10
+\treturn count
+"""
+
+root = repo("work", {"Core/Thing.gd": BASE, "GDTest/ThingTest.gd": "extends GdUnitTestSuite\n"})
+if git_fixture(root):
+    (root / "Core" / "Thing.gd").write_text(CHANGED, encoding="utf-8")
+    seen: list[list[str]] = []
+
+    def passing(_root: Path, suites: list[str], _timeout: int) -> bool:
+        seen.append(list(suites))
+        return True
+
+    messages, counts = mutate_diff.run(root, None, 4, 8, 5, passing)
+    check(
+        "an unasserted boundary flip is reported as a survivor",
+        counts["survived"] == 1
+        and any("Core/Thing.gd:5" in m and "ERROR: mutant survived" in m for m in messages),
+        str(messages),
+    )
+    check(
+        "...naming the flipped line and the suites that still passed",
+        any("ThingTest" in m and "if count != 0:" in m for m in messages),
+        str(messages),
+    )
+    check(
+        "...and the source file is restored byte for byte",
+        (root / "Core" / "Thing.gd").read_text(encoding="utf-8") == CHANGED,
+        (root / "Core" / "Thing.gd").read_text(encoding="utf-8"),
+    )
+    check("the baseline runs before any mutant", bool(seen) and seen[0] == ["ThingTest"], str(seen))
+
+    calls = {"count": 0}
+
+    def killing(_root: Path, _suites: list[str], _timeout: int) -> bool:
+        calls["count"] += 1
+        return calls["count"] == 1
+
+    messages, counts = mutate_diff.run(root, None, 4, 8, 5, killing)
+    check(
+        "a mutant the suite kills is counted and stays silent",
+        counts["killed"] == 1 and counts["survived"] == 0 and messages == [],
+        str(messages),
+    )
+
+    messages, counts = mutate_diff.run(root, None, 4, 8, 5, lambda *_: False)
+    check(
+        "a red baseline is named instead of read as a survivor",
+        any("baseline" in m for m in messages) and counts["survived"] == 0,
+        str(messages),
+    )
+
+    messages, counts = mutate_diff.run(root, None, 4, 8, 5, lambda *_: None)
+    check(
+        "a run with no verdict is named, not silently green",
+        any("no verdict" in m for m in messages) and counts["survived"] == 0,
+        str(messages),
+    )
+
+    messages, counts = mutate_diff.run(root, None, 4, 0, 5, lambda *_: None)
+    check(
+        "a file over --max-suites is skipped and named",
+        counts["skipped"] == 1 and any("--max-suites" in m for m in messages),
+        str(messages),
+    )
+
+    messages, counts = mutate_diff.run(root, None, 4, 8, 5, lambda *_: None, report_only=True)
+    check(
+        "--report names the mutant without running anything",
+        any("would flip" in m and "Core/Thing.gd:5" in m for m in messages),
+        str(messages),
+    )
+else:
+    check("git is available to build the fixture", False, "git fixture failed")
+
+lonely = repo("lonely", {"Core/Thing.gd": BASE, "GDTest/ThingTest.gd": "extends GdUnitTestSuite\n"})
+if git_fixture(lonely):
+    (lonely / "Core" / "Loose.gd").write_text(
+        "extends RefCounted\n\n\nfunc odd(count: int) -> bool:\n\treturn count == 1\n",
+        encoding="utf-8",
+    )
+    git(lonely, "add", "Core/Loose.gd")
+    messages, counts = mutate_diff.run(lonely, None, 4, 8, 5, lambda *_: None)
+    check(
+        "a script no suite names is skipped and named",
+        any("Loose.gd" in m and "no suite names this script" in m for m in messages),
+        str(messages),
+    )
+else:
+    check("git is available to build the lonely fixture", False, "git fixture failed")
+
+drifted = repo("drift", {"Core/Thing.gd": BASE, "GDTest/ThingTest.gd": "extends GdUnitTestSuite\n"})
+if git_fixture(drifted):
+    identity = ("-c", "user.email=mutate@example.invalid", "-c", "user.name=mutate")
+    git(drifted, "checkout", "--quiet", "-b", "feature")
+    (drifted / "Core" / "Thing.gd").write_text(CHANGED, encoding="utf-8")
+    committed = git(drifted, *identity, "add", "--all") and git(
+        drifted, *identity, "commit", "--quiet", "-m", "change"
+    )
+    shifted = CHANGED.replace("\tif count == 0:", "\tif count == 1:")
+    (drifted / "Core" / "Thing.gd").write_text(shifted, encoding="utf-8")
+    ran = {"count": 0}
+
+    def recording(_root: Path, _suites: list[str], _timeout: int) -> bool:
+        ran["count"] += 1
+        return True
+
+    messages, counts = mutate_diff.run(drifted, "main", 4, 8, 5, recording)
+    check(
+        "a line the working tree moved since HEAD is named, never mutated in place",
+        committed
+        and counts["inconclusive"] == 1
+        and counts["survived"] == 0
+        and any("moved since HEAD" in m for m in messages)
+        and ran["count"] == 1,
+        str(messages),
+    )
+    check(
+        "...and the working file is left exactly as it was",
+        (drifted / "Core" / "Thing.gd").read_text(encoding="utf-8") == shifted,
+        (drifted / "Core" / "Thing.gd").read_text(encoding="utf-8"),
+    )
+else:
+    check("git is available to build the drift fixture", False, "git fixture failed")
+
+failures = [entry for entry in results if not entry[1]]
+for name, ok, detail in results:
+    if not ok:
+        print(f"FAIL {name}" + (f"  -> {detail}" if detail else ""))
+shutil.rmtree(WORK, ignore_errors=True)
+print(f"\n{len(results) - len(failures)}/{len(results)} checks passed")
+raise SystemExit(1 if failures else 0)

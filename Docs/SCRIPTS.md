@@ -3,7 +3,7 @@
 
 [back to the codebase map](CODEBASE_MAP.md)
 
-## Game scripts at a glance (195)
+## Game scripts at a glance (196)
 
 | Script | class_name | lines | role |
 | --- | --- | --- | --- |
@@ -183,11 +183,12 @@
 | [`Tools/PlaytestRunner.gd`](map/Tools/PlaytestRunner.md) | — | 893 | Opens the real battle scene and plays it with real mouse and… |
 | [`Tools/PlaytestTooltips.gd`](map/Tools/PlaytestTooltips.md) | `PlaytestTooltips` | 51 | Reads the hover slab the board draws, for the playtest steps… |
 | [`Tools/ReportsDir.gd`](map/Tools/ReportsDir.md) | `ReportsDir` | 73 | Prepares the throwaway `reports/` directory a capturing tool… |
-| [`Tools/ShallowSliceRule.gd`](map/Tools/ShallowSliceRule.md) | `ShallowSliceRule` | 155 | Shallow-slicing rule behind Tools/review_diff.gd: a brand-ne… |
+| [`Tools/ShallowSliceRule.gd`](map/Tools/ShallowSliceRule.md) | `ShallowSliceRule` | 162 | Shallow-slicing rule behind Tools/review_diff.gd: a brand-ne… |
 | [`Tools/SnapshotRunner.gd`](map/Tools/SnapshotRunner.md) | — | 732 | Renders the canonical battle screens to PNGs for the "align… |
 | [`Tools/TriageParser.gd`](map/Tools/TriageParser.md) | `TriageParser` | 465 | Pure task-intake layer behind Tools/triage.gd: "forward pres… |
 | [`Tools/TrivialAssertionRule.gd`](map/Tools/TrivialAssertionRule.md) | `TrivialAssertionRule` | 158 | Presence-only test rule behind Tools/review_diff.gd: a newly… |
 | [`Tools/UiInteractionDriver.gd`](map/Tools/UiInteractionDriver.md) | `UiInteractionDriver` | 544 | Drives a live UI with real pointer and keyboard events and r… |
+| [`Tools/UiLayoutAudit.gd`](map/Tools/UiLayoutAudit.md) | `UiLayoutAudit` | 135 | Headless layout invariants for a screen at more than one vie… |
 | [`Tools/ValidationReporter.gd`](map/Tools/ValidationReporter.md) | `ValidationReporter` | 225 | GitHub Actions reporting for the game-data validator: workfl… |
 | [`Tools/WeakenedAssertionRule.gd`](map/Tools/WeakenedAssertionRule.md) | `WeakenedAssertionRule` | 180 | Assertion-strength rule behind Tools/review_diff.gd: a diff… |
 | [`Tools/check_navigation.gd`](map/Tools/check_navigation.md) | — | 762 | Test harness for the generated navigation set in Docs/. Two… |
@@ -203,7 +204,7 @@
 | [`Tools/validate_gameData.gd`](map/Tools/validate_gameData.md) | `GameDataValidatorRunner` | 366 | Headless, offline validator for the whole game-data pipeline… |
 | [`Tools/xlsx_reader.gd`](map/Tools/xlsx_reader.md) | `XlsxReader` | 172 | Reads an .xlsx workbook (a zip of XML parts) into { sheet_na… |
 
-## Tests at a glance (134)
+## Tests at a glance (136)
 
 | Script | class_name | lines | role |
 | --- | --- | --- | --- |
@@ -241,7 +242,8 @@
 | [`GDTest/DiffReviewAssertionTest.gd`](map/GDTest/DiffReviewAssertionTest.md) | `DiffReviewAssertionTest` | 235 | Fixture tests for the assertion-strength rule behind Tools/r… |
 | [`GDTest/DiffReviewCommentTest.gd`](map/GDTest/DiffReviewCommentTest.md) | `DiffReviewCommentTest` | 117 | Fixture tests for the comment-hygiene rule in Tools/DiffRevi… |
 | [`GDTest/DiffReviewOwnerSummaryTest.gd`](map/GDTest/DiffReviewOwnerSummaryTest.md) | `DiffReviewOwnerSummaryTest` | 221 | Fixture tests for the plain-English owner check Tools/DiffRe… |
-| [`GDTest/DiffReviewSliceTest.gd`](map/GDTest/DiffReviewSliceTest.md) | `DiffReviewSliceTest` | 149 | Fixture tests for the shallow-slicing rule behind Tools/revi… |
+| [`GDTest/DiffReviewScopeTest.gd`](map/GDTest/DiffReviewScopeTest.md) | `DiffReviewScopeTest` | 32 | Fixture tests for which paths the review rules may read a de… |
+| [`GDTest/DiffReviewSliceTest.gd`](map/GDTest/DiffReviewSliceTest.md) | `DiffReviewSliceTest` | 176 | Fixture tests for the shallow-slicing rule behind Tools/revi… |
 | [`GDTest/DiffReviewTautologyTest.gd`](map/GDTest/DiffReviewTautologyTest.md) | `DiffReviewTautologyTest` | 140 | Fixture tests for the presence-only test rule behind Tools/r… |
 | [`GDTest/DiffReviewTest.gd`](map/GDTest/DiffReviewTest.md) | `DiffReviewTest` | 887 | Fixture tests for the review layer behind Tools/review_diff.… |
 | [`GDTest/DisplayDebugPlaytestTest.gd`](map/GDTest/DisplayDebugPlaytestTest.md) | `DisplayDebugPlaytestTest` | 288 | Locks the tester's own route to a vertical-monitor reproduct… |
@@ -332,6 +334,7 @@
 | [`GDTest/TurnLoopTest.gd`](map/GDTest/TurnLoopTest.md) | `TurnLoopTest` | 696 | Locks the turn machine in Managers/GameManager.gd: the eight… |
 | [`GDTest/UiFontCoverageTest.gd`](map/GDTest/UiFontCoverageTest.md) | `UiFontCoverageTest` | 283 | Locks the interface's font chain: the project theme must dra… |
 | [`GDTest/UiInteractionTest.gd`](map/GDTest/UiInteractionTest.md) | `UiInteractionTest` | 361 | Locks the real-input driver (Tools/UiInteractionDriver.gd):… |
+| [`GDTest/UiLayoutResolutionTest.gd`](map/GDTest/UiLayoutResolutionTest.md) | `UiLayoutResolutionTest` | 219 | Layout invariants that must hold at more than one viewport s… |
 | [`GDTest/UiSnapshotTest.gd`](map/GDTest/UiSnapshotTest.md) | `UiSnapshotTest` | 83 | Locks the seams the UI snapshot pipeline (Tools/snapshot_run… |
 | [`GDTest/UiTokensTest.gd`](map/GDTest/UiTokensTest.md) | `UiTokensTest` | 164 | Pins the two UI tables so the promise each one makes in pros… |
 | [`GDTest/UnitHealthBarTest.gd`](map/GDTest/UnitHealthBarTest.md) | `UnitHealthBarTest` | 787 | Locks the HP / shield bar down before and after it moved out… |

@@ -135,6 +135,33 @@ func test_a_test_file_named_helper_is_out_of_scope() -> void:
 	assert_bool(_rules(_review(fixture)).has("shallow_slice")).is_false()
 
 
+func test_a_wrapped_signature_passthrough_still_counts() -> void:
+	var fixture: String = _new_file_fixture("Core/Deck.gd", [
+		"extends RefCounted",
+		"",
+		"func size(",
+		"\tdeck: Array,",
+		") -> int:",
+		"\treturn _deck.size()",
+		"",
+		"func is_empty(",
+		"\tdeck: Array,",
+		") -> bool:",
+		"\treturn _deck.is_empty()",
+		"",
+		"func draw_one(",
+		"\tdeck: Array,",
+		") -> int:",
+		"\treturn _deck.draw_one()",
+		"",
+		"func peek(",
+		"\tdeck: Array,",
+		") -> int:",
+		"\treturn _deck.peek()",
+	])
+	assert_bool(_rules(_review(fixture)).has("shallow_slice")).is_true()
+
+
 func test_editing_an_existing_helper_is_not_a_new_slice() -> void:
 	var fixture: String = "\n".join([
 		"diff --git a/Core/DeckHelper.gd b/Core/DeckHelper.gd",

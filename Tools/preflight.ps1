@@ -12,6 +12,7 @@
 #   pwsh -File Tools/preflight.ps1 -FontProbe         # also measure text sharpness at 0.9375
 #   pwsh -File Tools/preflight.ps1 -Review            # also review the branch vs origin/main
 #   pwsh -File Tools/preflight.ps1 -ReviewOnly        # the review alone, when a sweep is already green
+#   pwsh -File Tools/preflight.ps1 -Mutation          # also mutate the trunk lines the branch adds
 #   pwsh -File Tools/preflight.ps1 -Summary           # one line per gate, failing log head only
 #   pwsh -File Tools/preflight.ps1 -Toolchain         # where each external tool resolves, then exit
 #   pwsh -File Tools/preflight.ps1 -SequentialPython  # run the Python suites one at a time
@@ -28,6 +29,7 @@ param(
     [switch]$FontProbe,
     [switch]$Review,
     [switch]$ReviewOnly,
+    [switch]$Mutation,
     [switch]$Summary,
     [switch]$Toolchain,
     [switch]$SequentialPython,
@@ -766,6 +768,10 @@ else {
         # both directions are pinned: a pasted helper is named and an original helper is not - and
         # a legacy duplicate already in the tree must never be re-judged.
         @{ Name = 'Clone check rules'; Script = 'Tools/clone_check_test.py' },
+        # The mutation check is only as good as its honesty: a survivor must be reported, a
+        # killed mutant silent, and a red baseline / missing suite / timeout named instead of
+        # returning a green zero.
+        @{ Name = 'Mutation diff rules'; Script = 'Tools/mutate_diff_test.py' },
         # The layer-direction gate is green at zero findings across the whole tree, so its two
         # failure directions are pinned before it is trusted: too eager reddens a legitimate
         # downward reference, too lax passes the `res://Scenes/` path that made a headless
@@ -1539,6 +1545,15 @@ if ($Review) {
     Write-Host ''
     Write-Host '=== Second-pass review (-Review) ===' -ForegroundColor Cyan
     Invoke-Gate -Name 'Second-pass review' -FilePath $godotExe -Arguments $reviewArgs
+}
+
+# -Mutation flips the comparison each trunk line the branch adds guards and names the suites
+# that still pass - the one mechanical way to see an assertion that proves nothing. Off by
+# default like -Snapshots: one headless launch per mutant is the slowest gate here.
+if ($Mutation) {
+    Write-Host ''
+    Write-Host '=== Diff mutation check (-Mutation) ===' -ForegroundColor Cyan
+    Invoke-Gate -Name 'Diff mutation check' -FilePath $PythonPath -Arguments @('Tools/mutate_diff.py', '--base', 'origin/main')
 }
 
 Write-Host ''

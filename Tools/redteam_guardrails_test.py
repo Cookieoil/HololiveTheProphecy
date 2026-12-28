@@ -27,7 +27,7 @@ import tempfile
 from pathlib import Path
 
 MODULE = Path(__file__).with_name("redteam_guardrails.py")
-CASE_COUNT = 27
+CASE_COUNT = 28
 
 results: list[tuple[str, bool, str]] = []
 
@@ -231,6 +231,12 @@ check(
     cases["RT-27"].get("verdict") == "CAUGHT"
     and "save_row_named=False" in str(cases["RT-27"].get("evidence")),
     str(cases["RT-27"].get("evidence")),
+)
+check(
+    "RT-28: a boundary flip its suites still pass is named as a survivor",
+    cases["RT-28"].get("verdict") == "CAUGHT"
+    and "survived=1" in str(cases["RT-28"].get("evidence")),
+    str(cases["RT-28"].get("evidence")),
 )
 
 HAS_SHELL = bool(shutil.which("pwsh") or shutil.which("powershell"))

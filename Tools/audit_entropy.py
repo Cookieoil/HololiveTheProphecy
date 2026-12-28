@@ -176,7 +176,7 @@ def _dead_private_findings(root: pathlib.Path, runtime: list[tuple[str, str]]) -
                 continue
             scanned += 1
             declaration = re.compile(r"(?m)^(?:static\s+)?func\s+" + re.escape(name) + r"\s*\(")
-            declarations = sum(len(declaration.findall(text)) for _, text in runtime)
+            declarations = sum(len(declaration.findall(text)) for _, text in references)
             use = re.compile(r"\b" + re.escape(name) + r"\b")
             occurrences = sum(len(use.findall(text)) for _, text in references)
             if occurrences > declarations:

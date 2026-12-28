@@ -73,6 +73,7 @@ class Func(NamedTuple):
     name: str
     line: int
     body: tuple[str, ...]
+    end: int
 
 
 def _rel(path: pathlib.Path, root: pathlib.Path) -> str:
@@ -132,7 +133,7 @@ def extract_functions(path: str, text: str) -> list[Func]:
         while end < len(lines) and not TOP_LEVEL.match(lines[end]):
             end += 1
         body = tuple(n for n in (normalise(line) for line in lines[index + 1:end]) if n)
-        found.append(Func(path, match.group(1), index + 1, body))
+        found.append(Func(path, match.group(1), index + 1, body, end))
         index = max(end, index + 1)
     return found
 
@@ -154,6 +155,34 @@ def _read(path: pathlib.Path) -> str:
         return path.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return ""
+
+
+def _staged_text(root: pathlib.Path, rel: str) -> str | None:
+    """The index blob for `rel`, or None when the path is not in the index."""
+    try:
+        completed = subprocess.run(
+            ["git", "-C", str(root), "show", f":{rel}"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
+        )
+    except OSError:
+        return None
+    return completed.stdout if completed.returncode == 0 else None
+
+
+def _staged_sources(root: pathlib.Path, paths: list[str]) -> dict[str, str]:
+    """Index content for every path the diff touches, so `--staged` judges staged bytes."""
+    sources: dict[str, str] = {}
+    for rel in sorted(set(paths)):
+        text = _staged_text(root, rel)
+        if text is not None:
+            sources[rel] = text
+    return sources
+
+
+def _source(root: pathlib.Path, rel: str, staged: dict[str, str]) -> str:
+    if rel in staged:
+        return staged[rel]
+    return _read(root / rel)
 
 
 def _added_lines(diff_text: str) -> dict[str, list[tuple[int, str]]]:
@@ -190,24 +219,27 @@ def _in_scope(path: str) -> bool:
     return path.endswith(SCRIPT_SUFFIX) and path.startswith(tuple(section + "/" for section in GAME_DIRS))
 
 
-def _candidate_functions(root: pathlib.Path, added: dict[str, list[tuple[int, str]]]) -> list[Func]:
+def _candidate_functions(
+    root: pathlib.Path, added: dict[str, list[tuple[int, str]]], staged: dict[str, str]
+) -> list[Func]:
     """Functions whose `func` line this change adds: the only shape judged as new."""
     candidates: list[Func] = []
     for path, entries in sorted(added.items()):
         if not _in_scope(path):
             continue
         added_numbers = {line_no for line_no, _ in entries}
-        text = _read(root / path)
+        text = _source(root, path, staged)
         for entry in extract_functions(path, text):
             if entry.line in added_numbers and len(entry.body) >= MIN_BODY_LINES:
                 candidates.append(entry)
     return candidates
 
 
-def _corpus(root: pathlib.Path) -> list[Func]:
+def _corpus(root: pathlib.Path, staged: dict[str, str]) -> list[Func]:
     corpus: list[Func] = []
     for script in _iter_scripts(root):
-        corpus.extend(extract_functions(_rel(script, root), _read(script)))
+        rel = _rel(script, root)
+        corpus.extend(extract_functions(rel, _source(root, rel, staged)))
     return corpus
 
 
@@ -294,32 +326,49 @@ def _block_windows(
 
 
 def _tree_windows(
-    root: pathlib.Path, added: dict[str, list[tuple[int, str]]]
+    root: pathlib.Path, added: dict[str, list[tuple[int, str]]], staged: dict[str, str]
 ) -> dict[tuple[str, ...], tuple[str, int]]:
-    """The first `(path, line)` for every duplicated-block window in the tree."""
+    """The first `(path, line)` for every duplicated-block window in the tree.
+
+    Runs break at the lines the change adds (their windows are judged as new) and at
+    blank/comment lines, mirroring `_block_windows` - a skipped line never stitches the
+    lines on either side of it into a window that does not exist in either file.
+    """
     index: dict[tuple[str, ...], tuple[str, int]] = {}
     for script in _iter_scripts(root):
         rel = _rel(script, root)
         skip = {line_no for line_no, _ in added.get(rel, [])}
-        rows: list[tuple[int, str]] = []
-        for line_no, line in enumerate(_read(script).splitlines(), start=1):
-            norm = normalise(line)
-            if norm and line_no not in skip:
-                rows.append((line_no, norm))
-        for start in range(0, len(rows) - MIN_BLOCK_LINES + 1):
-            window = tuple(norm for _, norm in rows[start:start + MIN_BLOCK_LINES])
-            index.setdefault(window, (rel, rows[start][0]))
+        run: list[tuple[int, str]] = []
+        for line_no, line in enumerate(_source(root, rel, staged).splitlines(), start=1):
+            norm = "" if line_no in skip else normalise(line)
+            if norm and (not run or line_no == run[-1][0] + 1):
+                run.append((line_no, norm))
+                continue
+            _index_run(index, rel, run)
+            run = [(line_no, norm)] if norm else []
+        _index_run(index, rel, run)
     return index
+
+
+def _index_run(
+    index: dict[tuple[str, ...], tuple[str, int]], rel: str, run: list[tuple[int, str]]
+) -> None:
+    for start in range(0, len(run) - MIN_BLOCK_LINES + 1):
+        window = tuple(norm for _, norm in run[start:start + MIN_BLOCK_LINES])
+        index.setdefault(window, (rel, run[start][0]))
 
 
 def _block_messages(
     windows: list[tuple[str, int, tuple[str, ...]]],
     tree: dict[tuple[str, ...], tuple[str, int]],
+    covered: list[tuple[str, int, int]],
 ) -> list[str]:
     messages: list[str] = []
     seen: set[tuple[str, int]] = set()
     own: dict[tuple[str, ...], tuple[str, int]] = {}
     for path, start, window in windows:
+        if any(path == span[0] and start >= span[1] and start + MIN_BLOCK_LINES - 1 <= span[2] for span in covered):
+            continue
         match = tree.get(window) or own.get(window)
         if match is not None and match != (path, start):
             if (path, start) not in seen:
@@ -335,32 +384,58 @@ def _block_messages(
 
 
 def diff_duplicates(
-    root: pathlib.Path, diff_text: str, extra: list[tuple[str, int, str]] | None = None
+    root: pathlib.Path,
+    diff_text: str,
+    extra: list[tuple[str, int, str]] | None = None,
+    staged: bool = False,
 ) -> list[str]:
     """Every clone a change introduces: new functions and new blocks, judged against the tree."""
     added = _added_lines(diff_text)
     for path, line_no, text in extra or []:
         added.setdefault(path, []).append((line_no, text))
-    candidates = _candidate_functions(root, added)
-    corpus = _corpus(root)
+    sources = _staged_sources(root, list(added)) if staged else {}
+    candidates = _candidate_functions(root, added, sources)
+    corpus = _corpus(root, sources)
     pairs = _clone_pairs(candidates, corpus, _anchor_index(corpus))
+    candidate_keys = {(entry.path, entry.line) for entry in candidates}
+    pairs = _drop_symmetric(pairs, candidate_keys)
     flagged = {(pair[0].path, pair[0].line) for pair in pairs}
     for index, first in enumerate(candidates):
         for second in candidates[index + 1:]:
-            if (second.path, second.line) in flagged or abs(len(first.body) - len(second.body)) > MAX_LENGTH_DIFF:
+            key = (second.path, second.line)
+            if key in flagged or (first.path, first.line) in flagged or abs(len(first.body) - len(second.body)) > MAX_LENGTH_DIFF:
                 continue
             ratio = difflib.SequenceMatcher(None, first.body, second.body).ratio()
             if ratio >= CLONE_SIMILARITY:
                 pairs.append((second, first, ratio))
-                flagged.add((second.path, second.line))
+                flagged.add(key)
     messages = _function_messages(pairs)
-    messages.extend(_block_messages(_block_windows(added), _tree_windows(root, added)))
+    covered = [
+        (entry.path, entry.line, entry.end)
+        for pair in pairs
+        for entry in (pair[0], pair[1])
+    ]
+    messages.extend(_block_messages(_block_windows(added), _tree_windows(root, added, sources), covered))
     return messages
+
+
+def _drop_symmetric(
+    pairs: list[tuple[Func, Func, float]], candidate_keys: set[tuple[str, int]]
+) -> list[tuple[Func, Func, float]]:
+    """One message per clone pair: two new copies name the later one, never both directions."""
+    kept: list[tuple[Func, Func, float]] = []
+    for candidate, match, ratio in pairs:
+        match_key = (match.path, match.line)
+        candidate_key = (candidate.path, candidate.line)
+        if match_key in candidate_keys and candidate_key < match_key:
+            continue
+        kept.append((candidate, match, ratio))
+    return kept
 
 
 def tree_duplicates(root: pathlib.Path, limit: int = 5) -> list[str]:
     """Duplicate function pairs in the game tree, as `ratio path:line name <-> path:line name`."""
-    corpus = [entry for entry in _corpus(root) if len(entry.body) >= MIN_BODY_LINES]
+    corpus = [entry for entry in _corpus(root, {}) if len(entry.body) >= MIN_BODY_LINES]
     pairs = _clone_pairs(corpus, corpus, _anchor_index(corpus))
     rows = [
         f"{ratio:.0%}  {candidate.path}:{candidate.line} `{candidate.name}` <-> "
@@ -429,7 +504,9 @@ def main() -> int:
             return 1
         print("clone_check: no git baseline to compare against (no HEAD, or git missing).")
         return 0
-    messages = diff_duplicates(root, diff_text, None if args.staged else _untracked_lines(root))
+    messages = diff_duplicates(
+        root, diff_text, None if args.staged else _untracked_lines(root), staged=args.staged
+    )
     if messages:
         print("\n".join(messages))
         print(f"\nclone_check failed: {len(messages)} clone(s) added - reuse the existing owner.")

@@ -1349,12 +1349,12 @@ def _clone_check() -> Any:
     return module
 
 
-def _clone_findings(root: pathlib.Path, diff_text: str, extra) -> list[str]:
+def _clone_findings(root: pathlib.Path, diff_text: str, extra, staged: bool) -> list[str]:
     """Duplicated functions/blocks the change adds, judged by Tools/clone_check.py."""
     module = _clone_check()
     if module is None:
         return []
-    return list(module.diff_duplicates(root, diff_text, extra))
+    return list(module.diff_duplicates(root, diff_text, extra, staged=staged))
 
 
 def lint_diff(root: pathlib.Path, staged: bool, base: str | None = None) -> int:
@@ -1374,7 +1374,7 @@ def lint_diff(root: pathlib.Path, staged: bool, base: str | None = None) -> int:
         return 0
     extra = None if staged else _untracked_lines(root)
     errors = _check_added(diff_text, extra, None if staged else root)
-    errors.extend(_clone_findings(root, diff_text, extra))
+    errors.extend(_clone_findings(root, diff_text, extra, staged))
     if errors:
         print("\n".join(errors))
         print(f"\nAnti-slop diff check failed: {len(errors)} violation(s).")

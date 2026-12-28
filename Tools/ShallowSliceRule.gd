@@ -63,12 +63,19 @@ static func _passthrough_counts(entries: Array) -> Dictionary:
 	var counts: Dictionary = {"public": 0, "passthrough": 0}
 	var index: int = 0
 	while index < entries.size():
-		var name_value: String = _declared_name(CodeIndexParser.dict_string(_dict(entries[index]), "text"))
-		if name_value.is_empty():
+		var entry: Dictionary = _dict(entries[index])
+		var declared: String = ""
+		if CodeIndexParser.dict_string(entry, "kind") == "added":
+			declared = _declared_name(CodeIndexParser.dict_string(entry, "text"))
+		if declared.is_empty():
 			index += 1
 			continue
-		var body: Array[String] = []
+		var signature: String = CodeIndexParser.dict_string(entry, "text")
 		index += 1
+		while index < entries.size() and not CodeIndexParser.signature_complete(signature):
+			signature += " " + CodeIndexParser.dict_string(_dict(entries[index]), "text")
+			index += 1
+		var body: Array[String] = []
 		while index < entries.size():
 			var next_text: String = CodeIndexParser.dict_string(_dict(entries[index]), "text")
 			if not _is_body_line(next_text):
@@ -77,7 +84,7 @@ static func _passthrough_counts(entries: Array) -> Dictionary:
 			if not code_line.is_empty():
 				body.append(code_line)
 			index += 1
-		if name_value.begins_with("_"):
+		if declared.begins_with("_"):
 			continue
 		counts["public"] = CodeIndexParser.dict_int(counts, "public") + 1
 		if _is_passthrough(body):

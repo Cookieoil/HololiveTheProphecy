@@ -714,7 +714,7 @@ static func _todo_finding(path_value: String, line: int, text: String) -> Dictio
 
 
 static func _api_finding(path_value: String, line: int, text: String, previous: String) -> Dictionary:
-	if path_value.begins_with(TEST_DIR):
+	if path_value.begins_with(TEST_DIR) or not path_value.ends_with(SCRIPT_SUFFIX):
 		return {}
 	if not _is_public_function(text) or previous.begins_with("##"):
 		return {}
