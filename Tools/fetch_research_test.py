@@ -716,6 +716,22 @@ check("...letting two identical titles land as two files instead of one overwrit
       and (written_root / "reports" / "research" / "godot-tween-notes-2.md").is_file(),
       write_out)
 
+
+def _all_refused_fetch(url: str, timeout: int) -> str:
+    raise fetch_research.FetchError(f"could not fetch `{url}`: 404", 404)
+
+
+fetch_research.fetch_url = _all_refused_fetch
+try:
+    refused_code, refused_out, refused_err = run_cli(
+        workspace("batch-refused"), "https://a.example/x", "https://b.example/y", "--digest-only"
+    )
+finally:
+    fetch_research.fetch_url = _saved_fetch
+check("a batch where every source refused exits 2 and still prints the summary",
+      refused_code == 2 and refused_err == "" and "sources    0 ok, 2 failed" in refused_out,
+      refused_err or refused_out)
+
 grep_root = workspace("grep")
 (grep_root / "page.html").write_text(PAGE, encoding="utf-8")
 grep_code, grep_out, grep_err = run_cli(grep_root, "page.html", "--digest-only", "--grep", "TRANS_CUBIC")
@@ -782,6 +798,32 @@ check("--search with a source argument is refused",
 empty_code, _empty_out, empty_err = run_cli(refuse_root)
 check("no source and no query is a refused call",
       empty_code == 2 and "pass a source URL" in empty_err, empty_err)
+
+_prefetch_calls: list[str] = []
+
+
+def _counted_fetch(url: str, timeout: int) -> str:
+    _prefetch_calls.append(url)
+    return BING_RSS
+
+
+fetch_research.fetch_url = _counted_fetch
+try:
+    blank_code, blank_out, blank_err = run_cli(refuse_root, "--search", "   ")
+    blank_calls = list(_prefetch_calls)
+    _prefetch_calls.clear()
+    regex_code, regex_out, regex_err = run_cli(
+        refuse_root, "--research", "godot", "--grep", "(", "--digest-only"
+    )
+    regex_calls = list(_prefetch_calls)
+finally:
+    fetch_research.fetch_url = _saved_fetch
+check("a blank --search query is refused before any network call",
+      blank_code == 2 and blank_out == "" and "non-empty query" in blank_err and not blank_calls,
+      blank_err or str(blank_calls))
+check("--research with an invalid --grep is refused before the search request is spent",
+      regex_code == 2 and regex_out == "" and "regex" in regex_err and not regex_calls,
+      regex_err or str(regex_calls))
 
 JINA_SEARCH_JSON = """{"code":200,"data":[
  {"title":"Godot Tween &amp; Easing","url":"https://docs.godotengine.org/en/stable/classes/class_tween.html","description":"Use &lt;b&gt;TRANS_CUBIC&lt;/b&gt; with EASE_OUT."},

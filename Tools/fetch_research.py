@@ -1425,17 +1425,21 @@ def batch_next_line(ok: int, saved_any: bool) -> str:
 
 
 def validate_arguments(arguments: argparse.Namespace) -> None:
-    """Refuse flag combinations that would silently apply one source's option to many."""
+    """Refuse bad flag combinations and malformed filters before a single request is spent."""
     sources = list(arguments.source)
     query_mode = arguments.search is not None or arguments.research is not None
     if query_mode and sources:
         raise ResearchError("--search/--research take a query instead of source arguments")
     if not query_mode and not sources:
         raise ResearchError("pass a source URL, or --search/--research with a query")
+    query = arguments.search if arguments.search is not None else arguments.research
+    if query is not None and not query.strip():
+        raise ResearchError("--search/--research needs a non-empty query")
     if arguments.search is not None and (arguments.grep or arguments.query):
         raise ResearchError("--search lists results only - use --research to filter fetched pages")
     if arguments.grep and arguments.query:
         raise ResearchError("pass --grep or --query, not both")
+    build_match_pattern(arguments)
     if len(sources) > 1 or query_mode:
         for attribute, flag in SINGLE_ONLY_FLAGS:
             if getattr(arguments, attribute):
