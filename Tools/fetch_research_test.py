@@ -15,7 +15,10 @@ So each case is pinned offline - no network, no clock - against fixtures the sui
   * the timing - JSON3, XML and WebVTT all answer `[MM:SS]`, because a number misheard is exactly
     what a talk is cited for;
   * the write - the capture lands under `reports/`, its `.gdignore` appears, an existing capture is
-    not silently clobbered, and the digest's last line is the `next:` the caller acts on.
+    not silently clobbered, and the digest's last line is the `next:` the caller acts on;
+  * the fan-out - an RSS search answer parses into results, a batch fetches in parallel and
+    downgrades one refused URL to an error line, and `--grep`/`--query` name matching lines without
+    writing anything with `--digest-only`.
 
 `--transcript-file` is what makes the offline cases possible, and it is also the documented
 recovery for a video this tool cannot caption: the same path serves the test and the real failure.
@@ -26,8 +29,10 @@ from __future__ import annotations
 import contextlib
 import importlib.util
 import io
+import re
 import shutil
 import tempfile
+import threading
 from pathlib import Path
 
 MODULE = Path(__file__).with_name("fetch_research.py")
@@ -569,6 +574,210 @@ finally:
     fetch_research.fetch_url = _saved_fetch
 check("a failed proxy names the empty page as well as the proxy error",
       "no readable HTML" in proxy_error and "proxy 429" in proxy_error, proxy_error)
+
+BING_RSS = """<?xml version="1.0" encoding="utf-8" ?><rss version="2.0"><channel>
+<title>Bing: godot tween</title>
+<item><title>Godot Tween &amp; Easing</title><link>https://docs.godotengine.org/en/stable/classes/class_tween.html</link><description>Use &lt;b&gt;TRANS_CUBIC&lt;/b&gt; with EASE_OUT.</description></item>
+<item><title>Tween talk</title><link>https://example.com/tween-talk</link><description>Second result.</description></item>
+<item><title>Bad scheme</title><link>javascript:alert(1)</link><description>skipped</description></item>
+<item><title>Duplicate</title><link>https://docs.godotengine.org/en/stable/classes/class_tween.html</link><description>dup</description></item>
+</channel></rss>"""
+
+search_results = fetch_research.parse_search_rss(BING_RSS)
+check("an RSS answer parses into title, url and snippet",
+      [result.url for result in search_results] == [
+          "https://docs.godotengine.org/en/stable/classes/class_tween.html",
+          "https://example.com/tween-talk",
+      ], str(search_results))
+check("an RSS title decodes its entity and a snippet drops its inline tags",
+      search_results[0].title == "Godot Tween & Easing"
+      and search_results[0].snippet == "Use TRANS_CUBIC with EASE_OUT.", str(search_results[:1]))
+check("a non-http link and a duplicate URL never become search results",
+      len(search_results) == 2, str(search_results))
+check("an HTML wall is not RSS and parses as no results",
+      fetch_research.parse_search_rss("<html><body>complete the challenge</body></html>") == [])
+long_preview = fetch_research.preview_text("word " * 100)
+check("a long snippet is capped to one preview line",
+      len(long_preview) <= fetch_research.PREVIEW_CHARS and long_preview.endswith("..."),
+      long_preview)
+
+_saved_fetch = fetch_research.fetch_url
+_seen_search_urls: list[str] = []
+
+
+def _rss_fetch(url: str, timeout: int) -> str:
+    _seen_search_urls.append(url)
+    return BING_RSS
+
+
+fetch_research.fetch_url = _rss_fetch
+try:
+    search_root = workspace("search")
+    search_code, search_out, search_err = run_cli(search_root, "--search", "godot tween")
+    top_code, top_out, _top_err = run_cli(
+        workspace("search-top"), "--search", "godot tween", "--top", "1"
+    )
+finally:
+    fetch_research.fetch_url = _saved_fetch
+check("--search lists ranked results without writing anything",
+      search_code == 0 and search_err == "" and not (search_root / "reports").exists(),
+      search_err or search_out)
+check("...numbering the title, the URL and the snippet",
+      "1. Godot Tween & Easing" in search_out
+      and "https://docs.godotengine.org/en/stable/classes/class_tween.html" in search_out
+      and "Use TRANS_CUBIC with EASE_OUT." in search_out, search_out)
+check("...asking the search endpoint for its RSS shape",
+      any("format=rss" in url and "q=godot+tween" in url for url in _seen_search_urls),
+      str(_seen_search_urls))
+check("...and ending on a next step",
+      search_out.rstrip().splitlines()[-1].startswith("next:"), search_out)
+check("--top caps how many search results are listed",
+      top_code == 0 and "1. " in top_out and "2. " not in top_out, top_out)
+
+
+def _wall_fetch(url: str, timeout: int) -> str:
+    return "<html><body>please complete the challenge</body></html>"
+
+
+fetch_research.fetch_url = _wall_fetch
+try:
+    wall_code, wall_out, wall_err = run_cli(workspace("search-wall"), "--search", "godot tween")
+finally:
+    fetch_research.fetch_url = _saved_fetch
+check("a search endpoint that answers a wall is a refused call, not an empty list",
+      wall_code == 2 and wall_out == "" and "no search results" in wall_err, wall_err)
+
+_parallel_barrier = threading.Barrier(2, timeout=5)
+
+
+def _barrier_fetch(url: str, timeout: int) -> str:
+    _parallel_barrier.wait()
+    return PAGE
+
+
+fetch_research.fetch_url = _barrier_fetch
+outcomes: list[fetch_research.SourceOutcome] = []
+barrier_detail = ""
+try:
+    parallel_args = fetch_research.build_parser().parse_args(
+        ["--workers", "2", "https://a.example/page", "https://b.example/page"]
+    )
+    try:
+        outcomes = fetch_research.collect_many(
+            ["https://a.example/page", "https://b.example/page"], parallel_args, WORK
+        )
+        barrier_detail = str(outcomes)
+    except threading.BrokenBarrierError as refusal:
+        barrier_detail = f"fetches ran one after another: {refusal}"
+finally:
+    fetch_research.fetch_url = _saved_fetch
+check("--workers 2 fetches two sources at the same time (only two threads pass the barrier)",
+      [outcome.source for outcome in outcomes] == ["https://a.example/page", "https://b.example/page"]
+      and all(not outcome.error for outcome in outcomes), barrier_detail)
+
+
+def _batch_fetch(url: str, timeout: int) -> str:
+    if "missing" in url:
+        raise fetch_research.FetchError(f"could not fetch `{url}`: 404", 404)
+    return PAGE
+
+
+fetch_research.fetch_url = _batch_fetch
+try:
+    batch_root = workspace("batch")
+    batch_code, batch_out, batch_err = run_cli(
+        batch_root, "https://one.example/page", "https://missing.example/page",
+        "https://two.example/page", "--digest-only",
+    )
+    written_root = workspace("batch-write")
+    write_code, write_out, write_err = run_cli(
+        written_root, "https://one.example/page", "https://two.example/page"
+    )
+finally:
+    fetch_research.fetch_url = _saved_fetch
+check("a batch with one refused URL answers the rest and exits 0",
+      batch_code == 0 and batch_err == "", batch_err or batch_out)
+check("...numbering every source in the order it was passed",
+      all(f"[{position}/3]" in batch_out for position in (1, 2, 3)), batch_out)
+check("...reporting the refused URL as an error line instead of aborting the batch",
+      "error      could not fetch `https://missing.example/page`: 404" in batch_out, batch_out)
+check("...summarizing the ok and failed counts", "sources    2 ok, 1 failed" in batch_out, batch_out)
+check("...writing nothing with --digest-only", not (batch_root / "reports").exists(), batch_out)
+check("a batch writes one capture per source when --digest-only is absent",
+      write_code == 0
+      and len(list((written_root / "reports" / "research").glob("*.md"))) == 2,
+      write_err or write_out)
+check("...letting two identical titles land as two files instead of one overwrite",
+      (written_root / "reports" / "research" / "godot-tween-notes.md").is_file()
+      and (written_root / "reports" / "research" / "godot-tween-notes-2.md").is_file(),
+      write_out)
+
+grep_root = workspace("grep")
+(grep_root / "page.html").write_text(PAGE, encoding="utf-8")
+grep_code, grep_out, grep_err = run_cli(grep_root, "page.html", "--digest-only", "--grep", "TRANS_CUBIC")
+check("--grep prints the matching body line with its line number",
+      grep_code == 0 and re.search(r"L\d+: .*TRANS_CUBIC", grep_out) is not None,
+      grep_err or grep_out)
+check("...and how many lines matched", "matches    1 of 1" in grep_out, grep_out)
+query_code, query_out, _query_err = run_cli(
+    grep_root, "page.html", "--digest-only", "--query", "cubic missing"
+)
+check("--query matches any plain term, case-insensitively",
+      query_code == 0 and re.search(r"L\d+: .*TRANS_CUBIC", query_out) is not None, query_out)
+invalid_code, _invalid_out, invalid_err = run_cli(
+    grep_root, "page.html", "--digest-only", "--grep", "("
+)
+check("an invalid --grep regex is refused", invalid_code == 2 and "regex" in invalid_err, invalid_err)
+
+
+def _research_fetch(url: str, timeout: int) -> str:
+    if url.startswith(fetch_research.SEARCH_URL):
+        return BING_RSS
+    if url.startswith("https://docs.godotengine.org"):
+        return PAGE
+    raise fetch_research.FetchError(f"could not fetch `{url}`: 404", 404)
+
+
+fetch_research.fetch_url = _research_fetch
+try:
+    research_root = workspace("research")
+    research_code, research_out, research_err = run_cli(
+        research_root, "--research", "godot tween", "--digest-only"
+    )
+finally:
+    fetch_research.fetch_url = _saved_fetch
+check("--research searches, fetches the top results and digests them",
+      research_code == 0 and research_err == "" and 'research "godot tween"' in research_out,
+      research_err or research_out)
+check("...showing the fetched page's headings beside its result position",
+      "[1/2] Godot Tween Notes" in research_out and "1. Easing curves" in research_out,
+      research_out)
+check("...reporting the result that refused as an error line",
+      "[2/2] https://example.com/tween-talk" in research_out and "404" in research_out,
+      research_out)
+check("...summarizing the batch", "sources    1 ok, 1 failed" in research_out, research_out)
+check("...and writing nothing with --digest-only",
+      not (research_root / "reports").exists(), research_out)
+
+refuse_root = workspace("refuse")
+slug_code, _slug_out, slug_err = run_cli(
+    refuse_root, "https://a.example/x", "https://b.example/x", "--slug", "one"
+)
+check("--slug with two sources is refused instead of naming both the same",
+      slug_code == 2 and "applies to one source" in slug_err, slug_err)
+show_code, _show_out, show_err = run_cli(
+    refuse_root, "https://a.example/x", "https://b.example/x", "--show"
+)
+check("--show with two sources is refused instead of printing two bodies",
+      show_code == 2 and "applies to one source" in show_err, show_err)
+search_source_code, _search_source_out, search_source_err = run_cli(
+    refuse_root, "--search", "godot", "https://a.example/x"
+)
+check("--search with a source argument is refused",
+      search_source_code == 2 and "source arguments" in search_source_err, search_source_err)
+empty_code, _empty_out, empty_err = run_cli(refuse_root)
+check("no source and no query is a refused call",
+      empty_code == 2 and "pass a source URL" in empty_err, empty_err)
 
 failures = [entry for entry in results if not entry[1]]
 for name, ok, detail in results:

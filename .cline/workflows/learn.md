@@ -43,6 +43,19 @@ the elbow: capture once, cite by line, keep the finding and not the page.
 7. **Say what the capture cost and where it is.** The final line names the path, the claim count and
    the decision, so the next session can re-read the evidence without re-fetching it.
 
+## Many sources at once
+
+- **Find before fetching.** `python Tools/fetch_research.py --search "<query>"` prints ranked
+  title/URL/snippet lines from Bing's RSS answer and writes nothing; `--top N` caps the list.
+- **One call, many pages.** Pass several URLs (`fetch_research.py <url> <url> --digest-only`) or
+  `--research "<query>" --top 5 --digest-only` to search and fetch the top hits in parallel. The
+  report prints one bounded block per source (headings, plus `--grep <regex>` / `--query <terms>`
+  lines with line numbers) and an `ok`/`failed` count; one refused URL is an error line, not an
+  aborted batch.
+- **Read-only is `--digest-only`.** `--search` never writes, and a batch or `--research` with
+  `--digest-only` leaves `reports/` untouched, so a plan-mode turn can research without mutating
+  the tree.
+
 ## Guardrails
 
 - **The capture is evidence, not source of truth.** A fact worth keeping is lifted into `PLAN.md`,

@@ -7,6 +7,9 @@
     python Tools/fetch_research.py <url> --digest-only      # judge it before capturing
     python Tools/fetch_research.py <url> --show             # print the captured body
     python Tools/fetch_research.py "https://host/anim.gif" --fetch-media   # save it, tile a gif
+    python Tools/fetch_research.py --search "godot tween easing"          # ranked URLs, read-only
+    python Tools/fetch_research.py <url> <url> --digest-only --grep tween # parallel batch + filter
+    python Tools/fetch_research.py --research "godot tween easing" --top 5 --digest-only
 
 Why this exists: the repository has no shortage of tools that answer questions about *this* tree
 (`Tools/context_pack.py`, `Docs/symbols.tsv`) and `context7` answers for a library
@@ -16,6 +19,14 @@ technique someone just shipped. Piping one of those into the conversation costs 
 boilerplate per page, and a YouTube link yields a consent wall rather than a transcript, so the Plan
 model either burns its window or invents the content. This tool is the missing elbow: one URL in, a
 bounded Markdown capture on disk plus a digest that names it.
+
+Discovery and batch: research is usually several pages and a Plan model cannot spend a turn per page.
+`--search` reads Bing's RSS answer (`format=rss`), because every keyless HTML engine tested answers
+a stdlib fetch with a wall (DuckDuckGo a challenge, Mojeek a captcha, Brave 429, Jina Search 401);
+`--research` chains that search into a positional list of URLs fetched through one
+`ThreadPoolExecutor`, and `--grep`/`--query` narrows each body to matching lines with line numbers.
+With `--digest-only` every one of those modes writes nothing, so a plan-mode turn can research
+read-only.
 
 Why the capture lands in `reports/` rather than in the tree: it is evidence for one decision, not
 source of truth. `reports/` is gitignored, `Tools/ReportsDir.gd` and every other capture tool write
@@ -48,14 +59,15 @@ never be handed an internal one. Images stay in the capture as `![alt](url)`; `-
 one under `reports/research/media` and, for a gif, tiles the whole animation into a contact sheet when
 `ffmpeg` is on PATH (optional, exactly as `yt-dlp` is).
 
-Exit codes: 0 the source was captured (or digested with `--digest-only`); 2 a refused call - an
-unusable source, a fetch that failed, a video with no reachable transcript, or a capture that
-already exists.
+Exit codes: 0 the source was captured (or digested with `--digest-only`) and for a batch any source
+that answered; 2 a refused call - an unusable source, a failed fetch, a video with no reachable
+transcript, an existing capture, or a batch where every source refused.
 """
 
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import datetime
 import hashlib
 import html
@@ -74,6 +86,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from html.parser import HTMLParser
+from typing import NamedTuple
 
 RESEARCH_DIR = "reports/research"
 GODOT_IGNORE = "reports/.gdignore"
@@ -137,6 +150,24 @@ CONTACT_SHEET_COLUMNS = 4
 FFMPEG = "ffmpeg"
 FFPROBE = "ffprobe"
 IMAGE_MARKER = re.compile(r"!\[[^\]]*\]\(")
+# SEARCH: Bing format=rss is the keyless shape a stdlib fetch parses; DDG/Mojeek/Brave wall.
+SEARCH_URL = "https://www.bing.com/search"
+SEARCH_FORMAT = "rss"
+DEFAULT_TOP_RESULTS = 5
+DEFAULT_WORKERS = 4
+MAX_WORKERS = 8
+DEFAULT_MAX_MATCHES = 5
+BATCH_HEADINGS = 4
+PREVIEW_CHARS = 200
+MATCH_PREVIEW_CHARS = 160
+RSS_ITEM = re.compile(r"<item>(.*?)</item>", re.DOTALL)
+SINGLE_ONLY_FLAGS = (
+    ("slug", "--slug"),
+    ("title", "--title"),
+    ("transcript_file", "--transcript-file"),
+    ("show", "--show"),
+    ("fetch_media", "--fetch-media"),
+)
 
 
 class ResearchError(ValueError):
@@ -159,6 +190,25 @@ class FetchError(ResearchError):
     def __init__(self, message: str, status: int | None = None) -> None:
         super().__init__(message)
         self.status = status
+
+
+class SearchResult(NamedTuple):
+    """One ranked web result: its title, the URL a fetch can take, and a bounded snippet."""
+
+    title: str
+    url: str
+    snippet: str
+
+
+class SourceOutcome(NamedTuple):
+    """One source's fate in a batch: the fetched body, or the refusal that replaced it."""
+
+    source: str
+    title: str = ""
+    body: str = ""
+    kind: str = ""
+    via: str = ""
+    error: str = ""
 
 
 class MarkdownWriter(HTMLParser):
@@ -940,7 +990,7 @@ def render_contact_sheet(
 
 def fetch_media(arguments: argparse.Namespace, root: pathlib.Path) -> str:
     """Save an image or gif under `reports/research/media`, plus a contact sheet for a gif."""
-    source = arguments.source
+    source = arguments.source[0]
     parsed = urllib.parse.urlparse(source)
     if parsed.scheme in ("http", "https"):
         data, content_type = fetch_binary(source, arguments.timeout)
@@ -1125,13 +1175,184 @@ def next_line(saved: str | None) -> str:
     return f"next: read {saved} with a line range, or add --show to print the whole body"
 
 
+def preview_text(text: str, limit: int = PREVIEW_CHARS) -> str:
+    """One bounded line of plain text: tags dropped, entities decoded, whitespace collapsed."""
+    cleaned = " ".join(INLINE_TAG.sub(" ", html.unescape(text)).split())
+    if len(cleaned) <= limit:
+        return cleaned
+    return cleaned[: limit - 3].rstrip() + "..."
+
+
+def rss_field(block: str, name: str) -> str:
+    """The text between the first `<name>...</name>` pair of one RSS item, or ""."""
+    match = re.search(rf"<{name}>(.*?)</{name}>", block, re.DOTALL)
+    return match.group(1) if match else ""
+
+
+def parse_search_rss(markup: str) -> list[SearchResult]:
+    """`(title, url, snippet)` per `<item>` of an RSS answer, deduped by URL, non-http dropped.
+
+    A bot wall answering HTML is not RSS and reads as zero items rather than an error here: only
+    the caller knows the query, so only it can say what a search with no results means.
+    """
+    results: list[SearchResult] = []
+    seen: set[str] = set()
+    for block in RSS_ITEM.findall(markup):
+        link = html.unescape(rss_field(block, "link")).strip()
+        title = preview_text(rss_field(block, "title"))
+        if not title or not link.startswith(("http://", "https://")) or link in seen:
+            continue
+        seen.add(link)
+        results.append(SearchResult(title, link, preview_text(rss_field(block, "description"))))
+    return results
+
+
+def search_web(query: str, top: int, timeout: int) -> list[SearchResult]:
+    """Ranked results for a query, read out of the RSS shape a plain stdlib fetch can parse."""
+    parameters = urllib.parse.urlencode({"q": query, "format": SEARCH_FORMAT})
+    results = parse_search_rss(fetch_url(f"{SEARCH_URL}?{parameters}", timeout))
+    if not results:
+        raise ResearchError(
+            f"no search results for `{query}` - the endpoint answered a wall or nothing; "
+            "rephrase the query, or pass a known URL instead"
+        )
+    return results[: max(1, top)]
+
+
+def build_match_pattern(arguments: argparse.Namespace) -> re.Pattern[str] | None:
+    """The line filter a digest prints: the `--grep` regex, or `--query` terms matched any-of."""
+    if arguments.grep:
+        try:
+            return re.compile(arguments.grep, re.IGNORECASE)
+        except re.error as refusal:
+            raise ResearchError(f"--grep is not a valid regex: {refusal}") from refusal
+    terms = [re.escape(term) for term in (arguments.query or "").split() if term]
+    return re.compile("|".join(terms), re.IGNORECASE) if terms else None
+
+
+def find_matches(
+    body: str, pattern: re.Pattern[str], limit: int
+) -> tuple[list[tuple[int, str]], int]:
+    """`(line number, preview)` for up to `limit` lines matching `pattern`, and the full count."""
+    hits: list[tuple[int, str]] = []
+    total = 0
+    for number, line in enumerate(body.splitlines(), start=1):
+        if not pattern.search(line):
+            continue
+        total += 1
+        if len(hits) < limit:
+            hits.append((number, preview_text(line, MATCH_PREVIEW_CHARS)))
+    return hits, total
+
+
+def print_matches(body: str, pattern: re.Pattern[str], limit: int) -> None:
+    """The single-source digest's match block, in the same shape a batch prints."""
+    hits, total = find_matches(body, pattern, limit)
+    print(f"  matches    {len(hits)} of {total}")
+    for line_number, text in hits:
+        print(f"    L{line_number}: {text}")
+
+
+def collect_safely(source: str, arguments: argparse.Namespace, root: pathlib.Path) -> SourceOutcome:
+    """One source's outcome: the fetched body, or the refusal recorded against that URL."""
+    try:
+        title, body, kind, via = collect(source, arguments, root)
+    except ResearchError as refusal:
+        return SourceOutcome(source=source, error=str(refusal))
+    return SourceOutcome(source=source, title=title, body=body, kind=kind, via=via)
+
+
+def collect_many(
+    sources: list[str], arguments: argparse.Namespace, root: pathlib.Path
+) -> list[SourceOutcome]:
+    """Fetch every source concurrently, keeping input order; one refusal never aborts the batch."""
+    workers = max(1, min(arguments.workers, len(sources), MAX_WORKERS))
+    if workers <= 1:
+        return [collect_safely(source, arguments, root) for source in sources]
+
+    def fetch_one(source: str) -> SourceOutcome:
+        return collect_safely(source, arguments, root)
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+        return list(pool.map(fetch_one, sources))
+
+
+def free_target(directory: pathlib.Path, slug: str) -> pathlib.Path:
+    """A batch capture path that cannot overwrite an earlier one: `slug.md`, `slug-2.md`, ..."""
+    target = directory / f"{slug}.md"
+    counter = 2
+    while target.exists():
+        target = directory / f"{slug}-{counter}.md"
+        counter += 1
+    return target
+
+
+def source_lines(
+    index: int, total: int, outcome: SourceOutcome, body: str, saved: str | None,
+    pattern: re.Pattern[str] | None, limit: int,
+) -> list[str]:
+    """One bounded block of a batch report: provenance, headings, and the lines a filter matched."""
+    lines = [f"[{index}/{total}] {outcome.title or outcome.source}"]
+    lines.append(f"  source     {outcome.source}")
+    lines.append(f"  kind       {outcome.kind}  via {outcome.via}")
+    if saved is None:
+        lines.append("  capture    (not written - --digest-only)")
+    else:
+        lines.append(f"  capture    {saved}  ({len(body):,} chars, ~{len(body) // 4:,} tokens)")
+    found, headings = headings_of(body, BATCH_HEADINGS)
+    lines.append(f"  headings   {headings}")
+    for number, heading in enumerate(found, start=1):
+        lines.append(f"    {number}. {heading}")
+    if pattern is not None:
+        hits, matches = find_matches(body, pattern, limit)
+        lines.append(f"  matches    {len(hits)} of {matches}")
+        for line_number, text in hits:
+            lines.append(f"    L{line_number}: {text}")
+    return lines
+
+
+def batch_next_line(ok: int, saved_any: bool) -> str:
+    """The one line that says where a batch report leads next."""
+    if ok == 0:
+        return "next: read the error lines above, or try one URL with --digest-only"
+    if saved_any:
+        return "next: read a capture path above with a line range, or add --grep to narrow the matches"
+    return "next: re-run without --digest-only to keep captures, or pass one URL with --show"
+
+
+def validate_arguments(arguments: argparse.Namespace) -> None:
+    """Refuse flag combinations that would silently apply one source's option to many."""
+    sources = list(arguments.source)
+    query_mode = arguments.search is not None or arguments.research is not None
+    if query_mode and sources:
+        raise ResearchError("--search/--research take a query instead of source arguments")
+    if not query_mode and not sources:
+        raise ResearchError("pass a source URL, or --search/--research with a query")
+    if arguments.search is not None and (arguments.grep or arguments.query):
+        raise ResearchError("--search lists results only - use --research to filter fetched pages")
+    if arguments.grep and arguments.query:
+        raise ResearchError("pass --grep or --query, not both")
+    if len(sources) > 1 or query_mode:
+        for attribute, flag in SINGLE_ONLY_FLAGS:
+            if getattr(arguments, attribute):
+                raise ResearchError(f"{flag} applies to one source - pass a single URL or drop it")
+    for option, value in (
+        ("--top", arguments.top), ("--workers", arguments.workers), ("--max-matches", arguments.max_matches),
+    ):
+        if value < 1:
+            raise ResearchError(f"{option} must be at least 1")
+
+
 def build_parser() -> argparse.ArgumentParser:
     """The command line: one source, and the budgets a bounded capture needs."""
     parser = argparse.ArgumentParser(
         description="Capture external research (a page or a talk) as bounded Markdown."
     )
     parser.add_argument(
-        "source", help="An http(s) URL or a local .html/.md/.json3/.vtt/.srt/.txt file."
+        "source",
+        nargs="*",
+        help="One or more http(s) URLs or local .html/.md/.json3/.vtt/.srt/.txt files; "
+        "several URLs are fetched in parallel.",
     )
     parser.add_argument("--root", default=".", help="The checkout to read and write (default: cwd).")
     parser.add_argument("--out", default=None, help=f"Capture directory (default: {RESEARCH_DIR}).")
@@ -1166,7 +1387,143 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Treat the source as an image/gif and save it under reports/research/media.",
     )
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument(
+        "--search",
+        metavar="QUERY",
+        default=None,
+        help="Search the web and print the top results without writing anything.",
+    )
+    modes.add_argument(
+        "--research",
+        metavar="QUERY",
+        default=None,
+        help="Search, then fetch the top --top results in parallel and print one digest.",
+    )
+    parser.add_argument(
+        "--top",
+        type=int,
+        default=DEFAULT_TOP_RESULTS,
+        help=f"Search results to use (default {DEFAULT_TOP_RESULTS}; Bing answers at most 10).",
+    )
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=DEFAULT_WORKERS,
+        help=f"Parallel fetches for a batch (default {DEFAULT_WORKERS}, max {MAX_WORKERS}).",
+    )
+    parser.add_argument(
+        "--grep",
+        default=None,
+        help="Regex: print only the body lines that match, with line numbers.",
+    )
+    parser.add_argument(
+        "--query",
+        default=None,
+        help="Plain terms: print body lines matching any term, case-insensitive.",
+    )
+    parser.add_argument(
+        "--max-matches",
+        type=int,
+        default=DEFAULT_MAX_MATCHES,
+        help=f"Matched lines printed per source (default {DEFAULT_MAX_MATCHES}).",
+    )
     return parser
+
+
+def run_search(arguments: argparse.Namespace) -> int:
+    """`--search`: a ranked, read-only list a caller can pick a URL from."""
+    results = search_web(arguments.search, arguments.top, arguments.timeout)
+    lines = [f'fetch_research: search "{arguments.search}"', f"  results    {len(results)}"]
+    for index, result in enumerate(results, start=1):
+        lines.append(f"  {index}. {result.title}")
+        lines.append(f"     {result.url}")
+        if result.snippet:
+            lines.append(f"     {result.snippet}")
+    lines.append(
+        f'next: pass one of those URLs to fetch_research, or run --research "{arguments.search}" '
+        "--digest-only"
+    )
+    print("\n".join(lines))
+    return 0
+
+
+def run_single(source: str, arguments: argparse.Namespace, root: pathlib.Path) -> int:
+    """One source: the capture/digest path, with the optional match block before `next:`."""
+    pattern = build_match_pattern(arguments)
+    title, body, kind, via = collect(source, arguments, root)
+    body, truncated = truncate(body, max(1, arguments.max_chars))
+    saved: str | None = None
+    if not arguments.digest_only:
+        target = local_directory(root, arguments.out) / (
+            (arguments.slug or slugify(title or source)) + ".md"
+        )
+        if target.exists() and not arguments.force:
+            print(
+                f"fetch_research: `{display_path(target, root)}` already exists - pass --force to "
+                "overwrite it, or --slug to keep both",
+                file=sys.stderr,
+            )
+            return 2
+        write_capture(root, target, build_capture(source, kind, title, body, truncated, via))
+        saved = display_path(target, root)
+    print(digest_report(source, kind, title, body, saved, len(body) // 4))
+    if pattern is not None:
+        print_matches(body, pattern, arguments.max_matches)
+    if arguments.show:
+        print("")
+        print(body)
+    print(next_line(saved))
+    return 0
+
+
+def run_many(
+    sources: list[str], arguments: argparse.Namespace, root: pathlib.Path,
+    header: list[str] | None = None,
+) -> int:
+    """Many sources: parallel fetch, one bounded block each, a summary and a real exit code."""
+    pattern = build_match_pattern(arguments)
+    outcomes = collect_many(sources, arguments, root)
+    directory = local_directory(root, arguments.out)
+    lines = list(header or [f"fetch_research: {len(sources)} sources"])
+    ok = 0
+    saved_any = False
+    for index, outcome in enumerate(outcomes, start=1):
+        if outcome.error:
+            lines.append(f"[{index}/{len(outcomes)}] {outcome.source}")
+            lines.append(f"  error      {outcome.error}")
+            continue
+        ok += 1
+        body, truncated = truncate(outcome.body, max(1, arguments.max_chars))
+        saved: str | None = None
+        if not arguments.digest_only:
+            slug = slugify(outcome.title or outcome.source)
+            target = directory / f"{slug}.md"
+            if not arguments.force:
+                target = free_target(directory, slug)
+            write_capture(
+                root, target,
+                build_capture(outcome.source, outcome.kind, outcome.title, body, truncated, outcome.via),
+            )
+            saved = display_path(target, root)
+            saved_any = True
+        lines.extend(source_lines(
+            index, len(outcomes), outcome, body, saved, pattern, arguments.max_matches
+        ))
+    lines.append(f"  sources    {ok} ok, {len(outcomes) - ok} failed")
+    lines.append(batch_next_line(ok, saved_any))
+    print("\n".join(lines))
+    return 0 if ok else 2
+
+
+def run_research(arguments: argparse.Namespace, root: pathlib.Path) -> int:
+    """`--research`: search, then fetch and digest the top hits in one bounded call."""
+    results = search_web(arguments.research, arguments.top, arguments.timeout)
+    header = [
+        f'fetch_research: research "{arguments.research}"',
+        f"  results    {len(results)}",
+    ]
+    return run_many([result.url for result in results], arguments, root, header)
 
 
 def main(argv: list[str]) -> int:
@@ -1182,34 +1539,20 @@ def main(argv: list[str]) -> int:
         print(f"fetch_research: {arguments.root} is not a directory", file=sys.stderr)
         return 2
     try:
+        validate_arguments(arguments)
         if arguments.fetch_media:
             print(fetch_media(arguments, root))
             return 0
-        title, body, kind, via = collect(arguments.source, arguments, root)
+        if arguments.search is not None:
+            return run_search(arguments)
+        if arguments.research is not None:
+            return run_research(arguments, root)
+        if len(arguments.source) == 1:
+            return run_single(arguments.source[0], arguments, root)
+        return run_many(list(arguments.source), arguments, root)
     except ResearchError as refusal:
         print(f"fetch_research: {refusal}", file=sys.stderr)
         return 2
-    body, truncated = truncate(body, max(1, arguments.max_chars))
-    saved: str | None = None
-    if not arguments.digest_only:
-        target = local_directory(root, arguments.out) / (
-            (arguments.slug or slugify(title or arguments.source)) + ".md"
-        )
-        if target.exists() and not arguments.force:
-            print(
-                f"fetch_research: `{display_path(target, root)}` already exists - pass --force to "
-                "overwrite it, or --slug to keep both",
-                file=sys.stderr,
-            )
-            return 2
-        write_capture(root, target, build_capture(arguments.source, kind, title, body, truncated, via))
-        saved = display_path(target, root)
-    print(digest_report(arguments.source, kind, title, body, saved, len(body) // 4))
-    if arguments.show:
-        print("")
-        print(body)
-    print(next_line(saved))
-    return 0
 
 
 if __name__ == "__main__":
