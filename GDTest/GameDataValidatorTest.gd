@@ -395,6 +395,15 @@ func test_a_status_only_on_disk_is_unknown_to_a_bundle_with_its_own_table() -> v
 	assert_bool(_has(_errors(bundle), "unknown status_id 'gloom'")).is_true()
 
 
+## An explicit empty table is still a table: declaring one means no status exists, and the
+## catalog on disk must not leak in behind it.
+func test_an_explicit_empty_status_table_makes_every_status_unknown() -> void:
+	var bundle: Dictionary = _with_effect({"action": "apply_status", "status_id": "gloom"})
+	bundle["statuses"] = {}
+
+	assert_bool(_has(_errors(bundle), "unknown status_id 'gloom'")).is_true()
+
+
 func test_apply_status_with_an_empty_status_is_an_error() -> void:
 	var bundle: Dictionary = _with_effect({"action": "apply_status", "status_id": ""})
 
