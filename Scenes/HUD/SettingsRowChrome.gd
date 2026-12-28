@@ -123,6 +123,7 @@ static func make_dropdown(tooltip: String) -> CanvasDropdown:
 	dropdown.size_flags_horizontal = Control.SIZE_SHRINK_END
 	dropdown.theme_type_variation = &"HudRowDropdown"
 	dropdown.focus_mode = Control.FOCUS_ALL
+	dropdown.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	return dropdown
 
 

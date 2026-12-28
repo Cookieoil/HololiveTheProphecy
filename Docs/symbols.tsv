@@ -3357,7 +3357,7 @@ _asks_on	func	GDTest/TurnLoopTest.gd:275-281	(ui: TurnUI, turn: int) -> int
 _assert_drawable	func	GDTest/KeywordGlossaryTest.gd:299-311	(cards: Array[Dictionary]) -> void
 _assert_face_fits_the_surface	func	GDTest/CardDrawAnimationTest.gd:108-118	(face: Control, rig: CardSurfaceRig) -> void
 _assert_reachable	func	GDTest/InventoryViewportPlaytestTest.gd:232-239	(control: Control) -> void
-_assert_row_states	func	GDTest/UiTokensTest.gd:113-135	(variation: String, right_margin: float) -> void
+_assert_states	func	GDTest/UiTokensTest.gd:153-163	(variation: String, fills: Dictionary, edges: Dictionary, right_margin: float) -> void
 _assertionless_findings	func	Tools/DiffReviewParser.gd:386-393	static (files: Array[Dictionary]) -> Array[Dictionary]
 _attach	func	Core/Inventory/StoneEffect.gd:370-380	static (payloads: Array, payload: Dictionary) -> void
 _attach_dropdowns	func	Scenes/HUD/SettingsPopup.gd:430-434	() -> void
@@ -4931,7 +4931,7 @@ _kit_block	func	Skills/SkillPreviewFormatter.gd:535-545	static (skill: SkillData
 _kit_state	func	GDTest/KeywordInspectionTest.gd:190-193	() -> GameState
 _known_large_files	func	Tools/review_diff.gd:108-120	() -> PackedStringArray
 _label	var	Scenes/HUD/BattleResultPrompt.gd:48-48	: Label
-_label_with_text	func	GDTest/SettingsRowStyleTest.gd:129-134	(root: Node, text: String) -> Label
+_label_with_text	func	GDTest/SettingsRowStyleTest.gd:130-135	(root: Node, text: String) -> Label
 _labels	func	GDTest/HudTooltipTest.gd:92-98	(panel: Control) -> Array[Label]
 _labels_of	func	GDTest/UnitHudReadabilityTest.gd:83-92	(popup: Control) -> Array[Label]
 _land_matured_hits	func	Scenes/BattleUnit/UnitHealthBar.gd:414-438	(delta: float) -> bool
@@ -5102,7 +5102,7 @@ _make_rig	func	GDTest/StageCameraRigTest.gd:37-40	() -> BattleCameraRig
 _make_row	func	Scenes/HUD/DebugMenuPopup.gd:636-641	() -> GridContainer
 _make_scene_root	func	GDTest/BattleOverlayControllerTest.gd:15-25	() -> Node
 _make_section	func	Scenes/HUD/DebugMenuPopup.gd:632-633	(text: String) -> Label
-_make_segment_stop	func	Scenes/HUD/SettingsRowChrome.gd:177-191	static (tooltip: String, label: String, group: ButtonGroup, index: int, on_selected: Callable) -> Button
+_make_segment_stop	func	Scenes/HUD/SettingsRowChrome.gd:178-192	static (tooltip: String, label: String, group: ButtonGroup, index: int, on_selected: Callable) -> Button
 _make_separator	func	Scenes/HUD/SkillTooltipPopup.gd:111-116	(alpha: float) -> ColorRect
 _make_shard	func	Scenes/BattleUnit/UnitHealthBar.gd:530-564	(rng: RandomNumberGenerator, row: int, col: int, cell: Vector2, center: Vector2, half_w: float) -> Dictionary
 _make_skill	func	GDTest/DebugMenuTest.gd:47-48	() -> SkillData
@@ -5128,7 +5128,7 @@ _make_unit_button	func	Scenes/HUD/DebugMenuPopup.gd:702-703	(label: String, comm
 _make_unit_data	func	GDTest/BattleEndTest.gd:71-77	(unit_name: String, is_enemy: bool, hp: int) -> UnitData
 _make_unit_ui	func	GDTest/AccessibilityProfileCoverageTest.gd:50-54	() -> UnitUI
 _make_unit_ui	func	GDTest/EnemyUltAuraTest.gd:32-38	(enemy: Unit) -> UnitUI
-_make_value_label	func	Scenes/HUD/SettingsRowChrome.gd:194-200	static () -> Label
+_make_value_label	func	Scenes/HUD/SettingsRowChrome.gd:195-201	static () -> Label
 _make_visual_copy	func	Scenes/Cards/CardUI.gd:504-525	() -> PanelContainer
 _make_visual_copy	var	Scenes/Cards/CardAnimator.gd:71-71	: Callable
 _make_wrapped_label	func	Scenes/HUD/TelemetryConsentPopup.gd:270-278	(node_name: String, text: String, font_size: int, color: Color) -> Label
@@ -5201,7 +5201,7 @@ _motion_enabled	var	Scenes/BattleScene/BattleStage.gd:86-86	: bool = true
 _mount	func	GDTest/BattleSceneStyleTest.gd:23-35	() -> BattleScene
 _mount	func	GDTest/MessageLogTest.gd:14-26	() -> BattleScene
 _mount	func	GDTest/SettingsChromePlaytestTest.gd:113-125	() -> SettingsPopup
-_mount	func	GDTest/SettingsRowStyleTest.gd:117-126	() -> SettingsPopup
+_mount	func	GDTest/SettingsRowStyleTest.gd:118-127	() -> SettingsPopup
 _mount	func	GDTest/TelemetryUploaderTest.gd:94-96	(uploader: TelemetryUploader) -> void
 _mount	func	GDTest/UiInteractionTest.gd:90-98	() -> Control
 _mount	func	GDTest/UiSnapshotTest.gd:17-30	(seed_value: int) -> BattleScene
@@ -7311,7 +7311,7 @@ aspect_for	func	Core/Graphics/DisplayModePlan.gd:90-93	static (aspect_ratio: Str
 aspect_option	var	Scenes/HUD/GraphicsTabView.gd:53-53	: CanvasDropdown
 aspect_ratio	var	Core/Graphics/GraphicsSettings.gd:83-83	: String = DEFAULT_ASPECT
 attach_focus_ring	func	Scenes/HUD/HotkeysTabView.gd:201-207	static (control: Control) -> void
-attach_focus_ring	func	Scenes/HUD/SettingsRowChrome.gd:171-172	static (control: Control) -> void
+attach_focus_ring	func	Scenes/HUD/SettingsRowChrome.gd:172-173	static (control: Control) -> void
 attach_host	func	Scenes/HUD/CanvasDropdown.gd:114-118	(host: Control) -> void
 attach_to	func	Scenes/HUD/OutlineGlow.gd:39-51	static (target_control: Control, p_corner_radius: float = 8.0, p_bleed: float = 15.0) -> OutlineGlow
 attribute	func	Tools/CodeIndexParser.gd:633-634	static (line: String, attribute_name: String) -> String
@@ -8390,15 +8390,15 @@ main_label	var	Scenes/HUD/TelemetryConsentPopup.gd:78-78	: Label
 make	func	Core/Stage/CameraCue.gd:49-66	static (p_zone: Zone, p_zoom: float, p_vignette: float, p_travel_share: float, p_hold_share: float, p_ease: Ease = Ease.GLIDE, p_letterbox: float = 0.0) -> CameraCue
 make	func	Core/Stage/CameraKeyframe.gd:30-47	static (p_offset: Vector2, p_zoom: float, p_vignette: float, p_travel: float, p_hold: float, p_ease: CameraCue.Ease = CameraCue.Ease.GLIDE, p_letterbox: float = 0.0) -> CameraKeyframe
 make_check	func	Scenes/HUD/SettingsRowChrome.gd:77-85	static (tooltip: String) -> CheckBox
-make_dropdown	func	Scenes/HUD/SettingsRowChrome.gd:119-126	static (tooltip: String) -> CanvasDropdown
+make_dropdown	func	Scenes/HUD/SettingsRowChrome.gd:119-127	static (tooltip: String) -> CanvasDropdown
 make_focus_box	func	Scenes/HUD/HotkeysTabView.gd:188-195	static () -> StyleBoxFlat
 make_gap	func	Scenes/HUD/HudOptionsChrome.gd:87-92	static () -> Control
 make_merge_plate	func	Scenes/Cards/CardAnimator.gd:158-162	() -> ForgePlate
 make_merge_plate	func	Scenes/Cards/CardUI.gd:411-412	() -> ForgePlate
-make_readout	func	Scenes/HUD/SettingsRowChrome.gd:159-165	static (width: float) -> Label
+make_readout	func	Scenes/HUD/SettingsRowChrome.gd:160-166	static (width: float) -> Label
 make_segment_bar	func	Scenes/HUD/SettingsRowChrome.gd:94-110	static (row: HBoxContainer, tooltip: String, labels: Array[String], on_selected: Callable) -> Array[Button]
-make_step_button	func	Scenes/HUD/SettingsRowChrome.gd:146-155	static (text: String, tooltip: String, handler: Callable) -> Button
-make_stepper	func	Scenes/HUD/SettingsRowChrome.gd:131-142	static (row: HBoxContainer, tooltip: String, on_prev: Callable, on_next: Callable) -> HBoxContainer
+make_step_button	func	Scenes/HUD/SettingsRowChrome.gd:147-156	static (text: String, tooltip: String, handler: Callable) -> Button
+make_stepper	func	Scenes/HUD/SettingsRowChrome.gd:132-143	static (row: HBoxContainer, tooltip: String, on_prev: Callable, on_next: Callable) -> HBoxContainer
 make_stream	func	Core/RunRng.gd:56-59	static (run_seed: int, stream: String) -> RandomNumberGenerator
 manager	var	Tools/BattleSimulator.gd:328-328	: GameManager = null
 mark_consumed	func	Scenes/Cards/CardUI.gd:200-215	() -> void
@@ -9603,7 +9603,7 @@ test_a_leaf_screen_change_says_to_play_it_yourself	func	GDTest/DiffReviewOwnerSu
 test_a_lift_inside_the_band_is_not_reported	func	GDTest/TriageParserTest.gd:92-96	() -> void
 test_a_line_states_the_mechanic_and_leaves_the_numbers_to_the_stat_row	func	GDTest/StoneTextTest.gd:188-191	() -> void
 test_a_linked_term_opens_its_card_beside_the_term	func	GDTest/UnitInspectorPlaytestTest.gd:312-334	() -> void
-test_a_live_row_control_resolves_its_box_through_the_theme	func	GDTest/SettingsRowStyleTest.gd:82-99	() -> void
+test_a_live_row_control_resolves_its_box_through_the_theme	func	GDTest/SettingsRowStyleTest.gd:83-100	() -> void
 test_a_living_board_never_ends_the_player_phase	func	GDTest/BattleEndTest.gd:283-287	() -> void
 test_a_living_boss_is_never_a_cleared_wave	func	GDTest/BattleEndTest.gd:213-217	() -> void
 test_a_locale_leads_with_its_own_face_and_keeps_every_other	func	GDTest/UiFontCoverageTest.gd:194-212	() -> void
@@ -10293,7 +10293,7 @@ test_every_rich_text_item_is_filled	func	GDTest/UiFontCoverageTest.gd:76-85	() -
 test_every_rng_allowlist_entry_is_still_needed	func	GDTest/DeterminismTest.gd:387-397	() -> void
 test_every_row_variation_is_in_the_theme	func	GDTest/SettingsRowStyleTest.gd:26-30	() -> void
 test_every_sample_is_drawable_by_the_project_theme	func	GDTest/LanguageSettingsTest.gd:62-81	() -> void
-test_every_section_band_comes_from_the_theme	func	GDTest/SettingsRowStyleTest.gd:62-79	() -> void
+test_every_section_band_comes_from_the_theme	func	GDTest/SettingsRowStyleTest.gd:63-80	() -> void
 test_every_settings_surface_is_square	func	GDTest/SettingsPopupStyleTest.gd:84-95	() -> void
 test_every_shipped_completed_item_keeps_its_promise	func	GDTest/StoneTextTest.gd:223-241	() -> void
 test_every_shipped_finished_item_has_a_mechanic	func	GDTest/ItemRulesTest.gd:284-299	() -> void
@@ -10685,7 +10685,7 @@ test_the_dice_progression_is_coerced_to_ints	func	GDTest/DataLoaderTest.gd:188-1
 test_the_dimming_and_header_copy_keep_their_scene_values	func	GDTest/InventoryStyleTest.gd:294-313	() -> void
 test_the_discard_pile_reads_most_recent_first	func	GDTest/PileSummaryTest.gd:40-47	() -> void
 test_the_discard_tab_switches_the_page_and_the_close_button_shuts_it	func	GDTest/PileViewerPlaytestTest.gd:134-154	() -> void
-test_the_display_revert_dialog_wears_the_theme	func	GDTest/SettingsRowStyleTest.gd:102-114	() -> void
+test_the_display_revert_dialog_wears_the_theme	func	GDTest/SettingsRowStyleTest.gd:103-115	() -> void
 test_the_display_row_names_each_monitors_size_and_the_primary_one	func	GDTest/DisplayOptionBindingTest.gd:634-647	() -> void
 test_the_display_tools_are_not_gated_by_the_turn_loop	func	GDTest/DisplayDebugPlaytestTest.gd:192-200	() -> void
 test_the_display_tools_do_nothing_while_the_window_cannot_move	func	GDTest/DisplayOptionBindingTest.gd:534-540	() -> void
@@ -10736,7 +10736,7 @@ test_the_hook_payload_matches_the_event	func	GDTest/HookPipelineTest.gd:375-387	
 test_the_hotkeys_aliases_match_the_table	func	GDTest/UiTokensTest.gd:66-76	() -> void
 test_the_hover_glow_matches_the_retired_factory	func	GDTest/UnitUIStyleTest.gd:64-84	() -> void
 test_the_hud_roots_wear_the_shared_theme	func	GDTest/BattleSceneStyleTest.gd:41-50	() -> void
-test_the_hud_theme_disabled_box_matches_the_table	func	GDTest/UiTokensTest.gd:104-110	() -> void
+test_the_hud_theme_disabled_box_matches_the_table	func	GDTest/UiTokensTest.gd:144-150	() -> void
 test_the_icon_button_styles_are_all_empty	func	GDTest/BattleSceneStyleTest.gd:92-96	() -> void
 test_the_icon_opens_the_window_and_cancel_puts_the_mix_back	func	GDTest/AudioSystemTest.gd:750-766	() -> void
 test_the_indicator_option_decides_what_a_missed_quick_cast_does	func	GDTest/BattleScenePlaytestTest.gd:604-623	() -> void
@@ -10771,7 +10771,7 @@ test_the_line_form_parses_every_action	func	GDTest/PlaytestActionsTest.gd:19-30	
 test_the_list_is_ordered_by_severity_then_name	func	GDTest/TriageParserTest.gd:159-173	() -> void
 test_the_list_opens_on_the_board_and_a_click_chooses_an_entry	func	GDTest/CanvasDropdownPlaytestTest.gd:47-75	() -> void
 test_the_list_tiles_are_the_hand_card_face	func	GDTest/PileViewerPlaytestTest.gd:367-399	() -> void
-test_the_live_pages_wear_the_row_variations	func	GDTest/SettingsRowStyleTest.gd:33-59	() -> void
+test_the_live_pages_wear_the_row_variations	func	GDTest/SettingsRowStyleTest.gd:33-60	() -> void
 test_the_local_spool_is_pruned_to_the_cap	func	GDTest/TelemetryUploaderTest.gd:847-857	() -> void
 test_the_lock_button_keeps_a_carried_stone_in_hand	func	GDTest/InventoryGuardPlaytestTest.gd:96-125	() -> void
 test_the_loop_ends_the_battle_as_soon_as_the_final_wave_dies	func	GDTest/BattleEndTest.gd:376-393	() -> void
@@ -10862,7 +10862,7 @@ test_the_result_cutscene_runs_at_once_and_drops_the_ghost_imprint	func	GDTest/Ac
 test_the_result_screen_blocks_clicks_to_the_board_behind_it	func	GDTest/BattleEndTest.gd:621-628	() -> void
 test_the_retry_backoff_is_spread_but_never_shortened	func	GDTest/TelemetryUploaderTest.gd:272-290	() -> void
 test_the_riffle_pitch_stops_climbing_after_a_full_hand	func	GDTest/AudioSystemTest.gd:344-350	() -> void
-test_the_row_controls_match_the_control_tokens	func	GDTest/UiTokensTest.gd:98-101	() -> void
+test_the_row_controls_match_the_control_tokens	func	GDTest/UiTokensTest.gd:98-115	() -> void
 test_the_row_variations_match_the_table	func	GDTest/UiTokensTest.gd:84-95	() -> void
 test_the_run_number_increments_per_battle	func	GDTest/TelemetryTest.gd:668-681	() -> void
 test_the_run_records_the_flags_that_were_on	func	GDTest/TelemetryTest.gd:290-309	() -> void
@@ -10891,6 +10891,7 @@ test_the_scene_wears_the_settings_variations	func	GDTest/SettingsPopupStyleTest.
 test_the_scene_wears_the_unit_variations	func	GDTest/UnitUIStyleTest.gd:98-113	() -> void
 test_the_screen_tab_reports_the_monitor_the_window_is_on	func	GDTest/DisplayDebugPlaytestTest.gd:108-123	() -> void
 test_the_seed_is_recorded_on_the_run	func	GDTest/TelemetryTest.gd:652-664	() -> void
+test_the_segment_button_matches_the_quick_cast_chip	func	GDTest/UiTokensTest.gd:118-141	() -> void
 test_the_selector_offers_the_ten_shipped_languages	func	GDTest/LanguageSettingsTest.gd:26-33	() -> void
 test_the_shader_receives_the_mode_and_the_clamped_strength	func	GDTest/ColorblindOverlayTest.gd:54-62	() -> void
 test_the_shake_is_gone_by_the_frame_the_release_lands	func	GDTest/StageCameraRigTest.gd:563-573	() -> void

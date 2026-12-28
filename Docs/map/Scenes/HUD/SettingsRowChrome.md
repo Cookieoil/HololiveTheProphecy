@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/SettingsRowChrome.gd` — `class_name SettingsRowChrome` extends `RefCounted`
 
-`202` lines · [back to the map](../../../CODEBASE_MAP.md)
+`203` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Shared row layout for the record-backed options pages. Graphics and Accessibility are two pages of one window, so a setting on either page has to be the same wi…
 
@@ -26,15 +26,15 @@ Public API:
 - L55-68 `static add_row(page: VBoxContainer, caption: String, tooltip: String) -> HBoxContainer` — Adds one setting row and returns it, so the caller puts its control in the column. The caption keeps the pointer (MOUSE_FILTER_PASS) instead of ignoring it: the…
 - L77-85 `static make_check(tooltip: String) -> CheckBox` — An on/off switch for a row's control column. The project theme has no checkbox icons of its own, and the built-in unchecked box is drawn in the panel's own near…
 - L94-110 `static make_segment_bar(row: HBoxContainer, tooltip: String, labels: Array[String], on_selected: Callable) -> Array[Button]` — A row of mutually exclusive stops of one width each - the Battle Speed gauge. Every stop is on screen at once (a stepper would hide the in-between stops behind…
-- L119-126 `static make_dropdown(tooltip: String) -> CanvasDropdown` — A dropdown sized to the control column and wearing the same chrome as the switches. It is `CanvasDropdown` rather than an `OptionButton` because the engine's ow…
-- L131-142 `static make_stepper(row: HBoxContainer, tooltip: String, on_prev: Callable, on_next: Callable) -> HBoxContainer` — The `<` value `>` control every cyclic option uses, added to `row` and returned with its arrows at child 0 and 2 and its value label at child 1.
-- L146-155 `static make_step_button(text: String, tooltip: String, handler: Callable) -> Button` — One arrow of a stepper.
-- L159-165 `static make_readout(width: float) -> Label` — A right-aligned value label, the same shape the Sound page gives its readouts.
-- L171-172 `static attach_focus_ring(control: Control) -> void` — Puts the window's focus ring on a control built outside this file - a slider, the window's own footer - so every focusable thing in the window is reachable and…
+- L119-127 `static make_dropdown(tooltip: String) -> CanvasDropdown` — A dropdown sized to the control column and wearing the same chrome as the switches. It is `CanvasDropdown` rather than an `OptionButton` because the engine's ow…
+- L132-143 `static make_stepper(row: HBoxContainer, tooltip: String, on_prev: Callable, on_next: Callable) -> HBoxContainer` — The `<` value `>` control every cyclic option uses, added to `row` and returned with its arrows at child 0 and 2 and its value label at child 1.
+- L147-156 `static make_step_button(text: String, tooltip: String, handler: Callable) -> Button` — One arrow of a stepper.
+- L160-166 `static make_readout(width: float) -> Label` — A right-aligned value label, the same shape the Sound page gives its readouts.
+- L172-173 `static attach_focus_ring(control: Control) -> void` — Puts the window's focus ring on a control built outside this file - a slider, the window's own footer - so every focusable thing in the window is reachable and…
 
 Private:
-- L177-191 `_make_segment_stop`
-- L194-200 `_make_value_label`
+- L178-192 `_make_segment_stop`
+- L195-201 `_make_value_label`
 
 Uses: CanvasDropdown, HotkeysTabView, HudOptionsChrome
 Used by: Scenes/HUD/AccessibilityTabView.gd, Scenes/HUD/GeneralTabView.gd, Scenes/HUD/GraphicsTabView.gd, Scenes/HUD/SoundTabView.gd

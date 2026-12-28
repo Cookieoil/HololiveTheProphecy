@@ -151,7 +151,7 @@
 | [`Scenes/HUD/PileViewerPopup.gd`](map/Scenes/HUD/PileViewerPopup.md) | `PileViewerPopup` | 607 | The Deck / Discard pile viewer, opened from the two top-bar… |
 | [`Scenes/HUD/ResumeRunPrompt.gd`](map/Scenes/HUD/ResumeRunPrompt.md) | `ResumeRunPrompt` | 217 | The launch-time offer to continue the run the player was in.… |
 | [`Scenes/HUD/SettingsPopup.gd`](map/Scenes/HUD/SettingsPopup.md) | `SettingsPopup` | 721 | The options window, opened from the top bar's Settings icon.… |
-| [`Scenes/HUD/SettingsRowChrome.gd`](map/Scenes/HUD/SettingsRowChrome.md) | `SettingsRowChrome` | 202 | Shared row layout for the record-backed options pages. Graph… |
+| [`Scenes/HUD/SettingsRowChrome.gd`](map/Scenes/HUD/SettingsRowChrome.md) | `SettingsRowChrome` | 203 | Shared row layout for the record-backed options pages. Graph… |
 | [`Scenes/HUD/SkillTooltipPopup.gd`](map/Scenes/HUD/SkillTooltipPopup.md) | `SkillTooltipPopup` | 413 | A term the player pointed at inside the body, so its card ca… |
 | [`Scenes/HUD/SoundTabView.gd`](map/Scenes/HUD/SoundTabView.md) | `SoundTabView` | 311 | The Sound page of the options window: one row per audio bus,… |
 | [`Scenes/HUD/TelemetryConsentPopup.gd`](map/Scenes/HUD/TelemetryConsentPopup.md) | `TelemetryConsentPopup` | 336 | First-launch disclosure for gameplay telemetry: a full-scree… |
@@ -305,7 +305,7 @@
 | [`GDTest/RunSaveStoreTest.gd`](map/GDTest/RunSaveStoreTest.md) | `RunSaveStoreTest` | 154 | Locks the crash-safe half of the run checkpoint (Core/Save/R… |
 | [`GDTest/SettingsChromePlaytestTest.gd`](map/GDTest/SettingsChromePlaytestTest.md) | `SettingsChromePlaytestTest` | 150 | Locks the chrome the options window wears above and around i… |
 | [`GDTest/SettingsPopupStyleTest.gd`](map/GDTest/SettingsPopupStyleTest.md) | `SettingsPopupStyleTest` | 297 | Locks the options window's shell to its scene and the shared… |
-| [`GDTest/SettingsRowStyleTest.gd`](map/GDTest/SettingsRowStyleTest.md) | `SettingsRowStyleTest` | 135 | Locks the record-backed options pages to the shared HUD them… |
+| [`GDTest/SettingsRowStyleTest.gd`](map/GDTest/SettingsRowStyleTest.md) | `SettingsRowStyleTest` | 136 | Locks the record-backed options pages to the shared HUD them… |
 | [`GDTest/SettingsViewportPlaytestTest.gd`](map/GDTest/SettingsViewportPlaytestTest.md) | `SettingsViewportPlaytestTest` | 193 | Holds the options window inside the screen the player is act… |
 | [`GDTest/SkillCameraTargetsTest.gd`](map/GDTest/SkillCameraTargetsTest.md) | `SkillCameraTargetsTest` | 118 | Locks what a camera cue is handed after a skill resolves (Sk… |
 | [`GDTest/SkillContextFactoryTest.gd`](map/GDTest/SkillContextFactoryTest.md) | `SkillContextFactoryTest` | 346 | Locks Managers/SkillContextFactory.gd directly: the callable… |
@@ -328,7 +328,7 @@
 | [`GDTest/UiFontCoverageTest.gd`](map/GDTest/UiFontCoverageTest.md) | `UiFontCoverageTest` | 283 | Locks the interface's font chain: the project theme must dra… |
 | [`GDTest/UiInteractionTest.gd`](map/GDTest/UiInteractionTest.md) | `UiInteractionTest` | 361 | Locks the real-input driver (Tools/UiInteractionDriver.gd):… |
 | [`GDTest/UiSnapshotTest.gd`](map/GDTest/UiSnapshotTest.md) | `UiSnapshotTest` | 83 | Locks the seams the UI snapshot pipeline (Tools/snapshot_run… |
-| [`GDTest/UiTokensTest.gd`](map/GDTest/UiTokensTest.md) | `UiTokensTest` | 136 | Pins the two UI tables so the promise each one makes in pros… |
+| [`GDTest/UiTokensTest.gd`](map/GDTest/UiTokensTest.md) | `UiTokensTest` | 164 | Pins the two UI tables so the promise each one makes in pros… |
 | [`GDTest/UnitHealthBarTest.gd`](map/GDTest/UnitHealthBarTest.md) | `UnitHealthBarTest` | 787 | Locks the HP / shield bar down before and after it moved out… |
 | [`GDTest/UnitHudPlaytestTest.gd`](map/GDTest/UnitHudPlaytestTest.md) | `UnitHudPlaytestTest` | 223 | Locks the status badge through the route a player takes: a r… |
 | [`GDTest/UnitHudReadabilityTest.gd`](map/GDTest/UnitHudReadabilityTest.md) | `UnitHudReadabilityTest` | 661 | Locks what a unit widget says without a hover: the `current/… |

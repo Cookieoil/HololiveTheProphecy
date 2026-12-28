@@ -37,6 +37,7 @@ func test_the_live_pages_wear_the_row_variations() -> void:
 	var dropdown: CanvasDropdown = popup.general_view.language_dropdown
 	assert_bool(dropdown.theme_type_variation == &"HudRowDropdown").is_true()
 	assert_bool(dropdown.has_theme_stylebox_override("normal")).is_false()
+	assert_int(dropdown.mouse_default_cursor_shape).is_equal(Control.CURSOR_POINTING_HAND)
 	var stop: Button = popup.general_view.speed_buttons[0]
 	assert_bool(stop.theme_type_variation == &"HudSegmentButton").is_true()
 	assert_bool(stop.has_theme_stylebox_override("normal")).is_false()

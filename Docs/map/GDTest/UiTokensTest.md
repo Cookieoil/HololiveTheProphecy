@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/UiTokensTest.gd` — `class_name UiTokensTest` extends `GdUnitTestSuite`
 
-`136` lines · [back to the map](../../CODEBASE_MAP.md)
+`164` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Pins the two UI tables so the promise each one makes in prose cannot drift: the band order `UiLayers` documents, the scene-owned CanvasLayers that have to match…
 
@@ -18,11 +18,12 @@ Public API:
 - L66-76 `test_the_hotkeys_aliases_match_the_table() -> void`
 - L79-81 `test_the_tooltip_aliases_match_the_table() -> void`
 - L84-95 `test_the_row_variations_match_the_table() -> void`
-- L98-101 `test_the_row_controls_match_the_control_tokens() -> void`
-- L104-110 `test_the_hud_theme_disabled_box_matches_the_table() -> void`
+- L98-115 `test_the_row_controls_match_the_control_tokens() -> void`
+- L118-141 `test_the_segment_button_matches_the_quick_cast_chip() -> void`
+- L144-150 `test_the_hud_theme_disabled_box_matches_the_table() -> void`
 
 Private:
-- L113-135 `_assert_row_states`
+- L153-163 `_assert_states`
 
 Uses: DebugMenuPopup, HotkeysTabView, HudTooltip, UiLayers, UiPalette
 Used by: —
