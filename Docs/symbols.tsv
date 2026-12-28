@@ -3138,7 +3138,7 @@ _allies	func	GDTest/UnitInspectorPlaytestTest.gd:596-597	() -> Array[Unit]
 _allies	func	Scenes/BattleScene/BattleControllerInput.gd:466-470	() -> Array[Unit]
 _allies	var	Scenes/HUD/UnitInspectorPanel.gd:109-109	: Array[Unit] = []
 _allies_row	var	Scenes/HUD/BattleOverlayController.gd:35-35	: Control
-_allowed_keys	func	Core/StatusRegistry.gd:207-212	static () -> PackedStringArray
+_allowed_keys	func	Core/StatusRegistry.gd:211-216	static () -> PackedStringArray
 _ally	func	GDTest/KeywordInspectionTest.gd:196-206	() -> Unit
 _ally_at	func	Scenes/BattleScene/BattleControllerInput.gd:480-484	(slot: int) -> Unit
 _ally_at	func	Scenes/BattleScene/BattleHotkeyController.gd:290-294	(slot: int) -> Unit
@@ -4007,7 +4007,7 @@ _definition	var	Core/Hooks/ItemModifier.gd:20-20	: ItemDefinition = null
 _definition	var	Scenes/HUD/InventoryHeldPreview.gd:38-38	: ItemDefinition = null
 _definition_of	func	Core/Inventory/InventorySockets.gd:110-116	static (state: GameState, instance_id: int) -> ItemDefinition
 _definition_of	func	Scenes/HUD/InventoryBenchView.gd:136-141	(entry: Dictionary) -> ItemDefinition
-_definition_problems	func	Core/StatusRegistry.gd:162-190	static (context: String, def: Dictionary) -> PackedStringArray
+_definition_problems	func	Core/StatusRegistry.gd:166-194	static (context: String, def: Dictionary) -> PackedStringArray
 _definitions	func	GDTest/FeatureFlagsTest.gd:21-53	() -> Dictionary
 _definitions	func	Scenes/BattleScene/RunSaveBinding.gd:111-117	() -> Dictionary
 _defs	var	Core/Hooks/StatusModifierAdapter.gd:18-18	: Dictionary = {}
@@ -4234,7 +4234,7 @@ _engine_popups	func	GDTest/CanvasDropdownPlaytestTest.gd:126-130	(scene: BattleS
 _ensure_canvas_group	func	Scenes/BattleUnit/SpinePortrait.gd:727-734	() -> CanvasGroup
 _ensure_dir	func	Core/Telemetry/JsonlFileSink.gd:120-123	() -> void
 _ensure_label	func	Tools/triage.gd:166-173	(label: String) -> void
-_ensure_loaded	func	Core/StatusRegistry.gd:215-218	static () -> void
+_ensure_loaded	func	Core/StatusRegistry.gd:219-222	static () -> void
 _ensure_mipmapped_silhouette	func	Scenes/HUD/OutlineGlow.gd:223-246	static (tex: Texture2D) -> Texture2D
 _ensure_shared_resources	func	Scenes/HUD/OutlineGlow.gd:204-220	static () -> void
 _entry	func	GDTest/ItemRulesTest.gd:8-18	(overrides: Dictionary = {}) -> Dictionary
@@ -5252,7 +5252,7 @@ _node_with_method	func	Tools/PlaytestRecorder.gd:240-246	(root: CanvasItem, meth
 _noise_signed	func	Core/Stage/BattleCameraRig.gd:600-604	(x: float) -> float
 _normalise_config_allies	func	Tools/dataBuilder.gd:704-725	(raw: Variant, units: Dictionary) -> Array
 _normalize_entry	func	Core/FeatureFlags.gd:167-185	static (flag_name: String, entry: Dictionary, errors: PackedStringArray) -> Dictionary
-_normalize_id	func	Core/StatusRegistry.gd:149-150	static (status_id: String) -> String
+_normalize_id	func	Core/StatusRegistry.gd:153-154	static (status_id: String) -> String
 _normalize_status_id	func	Core/Unit.gd:315-316	(status_id: String) -> String
 _normalize_unit_key	func	Scenes/BattleUnit/UnitUI.gd:800-803	(display_name: String) -> String
 _normalized_text	func	Tools/gen_code_index.gd:182-183	(res_path: String) -> String
@@ -5763,7 +5763,7 @@ _pose_reveal	func	Scenes/Cards/CardUI.gd:437-438	(u: float) -> void
 _pose_toward	func	Core/Stage/BattleCameraRig.gd:521-522	(focus: Vector2, scale: float) -> Vector2
 _pose_vignette	var	Core/Stage/BattleCameraRig.gd:109-109	: float = 0.0
 _pose_zoom	var	Core/Stage/BattleCameraRig.gd:108-108	: float = 1.0
-_positive_whole	func	Core/StatusRegistry.gd:194-204	static (value: Variant) -> int
+_positive_whole	func	Core/StatusRegistry.gd:198-208	static (value: Variant) -> int
 _post_current	func	Managers/TelemetryUploader.gd:400-417	() -> void
 _prepare	func	GDTest/TelemetryTest.gd:214-226	(sink: MemorySink, ui: ScriptedUI, run_id: String) -> GameManager
 _prepare	func	GDTest/TurnLoopTest.gd:210-244	(waves: Array, ally_data: UnitData, sink: MemorySink, ui: TurnUI, mode: int = GameState.WaveTransition.FULL_TURN) -> GameManager
@@ -5857,7 +5857,7 @@ _read_description	func	Core/FeatureFlags.gd:209-224	static (flag_name: String, e
 _read_effects	func	Tools/dataBuilder.gd:552-585	(grid: Array, enums: Dictionary, skills: Dictionary) -> Dictionary
 _read_enabled	func	Core/FeatureFlags.gd:198-206	static (flag_name: String, entry: Dictionary, errors: PackedStringArray) -> bool
 _read_enums	func	Tools/dataBuilder.gd:224-244	(grid: Array) -> Dictionary
-_read_file	func	Core/StatusRegistry.gd:222-237	static (path: String) -> Variant
+_read_file	func	Core/StatusRegistry.gd:226-241	static (path: String) -> Variant
 _read_float	func	Core/Accessibility/AccessibilitySettings.gd:233-240	(raw: Variant, fallback: float) -> float
 _read_fps	func	Core/Graphics/GraphicsSettings.gd:363-367	(raw: Variant, fallback: int) -> int
 _read_int	func	Core/Accessibility/AccessibilitySettings.gd:223-230	(raw: Variant, fallback: int) -> int
@@ -6894,7 +6894,7 @@ _units_of	func	Scenes/HUD/BattleOverlayController.gd:273-277	(uis: Array[UnitUI]
 _units_of	func	Tools/SnapshotRunner.gd:484-492	(scene: BattleScene) -> Dictionary[Unit, UnitUI]
 _units_text	func	GDTest/GameDataValidatorTest.gd:682-689	() -> String
 _units_to_ui	var	Scenes/HUD/BattleOverlayController.gd:31-31	: Dictionary[Unit, UnitUI] = {}
-_unknown_key_problems	func	Core/StatusRegistry.gd:153-159	static (context: String, def: Dictionary, allowed_keys: PackedStringArray) -> PackedStringArray
+_unknown_key_problems	func	Core/StatusRegistry.gd:157-163	static (context: String, def: Dictionary, allowed_keys: PackedStringArray) -> PackedStringArray
 _unquote	func	Core/Localization/TranslationLoader.gd:162-163	static (text: String) -> String
 _unstaged_flags	func	Tools/DiffReviewParser.gd:458-475	static (entries: Array) -> Array[Dictionary]
 _untranslated	func	GDTest/TranslationLoaderTest.gd:169-178	() -> String
@@ -8344,7 +8344,7 @@ list_rows	func	Scenes/HUD/CanvasDropdown.gd:205-206	() -> Node
 living_count	func	Core/Telemetry/TelemetrySchema.gd:254-259	static (units: Array[Unit]) -> int
 load_all	func	Core/Localization/TranslationLoader.gd:40-57	static (dir_path: String = DEFAULT_DIR, locales: PackedStringArray = PackedStringArray()) -> int
 load_database	func	Core/DataLoader.gd:111-132	static () -> GameDatabase
-load_from	func	Core/StatusRegistry.gd:111-118	static (path: String) -> bool
+load_from	func	Core/StatusRegistry.gd:111-121	static (path: String) -> bool
 load_from	func	Core/Telemetry/TelemetryConsent.gd:157-158	static (path: String = DEFAULT_PATH) -> TelemetryConsent
 load_from_path	func	Core/Accessibility/AccessibilitySettings.gd:176-183	(path: String = "") -> void
 load_from_path	func	Core/Audio/AudioSettings.gd:190-203	(path: String = "") -> void
@@ -8802,7 +8802,7 @@ reset	func	Core/Accessibility/AccessibilityProfile.gd:53-57	static () -> void
 reset	func	Core/Gameplay/BattleSpeedProfile.gd:36-37	static () -> void
 reset	func	Core/Localization/TranslationLoader.gd:75-77	static () -> void
 reset	func	Core/Stage/BattleCameraRig.gd:251-254	() -> void
-reset	func	Core/StatusRegistry.gd:122-124	static () -> void
+reset	func	Core/StatusRegistry.gd:126-128	static () -> void
 reset	func	Core/Telemetry/TelemetryConsent.gd:97-102	() -> void
 reset	func	Scenes/BattleUnit/UnitHealthBar.gd:253-274	(unit: Unit) -> void
 reset	func	Scenes/BattleUnit/UnitStatusStrip.gd:75-79	() -> void
@@ -9432,7 +9432,7 @@ test_a_cut_leaves_the_board_where_the_player_last_saw_it	func	GDTest/BattleStage
 test_a_cut_never_jumps_from_one_frame_to_the_next	func	GDTest/StageCameraRigTest.gd:412-416	() -> void
 test_a_cut_never_starts_or_ends_at_full_speed	func	GDTest/StageCameraRigTest.gd:422-431	() -> void
 test_a_damage_record_after_death_is_ignored	func	GDTest/UnitHealthBarTest.gd:302-313	() -> void
-test_a_data_reload_seeds_the_registry_from_the_database	func	GDTest/StatusRegistryTest.gd:123-134	() -> void
+test_a_data_reload_seeds_the_registry_from_the_database	func	GDTest/StatusRegistryTest.gd:154-165	() -> void
 test_a_dead_unit_empties_its_moxie_gauge	func	GDTest/BattleEndTest.gd:140-148	() -> void
 test_a_dead_unit_still_owning_its_rect_is_not_under_the_point	func	GDTest/AllyKitHitTestTest.gd:113-117	() -> void
 test_a_deadzone_from_a_hand_edited_file_is_clamped	func	GDTest/ControllerSettingsTest.gd:184-190	() -> void
@@ -10013,6 +10013,7 @@ test_an_empty_run_file_is_archived_without_a_request	func	GDTest/TelemetryUpload
 test_an_empty_script_is_refused	func	GDTest/PlaytestActionsTest.gd:42-45	() -> void
 test_an_empty_snapshot_is_refused	func	GDTest/RunSaveSerializerTest.gd:467-472	() -> void
 test_an_empty_snapshot_is_refused	func	GDTest/RunSaveStoreTest.gd:77-81	() -> void
+test_an_empty_statuses_object_is_not_cached_as_a_table	func	GDTest/StatusRegistryTest.gd:123-137	() -> void
 test_an_empty_statuses_read_is_reported_and_does_not_seed_the_registry	func	GDTest/DataLoaderTest.gd:242-251	() -> void
 test_an_empty_subtitle_or_footer_collapses_its_slot	func	GDTest/HudTooltipTest.gd:159-184	() -> void
 test_an_empty_term_never_replaces_the_one_being_read	func	GDTest/TooltipInspectionStateTest.gd:115-120	() -> void
@@ -10523,6 +10524,7 @@ test_requests_name_the_build_in_both_headers	func	GDTest/TelemetryUploaderTest.g
 test_reroll_and_respawn_are_requests_not_calls	func	GDTest/DebugCommandRunnerTest.gd:116-130	() -> void
 test_reroll_intents_skips_defeated_enemies	func	GDTest/DebugMenuTest.gd:718-724	() -> void
 test_reset_clears_the_pinned_frame_shield_family_and_notch	func	GDTest/UnitHealthBarTest.gd:679-690	() -> void
+test_reset_drops_the_dictionary_instead_of_emptying_a_shared_one	func	GDTest/StatusRegistryTest.gd:142-149	() -> void
 test_resource_refs_are_deduplicated_and_skip_addons	func	GDTest/CodeIndexTest.gd:372-383	() -> void
 test_resource_tools_top_up_actions_and_merges	func	GDTest/DebugMenuTest.gd:538-547	() -> void
 test_respawn_wave_rebuilds_the_enemy_row	func	GDTest/DebugMenuTest.gd:703-715	() -> void
@@ -11140,7 +11142,7 @@ usage	func	Tools/PlaytestActions.gd:148-149	static () -> String
 use_custom_color	export	Scenes/HUD/TooltipIconEntry.gd:29-29	: bool = true
 use_override_spine	export	Scenes/BattleUnit/UnitUI.gd:34-34	: bool = false
 v_box	onready	Scenes/BattleUnit/UnitUI.gd:73-73	: VBoxContainer
-validate	func	Core/StatusRegistry.gd:129-144	static (defs: Dictionary) -> PackedStringArray
+validate	func	Core/StatusRegistry.gd:133-148	static (defs: Dictionary) -> PackedStringArray
 validate	func	Tools/GameDataValidator.gd:107-125	(bundle: Dictionary) -> Dictionary
 validate	func	Tools/PlaytestActions.gd:154-164	static (step: Dictionary) -> String
 value_buff	var	Core/Card.gd:15-15	: int = 0

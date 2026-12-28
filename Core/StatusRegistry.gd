@@ -106,21 +106,25 @@ static func set_defs(defs: Dictionary) -> void:
 
 
 ## Reads `path` and caches its definitions, so the shipped file and a fixture share one reader.
-## Returns false - leaving the cache untouched - when the file cannot be read, with the reason
-## pushed as an error instead of reading as "every status ticks nothing".
+## Returns false - leaving the cache untouched - when the file cannot be read or defines no
+## statuses, with the reason pushed as an error instead of reading as "every status ticks nothing".
 static func load_from(path: String) -> bool:
 	var loaded: Variant = _read_file(path)
 	if loaded == null:
 		return false
 	var defs: Dictionary = loaded
+	if defs.is_empty():
+		push_error("[StatusRegistry] %s defines no statuses" % path)
+		return false
 	_defs = defs
 	_loaded = true
 	return true
 
 
-## Drops the cache, so the next read re-reads `statuses.json`.
+## Drops the cache, so the next read re-reads `statuses.json`. The dictionary is replaced, not
+## cleared: `all_defs()` hands it out, and a caller holding it keeps its snapshot.
 static func reset() -> void:
-	_defs.clear()
+	_defs = {}
 	_loaded = false
 
 

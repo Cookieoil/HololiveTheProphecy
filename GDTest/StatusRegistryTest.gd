@@ -118,6 +118,37 @@ func test_a_failed_read_does_not_cache_an_empty_table() -> void:
 	assert_bool(StatusRegistry.has_status("gloom")).is_true()
 
 
+## A file that parses to an empty object is not a usable table either: the read reports and
+## leaves the cache unloaded, the same way `DataLoader._build_statuses()` refuses it.
+func test_an_empty_statuses_object_is_not_cached_as_a_table() -> void:
+	StatusRegistry.reset()
+	var empty_path: String = "user://empty_statuses.json"
+	var writer: FileAccess = FileAccess.open(empty_path, FileAccess.WRITE)
+	assert_object(writer).is_not_null()
+	if writer == null:
+		return
+	writer.store_string("{}")
+	writer.close()
+
+	var loaded: bool = StatusRegistry.load_from(empty_path)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(empty_path))
+
+	assert_bool(loaded).is_false()
+	assert_bool(StatusRegistry.has_status("gloom")).is_true()
+
+
+## `all_defs()` hands the cached dictionary out, so a reset must drop it rather than empty it:
+## a caller that kept the result keeps its snapshot instead of losing every definition.
+func test_reset_drops_the_dictionary_instead_of_emptying_a_shared_one() -> void:
+	var held: Dictionary = StatusRegistry.all_defs()
+	var count: int = held.size()
+	assert_int(count).is_greater(0)
+
+	StatusRegistry.reset()
+
+	assert_int(held.size()).is_equal(count)
+
+
 ## `DataLoader` seeds the registry from the same parsed dictionary it stores on the database, so
 ## a reload cannot leave combat ticking values the database no longer carries.
 func test_a_data_reload_seeds_the_registry_from_the_database() -> void:

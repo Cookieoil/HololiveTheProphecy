@@ -60,7 +60,7 @@
 | [`Core/Stage/ImpactPolicy.gd`](map/Core/Stage/ImpactPolicy.md) | `ImpactPolicy` | 53 | How hard a landed hit shakes the picture: the share of a tar… |
 | [`Core/Stage/StageLayerDef.gd`](map/Core/Stage/StageLayerDef.md) | `StageLayerDef` | 82 | One plane of the battle stage: a texture, how strongly it se… |
 | [`Core/Stage/StageTheme.gd`](map/Core/Stage/StageTheme.md) | `StageTheme` | 60 | The set of parallax planes a battle stage is built from, plu… |
-| [`Core/StatusRegistry.gd`](map/Core/StatusRegistry.md) | `StatusRegistry` | 239 | The mechanical definition of every status, read from res://D… |
+| [`Core/StatusRegistry.gd`](map/Core/StatusRegistry.md) | `StatusRegistry` | 243 | The mechanical definition of every status, read from res://D… |
 | [`Core/Telemetry/HttpBatchSink.gd`](map/Core/Telemetry/HttpBatchSink.md) | `HttpBatchSink` | 49 | Stage 2 telemetry sink: the same crash-safe, per-event spool… |
 | [`Core/Telemetry/JsonlFileSink.gd`](map/Core/Telemetry/JsonlFileSink.md) | `JsonlFileSink` | 125 | Stage 1 telemetry sink: appends one JSON object per line to… |
 | [`Core/Telemetry/TelemetryConsent.gd`](map/Core/Telemetry/TelemetryConsent.md) | `TelemetryConsent` | 193 | Explicit opt-in gate for gameplay telemetry. The player is a… |
@@ -311,7 +311,7 @@
 | [`GDTest/SpinePortraitFallbackTest.gd`](map/GDTest/SpinePortraitFallbackTest.md) | `SpinePortraitFallbackTest` | 221 | Locks the beat a unit with no playable clip still gets (Scen… |
 | [`GDTest/StageCameraRigTest.gd`](map/GDTest/StageCameraRigTest.md) | `StageCameraRigTest` | 590 | Locks the arithmetic behind the multi-plane battle backdrop… |
 | [`GDTest/StatusCatalogTest.gd`](map/GDTest/StatusCatalogTest.md) | `StatusCatalogTest` | 194 | Tests for the buff/debuff status system: Unit.statuses + Sta… |
-| [`GDTest/StatusRegistryTest.gd`](map/GDTest/StatusRegistryTest.md) | `StatusRegistryTest` | 135 | Locks `Core/StatusRegistry.gd`: the lazy read of `statuses.j… |
+| [`GDTest/StatusRegistryTest.gd`](map/GDTest/StatusRegistryTest.md) | `StatusRegistryTest` | 166 | Locks `Core/StatusRegistry.gd`: the lazy read of `statuses.j… |
 | [`GDTest/SteamInputDetectorTest.gd`](map/GDTest/SteamInputDetectorTest.md) | `SteamInputDetectorTest` | 140 | Locks the Steam Input rules (Core/Input/SteamInputDetector.g… |
 | [`GDTest/StoneTextTest.gd`](map/GDTest/StoneTextTest.md) | `StoneTextTest` | 265 | Locks the wording the inventory panel draws for a socketed i… |
 | [`GDTest/TelemetryConsentTest.gd`](map/GDTest/TelemetryConsentTest.md) | `TelemetryConsentTest` | 347 | Locks the telemetry opt-in gate: - an unanswered consent is… |

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/StatusRegistry.gd` — `class_name StatusRegistry` extends `RefCounted`
 
-`239` lines · [back to the map](../../CODEBASE_MAP.md)
+`243` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > The mechanical definition of every status, read from res://Data/json/statuses.json. `statuses.json` is the single source of truth for what a status *does*: `is_…
 
@@ -34,18 +34,18 @@ Public API:
 - L82-90 `static get_def_bool(status_id: String, key: String, fallback: bool) -> bool` — One boolean field of a status definition, or `fallback` when it is absent or not a bool.
 - L94-98 `static get_def_string(status_id: String, key: String, fallback: String) -> String` — One string field of a status definition, or `fallback` when it is absent.
 - L103-105 `static set_defs(defs: Dictionary) -> void` — Replaces the cache with `defs`, so a suite can drive a fixture without a file on disk and `DataLoader` can seed the registry from what it stored on the database…
-- L111-118 `static load_from(path: String) -> bool` — Reads `path` and caches its definitions, so the shipped file and a fixture share one reader. Returns false - leaving the cache untouched - when the file cannot…
-- L122-124 `static reset() -> void` — Drops the cache, so the next read re-reads `statuses.json`.
-- L129-144 `static validate(defs: Dictionary) -> PackedStringArray` — Every problem a `statuses.json` bundle has, so a malformed entry is a data error rather than a silent no-op at round end.
+- L111-121 `static load_from(path: String) -> bool` — Reads `path` and caches its definitions, so the shipped file and a fixture share one reader. Returns false - leaving the cache untouched - when the file cannot…
+- L126-128 `static reset() -> void` — Drops the cache, so the next read re-reads `statuses.json`. The dictionary is replaced, not cleared: `all_defs()` hands it out, and a caller holding it keeps it…
+- L133-148 `static validate(defs: Dictionary) -> PackedStringArray` — Every problem a `statuses.json` bundle has, so a malformed entry is a data error rather than a silent no-op at round end.
 
 Private:
-- L149-150 `_normalize_id`
-- L153-159 `_unknown_key_problems`
-- L162-190 `_definition_problems`
-- L194-204 `_positive_whole`
-- L207-212 `_allowed_keys`
-- L215-218 `_ensure_loaded`
-- L222-237 `_read_file`
+- L153-154 `_normalize_id`
+- L157-163 `_unknown_key_problems`
+- L166-194 `_definition_problems`
+- L198-208 `_positive_whole`
+- L211-216 `_allowed_keys`
+- L219-222 `_ensure_loaded`
+- L226-241 `_read_file`
 
 Uses: ModifierKeys
 Used by: Core/DataLoader.gd, Core/Hooks/StatusModifierAdapter.gd, Core/Unit.gd, GDTest/DataLoaderTest.gd, GDTest/KeywordGlossaryTest.gd, GDTest/StatusCatalogTest.gd, GDTest/StatusRegistryTest.gd, GDTest/UnitHudReadabilityTest.gd, Scenes/BattleUnit/UnitStatusStrip.gd, Skills/KeywordGlossary.gd, Tools/GameDataValidator.gd, Tools/ItemRules.gd

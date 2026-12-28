@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/StatusRegistryTest.gd` — `class_name StatusRegistryTest` extends `GdUnitTestSuite`
 
-`135` lines · [back to the map](../../CODEBASE_MAP.md)
+`166` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks `Core/StatusRegistry.gd`: the lazy read of `statuses.json`, the typed accessors, the `set_defs()`/`reset()` test seam, and the schema rule `validate()` ap…
 
@@ -20,7 +20,9 @@ Public API:
 - L90-95 `test_validate_rejects_tick_fields_without_a_tick_kind() -> void`
 - L98-107 `test_validate_allows_the_modifier_keys_a_status_may_declare() -> void`
 - L112-118 `test_a_failed_read_does_not_cache_an_empty_table() -> void` — A read that cannot happen must not leave an empty table cached as the truth: the next lookup has to retry the file, and the failure is pushed as an error naming…
-- L123-134 `test_a_data_reload_seeds_the_registry_from_the_database() -> void` — `DataLoader` seeds the registry from the same parsed dictionary it stores on the database, so a reload cannot leave combat ticking values the database no longer…
+- L123-137 `test_an_empty_statuses_object_is_not_cached_as_a_table() -> void` — A file that parses to an empty object is not a usable table either: the read reports and leaves the cache unloaded, the same way `DataLoader._build_statuses()`…
+- L142-149 `test_reset_drops_the_dictionary_instead_of_emptying_a_shared_one() -> void` — `all_defs()` hands the cached dictionary out, so a reset must drop it rather than empty it: a caller that kept the result keeps its snapshot instead of losing e…
+- L154-165 `test_a_data_reload_seeds_the_registry_from_the_database() -> void` — `DataLoader` seeds the registry from the same parsed dictionary it stores on the database, so a reload cannot leave combat ticking values the database no longer…
 
 Uses: DataLoader, GameDatabase, ModifierKeys, StatusRegistry
 Used by: —
