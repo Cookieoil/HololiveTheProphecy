@@ -257,11 +257,23 @@ function Write-GateSummary {
             if ($pending) { $head += ' + uncommitted changes' }
         }
     }
+    # SYNC: Tools/verify_done.ps1 reads this line; a deleted file has no mtime to judge.
+    $deleted = @()
+    if ($gitExe) {
+        $deleted = @(
+            @(& $gitExe.Source 'diff' '--name-only' '--diff-filter=D' 'HEAD' 2>$null) +
+            @(& $gitExe.Source 'diff' '--cached' '--name-only' '--diff-filter=D' 'HEAD' 2>$null)
+        ) | ForEach-Object { ([string]$_).Trim() -replace '\\', '/' } |
+            Where-Object { $_ } | Sort-Object -Unique
+    }
     $path = Join-Path $directory 'last_gate_summary.txt'
     $lines = @(
         ('# Tools/preflight.ps1 - ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + ' - mode: ' + $mode + ' - HEAD ' + $head),
         '# result<TAB>gate<TAB>first line of failure output (read by Tools/session_context.ps1)'
     )
+    if ($deleted.Count -gt 0) {
+        $lines += ('# deleted: ' + ($deleted -join ', '))
+    }
     if ($Scoped -and -not $Fast) {
         $scopeText = ($script:scopeDomains -join ',')
         if (-not $scopeText) { $scopeText = 'none' }
