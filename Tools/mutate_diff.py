@@ -178,7 +178,9 @@ def _arithmetic_evidence(code: str) -> bool:
     """True when a `+`/`-` flip has numeric evidence and no string or array operand."""
     if '"' in code or "'" in code or "[" in code or "]" in code:
         return False
-    if re.search(r"\b(?:String|Array|Packed\w+)\b", code):
+    if re.search(r"\b(?:String|StringName|Array|Packed\w+)\b", code):
+        return False
+    if re.search(r"\b(?:str|tr)\s*\(", code):
         return False
     if re.search(r"\b(?:int|float|double|Vector[234]i?)\b", code):
         return True
@@ -280,6 +282,13 @@ def _plan(
     for path in sorted(added):
         if not _in_scope(path) or not (root / path).is_file():
             continue
+        candidates: list[tuple[int, str, tuple[str, str]]] = []
+        for line_no, text in sorted(added[path]):
+            mutant = _line_mutant(text)
+            if mutant is not None:
+                candidates.append((line_no, text, mutant))
+        if not candidates:
+            continue
         found = _rank_suites(path, sorted(affected.suites_for(root, path, suites) & set(suites)))
         spare: list[str] = []
         if not found:
@@ -302,10 +311,7 @@ def _plan(
             )
             spare = found[max_suites:]
             found = found[:max_suites]
-        for line_no, text in sorted(added[path]):
-            mutant = _line_mutant(text)
-            if mutant is None:
-                continue
+        for line_no, text, mutant in candidates:
             if len(planned) >= limit:
                 notes.append(f"{path}: more added lines past --limit {limit} were not mutated")
                 unmutated = True

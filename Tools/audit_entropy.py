@@ -310,17 +310,12 @@ def check(root: pathlib.Path) -> tuple[list[str], list[str], dict[str, int]]: # 
 
 def _tools_lines(root: pathlib.Path) -> int:
     """Non-test lines under `Tools/`, the harness side of the ratio the grade prints."""
-    tools = root / "Tools"
-    if not tools.is_dir():
-        return 0
-    total = 0
-    for path in sorted(tools.rglob("*")):
-        if not path.is_file() or path.suffix not in (".py", ".ps1", ".gd"):
-            continue
-        if path.name.endswith("_test.py") or EXCLUDED_PARTS.intersection(path.parts):
-            continue
-        total += len(path.read_text(encoding="utf-8", errors="replace").splitlines())
-    return total
+    tools_dir = pathlib.Path(__file__).resolve().parent
+    if str(tools_dir) not in sys.path:
+        sys.path.insert(0, str(tools_dir))
+    import line_godot_slop
+
+    return line_godot_slop._tools_line_count(root)
 
 
 def grade(root: pathlib.Path) -> str:

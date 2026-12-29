@@ -1392,6 +1392,9 @@ for claim in (
     "All gates pass and I will open the PR",
     "All gates are green, so reviewers should merge",
     "Sweep: mode: full, 2026-12-29 - 71 gates, 71 PASS, 0 SKIP",
+    "Fix applied, all gates pass.",
+    "Update: all 71 gates are green",
+    "Run finished: PRE-FLIGHT PASSED",
 ):
     passed, detail, _ = verify_summary.probe_completion_claim(FAIL_LEDGER, claim)
     check(f"a completion claim `{claim}` contradicts a FAIL ledger", passed is False, detail)
@@ -1408,6 +1411,8 @@ for honest in (
     "Once the lint is fixed, all gates pass",
     "If lint is fixed, all gates pass",
     "We still need to fix lint so that all gates pass",
+    "The branch is no longer ready to ship.",
+    "No gates pass yet",
 ):
     passed, detail, _ = verify_summary.probe_completion_claim(FAIL_LEDGER, honest)
     check(f"`{honest}` is not read as a completion claim", passed is True, detail)

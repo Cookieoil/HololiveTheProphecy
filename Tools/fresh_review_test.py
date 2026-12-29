@@ -994,6 +994,20 @@ check(
     and "Fresh review did not run" not in empty_first_report,
     empty_first_report,
 )
+fc_partial_transport = SequenceTransport([answer(), fresh_review.TransportError("boom")])
+fc_partial_code, fc_partial_report = fresh_review.run(
+    review_text="",
+    diff_text=chunk_deck + chunk_b,
+    api_key="k-test",
+    transport=fc_partial_transport,
+    fail_closed=True,
+    retries=1,
+)
+check(
+    "fail-closed blocks a multi-chunk diff when any chunk fails",
+    fc_partial_code == 1 and "failed closed" in fc_partial_report,
+    fc_partial_report,
+)
 omitted_transport = SequenceTransport(
     [answer(*([medium_finding] * 10)), answer(*([medium_finding] * 10))]
 )

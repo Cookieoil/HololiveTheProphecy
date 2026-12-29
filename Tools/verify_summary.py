@@ -153,9 +153,10 @@ SUBCLAUSE_BREAK = re.compile(r",|\s+[-–—]+\s+|\s+(?:and|so(?!\s+that))\s+", 
 TRAILING_CONDITION = re.compile(
     r"^\s*(?:only\s+)?(?:if|unless|provided|assuming|once|when|until)\b", re.IGNORECASE
 )
-GOAL_CLAIM = re.compile(
-    r"^\s*(?:[-*]\s*)?(?:\[ \]|(?:next|todo|to do|remaining|then)\b|"
-    r"(?:make|get|fix|ensure|run|add|remove|update|check)\b)",
+GOAL_MARKER = re.compile(r"^\s*(?:[-*]\s*)?(?:\[ \]|(?:next|todo|to do|remaining|then)\b)", re.IGNORECASE)
+GOAL_IMPERATIVE = re.compile(
+    r"^\s*(?:[-*]\s*)?(?:make|get|fix|ensure|run|add|remove|update|check)\s+"
+    r"(?!(?:applied|finished|completed?|done|passed|succeeded)\b)\w",
     re.IGNORECASE,
 )
 GATE_TALLY = re.compile(r"\b(\d+)\s+gates?\b[^.\n]{0,40}?\b(\d+)\s+PASS\b", re.IGNORECASE)
@@ -164,6 +165,9 @@ QUALIFIER = re.compile(
     r"should|would|could|might|may|will|expect(?:ed|s)?|plan(?:ned|s)?|hope|supposed|assuming|"
     r"provided|need(?:s|ed)?|must|going\s+to)\b|n['’]t\b",
     re.IGNORECASE,
+)
+NEGATED_CLAIM = re.compile(
+    r"\bno\s+longer\b|\bno\s+(?:all|every|ready|pre[- ]?flight|\d)", re.IGNORECASE
 )
 SUCCESS_CLAIMS = (
     re.compile(r"\bpre[- ]?flight\s+passed\b", re.IGNORECASE),
@@ -737,14 +741,14 @@ def _subclauses(clause: str) -> list[str]:
 def _success_claim(text: str) -> str:
     """The first unqualified success claim in `text`, or '' when none is stated."""
     for clause in CLAUSE_BREAK.split(text):
-        if GOAL_CLAIM.match(clause):
+        if GOAL_MARKER.match(clause) or GOAL_IMPERATIVE.match(clause):
             continue
-        if not QUALIFIER.search(clause):
+        if not QUALIFIER.search(clause) and not NEGATED_CLAIM.search(clause):
             tally = GATE_TALLY.search(clause)
             if tally is not None and tally.group(1) == tally.group(2):
                 return tally.group(0)
         for piece in _subclauses(clause):
-            if QUALIFIER.search(piece):
+            if QUALIFIER.search(piece) or NEGATED_CLAIM.search(piece):
                 continue
             for pattern in SUCCESS_CLAIMS:
                 hit = pattern.search(piece)
