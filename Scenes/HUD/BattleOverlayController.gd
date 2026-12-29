@@ -10,6 +10,10 @@ signal ally_ultimate_requested(ally: Unit)
 
 ## How long the rails take to step off stage when the battle ends.
 const RAIL_RETREAT_TIME: float = 0.22
+## The longest a passive gameplay callout (an orb, a rolled intent) waits before it opens.
+## Card math is read mid-decision, so the Relaxed interface stop must not slow it the way it
+## slows a toolbar hint - a pointer crossing the board should not deal a card on every unit.
+const INSPECTION_MAX_DELAY_SEC: float = 0.15
 
 var icon_catalog: CardIconCatalog
 var tooltip_icon_catalog: TooltipIconCatalog
@@ -26,6 +30,9 @@ var scene_root: Node
 
 var _inspection: TooltipInspectionState = TooltipInspectionState.new()
 var _chain: Array[Dictionary] = []
+var _pending_data: Dictionary = {}
+var _pending_anchor: Rect2 = Rect2()
+var _pending_elapsed: float = 0.0
 
 var _orbs_by_unit: Dictionary[Unit, MoxieOrbUI] = {}
 var _units_to_ui: Dictionary[Unit, UnitUI] = {}
@@ -62,6 +69,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_advance_pending(delta)
 	if not _inspection.is_open():
 		return
 	_update_pointer_surfaces()
@@ -400,6 +408,9 @@ func show_ally_ultimate_callout(index: int) -> bool:
 	if orb == null:
 		return false
 	_on_orb_hover_started(orb, unit)
+	# KEYS: a key or a pad press has no pointer to rest, so the seam spends the wait at once.
+	_pending_elapsed = minf(TooltipProfile.hover_delay_sec, INSPECTION_MAX_DELAY_SEC)
+	_advance_pending(0.0)
 	if not _inspection.is_open():
 		return false
 	_pin_inspection()
@@ -553,92 +564,7 @@ func _spawn_orb(parent: BoxContainer, unit: Unit, code: String, uui: UnitUI = nu
 
 
 func _extract_unit_portrait(uui: UnitUI, unit: Unit) -> Texture2D:
-	if unit != null and unit.data != null:
-		for prop: String in ["portrait", "avatar", "icon", "unit_portrait", "texture"]:
-			var val: Variant = unit.data.get(prop)
-			if val is Texture2D:
-				var tex: Texture2D = val
-				return tex
-
-
-	if uui == null or not is_instance_valid(uui):
-		return null
-	for prop: String in ["portrait", "portrait_texture"]:
-		var val: Variant = uui.get(prop)
-		if val is Texture2D:
-			var tex: Texture2D = val
-			return tex
-
-	return _find_character_texture_in_node(uui)
-
-
-func _find_character_texture_in_node(root: Node) -> Texture2D:
-	for child: Node in root.get_children():
-		if _is_chrome_node(child):
-			continue
-		var own: Texture2D = _texture_of(child)
-		if own != null:
-			return own
-		var nested: Texture2D = _find_character_texture_in_node(child)
-		if nested != null:
-			return nested
-	return null
-
-
-func _is_chrome_node(node: Node) -> bool:
-	var node_name: String = node.name.to_lower()
-	return (
-		node_name.contains("intent") or node_name.contains("shield")
-		or node_name.contains("status") or node_name.contains("icon")
-	)
-
-
-func _texture_of(node: Node) -> Texture2D:
-	if node is AnimatedSprite2D:
-		return _animation_frame(node as AnimatedSprite2D)
-	if node is Sprite2D:
-		return _sprite_texture(node as Sprite2D)
-	if node is TextureRect:
-		return _rect_texture(node as TextureRect)
-	return null
-
-
-func _animation_frame(sprite: AnimatedSprite2D) -> Texture2D:
-	if sprite.sprite_frames == null:
-		return null
-	var animation: StringName = sprite.animation
-	if not sprite.sprite_frames.has_animation(animation):
-		var names: PackedStringArray = sprite.sprite_frames.get_animation_names()
-		if names.is_empty():
-			return null
-		animation = names[0]
-	if not sprite.sprite_frames.has_animation(animation):
-		return null
-	if sprite.sprite_frames.get_frame_count(animation) <= 0:
-		return null
-	return sprite.sprite_frames.get_frame_texture(animation, 0)
-
-
-func _sprite_texture(sprite: Sprite2D) -> Texture2D:
-	if sprite.texture == null:
-		return null
-	if not (sprite.hframes > 1 or sprite.vframes > 1 or sprite.region_enabled):
-		return sprite.texture
-	var atlas: AtlasTexture = AtlasTexture.new()
-	atlas.atlas = sprite.texture
-	if sprite.region_enabled:
-		atlas.region = sprite.region_rect
-	else:
-		var frame_width: float = sprite.texture.get_width() / float(maxi(1, sprite.hframes))
-		var frame_height: float = sprite.texture.get_height() / float(maxi(1, sprite.vframes))
-		atlas.region = Rect2(0.0, 0.0, frame_width, frame_height)
-	return atlas
-
-
-func _rect_texture(rect: TextureRect) -> Texture2D:
-	if rect.texture == null or rect.size.x < 32.0 or rect.size.y < 32.0:
-		return null
-	return rect.texture
+	return UnitPortraitResolver.for_unit(unit, uui)
 
 
 func _bind_unit_ui(uui: UnitUI) -> void:
@@ -724,10 +650,11 @@ func _on_unit_intent_hover_started(unit: Unit, anchor_rect: Rect2) -> void:
 	var data := SkillPreviewFormatter.build_enemy_intent_data(
 		intent, _get_state(), tooltip_icon_catalog
 	)
-	_begin_inspection(data, anchor_rect, false)
+	_queue_inspection(data, anchor_rect)
 
 
 func _on_unit_intent_hover_ended(_unit: Unit) -> void:
+	_clear_pending()
 	_inspection.set_anchor_hovered(false)
 
 
@@ -738,7 +665,7 @@ func _on_orb_hover_started(orb: MoxieOrbUI, unit: Unit) -> void:
 	var data := SkillPreviewFormatter.build_orb_ultimate_data(
 		unit, orb.badge_code, _get_state(), intent, tooltip_icon_catalog
 	)
-	_begin_inspection(data, orb.get_global_rect(), false)
+	_queue_inspection(data, orb.get_global_rect())
 
 	var uui := _get_valid_unit_ui(unit)
 	if uui != null and not unit.is_dead and uui.has_method("set_orb_linked_highlight"):
@@ -746,6 +673,7 @@ func _on_orb_hover_started(orb: MoxieOrbUI, unit: Unit) -> void:
 
 
 func _on_orb_hover_ended(_orb: MoxieOrbUI, unit: Unit) -> void:
+	_clear_pending()
 	_inspection.set_anchor_hovered(false)
 	var uui := _get_valid_unit_ui(unit)
 	if uui != null and uui.has_method("set_orb_linked_highlight"):
@@ -777,7 +705,35 @@ func _on_game_over(_victory: bool) -> void:
 			uui.set_orb_linked_highlight(false)
 
 
+func _queue_inspection(data: Dictionary, anchor_rect: Rect2) -> void:
+	_pending_data = data
+	_pending_anchor = anchor_rect
+	_pending_elapsed = 0.0
+	if data.is_empty():
+		_clear_pending()
+
+
+func _clear_pending() -> void:
+	_pending_data = {}
+	_pending_anchor = Rect2()
+	_pending_elapsed = 0.0
+
+
+func _advance_pending(delta: float) -> void:
+	if _pending_data.is_empty():
+		return
+	_pending_elapsed += delta
+	var needed: float = minf(TooltipProfile.hover_delay_sec, INSPECTION_MAX_DELAY_SEC)
+	if _pending_elapsed + 0.0001 < needed:
+		return
+	var data: Dictionary = _pending_data
+	var anchor_rect: Rect2 = _pending_anchor
+	_clear_pending()
+	_begin_inspection(data, anchor_rect, false)
+
+
 func _begin_inspection(data: Dictionary, anchor_rect: Rect2, is_drag: bool) -> void:
+	_clear_pending()
 	if _tooltip == null:
 		return
 	if data.is_empty():
@@ -825,6 +781,7 @@ func _on_keyword_clicked(keyword_id: String, depth: int) -> void:
 
 
 func _dismiss_inspection() -> void:
+	_clear_pending()
 	_inspection.dismiss()
 	_chain.clear()
 	_anchor_rect = Rect2()

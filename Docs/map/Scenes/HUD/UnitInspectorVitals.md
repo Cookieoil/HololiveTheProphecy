@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/UnitInspectorVitals.gd` — `class_name UnitInspectorVitals` extends `VBoxContainer`
 
-`313` lines · [back to the map](../../../CODEBASE_MAP.md)
+`314` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The HP / Shield / Moxie block of the unit frame. One slim HP rail with the numbers drawn over it, the Shield count beside it and the Moxie rail underneath: the…
 
@@ -57,16 +57,16 @@ Private:
 - L126-129 `_init`
 - L175-180 `_keyword_icon`
 - L183-185 `_build`
-- L188-197 `_build_hp_row`
-- L200-216 `_build_hp_bar`
-- L219-227 `_build_shield_slot`
-- L230-259 `_build_shield_chip`
-- L262-286 `_build_moxie_row`
-- L290-300 `_caption`
-- L304-307 `_hint`
-- L310-311 `_copy`
+- L188-196 `_build_hp_row`
+- L199-215 `_build_hp_bar`
+- L218-226 `_build_shield_slot`
+- L229-259 `_build_shield_chip`
+- L262-287 `_build_moxie_row`
+- L291-301 `_caption`
+- L305-308 `_hint`
+- L311-312 `_copy`
 
-Uses: AccessibilityProfile, TooltipIconCatalog, TooltipIconEntry, TranslationLoader, Unit, UnitInspectorPanel, UnitUI
+Uses: AccessibilityProfile, HudTooltipOverlay, TooltipIconCatalog, TooltipIconEntry, TranslationLoader, Unit, UnitInspectorPanel, UnitUI
 Used by: GDTest/UnitInspectorPlaytestTest.gd, GDTest/UnitInspectorStyleTest.gd, Scenes/HUD/UnitInspectorPanel.gd
 Loads: —
 

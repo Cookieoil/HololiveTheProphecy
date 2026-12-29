@@ -300,7 +300,6 @@ func _build_layout() -> void:
 	header.add_theme_constant_override("separation", 6)
 	header.mouse_filter = Control.MOUSE_FILTER_STOP
 	header.mouse_default_cursor_shape = Control.CURSOR_MOVE
-	header.tooltip_text = "Drag to move the debug menu"
 	header.gui_input.connect(_on_header_gui_input)
 	column.add_child(header)
 
@@ -314,7 +313,6 @@ func _build_layout() -> void:
 	# Never gated: the menu must always be closable.
 	_close_button = Button.new()
 	_close_button.text = "X"
-	_close_button.tooltip_text = "Close the debug menu (F1)"
 	_close_button.focus_mode = Control.FOCUS_NONE
 	_close_button.custom_minimum_size = Vector2(28.0, 22.0)
 	_close_button.pressed.connect(_on_close_pressed)

@@ -49,6 +49,8 @@ var _driver: UiInteractionDriver
 func before_test() -> void:
 	Engine.time_scale = TIME_SCALE
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DISPLAY_DIR))
+	# DWELL: this suite pins what the callout does once open, so the instant stop is used.
+	TooltipProfile.set_hover_delay(0.0)
 
 
 func after_test() -> void:
@@ -56,6 +58,7 @@ func after_test() -> void:
 	get_tree().root.content_scale_factor = 1.0
 	AccessibilityProfile.reset()
 	BattleSpeedProfile.reset()
+	TooltipProfile.reset()
 	if FileAccess.file_exists(HOTKEY_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(HOTKEY_PATH))
 	_remove_tree(DISPLAY_DIR)

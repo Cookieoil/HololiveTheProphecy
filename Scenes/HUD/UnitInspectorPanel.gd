@@ -141,10 +141,6 @@ var _fitting: bool = false
 #region Lifecycle Methods
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_close_button.tooltip_text = "%s\n%s" % [
-		_copy(KEY_CLOSE, SOURCE_CLOSE),
-		_copy("ui.unit_inspector.close_body", "Close this unit's frame."),
-	]
 	_close_button.pressed.connect(close_panel)
 	_vitals.set_icon_catalog(_tooltip_catalog)
 	_skills_box.minimum_size_changed.connect(_fit_to_viewport)
@@ -372,6 +368,7 @@ func _make_status_chip(entry: Dictionary) -> Control:
 	chip.name = "Status" + id.capitalize()
 	chip.mouse_filter = Control.MOUSE_FILTER_PASS
 	chip.tooltip_text = UnitStatusStrip.tooltip_for(id, count)
+	chip.set_meta(HudTooltipOverlay.TOOLTIP_ESSENTIAL_META, true)
 	chip.theme_type_variation = &"HudInspectorChipDebuff" if debuff else &"HudInspectorChipShield"
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 4)

@@ -27,6 +27,13 @@ const ROW_SEPARATION: int = 6
 const INACTIVE_ALPHA: float = 0.4
 const STEP_PREV_TEXT: String = "<"
 const STEP_NEXT_TEXT: String = ">"
+## Height kept for the description strip under the tabs, so the footer never jumps as the
+## strip fills and empties on hover.
+const DESCRIPTION_HEIGHT: float = 18.0
+## Read at the caption size, not smaller: the strip is the only place a row's help appears, so
+## it has to be as legible as the row it explains rather than a footnote under it.
+const DESCRIPTION_FONT_SIZE: int = 12
+const DESCRIPTION_COLOR: Color = Color(0.80, 0.86, 0.94, 1.0)
 
 ## The gauge: a strip of mutually exclusive stops, one width each. Wider than a row's control
 ## column on purpose, because it is one control rather than five - five stops of the column's
@@ -255,6 +262,64 @@ static func grabber_texture(color: Color) -> ImageTexture:
 ## keyboard or pad is.
 static func attach_focus_ring(control: Control) -> void:
 	HotkeysTabView.attach_focus_ring(control)
+
+
+## The one-line strip the options window shows the hovered or focused setting's help in.
+## Drawn once by the window and filled by the page's own controls, so a hover explains a row
+## without opening a slab over the row beside it.
+static func make_description_strip() -> Label:
+	var strip := Label.new()
+	strip.name = "DescriptionStrip"
+	strip.text = ""
+	strip.add_theme_font_size_override("font_size", DESCRIPTION_FONT_SIZE)
+	strip.add_theme_color_override("font_color", DESCRIPTION_COLOR)
+	strip.custom_minimum_size = Vector2(0.0, DESCRIPTION_HEIGHT)
+	strip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	strip.clip_text = true
+	strip.autowrap_mode = TextServer.AUTOWRAP_OFF
+	# LAYOUT: one line, so a long translation ends in an ellipsis instead of a chopped word.
+	strip.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return strip
+
+
+## Shows `payload`'s body - the line after its title - in the strip.
+static func show_description(strip: Label, payload: String) -> void:
+	if strip == null:
+		return
+	var body: String = payload.strip_edges()
+	var line_break: int = body.find("\n")
+	if line_break >= 0:
+		body = body.substr(line_break + 1).strip_edges()
+	strip.text = body
+
+
+## Empties the strip.
+static func clear_description(strip: Label) -> void:
+	if strip == null:
+		return
+	strip.text = ""
+
+
+## Routes every help-carrying control under `root` into the strip instead of a floating slab,
+## so the pointer never opens a box over the row it is describing.
+static func adopt_help(root: Node, strip: Label) -> void:
+	if root == null or strip == null:
+		return
+	for node: Node in root.find_children("*", "Control", true, false):
+		var control: Control = node as Control
+		if control == null:
+			continue
+		if control.has_meta(HudTooltipOverlay.TOOLTIP_FOOTER_META):
+			continue
+		# ADOPT: every control, so a tooltip filled later (MSAA, Mute) still reads in the strip.
+		control.set_meta(HudTooltipOverlay.TOOLTIP_FOOTER_META, true)
+		control.mouse_entered.connect(
+			func() -> void: show_description(strip, control.tooltip_text)
+		)
+		control.focus_entered.connect(
+			func() -> void: show_description(strip, control.tooltip_text)
+		)
 #endregion
 
 

@@ -177,7 +177,6 @@ func _build_header() -> Control:
 	close_button = Button.new()
 	close_button.name = "SidebarClose"
 	close_button.text = "X"
-	close_button.tooltip_text = InventoryItemVisuals.copy(KEY_CLOSE, SOURCE_CLOSE)
 	close_button.custom_minimum_size = CLOSE_BUTTON_SIZE
 	close_button.focus_mode = Control.FOCUS_NONE
 	close_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND

@@ -190,7 +190,6 @@ func _build_hp_row() -> void:
 	row.name = "HpRow"
 	row.add_theme_constant_override("separation", 6)
 	row.mouse_filter = Control.MOUSE_FILTER_PASS
-	row.tooltip_text = _hint(KEY_HP, SOURCE_HP, KEY_HP_BODY, SOURCE_HP_BODY)
 	add_child(row)
 	row.add_child(_caption("HpCaption", KEY_HP, SOURCE_HP))
 	_build_hp_bar(row)
@@ -236,6 +235,7 @@ func _build_shield_chip() -> PanelContainer:
 	shield_chip.tooltip_text = _hint(
 		KEY_SHIELD, SOURCE_SHIELD, KEY_SHIELD_BODY, SOURCE_SHIELD_BODY
 	)
+	shield_chip.set_meta(HudTooltipOverlay.TOOLTIP_ESSENTIAL_META, true)
 	shield_chip.theme_type_variation = &"HudInspectorChipShield"
 
 	var shield_row: HBoxContainer = HBoxContainer.new()
@@ -265,6 +265,7 @@ func _build_moxie_row() -> void:
 	row.add_theme_constant_override("separation", 6)
 	row.mouse_filter = Control.MOUSE_FILTER_PASS
 	row.tooltip_text = _hint(KEY_MOXIE, SOURCE_MOXIE, KEY_MOXIE_BODY, SOURCE_MOXIE_BODY)
+	row.set_meta(HudTooltipOverlay.TOOLTIP_ESSENTIAL_META, true)
 	add_child(row)
 
 	row.add_child(_caption("MoxieCaption", KEY_MOXIE, SOURCE_MOXIE))

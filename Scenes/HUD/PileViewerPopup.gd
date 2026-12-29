@@ -294,7 +294,6 @@ func _bind_scene_nodes() -> void:
 	hint_label = %HintLabel
 	summary_label = %SummaryLabel
 	close_button = %CloseButton
-	close_button.tooltip_text = _copy(KEY_CLOSE, SOURCE_CLOSE)
 	tabs = %PileTabs
 	tabs.set_tab_title(TAB_INDEX_DECK, TAB_DECK.capitalize())
 	tabs.set_tab_title(TAB_INDEX_DISCARD, TAB_DISCARD.capitalize())

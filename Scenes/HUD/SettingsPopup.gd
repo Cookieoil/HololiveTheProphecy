@@ -55,6 +55,10 @@ signal language_changed(locale: String)
 ## The General page's Battle Speed gauge moved. `speed` is one of
 ## GameplaySettings.SPEEDS.
 signal battle_speed_changed(speed: float)
+## The General page's Tooltip Delay gauge moved. `delay` is one of TooltipSettings.DELAYS.
+signal tooltip_delay_changed(delay: float)
+## The General page's Minimal Tooltips switch was flipped.
+signal minimal_tooltips_toggled(enabled: bool)
 ## The window just became visible. DisplayOptionBinding snapshots its two records
 ## here so Cancel can put them back, and repaints both pages from the live engine.
 signal opened()
@@ -66,11 +70,11 @@ signal cancelled()
 
 #region Constants
 const PANEL_WIDTH: float = 560.0
-## Tall enough for the tallest page's fold - the Hotkeys page's card bolts - after the
-## interface moved to a face whose line box is taller than the engine's own. It grew from
-## 520 for 16 px of headroom rather than by shrinking the page, because a translated page
-## needs that room too.
-const PANEL_HEIGHT: float = 536.0
+## Tall enough for the tallest page's fold - the General page's four groups and the Hotkeys
+## page's card bolts - after the interface moved to a face whose line box is taller than the
+## engine's own. It grew from 520 for headroom rather than by shrinking a page, because a
+## translated page needs that room too: a clipped last row reads as a missing setting.
+const PANEL_HEIGHT: float = 560.0
 ## Screen space the panel keeps clear on every edge when the screen is smaller than it is.
 const VIEWPORT_MARGIN: float = 16.0
 ## The panel's content margin, which `_content_width` adds to the border on both sides.
@@ -110,6 +114,10 @@ var graphics_view: GraphicsTabView
 ## The Accessibility page, exposed so a test can click a real checkbox and read the
 ## colour-blind value back.
 var accessibility_view: AccessibilityTabView
+## The one-line strip under the tabs that echoes the hovered or focused setting, so the
+## options window does not open a floating slab over the rows on every hover. Exposed so a
+## test can read what a hover wrote.
+var description_label: Label
 #endregion
 
 #region Private Variables
@@ -121,6 +129,7 @@ var _tab_ring: bool = false
 #region Onready Variables
 @onready var _column: VBoxContainer = %Column
 @onready var _tabs: TabContainer = %Tabs
+@onready var _footer: HBoxContainer = %Footer
 @onready var _dropdown_host: Control = %DropdownHost
 #endregion
 
@@ -232,6 +241,22 @@ func set_language_group_visible(shown: bool) -> void:
 	general_view.set_language_visible(shown)
 
 
+## Shows or hides the General page's Tooltips group. A staged flag that is off leaves the
+## page's other groups where they were.
+func set_tooltips_group_visible(shown: bool) -> void:
+	if general_view == null:
+		return
+	general_view.set_tooltips_visible(shown)
+
+
+## Pushes a TooltipSettings into the General page's Tooltips group without emitting any
+## change signal.
+func refresh_tooltip(settings: TooltipSettings) -> void:
+	if general_view == null:
+		return
+	general_view.refresh_tooltips(settings)
+
+
 ## Hides or shows the Graphics and Accessibility pages. A staged flag that is off for
 ## this run leaves the options window exactly as it shipped, without the two new pages.
 func set_display_pages_visible(shown: bool) -> void:
@@ -263,6 +288,7 @@ func open_with(snapshot: Dictionary) -> void:
 	_fit_to_viewport()
 	visible = true
 	opened.emit()
+	_adopt_row_help()
 	_focus_and_settle.call_deferred()
 
 
@@ -406,6 +432,8 @@ func _wire_layout() -> void:
 	_build_controller_tab()
 	_attach_dropdowns()
 	_connect_layout()
+	_tabs.mouse_exited.connect(clear_description)
+	_adopt_row_help()
 
 
 func _bind_scene_nodes() -> void:
@@ -414,6 +442,10 @@ func _bind_scene_nodes() -> void:
 	close_button = %CloseButton
 	apply_button = %ApplyButton
 	cancel_button = %CancelButton
+	description_label = SettingsRowChrome.make_description_strip()
+	description_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_footer.add_child(description_label)
+	_footer.move_child(description_label, 0)
 	var strip: TabBar = _tab_strip()
 	if strip != null:
 		strip.focus_mode = Control.FOCUS_ALL
@@ -505,6 +537,8 @@ func _build_general_tab() -> void:
 	general_view = GeneralTabView.new()
 	general_view.language_changed.connect(_on_language_changed)
 	general_view.battle_speed_changed.connect(_on_battle_speed_changed)
+	general_view.tooltip_delay_changed.connect(_on_tooltip_delay_changed)
+	general_view.minimal_tooltips_toggled.connect(_on_minimal_tooltips_toggled)
 	_mount_page(%General as ScrollContainer, general_view)
 
 
@@ -550,6 +584,22 @@ func _build_controller_tab() -> void:
 static func _mount_page(page: ScrollContainer, view: Control) -> void:
 	view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	page.add_child(view)
+
+
+## Shows `text` in the strip under the tabs. A hover over a settings row writes here instead
+## of opening a slab beside the row it describes.
+func show_description(text: String) -> void:
+	SettingsRowChrome.show_description(description_label, text)
+
+
+## Empties the strip. Called when the pointer leaves the tab area or the page changes.
+func clear_description() -> void:
+	SettingsRowChrome.clear_description(description_label)
+
+
+# ADOPT: the page's help reads in the strip, not a slab over the row beside it.
+func _adopt_row_help() -> void:
+	SettingsRowChrome.adopt_help(_tabs, description_label)
 
 
 func _set_page_hidden(title: String, hide_page: bool) -> void:
@@ -683,6 +733,16 @@ func _on_language_changed(locale: String) -> void:
 func _on_battle_speed_changed(speed: float) -> void:
 	_set_dirty(true)
 	battle_speed_changed.emit(speed)
+
+
+func _on_tooltip_delay_changed(delay: float) -> void:
+	_set_dirty(true)
+	tooltip_delay_changed.emit(delay)
+
+
+func _on_minimal_tooltips_toggled(enabled: bool) -> void:
+	_set_dirty(true)
+	minimal_tooltips_toggled.emit(enabled)
 
 
 # GODOT: motion routes to the pressed control; drag works outside the panel.

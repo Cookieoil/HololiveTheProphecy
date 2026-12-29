@@ -325,8 +325,6 @@ layout_mode = 2
 size_flags_horizontal = 1
 visible = false
 modulate = Color(1, 1, 1, 0)
-tooltip_text = "End Turn
-Pass the turn to the enemy."
 focus_mode = 0
 disabled = true
 script = ExtResource("11_endturn")
@@ -339,6 +337,7 @@ visible = false
 modulate = Color(1, 1, 1, 0)
 tooltip_text = "Convert
 Spend 1 action to gain 1 merge."
+metadata/tooltip_essential = true
 focus_mode = 0
 disabled = true
 script = ExtResource("12_convert")
@@ -358,7 +357,6 @@ offset_right = 122.0
 offset_bottom = -15.0
 grow_vertical = 0
 text = "Debug ▴"
-tooltip_text = "Debug\nOpen the tester menu (F1)."
 script = ExtResource("8_hudtip")
 
 [node name="HudTooltipLayer" type="CanvasLayer" parent="."]
