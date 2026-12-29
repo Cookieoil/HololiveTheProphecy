@@ -212,17 +212,63 @@ jobs:
       # more for each `pwsh` it spawns - so the budget is the measured runtime plus headroom, not a
       # round number: a 2-minute cap killed a green run mid-suite, and 5 did the same at 313 s while
       # the step was still 206s -> 253s -> 257s on green commits. 10 is one re-measured budget.
+      # The script below is code only, and that is a Windows constraint rather than a style: a
+      # Windows pipe buffer is 4,096 bytes and `actionlint` hands each `run:` block to shellcheck
+      # through a pipe it fills before reading, so a block carrying this much prose deadlocks the
+      # local workflow lint in `Tools/preflight.ps1` (measured: 4,095 B passes, 4,200 B hangs).
+      # Keep the why here and the shell under 4 KB.
+      #
+      # The architecture gate holds at zero findings, which is exactly why its two failure
+      # directions are pinned: too eager reddens a legitimate downward reference, too lax
+      # waves through the upward one it exists to catch.
+      # The PowerShell host rule is what stops a harness's `OS=Linux` from being believed by a
+      # script; its two directions (the write from the runtime stays legal, a comment or a
+      # single-quoted message is not a read) are pinned so the gate cannot rot into either.
+      # The session ledger's checklist section is what stops a compaction from promoting
+      # an open `- [ ]` line to done, so its parser is pinned same as the other gates.
+      # The output filter decides what a session never sees, so an invented verdict and a
+      # lost clue are both pinned; it shells out to `pwsh` and skips where absent.
+      # The affected-suite picker decides what an inner loop does not run, so a mapping
+      # too shy would skip the very test that would have caught the edit.
+      # The caller lookup labels each reference with the declaration it sits in, and a
+      # wrong label sends the next turn to the wrong function - the enclosing rule and
+      # the word boundary are pinned.
+      # The stop gate certifies that the other gates are still about this tree; a false
+      # pass here is a green tick over code nobody verified, so its failure modes are
+      # pinned the same way. It shells out to `pwsh` and reports a skip where absent.
+      # The drift audit is the only gate that reads across files for what each one
+      # cannot see: a flag nothing gates, an EventBus signal nothing raises or listens
+      # to. Its rules are pinned in both directions before its verdict is trusted.
+      # The MCP server is the only tool whose output no human reads first: a framing or
+      # notification mistake hangs the client instead of printing a wrong answer, so the
+      # protocol is driven over stdin/stdout exactly as a client does.
+      # A handoff is overwritten every session, so an archive that is not idempotent, or a
+      # recurrence count that misses a repeat, silently turns a rule-to-build into a retry.
+      # The task list makes "done" a passing command rather than a crossed box, so a task flipped
+      # done by the add alone, or a red `--run` that still leaves it passing, is pinned - and so is
+      # the shell a Check line runs in, because `shell=True` is cmd.exe on Windows.
+      # The board writer shares kanban_tasks_data.kanban with the Godot plugin, so its silent
+      # failures are pinned: a duplicate #code, a formatting drift, and media the editor
+      # imports and the export plugin ships.
+      # The export scrubber rewrites the finished binary pack players unpack, so its offset
+      # maths, metadata scrubbers and both audit directions are pinned: a wrong rebuild
+      # corrupts the game, a lax audit passes the leak it exists to stop.
+      # The pre-edit hydrator hands a turn its files from four indexes at once, so the join that
+      # answers "nothing to know" when it failed, and the ADR nobody hinted, are pinned.
+      # The inner-loop blueprint is what a headless session runs instead of an editor's
+      # diagnostics: a skipped compile gate and a breaker that never fires are both pinned.
+      # The detached job runner is the only way a session with a fixed command budget awaits a
+      # sweep that outlives it, and a runner that calls a failure green is worse than none.
+      # The pace ledger asks a human to stop working, so its measurement choices are pinned -
+      # and the committed plan it reads is linted here too, not only on the machine that wrote it.
+      # The fresh review is the one gate whose answer comes from a model, so its prompt
+      # contract, its parser and its block-only-on-high threshold are pinned offline: the
+      # suite never opens a socket, so a red check is this tool and not the network.
       - name: Python tooling tests
         timeout-minutes: 10
         run: |
           python3 Tools/line_godot_slop_test.py
-          # The architecture gate holds at zero findings, which is exactly why its two failure
-          # directions are pinned: too eager reddens a legitimate downward reference, too lax
-          # waves through the upward one it exists to catch.
           python3 Tools/arch_lint_test.py
-          # The PowerShell host rule is what stops a harness's `OS=Linux` from being believed by a
-          # script; its two directions (the write from the runtime stays legal, a comment or a
-          # single-quoted message is not a read) are pinned so the gate cannot rot into either.
           python3 Tools/pwsh_lint_test.py
           python3 Tools/analyze_telemetry_test.py
           python3 Tools/rig_combat_actor_test.py
@@ -231,63 +277,23 @@ jobs:
           python3 Tools/extract_localization_test.py
           python3 Tools/validate_localization_test.py
           python3 Tools/doc_links_test.py
-          # The session ledger's checklist section is what stops a compaction from promoting
-          # an open `- [ ]` line to done, so its parser is pinned same as the other gates.
           python3 Tools/session_context_test.py
-          # The output filter decides what a session never sees, so an invented verdict and a
-          # lost clue are both pinned; it shells out to `pwsh` and skips where absent.
           python3 Tools/digest_test.py
-          # The affected-suite picker decides what an inner loop does not run, so a mapping
-          # too shy would skip the very test that would have caught the edit.
           python3 Tools/affected_tests_test.py
-          # The caller lookup labels each reference with the declaration it sits in, and a
-          # wrong label sends the next turn to the wrong function - the enclosing rule and
-          # the word boundary are pinned.
           python3 Tools/find_refs_test.py
-          # The stop gate certifies that the other gates are still about this tree; a false
-          # pass here is a green tick over code nobody verified, so its failure modes are
-          # pinned the same way. It shells out to `pwsh` and reports a skip where absent.
           python3 Tools/verify_done_test.py
-          # The drift audit is the only gate that reads across files for what each one
-          # cannot see: a flag nothing gates, an EventBus signal nothing raises or listens
-          # to. Its rules are pinned in both directions before its verdict is trusted.
           python3 Tools/audit_entropy_test.py
           python3 Tools/audit_entropy.py
-          # The MCP server is the only tool whose output no human reads first: a framing or
-          # notification mistake hangs the client instead of printing a wrong answer, so the
-          # protocol is driven over stdin/stdout exactly as a client does.
           python3 Tools/repo_mcp_test.py
-          # A handoff is overwritten every session, so an archive that is not idempotent, or a
-          # recurrence count that misses a repeat, silently turns a rule-to-build into a retry.
           python3 Tools/session_lessons_test.py
-          # The task list makes "done" a passing command rather than a crossed box, so a task flipped
-          # done by the add alone, or a red `--run` that still leaves it passing, is pinned - and so is
-          # the shell a Check line runs in, because `shell=True` is cmd.exe on Windows.
           python3 Tools/task_progress_test.py
-          # The board writer shares kanban_tasks_data.kanban with the Godot plugin, so its silent
-          # failures are pinned: a duplicate #code, a formatting drift, and media the editor
-          # imports and the export plugin ships.
           python3 Tools/kanban_board_test.py
-          # The export scrubber rewrites the finished binary pack players unpack, so its offset
-          # maths, metadata scrubbers and both audit directions are pinned: a wrong rebuild
-          # corrupts the game, a lax audit passes the leak it exists to stop.
           python3 Tools/sanitize_export_test.py
-          # The pre-edit hydrator hands a turn its files from four indexes at once, so the join that
-          # answers "nothing to know" when it failed, and the ADR nobody hinted, are pinned.
           python3 Tools/hydrate_test.py
-          # The inner-loop blueprint is what a headless session runs instead of an editor's
-          # diagnostics: a skipped compile gate and a breaker that never fires are both pinned.
           python3 Tools/devloop_test.py
-          # The detached job runner is the only way a session with a fixed command budget awaits a
-          # sweep that outlives it, and a runner that calls a failure green is worse than none.
           python3 Tools/bg_run_test.py
-          # The pace ledger asks a human to stop working, so its measurement choices are pinned -
-          # and the committed plan it reads is linted here too, not only on the machine that wrote it.
           python3 Tools/sprint_tracker_test.py
           python3 Tools/sprint_tracker.py --check
-          # The fresh review is the one gate whose answer comes from a model, so its prompt
-          # contract, its parser and its block-only-on-high threshold are pinned offline: the
-          # suite never opens a socket, so a red check is this tool and not the network.
           python3 Tools/fresh_review_test.py
 
       # The Python tooling is a gate suite in its own right - every script whose output is
