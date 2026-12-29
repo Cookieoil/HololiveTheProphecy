@@ -158,6 +158,8 @@ Server/supabase/
                                          # launch: `p_expect_traffic` lets a pre-launch project
                                          # turn the expectation off, naming the last arrival,
                                          # without blinding any other verdict
+  functions/_shared/telemetry_http.ts    # body cap, header token shapes and response envelope
+                                         # shared by the gateway and the Edge Function
   functions/telemetry-ingest/index.ts    # validated, idempotent batch ingest
   functions/telemetry-ingest/deno.lock   # the pinned esm.sh dependency graph, enforced
                                          # with `deno check --frozen-lockfile`

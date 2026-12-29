@@ -59,6 +59,8 @@ on:
     branches: [main]
     paths:
       - "Server/gateway/**"
+      # worker.ts imports ../supabase/functions/_shared/telemetry_http.ts
+      - "Server/supabase/functions/_shared/**"
       - ".github/workflows/deploy_gateway.yml"
   workflow_dispatch:
     inputs:

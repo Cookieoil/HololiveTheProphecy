@@ -43,6 +43,8 @@ ADR_HINTS: tuple[tuple[str, str], ...] = (
     ("Shaders/", ".agents/adr/0004-real-input-ui-verification.md"),
     ("Managers/EventBus.gd", ".agents/adr/0005-event-bus-decoupling.md"),
     ("Server/supabase/", ".agents/adr/0006-no-partitioning-of-the-telemetry-tables.md"),
+    ("Server/gateway/", ".agents/adr/0010-telemetry-rate-limit-layering.md"),
+    ("Server/supabase/functions/", ".agents/adr/0010-telemetry-rate-limit-layering.md"),
 )
 
 # ADRs that no path prefix can own - they govern the session workflow rather than a directory - are

@@ -1,30 +1,7 @@
-// Pure row-building layer behind the telemetry-ingest Edge Function.
-//
-// It is separate from index.ts (which owns Deno, HTTP and the Supabase client) for
-// the same reason Tools/CodeIndexParser.gd is separate from Tools/gen_code_index.gd:
-// turning an event into a database row is the part with the rules in it, so it is a
-// pure function of its input and can be unit tested with no server and no network.
-//
-// The rule that matters: a run's events are POSTed in batches of at most MAX_EVENTS,
-// so one batch can carry only the `run_started` half of a run while a later batch
-// carries only its `run_ended` half. Each half therefore writes *only the columns it
-// owns*. Writing a whole row from either half would blank the other half's columns on
-// conflict - a batch carrying `run_ended` alone would erase the run's balance hash,
-// seed, flags and player id, detaching it from its balance patch, and a batch
-// carrying `run_started` alone would record `victory = false` for a battle that is
-// still being played (which is how `v_flag_cohorts` tells a finished run from an
-// abandoned one).
-//
-// Run with:  node --test "Server/supabase/functions/telemetry-ingest/*.test.ts"
-//
-// It also bounds untrusted input: the anon key ships in the client, so anyone can POST
-// to the endpoint. Id-like strings are capped (MAX_ID_LENGTH), a JSONB field that
-// serialises larger than MAX_JSON_CHARS is dropped, and an event whose `run_id` or
-// `event_id` is not a uuid is skipped here rather than sent to a uuid column - where
-// Postgres would answer 22P02, which reaches the client as a 500, which it reads as
-// transient and retries forever, starving every run queued behind it. The same rule covers
-// the three inputs a `real`/`timestamptz`/`jsonb` column rejects with 22003, 22007 and
-// 22P05: a float outside the column's range, a year outside 0001-9999, and a NUL byte.
+// Pure row-building layer behind the telemetry-ingest Edge Function: each batch half writes
+// only the columns it owns (a split run heals across batches; a replay writes nothing) and
+// untrusted input is bounded so Postgres refusals never become a retried 500.
+// Tests: node --test "Server/supabase/functions/telemetry-ingest/*.test.ts"
 
 export const SCHEMA_VERSION = 1;
 export const MAX_EVENTS = 500;
@@ -60,30 +37,13 @@ export const list = (value: unknown): unknown[] => (Array.isArray(value) ? value
 /** A NUL byte is 22P05 for a `text` or `jsonb` value, so no string built here keeps one. */
 const NUL = /\u0000/g;
 
-/**
- * What a serialised body can carry that a `jsonb` or `text` column refuses with 22P05: a
- * NUL, or an unpaired UTF-16 surrogate (`"\ud800"` is valid JSON and invalid UTF-8). The
- * text scan is the cheap question - the tree is only copied when one is actually there.
- *
- * The backslash parity is what separates the two: an escape is real only after an even run
- * of backslashes, so a client's literal `"\\u0000"` text (one escaped backslash) stays on
- * the fast path while `"\\" + "\u0000"` is still caught.
- */
+/** What a serialised body can carry that jsonb/text refuses with 22P05: a NUL or lone surrogate. */
 const UNSENDABLE_ESCAPE = /(?<!\\)(?:\\\\)*\\u(?:0000|[dD][89a-fA-F][0-9a-fA-F]{2})/;
 
 /** How deep a JSON value may nest before it is dropped instead of copied. */
 const MAX_JSON_DEPTH = 32;
 
-/**
- * Whether a serialised JSON text nests past `max` containers, answered without parsing it.
- *
- * The repair below is the slow path, so the depth cap has to hold on the fast one too: a
- * clean payload of 16 000 nested arrays is 32 000 characters - inside MAX_JSON_CHARS, no
- * NUL, no lone surrogate - and `jsonb_in` refuses it with 54001 (`max_stack_depth`, measured
- * on PostgreSQL 19: 14 000 accepted, 16 000 refused), which is the batch's 500 and the
- * client's endless retry. Brackets inside a string literal are not nesting, so the scan
- * tracks quotes and the backslashes that escape them.
- */
+/** Whether serialised JSON nests past `max` containers; quotes and escapes are tracked. */
 export const exceedsJsonDepth = (serialized: string, max: number): boolean => {
   let depth = 0;
   let inString = false;

@@ -21,6 +21,7 @@ constraint, a refactor that breaks it has to reopen the ADR, not silently ignore
 | [0007](0007-session-state-is-a-tool-not-a-hook.md) | Session state is refreshed by `session_context.ps1 -Snapshot`, not an agent hook |
 | [0008](0008-no-gdscript-autoformatter.md) | GDScript style is hand-maintained; `gdformat` is not wired into the loop |
 | [0009](0009-run-save-is-a-value-snapshot.md) | A run checkpoint is a value snapshot of `GameState`, not a scene dump |
+| [0010](0010-telemetry-rate-limit-layering.md) | The edge gateway owns per-IP telemetry rate limiting; Postgres keeps only the backstop |
 
 ## Writing one
 

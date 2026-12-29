@@ -1,15 +1,12 @@
 // Cross-layer contract tests: the edge gateway (./worker.ts) and the Edge Function
-// (../supabase/functions/telemetry-ingest/handler.ts) each enforce their own half of the
-// ingest contract, and several rules are duplicated between them on purpose - the body cap,
-// what a client-version token may look like, the correlation id, the `405 POST only` the
-// deploy probes key on, and the client address the gateway forwards for the function to
-// bucket on.
+// (../supabase/functions/telemetry-ingest/handler.ts) share the HTTP primitives in
+// ../supabase/functions/_shared/telemetry_http.ts, but each still wires them into its own
+// handler and hands off the body cap, client-version token, correlation id, `405 POST only`
+// (the deploy probes key on it) and forwarded client address.
 //
-// Their own suites cannot see those two copies drifting apart: each layer passes alone while
-// the pair disagrees, and the symptom is a batch one layer accepts and the other refuses, a
-// deploy probe failing on a status nobody changed, or a rate limit that quietly buckets every
-// player behind one edge location together. So this suite drives a request through the real
-// gateway into the real handler and asserts they answer the same way - offline, like the rest:
+// This suite drives a request through the real gateway into the real handler and asserts both
+// halves answer the same way, so a mis-wired shared helper or header handoff fails here rather
+// than in production. Offline, like the rest:
 //
 //   node --test "Server/gateway/*.test.ts"
 
