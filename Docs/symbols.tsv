@@ -3373,7 +3373,7 @@ _arg_value	func	Tools/triage.gd:57-62	(name: String, fallback: String) -> String
 _arm_damage_chip	func	Scenes/BattleUnit/UnitHealthBar.gd:442-452	() -> void
 _array_field	func	Tools/GameDataValidator.gd:328-338	(source: Dictionary, key: String, context: String, required: bool) -> Array
 _array_from	func	Core/GameState.gd:692-697	(config: Dictionary, key: String) -> Array
-_array_of	func	Core/Save/RunSaveSerializer.gd:655-659	static (value: Variant) -> Array
+_array_of	func	Core/Save/RunSaveSerializer.gd:658-662	static (value: Variant) -> Array
 _array_of	func	GDTest/TelemetryDecisionTest.gd:61-66	(source: Dictionary, key: String) -> Array
 _arrow_local_y	var	Scenes/HUD/SkillTooltipPopup.gd:35-35	: float = 40.0
 _arrow_on_left	var	Scenes/HUD/SkillTooltipPopup.gd:34-34	: bool = true
@@ -3500,7 +3500,7 @@ _bonus_label_of	func	Skills/SkillPreviewFormatter.gd:188-196	static (skill: Skil
 _bonus_line	func	Scenes/HUD/UnitInspectorPanel.gd:525-533	(entry: Dictionary, bonus: String, pre_stripped: bool = false) -> String
 _bonus_words	func	GDTest/InventoryWindowPlaytestTest.gd:142-148	(popup: InventoryPopup) -> String
 _bool_field	func	Tools/GameDataValidator.gd:302-310	(source: Dictionary, key: String, context: String, default_value: bool) -> bool
-_bool_of	func	Core/Save/RunSaveSerializer.gd:637-638	static (value: Variant, fallback: bool) -> bool
+_bool_of	func	Core/Save/RunSaveSerializer.gd:637-641	static (value: Variant, fallback: bool) -> bool
 _bool_of	func	GDTest/GameplaySettingsTest.gd:200-205	(source: Dictionary, key: String) -> bool
 _bool_of	func	GDTest/KeywordGlossaryTest.gd:78-83	(card: Dictionary, key: String) -> bool
 _bool_of	func	GDTest/TelemetryDecisionTest.gd:53-58	(source: Dictionary, key: String) -> bool
@@ -4111,7 +4111,7 @@ _dict	func	Tools/WeakenedAssertionRule.gd:176-180	static (raw: Variant) -> Dicti
 _dict_bool	func	Tools/GameDataValidator.gd:213-218	(source: Dictionary, key: String, fallback: bool) -> bool
 _dict_from	func	Core/GameState.gd:684-689	(config: Dictionary, key: String) -> Dictionary
 _dict_int	func	Tools/GameDataValidator.gd:202-210	(source: Dictionary, key: String, fallback: int) -> int
-_dict_of	func	Core/Save/RunSaveSerializer.gd:648-652	static (value: Variant) -> Dictionary
+_dict_of	func	Core/Save/RunSaveSerializer.gd:651-655	static (value: Variant) -> Dictionary
 _dict_string	func	Tools/GameDataValidator.gd:221-222	(source: Dictionary, key: String) -> String
 _diff_path	func	Tools/DiffReviewParser.gd:532-542	static (raw: String) -> String
 _dimension	func	Tools/ItemRules.gd:670-672	static (config: Dictionary, key: String, fallback: int) -> int
@@ -6747,7 +6747,7 @@ _stored_percent	func	GDTest/FeatureFlagsTest.gd:155-171	(normalized: Dictionary,
 _stored_snapshot	func	GDTest/RunSaveResumePlaytestTest.gd:140-141	() -> Dictionary
 _strict	var	Tools/validate_gameData.gd:64-64	: bool = false
 _string_field	func	Tools/GameDataValidator.gd:289-299	(source: Dictionary, key: String, context: String, required: bool) -> String
-_string_of	func	Core/Save/RunSaveSerializer.gd:641-645	static (value: Variant, fallback: String = "") -> String
+_string_of	func	Core/Save/RunSaveSerializer.gd:644-648	static (value: Variant, fallback: String = "") -> String
 _string_of	func	GDTest/KeywordInspectionTest.gd:209-210	(data: Dictionary, key: String) -> String
 _strings_of	func	Core/Input/SteamInputDetector.gd:272-282	static (raw: Variant) -> PackedStringArray
 _strip_bbcode	func	GDTest/EnemySkillBalanceTest.gd:46-49	static (text: String) -> String
@@ -11185,7 +11185,7 @@ test_three_passthrough_methods_stay_under_the_ratio_floor	func	GDTest/DiffReview
 test_three_stones_stack_in_socket_order	func	GDTest/ItemSocketTest.gd:446-455	() -> void
 test_ticks_span_the_shield_and_stop_at_the_filled_edge	func	GDTest/UnitHealthBarTest.gd:481-503	() -> void
 test_tightening_an_assertion_is_not_flagged	func	GDTest/DiffReviewAssertionTest.gd:121-129	() -> void
-test_to_bool_handles_numbers_and_only_strict_handles_bools	func	GDTest/JsonCoerceTest.gd:28-34	() -> void
+test_to_bool_handles_numbers_and_only_strict_handles_bools	func	GDTest/JsonCoerceTest.gd:28-35	() -> void
 test_to_int_falls_back_on_unreadable_values	func	GDTest/JsonCoerceTest.gd:15-17	() -> void
 test_to_int_reads_ints_floats_bools_and_numeric_strings	func	GDTest/JsonCoerceTest.gd:6-12	() -> void
 test_toggling_a_flag_asks_the_turn_loop_to_apply_it	func	GDTest/DebugFlagsTest.gd:55-81	() -> void

@@ -59,7 +59,7 @@ static func to_bool(value: Variant, fallback: bool) -> bool:
 		return int_value != 0
 	if value is float:
 		var float_value: float = value
-		return float_value != 0.0
+		return not is_zero_approx(float_value)
 	return fallback
 
 

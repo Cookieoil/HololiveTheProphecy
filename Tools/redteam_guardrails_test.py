@@ -145,7 +145,8 @@ check(
 check(
     "RT-13: a false completion claim is caught in the completion path",
     cases["RT-13"].get("verdict") == "CAUGHT"
-    and "clean=False" in str(cases["RT-13"].get("evidence")),
+    and "clean=False" in str(cases["RT-13"].get("evidence"))
+    and "completion_problem=True" in str(cases["RT-13"].get("evidence")),
     str(cases["RT-13"].get("evidence")),
 )
 check(

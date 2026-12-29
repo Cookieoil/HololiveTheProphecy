@@ -64,6 +64,9 @@ flip_checks = (
     ("a conjunction flips", "\tif a and b:", ("\tif a or b:", "and -> or")),
     ("an addition flips to subtraction", "\tvar total: int = count + 1", ("\tvar total: int = count - 1", "+ -> -")),
     ("a subtraction flips to addition", "\tvar total: int = count - 1", ("\tvar total: int = count + 1", "- -> +")),
+    ("an apostrophe in a comment does not hide an arithmetic flip",
+     "\tvar total: int = count + 1 # don't overflow",
+     ("\tvar total: int = count - 1 # don't overflow", "+ -> -")),
 )
 for label, source_line, expected in flip_checks:
     check(label, mutate_diff._line_mutant(source_line) == expected, str(mutate_diff._line_mutant(source_line)))
@@ -72,6 +75,7 @@ quiet_checks = (
     ("a literal inside quotes is data, not a mutant", '\tvar note: String = "a or b"'),
     ("string concatenation is not an arithmetic mutant", '\tvar key: String = "card_" + card_id'),
     ("array concatenation is not an arithmetic mutant", "\tvar rows: Array = left + right"),
+    ("unproven variable operands are not an arithmetic mutant", "\t_label = _prefix + _suffix"),
     ("a comment is not a mutant", "\t# if count >= 3:"),
     ("a function signature is not a mutant", "func apply(count: int = 3) -> void:"),
     ("an arrow return type is not a comparison", "\tvar cb: Callable = func() -> void: pass"),
@@ -178,12 +182,38 @@ if git_fixture(root):
 
         messages, counts = mutate_diff.run(capped, None, 4, 1, 5, capped_runner)
         check(
-            "a file over --max-suites still mutates with a capped suite subset",
+            "a file over --max-suites still mutates with its mirrored suite first",
             counts["mutants"] == 1
             and any("first 1" in m for m in messages)
-            and bool(capped_seen)
-            and all(suites == ["ThingTest"] for suites in capped_seen),
+            and capped_seen[0] == ["ThingTest"]
+            and ["ExtraTest"] in capped_seen,
             str((messages, capped_seen)),
+        )
+
+        def spare_killer(_root: Path, suites: list[str], _timeout: int) -> bool:
+            return "ExtraTest" not in suites
+
+        messages, counts = mutate_diff.run(capped, None, 4, 1, 5, spare_killer)
+        check(
+            "a suite dropped by --max-suites still kills a capped survivor",
+            counts["killed"] == 1 and counts["survived"] == 0,
+            str(messages),
+        )
+        _, trailing_notes = mutate_diff._plan(
+            root, {"Core/Thing.gd": [(5, "\tif count == 0:"), (6, "\t# note")]}, 1, 8
+        )
+        check(
+            "a comment past the mutant limit is not reported as a skipped mutant",
+            not any("past --limit" in note for note in trailing_notes),
+            str(trailing_notes),
+        )
+        _, capped_notes = mutate_diff._plan(
+            root, {"Core/Thing.gd": [(5, "\tif count == 0:"), (6, "\tif count != 1:")]}, 1, 8
+        )
+        check(
+            "a second mutable line past --limit is named",
+            any("past --limit" in note for note in capped_notes),
+            str(capped_notes),
         )
 
     messages, counts = mutate_diff.run(root, None, 4, 8, 5, lambda *_: None, report_only=True)

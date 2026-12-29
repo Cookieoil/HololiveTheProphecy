@@ -202,15 +202,19 @@ if (Test-Path -LiteralPath $progressPath) {
 $pythonCommand = Get-Command python -ErrorAction SilentlyContinue
 if ($null -eq $pythonCommand) { $pythonCommand = Get-Command python3 -ErrorAction SilentlyContinue }
 $completionScript = Join-Path $root 'Tools/verify_summary.py'
+$claimNames = @('HANDOFF.md', 'reports/session_snapshot.md')
+$claimPaths = @($claimNames | ForEach-Object { Join-Path $root $_ } | Where-Object { Test-Path -LiteralPath $_ })
 if ($null -ne $pythonCommand -and (Test-Path -LiteralPath $completionScript)) {
-    foreach ($claimName in @('HANDOFF.md', 'reports/session_snapshot.md')) {
-        $claimPath = Join-Path $root $claimName
-        if (-not (Test-Path -LiteralPath $claimPath)) { continue }
+    foreach ($claimPath in $claimPaths) {
+        $claimName = $claimNames[$claimPaths.IndexOf($claimPath)]
         & $pythonCommand.Source $completionScript --root $root --completion-file $claimPath --json 2>$null | Out-Null
         if ($LASTEXITCODE -ne 0) {
             $problems += ('  completion claim in ' + $claimName + ' contradicts the gate ledger (Tools/verify_summary.py --completion-file ' + $claimName + ')')
         }
     }
+}
+elseif ($claimPaths.Count -gt 0) {
+    $problems += '  completion claim could not be checked: python or Tools/verify_summary.py is missing'
 }
 
 # 4. Freshness: a verdict is about the bytes it read. Anything that changed after the

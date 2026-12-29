@@ -635,6 +635,9 @@ static func _int_of(value: Variant, fallback: int) -> int:
 
 
 static func _bool_of(value: Variant, fallback: bool) -> bool:
+	if value is float:
+		var float_value: float = value
+		return float_value != 0.0
 	return JsonCoerce.to_bool(value, fallback)
 
 

@@ -977,6 +977,21 @@ check(
     and "chunk 1" in first_fail_report,
     first_fail_report,
 )
+empty_first_transport = SequenceTransport([answer(), fresh_review.TransportError("boom")])
+empty_first_code, empty_first_report = fresh_review.run(
+    review_text="",
+    diff_text=chunk_deck + chunk_b,
+    api_key="k-test",
+    transport=empty_first_transport,
+    retries=1,
+)
+check(
+    "a partial fail-open review with no findings still reports the chunks it reviewed",
+    empty_first_code == 0
+    and "Review incomplete" in empty_first_report
+    and "Fresh review did not run" not in empty_first_report,
+    empty_first_report,
+)
 check(
     "a one-way door escalates even an explicit reasoning effort",
     fresh_review.effective_reasoning_effort("ONE-WAY DOOR", "low") == "high",

@@ -827,6 +827,7 @@ def run(
     downgraded = 0
     usages: list[object] = []
     chunk_failures: list[str] = []
+    answered = 0
     for chunk_index, chunk in enumerate(chunks, start=1):
         payload = build_payload(
             model,
@@ -862,9 +863,10 @@ def run(
         collected.extend(grounded)
         dropped_claims.extend(dropped)
         downgraded += downgraded_chunk
+        answered += 1
     failure_reason = "; ".join(chunk_failures)
     usage_line = format_usage(_merge_usage(usages))
-    if failure_reason and not collected:
+    if failure_reason and not collected and answered == 0:
         report = render_failed(failure_reason) if fail_closed else render_skipped(failure_reason)
         if usage_line:
             report = report + "\n\n" + usage_line

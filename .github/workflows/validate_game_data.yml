@@ -487,12 +487,14 @@ jobs:
         timeout-minutes: 10
         run: |
           set -euo pipefail
+          STATUS=0
           python3 Tools/mutate_diff.py \
             --base ${{ github.event.pull_request.base.sha }} \
-            --limit 12 --max-suites 15 --fail-on-unmutated | tee /tmp/mutation.txt
-          if grep -Eq 'no suite names|over --max-suites|past --limit|mutating with the first' /tmp/mutation.txt; then
+            --limit 12 --max-suites 15 --fail-on-unmutated | tee /tmp/mutation.txt || STATUS=$?
+          if [ "$STATUS" -ne 0 ] || grep -Eq 'no suite names|over --max-suites|past --limit|mutating with the first' /tmp/mutation.txt; then
             { echo '### Mutation check'; echo '```'; cat /tmp/mutation.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           fi
+          exit "$STATUS"
 
       # The headless gates cannot see pixels. This renders the canonical UI screens
       # with the real OpenGL renderer on a virtual framebuffer and sanity-checks

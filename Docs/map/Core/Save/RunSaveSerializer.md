@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Save/RunSaveSerializer.gd` — `class_name RunSaveSerializer` extends `RefCounted`
 
-`661` lines · [back to the map](../../../CODEBASE_MAP.md)
+`664` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Turns one run into a plain dictionary and a plain dictionary back into a run. ADR-0001 is why this is a value serializer: `GameState`, `Unit`, `Card` and `GridI…
 
@@ -65,10 +65,10 @@ Private:
 - L609-624 `_restore_sockets`
 - L627-630 `_is_balance_mismatch`
 - L633-634 `_int_of`
-- L637-638 `_bool_of`
-- L641-645 `_string_of`
-- L648-652 `_dict_of`
-- L655-659 `_array_of`
+- L637-641 `_bool_of`
+- L644-648 `_string_of`
+- L651-655 `_dict_of`
+- L658-662 `_array_of`
 
 Uses: Card, EnemyIntent, GameDatabase, GameState, GridInventory, ItemDefinition, JsonCoerce, PlacedItem, TranslationLoader, Unit, UnitData
 Used by: Core/Save/RunCheckpoint.gd, GDTest/RunSaveCheckpointTest.gd, GDTest/RunSaveResumePlaytestTest.gd, GDTest/RunSaveSerializerTest.gd, Managers/GameManager.gd, Scenes/BattleScene/RunSaveBinding.gd

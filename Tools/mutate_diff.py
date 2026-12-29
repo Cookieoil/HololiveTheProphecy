@@ -146,11 +146,42 @@ def _code_mask(line: str) -> str:
     return "".join(out)
 
 
-def _concat_risk(text: str) -> bool:
-    """True when a `+`/`-` flip could produce a string or array operation that will not parse."""
-    if '"' in text or "'" in text or "[" in text or "]" in text:
+def _strip_comment(line: str) -> str:
+    """The line up to the first unquoted `#`, keeping string literals intact."""
+    out: list[str] = []
+    quote = ""
+    escaped = False
+    for char in line:
+        if escaped:
+            escaped = False
+            out.append(char)
+            continue
+        if quote:
+            if char == "\\":
+                escaped = True
+            elif char == quote:
+                quote = ""
+            out.append(char)
+            continue
+        if char in "\"'":
+            quote = char
+            out.append(char)
+            continue
+        if char == "#":
+            break
+        out.append(char)
+    return "".join(out)
+
+
+def _arithmetic_evidence(code: str) -> bool:
+    """True when a `+`/`-` flip has numeric evidence and no string or array operand."""
+    if '"' in code or "'" in code or "[" in code or "]" in code:
+        return False
+    if re.search(r"\b(?:String|Array|Packed\w+)\b", code):
+        return False
+    if re.search(r"\b(?:int|float|double|Vector[234]i?)\b", code):
         return True
-    return re.search(r"\b(?:String|Array|Packed\w+)\b", text) is not None
+    return re.search(r"\d", code) is not None
 
 
 def _line_mutant(text: str) -> tuple[str, str] | None:
@@ -159,8 +190,9 @@ def _line_mutant(text: str) -> tuple[str, str] | None:
     stripped = mask.lstrip()
     if not stripped or stripped.startswith(DECLARATION_PREFIXES):
         return None
+    code = _strip_comment(text)
     for group in (COMPARISONS, ARITHMETIC, LOGIC, BOOLEANS):
-        if group is ARITHMETIC and _concat_risk(text):
+        if group is ARITHMETIC and not _arithmetic_evidence(code):
             continue
         for pattern in group:
             found = pattern.search(mask)
@@ -234,18 +266,19 @@ def _rank_suites(path: str, suites: list[str]) -> list[str]:
 
 def _plan(
     root: pathlib.Path, added: dict[str, list[tuple[int, str]]], limit: int, max_suites: int
-) -> tuple[list[tuple[Mutant, list[str]]], list[str]]:
-    """The mutants to run with their suites, plus the notes on what was not judged."""
+) -> tuple[list[tuple[Mutant, list[str], list[str]]], list[str]]:
+    """The mutants to run with their suites and spare suites, plus the notes on what was not judged."""
     affected = _affected_module()
     if affected is None:
         return [], ["affected_tests.py is missing - no suite can be picked, nothing was mutated"]
     suites = affected.load_suites(root)
-    planned: list[tuple[Mutant, list[str]]] = []
+    planned: list[tuple[Mutant, list[str], list[str]]] = []
     notes: list[str] = []
     for path in sorted(added):
         if not _in_scope(path) or not (root / path).is_file():
             continue
         found = _rank_suites(path, sorted(affected.suites_for(root, path, suites) & set(suites)))
+        spare: list[str] = []
         if not found:
             notes.append(f"{path}: no suite names this script - its added lines are not mutated")
             continue
@@ -260,14 +293,16 @@ def _plan(
                 f"{path}: {len(found)} suites reach this file (over --max-suites {max_suites}) - "
                 f"mutating with the first {max_suites}"
             )
+            spare = found[max_suites:]
             found = found[:max_suites]
         for line_no, text in sorted(added[path]):
+            mutant = _line_mutant(text)
+            if mutant is None:
+                continue
             if len(planned) >= limit:
                 notes.append(f"{path}: more added lines past --limit {limit} were not mutated")
                 break
-            mutant = _line_mutant(text)
-            if mutant is not None:
-                planned.append((Mutant(path, line_no, text, mutant[0], mutant[1]), found))
+            planned.append((Mutant(path, line_no, text, mutant[0], mutant[1]), found, spare))
     return planned, notes
 
 
@@ -291,12 +326,12 @@ def run(
     counts["skipped"] = len(notes)
     messages.extend(notes)
     if report_only or not planned:
-        for mutant, suite_names in planned:
+        for mutant, suite_names, _spare in planned:
             messages.append(
                 f"{mutant.path}:{mutant.line}: would flip {mutant.note} [{', '.join(suite_names)}]"
             )
         return messages, counts
-    baseline_suites = sorted({name for _, suite_names in planned for name in suite_names})
+    baseline_suites = sorted({name for _, suite_names, _spare in planned for name in suite_names})
     baseline = runner(root, baseline_suites, timeout)
     if baseline is None:
         messages.append(
@@ -310,8 +345,8 @@ def run(
             "prove anything"
         )
         return messages, counts
-    for mutant, suite_names in planned:
-        messages.extend(_judge(root, mutant, suite_names, timeout, runner, counts))
+    for mutant, suite_names, spare in planned:
+        messages.extend(_judge(root, mutant, suite_names, spare, timeout, runner, counts))
     return messages, counts
 
 
@@ -323,6 +358,7 @@ def _judge(
     root: pathlib.Path,
     mutant: Mutant,
     suite_names: list[str],
+    spare_suites: list[str],
     timeout: int,
     runner: Runner,
     counts: dict[str, int],
@@ -346,6 +382,8 @@ def _judge(
     try:
         _write_source(target, "".join(lines))
         passed = runner(root, suite_names, timeout)
+        if passed is True and spare_suites:
+            passed = runner(root, spare_suites, timeout)
     finally:
         _write_source(target, original)
     if passed is None:

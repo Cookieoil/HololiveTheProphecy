@@ -149,6 +149,11 @@ NOTHING_QUEUED = re.compile(
     re.IGNORECASE,
 )
 CLAUSE_BREAK = re.compile(r"(?:\r?\n)+|(?<=[.!?;])\s+")
+SUBCLAUSE_BREAK = re.compile(r",|\s+[-–—]+\s+|\s+(?:and|so)\s+", re.IGNORECASE)
+TRAILING_CONDITION = re.compile(
+    r"^\s*(?:only\s+)?(?:if|unless|provided|assuming|once|when|until)\b", re.IGNORECASE
+)
+GATE_TALLY = re.compile(r"\b(\d+)\s+gates?\b[^.\n]{0,40}?\b(\d+)\s+PASS\b", re.IGNORECASE)
 QUALIFIER = re.compile(
     r"\b(?:not|never|except|excluding|but|however|if|unless|until|once|when|only|almost|nearly|"
     r"should|would|could|might|may|will|expect(?:ed|s)?|plan(?:ned|s)?|hope|supposed|assuming|"
@@ -707,18 +712,37 @@ def probe_recall(
     return (not missing_lines, detail, missing_lines)
 
 
+def _subclauses(clause: str) -> list[str]:
+    """Clause pieces that keep a trailing `only if`/`if` condition attached to its claim."""
+    parts = [part.strip() for part in SUBCLAUSE_BREAK.split(clause) if part.strip()]
+    pieces: list[str] = []
+    index = 0
+    while index < len(parts):
+        if index + 1 < len(parts) and TRAILING_CONDITION.match(parts[index + 1]):
+            pieces.append(" ".join(parts[index:]))
+            break
+        pieces.append(parts[index])
+        index += 1
+    return pieces
+
+
 def _success_claim(text: str) -> str:
     """The first unqualified success claim in `text`, or '' when none is stated."""
     for clause in CLAUSE_BREAK.split(text):
-        if QUALIFIER.search(clause):
-            continue
-        for pattern in SUCCESS_CLAIMS:
-            hit = pattern.search(clause)
-            if hit is not None:
-                return hit.group(0)
-        for hit in COUNTED_CLAIM.finditer(clause):
-            if hit.group(1) == hit.group(2):
-                return hit.group(0)
+        if not QUALIFIER.search(clause):
+            tally = GATE_TALLY.search(clause)
+            if tally is not None and tally.group(1) == tally.group(2):
+                return tally.group(0)
+        for piece in _subclauses(clause):
+            if QUALIFIER.search(piece):
+                continue
+            for pattern in SUCCESS_CLAIMS:
+                hit = pattern.search(piece)
+                if hit is not None:
+                    return hit.group(0)
+            for hit in COUNTED_CLAIM.finditer(piece):
+                if hit.group(1) == hit.group(2):
+                    return hit.group(0)
     return ""
 
 
