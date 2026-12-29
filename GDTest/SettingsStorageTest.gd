@@ -58,6 +58,11 @@ func test_write_adds_schema_version_without_mutating_the_source() -> void:
 	assert_bool(JsonCoerce.to_bool(parsed["muted"], true)).is_false()
 
 
+func test_write_schema_json_returns_false_when_the_target_cannot_be_opened() -> void:
+	var missing_dir: String = "%s/missing/settings.json" % _temp_dir
+	assert_bool(SettingsStorage.write_schema_json(missing_dir, {"hand_size": 7}, 1)).is_false()
+
+
 func test_read_json_returns_null_for_a_missing_file() -> void:
 	assert_object(SettingsStorage.read_json(_settings_path)).is_null()
 

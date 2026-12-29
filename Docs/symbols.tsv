@@ -10690,8 +10690,8 @@ test_pressing_the_plate_spends_one_action_for_one_merge	func	GDTest/ConvertButto
 test_priority_breaks_a_tie_inside_one_layer	func	GDTest/HookPipelineTest.gd:254-261	() -> void
 test_project_theme_reaches_the_tooltip_panel	func	GDTest/HudTooltipTest.gd:255-265	() -> void
 test_quick_cast_is_per_slot_and_every_listed_action_has_one	func	GDTest/HotkeySettingsTest.gd:161-177	() -> void
-test_read_json_returns_null_for_a_missing_file	func	GDTest/SettingsStorageTest.gd:61-62	() -> void
-test_read_json_returns_null_for_corrupt_text	func	GDTest/SettingsStorageTest.gd:65-67	() -> void
+test_read_json_returns_null_for_a_missing_file	func	GDTest/SettingsStorageTest.gd:66-67	() -> void
+test_read_json_returns_null_for_corrupt_text	func	GDTest/SettingsStorageTest.gd:70-72	() -> void
 test_reduce_flashes_deals_the_cards_without_the_band	func	GDTest/CardDrawAnimationTest.gd:682-696	() -> void
 test_reduced_flashes_skips_the_hit_and_shield_flashes	func	GDTest/UnitHealthBarTest.gd:345-362	() -> void
 test_reduced_motion_leaves_the_picture_still	func	GDTest/BattleStagePlaytestTest.gd:506-518	() -> void
@@ -11244,6 +11244,7 @@ test_with_nothing_installed_every_number_comes_back_unchanged	func	GDTest/HookPi
 test_with_the_flag_off_the_bag_carries_nothing	func	GDTest/GridInventoryTest.gd:250-255	() -> void
 test_wrapped_signature_keeps_arguments_and_return_type	func	GDTest/CodeIndexTest.gd:202-210	() -> void
 test_write_adds_schema_version_without_mutating_the_source	func	GDTest/SettingsStorageTest.gd:48-58	() -> void
+test_write_schema_json_returns_false_when_the_target_cannot_be_opened	func	GDTest/SettingsStorageTest.gd:61-63	() -> void
 test_zero_moxie_clears_the_gauge_and_the_used_lock	func	GDTest/DebugMenuTest.gd:585-593	() -> void
 texts	var	Scenes/HUD/UnitInspectorSkillRow.gd:27-27	: Array[RichTextLabel] = []
 texture	export	Core/Stage/StageLayerDef.gd:25-25	: Texture2D

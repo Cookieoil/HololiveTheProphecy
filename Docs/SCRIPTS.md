@@ -316,7 +316,7 @@
 | [`GDTest/SettingsChromePlaytestTest.gd`](map/GDTest/SettingsChromePlaytestTest.md) | `SettingsChromePlaytestTest` | 150 | Locks the chrome the options window wears above and around i… |
 | [`GDTest/SettingsPopupStyleTest.gd`](map/GDTest/SettingsPopupStyleTest.md) | `SettingsPopupStyleTest` | 297 | Locks the options window's shell to its scene and the shared… |
 | [`GDTest/SettingsRowStyleTest.gd`](map/GDTest/SettingsRowStyleTest.md) | `SettingsRowStyleTest` | 136 | Locks the record-backed options pages to the shared HUD them… |
-| [`GDTest/SettingsStorageTest.gd`](map/GDTest/SettingsStorageTest.md) | `SettingsStorageTest` | 69 | Locks the shared settings file contract: schema-versioned wr… |
+| [`GDTest/SettingsStorageTest.gd`](map/GDTest/SettingsStorageTest.md) | `SettingsStorageTest` | 74 | Locks the shared settings file contract: schema-versioned wr… |
 | [`GDTest/SettingsViewportPlaytestTest.gd`](map/GDTest/SettingsViewportPlaytestTest.md) | `SettingsViewportPlaytestTest` | 193 | Holds the options window inside the screen the player is act… |
 | [`GDTest/SkillCameraTargetsTest.gd`](map/GDTest/SkillCameraTargetsTest.md) | `SkillCameraTargetsTest` | 118 | Locks what a camera cue is handed after a skill resolves (Sk… |
 | [`GDTest/SkillContextFactoryTest.gd`](map/GDTest/SkillContextFactoryTest.md) | `SkillContextFactoryTest` | 346 | Locks Managers/SkillContextFactory.gd directly: the callable… |
