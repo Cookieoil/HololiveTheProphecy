@@ -236,10 +236,13 @@ func test_the_random_policy_replays_from_the_same_seed() -> void:
 	var second: BattleSimulator = _simulator()
 	second.recorder.configure_policy(true, SEED)
 	await _run(SEED, second)
+	var greedy: BattleSimulator = _simulator()
+	await _run(SEED, greedy)
 
 	assert_bool(first.manager.game_running).is_false()
 	assert_int(first.recorder.decisions.size()).is_greater(0)
 	assert_str("|".join(first.recorder.trace)).is_equal("|".join(second.recorder.trace))
+	assert_bool("|".join(first.recorder.trace) != "|".join(greedy.recorder.trace)).is_true()
 	assert_str(BattleSimulator.Recorder.invariant_break(first.manager.state)).is_equal("")
 
 

@@ -215,6 +215,23 @@ messages = clone_check.diff_duplicates(padded_owner, new_file_diff("Scenes/B.gd"
 check("a copied inline block is a finding", any("line block" in item for item in messages), str(messages))
 check("...and a whole-function copy is reported once, not also as a block",
       len(clone_check.diff_duplicates(block_owner, new_file_diff("Scenes/B.gd", BLOCK_COPY))) == 1)
+CROSS_BLOCK = "\n".join(f"\tvar v{index}: int = step_{index}({index})" for index in range(15))
+cross_owner = repo("block-cross", {
+    "Core/A.gd": "extends RefCounted\n\nfunc _run() -> void:\n" + CROSS_BLOCK + "\n",
+    "GDTest/B.gd": "extends GdUnitTestSuite\n\nfunc go() -> void:\n"
+    "\tvar pad_one: int = first_guard(1)\n"
+    "\tvar pad_two: int = second_guard(pad_one)\n"
+    "\tvar pad_three: int = third_guard(pad_two)\n"
+    "\tvar pad_four: int = fourth_guard(pad_three)\n"
+    "\tvar pad_five: int = fifth_guard(pad_four)\n" + CROSS_BLOCK + "\n",
+})
+cross_messages = clone_check.diff_duplicates(
+    cross_owner,
+    new_file_diff("GDTest/B.gd", (cross_owner / "GDTest" / "B.gd").read_text(encoding="utf-8")),
+)
+check("a block copied between game code and a test is matched at both window widths",
+      any("GDTest/B.gd" in item and "line block" in item for item in cross_messages),
+      str(cross_messages))
 
 # the tree report never fails
 rows = clone_check.tree_duplicates(block_owner, limit=5)

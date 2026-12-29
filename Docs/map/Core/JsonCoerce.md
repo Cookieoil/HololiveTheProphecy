@@ -15,6 +15,6 @@ Public API:
 - L67-71 `static to_bool_strict(value: Variant, fallback: bool) -> bool` — Coerces a bool to bool; any non-bool value returns `fallback`.
 
 Uses: —
-Used by: Core/Audio/AudioSettings.gd, Core/DataLoader.gd, Core/FeatureFlags.gd, Core/GameState.gd, Core/Input/ControllerSettings.gd, Core/Input/HotkeySettings.gd, Core/Input/SteamInputDetector.gd, Core/PileSummary.gd, Core/Save/RunSaveSerializer.gd, Core/Telemetry/TelemetryConsent.gd, Core/Telemetry/TelemetrySchema.gd, Core/Unit.gd, GDTest/JsonCoerceTest.gd, GDTest/SettingsStorageTest.gd, Managers/DebugCommandRunner.gd, Tools/dataBuilder.gd
+Used by: Core/Audio/AudioSettings.gd, Core/DataLoader.gd, Core/FeatureFlags.gd, Core/GameState.gd, Core/Input/ControllerSettings.gd, Core/Input/HotkeySettings.gd, Core/Input/SteamInputDetector.gd, Core/PileSummary.gd, Core/Save/RunSaveSerializer.gd, Core/Telemetry/TelemetryConsent.gd, Core/Telemetry/TelemetrySchema.gd, Core/Unit.gd, GDTest/JsonCoerceTest.gd, GDTest/SettingsStorageTest.gd, Managers/DebugCommandRunner.gd, Scenes/HUD/SoundTabView.gd, Tools/dataBuilder.gd
 Loads: —
 

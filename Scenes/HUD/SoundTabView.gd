@@ -224,15 +224,15 @@ func _apply_mutes(snapshot: Dictionary) -> void:
 		for bus: String in AudioSettings.ALL_BUSES:
 			if not mutes.has(bus):
 				continue
-			var muted: bool = _truthy(mutes.get(bus))
+			var muted: bool = JsonCoerce.to_bool(mutes.get(bus), false)
 			var button: Button = _mute_button_for(bus)
 			if button != null:
 				button.button_pressed = muted
 			_style_mute_button(bus, muted)
 	if mute_all_box != null:
-		mute_all_box.button_pressed = _truthy(snapshot.get("mute_all"))
+		mute_all_box.button_pressed = JsonCoerce.to_bool(snapshot.get("mute_all"), false)
 	if mute_unfocused_box != null:
-		mute_unfocused_box.button_pressed = _truthy(snapshot.get("mute_when_unfocused"))
+		mute_unfocused_box.button_pressed = JsonCoerce.to_bool(snapshot.get("mute_when_unfocused"), false)
 
 
 func _apply_readout(bus: String, percent: int) -> void:
@@ -259,8 +259,6 @@ func _percent_of(raw: Variant) -> int:
 	return HudValues.percent_of(raw)
 
 
-func _truthy(raw: Variant) -> bool:
-	return HudValues.truthy(raw)
 #endregion
 
 

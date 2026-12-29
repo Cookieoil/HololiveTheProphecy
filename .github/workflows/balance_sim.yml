@@ -96,9 +96,11 @@ jobs:
         if: github.event_name == 'schedule'
         timeout-minutes: 15
         run: |
-          set -euo pipefail
-          godot --headless --path . res://Tools/simulate_runs.tscn -- --seeds 200 --max-turns 50 | tee /tmp/nightly.txt
-          godot --headless --path . res://Tools/simulate_runs.tscn -- --seeds 200 --max-turns 50 --policy random | tee /tmp/fuzz.txt
+          set -uo pipefail
+          DEFAULT_STATUS=0
+          RANDOM_STATUS=0
+          godot --headless --path . res://Tools/simulate_runs.tscn -- --seeds 200 --max-turns 50 | tee /tmp/nightly.txt || DEFAULT_STATUS=$?
+          godot --headless --path . res://Tools/simulate_runs.tscn -- --seeds 200 --max-turns 50 --policy random | tee /tmp/fuzz.txt || RANDOM_STATUS=$?
           {
             echo '### Nightly fuzz and soak sweep'
             echo ''
@@ -106,6 +108,16 @@ jobs:
             grep simulate /tmp/nightly.txt /tmp/fuzz.txt || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          FAILED_REPRO=""
+          if [ "$DEFAULT_STATUS" -ne 0 ]; then
+            FAILED_REPRO="godot --headless --path . res://Tools/simulate_runs.tscn -- --seeds 200 --max-turns 50"
+          fi
+          if [ "$RANDOM_STATUS" -ne 0 ]; then
+            RANDOM_REPRO="godot --headless --path . res://Tools/simulate_runs.tscn -- --seeds 200 --max-turns 50 --policy random"
+            FAILED_REPRO="${FAILED_REPRO:+$FAILED_REPRO ; }$RANDOM_REPRO"
+          fi
+          echo "FAILED_REPRO=$FAILED_REPRO" >> "$GITHUB_ENV"
+          [ -z "$FAILED_REPRO" ]
 
       - name: Open or update failure issue
         if: failure() && github.event_name == 'schedule'
@@ -114,7 +126,7 @@ jobs:
         run: |
           set -euo pipefail
           EXISTING="$(gh issue list --state open --search 'Nightly balance fuzz failed in:title' --json number --jq '.[0].number // ""')"
-          BODY="Nightly balance or random fuzz failed on ${{ github.sha }}. Repro: godot --headless --path . res://Tools/simulate_runs.tscn -- --seeds 200 --max-turns 50 --policy random"
+          BODY="Nightly balance or random fuzz failed on ${{ github.sha }}. Repro: ${FAILED_REPRO:-see the failed nightly sweep step}"
           if [ -n "$EXISTING" ]; then
             gh issue comment "$EXISTING" --body "$BODY"
           else

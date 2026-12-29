@@ -161,6 +161,28 @@ if git_fixture(root):
         counts["skipped"] == 1 and any("--max-suites" in m for m in messages),
         str(messages),
     )
+    capped = repo("capped", {
+        "Core/Thing.gd": BASE,
+        "GDTest/ThingTest.gd": "extends GdUnitTestSuite\n",
+        "GDTest/ExtraTest.gd": "extends GdUnitTestSuite\n# Core/Thing.gd\n",
+    })
+    if git_fixture(capped):
+        (capped / "Core" / "Thing.gd").write_text(CHANGED, encoding="utf-8")
+        capped_seen: list[list[str]] = []
+
+        def capped_runner(_root: Path, suites: list[str], _timeout: int) -> bool:
+            capped_seen.append(list(suites))
+            return True
+
+        messages, counts = mutate_diff.run(capped, None, 4, 1, 5, capped_runner)
+        check(
+            "a file over --max-suites still mutates with a capped suite subset",
+            counts["mutants"] == 1
+            and any("first 1" in m for m in messages)
+            and bool(capped_seen)
+            and all(len(suites) == 1 for suites in capped_seen),
+            str((messages, capped_seen)),
+        )
 
     messages, counts = mutate_diff.run(root, None, 4, 8, 5, lambda *_: None, report_only=True)
     check(

@@ -6,9 +6,9 @@ when the bound it tests never crosses the boundary: the suite is green, the line
 and no static rule can see the difference. A surviving mutant is that gap stated as evidence.
 
 Scope: only lines a change *adds* under `Core/`, `Managers/`, `Skills/` - the trunk state
-transitions - and only deterministic single-operator flips (comparison strictness, `and`/`or`,
-`true`/`false`). A file reached by more than `--max-suites` suites is skipped and named rather
-than run: a bounded gate that says what it did not judge.
+transitions - and only deterministic single-operator flips (comparison strictness, arithmetic,
+`and`/`or`, `true`/`false`). A file reached by more than `--max-suites` suites is mutated with
+the first `--max-suites` suites and named in the notes rather than silently skipped.
 
 Usage:
     python Tools/mutate_diff.py --base origin/main
@@ -235,11 +235,17 @@ def _plan(
             notes.append(f"{path}: no suite names this script - its added lines are not mutated")
             continue
         if len(found) > max_suites:
+            if max_suites <= 0:
+                notes.append(
+                    f"{path}: {len(found)} suites reach this file (over --max-suites 0) - "
+                    "not mutated"
+                )
+                continue
             notes.append(
                 f"{path}: {len(found)} suites reach this file (over --max-suites {max_suites}) - "
-                "not mutated"
+                f"mutating with the first {max_suites}"
             )
-            continue
+            found = found[:max_suites]
         for line_no, text in sorted(added[path]):
             if len(planned) >= limit:
                 break

@@ -72,6 +72,21 @@ class FakeTransport:
         return json.dumps(body)
 
 
+class SequenceTransport:
+    """Returns one canned answer or exception per call, so multi-chunk behavior can be scripted."""
+
+    def __init__(self, replies: list[object]) -> None:
+        self.replies = replies
+        self.calls: list[dict[str, object]] = []
+
+    def __call__(self, url: str, headers: dict[str, str], payload: dict[str, object], timeout: float) -> str:
+        self.calls.append({"url": url, "headers": headers, "payload": payload, "timeout": timeout})
+        reply = self.replies[len(self.calls) - 1]
+        if isinstance(reply, Exception):
+            raise reply
+        return json.dumps({"choices": [{"message": {"content": reply}}]})
+
+
 def answer(*findings: dict[str, object]) -> str:
     """A chat-completions `content` string carrying the given findings as the contract JSON."""
     return json.dumps({"findings": list(findings)})
@@ -891,6 +906,60 @@ check(
     and "Core/B.gd" not in chunk_users[0]
     and "Reviewed 2 diff chunks" in chunk_report,
     str([user[:80] for user in chunk_users]),
+)
+big_hunk_a = "@@ -1,1 +1,2 @@\n+" + ("a" * 35000) + "\n"
+big_hunk_b = "@@ -2,1 +2,2 @@\n+" + ("b" * 35000) + "\n"
+big_section = (
+    "diff --git a/Core/Big.gd b/Core/Big.gd\n--- a/Core/Big.gd\n+++ b/Core/Big.gd\n"
+    + big_hunk_a
+    + big_hunk_b
+)
+big_chunks = fresh_review.split_diff(big_section, fresh_review.MAX_DIFF_CHARS)
+check(
+    "a single oversized file section is split on hunk boundaries with its header repeated",
+    len(big_chunks) >= 2
+    and all(len(piece) <= fresh_review.MAX_DIFF_CHARS for piece in big_chunks)
+    and all("Core/Big.gd" in piece for piece in big_chunks)
+    and any("a" * 100 in piece for piece in big_chunks)
+    and any("b" * 100 in piece for piece in big_chunks),
+    str([len(piece) for piece in big_chunks]),
+)
+medium_finding = {
+    "category": "semantic_bug",
+    "confidence": "medium",
+    "file": "Core/A.gd",
+    "line": 1,
+    "claim": "A medium claim",
+    "evidence": "A medium evidence trail",
+    "fix": "A medium fix",
+}
+chunk_deck = "diff --git a/Core/Deck.gd b/Core/Deck.gd\n@@ -1,1 +1,2 @@\n+" + ("d" * 35000) + "\n"
+priority_transport = SequenceTransport(
+    [answer(*([medium_finding] * fresh_review.MAX_FINDINGS)), answer(high_finding())]
+)
+priority_code, priority_report = fresh_review.run(
+    review_text="",
+    diff_text=chunk_a + chunk_deck,
+    api_key="k-test",
+    transport=priority_transport,
+)
+check(
+    "a high finding in a later chunk is not dropped by the MAX_FINDINGS cap",
+    priority_code == 1 and "BLOCKING" in priority_report and "Core/Deck.gd:42" in priority_report,
+    priority_report,
+)
+partial_transport = SequenceTransport([answer(high_finding()), fresh_review.TransportError("boom")])
+partial_code, partial_report = fresh_review.run(
+    review_text="",
+    diff_text=chunk_deck + chunk_b,
+    api_key="k-test",
+    transport=partial_transport,
+    retries=1,
+)
+check(
+    "a later chunk failure keeps the high finding already collected from an earlier chunk",
+    partial_code == 1 and "BLOCKING" in partial_report and "Core/Deck.gd:42" in partial_report,
+    partial_report,
 )
 check(
     "a one-way door escalates even an explicit reasoning effort",

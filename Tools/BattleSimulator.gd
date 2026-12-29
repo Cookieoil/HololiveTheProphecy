@@ -152,8 +152,7 @@ class Recorder extends GameUI:
 				for ally_index: int in state.allies.size():
 					if not state.allies[ally_index].is_dead:
 						candidates.append({"kind": "play", "card": card_index, "ally": ally_index})
-		if candidates.is_empty():
-			return {"kind": "end_turn"}
+		candidates.append({"kind": "end_turn"})
 		return candidates[rng.randi_range(0, candidates.size() - 1)]
 
 

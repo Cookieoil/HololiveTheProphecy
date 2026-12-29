@@ -1396,31 +1396,31 @@ def _check_tree_ratchets(
     root: pathlib.Path, baseline: dict, errors: list[str], warnings: list[str]
 ) -> None:
     tools_section = baseline.get("tools_lines")
-    if isinstance(tools_section, dict):
-        allowed = int(tools_section.get("total", 0))
-        if allowed > 0:
-            _check_ratchet(
-                "`Tools/` non-test lines",
-                _tools_line_count(root),
-                allowed,
-                True,
-                "Shrink the harness instead of growing it.",
-                errors,
-                warnings,
-            )
+    if isinstance(tools_section, dict) and "total" in tools_section:
+        _check_ratchet(
+            "`Tools/` non-test lines",
+            _tools_line_count(root),
+            int(tools_section["total"]),
+            True,
+            "Shrink the harness instead of growing it.",
+            errors,
+            warnings,
+        )
+    else:
+        errors.append("`Tools/` non-test lines: ERROR: baseline section `tools_lines.total` is missing")
     clone_section = baseline.get("legacy_clones")
-    if isinstance(clone_section, dict):
-        allowed = int(clone_section.get("pairs", 0))
-        if allowed > 0:
-            _check_ratchet(
-                "legacy duplicate function pairs",
-                _legacy_clone_count(root),
-                allowed,
-                True,
-                "Reuse the existing owner instead of copying it.",
-                errors,
-                warnings,
-            )
+    if isinstance(clone_section, dict) and "pairs" in clone_section:
+        _check_ratchet(
+            "legacy duplicate function pairs",
+            _legacy_clone_count(root),
+            int(clone_section["pairs"]),
+            True,
+            "Reuse the existing owner instead of copying it.",
+            errors,
+            warnings,
+        )
+    else:
+        errors.append("legacy duplicate function pairs: ERROR: baseline section `legacy_clones.pairs` is missing")
 
 
 def _clone_findings(root: pathlib.Path, diff_text: str, extra, staged: bool) -> list[str]:

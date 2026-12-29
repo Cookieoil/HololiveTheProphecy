@@ -152,24 +152,77 @@ def truncate(text: str, limit: int, label: str) -> str:
     return f"{text[:limit]}\n... [{label} truncated: {limit} of {len(text)} characters shown]"
 
 
+def _hard_split(text: str, limit: int) -> list[str]:
+    """Split arbitrary text into pieces no longer than `limit`, keeping line boundaries where possible."""
+    pieces: list[str] = []
+    current = ""
+    for line in text.splitlines(keepends=True):
+        remaining = line
+        while len(remaining) > limit:
+            if current:
+                pieces.append(current)
+                current = ""
+            pieces.append(remaining[:limit])
+            remaining = remaining[limit:]
+        if len(current) + len(remaining) > limit:
+            pieces.append(current)
+            current = ""
+        current += remaining
+    if current:
+        pieces.append(current)
+    return pieces or [text[:limit]]
+
+
+def _split_oversized_section(section: str, limit: int) -> list[str]:
+    """Split one oversized file section on hunk boundaries, repeating its file header per piece."""
+    if len(section) <= limit:
+        return [section]
+    hunk_start = re.search(r"(?m)^@@ ", section)
+    if hunk_start is None:
+        return _hard_split(section, limit)
+    header = section[:hunk_start.start()]
+    if len(header) >= limit:
+        return _hard_split(section, limit)
+    budget = limit - len(header)
+    pieces: list[str] = []
+    current = header
+    for hunk in re.split(r"(?m)(?=^@@ )", section[hunk_start.start():]):
+        if not hunk:
+            continue
+        if len(hunk) > budget:
+            if len(current) > len(header):
+                pieces.append(current)
+                current = header
+            pieces.extend(header + part for part in _hard_split(hunk, budget))
+            continue
+        if len(current) > len(header) and len(current) + len(hunk) > limit:
+            pieces.append(current)
+            current = header
+        current += hunk
+    if len(current) > len(header) or not pieces:
+        pieces.append(current)
+    return pieces
+
+
 def split_diff(diff_text: str, limit: int) -> list[str]:
-    """Split a unified diff on file boundaries when it exceeds `limit` characters."""
+    """Split a unified diff into chunks no longer than `limit`, by file then hunk boundary."""
     if len(diff_text) <= limit:
         return [diff_text]
-    parts = re.split(r"(?m)(?=^diff --git )", diff_text)
+    sections: list[str] = []
+    for part in re.split(r"(?m)(?=^diff --git )", diff_text):
+        if part:
+            sections.extend(_split_oversized_section(part, limit))
     chunks: list[str] = []
     current = ""
-    for part in parts:
-        if not part:
-            continue
-        if current and len(current) + len(part) > limit:
+    for piece in sections:
+        if current and len(current) + len(piece) > limit:
             chunks.append(current)
-            current = part
+            current = piece
             continue
-        current += part
+        current += piece
     if current:
         chunks.append(current)
-    return chunks or [diff_text]
+    return chunks or [diff_text[:limit]]
 
 
 def effective_reasoning_effort(review_text: str, configured: str) -> str:
@@ -552,6 +605,7 @@ def render(
     findings: list[dict[str, object]],
     notes: list[str] | None = None,
     usage: str = "",
+    failed_closed: str = "",
 ) -> str:
     """The markdown section: blocking line first, then one table row per finding and its evidence."""
     blockers = blocking(findings)
@@ -561,6 +615,8 @@ def render(
             f"**Fresh review: BLOCKING** - {len(blockers)} high-confidence finding(s). "
             "Fix them, or show them false on the pull request, then push again."
         )
+    elif failed_closed:
+        lines.append(f"**Fresh review failed closed:** {failed_closed}")
     elif findings:
         lines.append(f"Fresh review: advisory only - {len(findings)} finding(s), none high-confidence.")
     else:
@@ -770,6 +826,7 @@ def run(
     dropped_claims: list[str] = []
     downgraded = 0
     usages: list[object] = []
+    failure_reason = ""
     for chunk_index, chunk in enumerate(chunks, start=1):
         payload = build_payload(
             model,
@@ -787,34 +844,42 @@ def run(
             sender, api_url, headers, payload, timeout, retries, retry_delay
         )
         if completion is None:
-            reason = f"the endpoint did not answer ({error})"
+            failure_reason = f"the endpoint did not answer ({error})"
             if len(chunks) > 1:
-                reason = f"chunk {chunk_index} of {len(chunks)}: {reason}"
-            return (1 if fail_closed else 0), (render_failed(reason) if fail_closed else render_skipped(reason))
+                failure_reason = f"chunk {chunk_index} of {len(chunks)}: {failure_reason}"
+            break
         usages.append(completion.get("usage"))
         content = completion.get("content")
         findings, readable = extract_findings(content if isinstance(content, str) else "")
         if not readable:
             if completion.get("finish_reason") == "length":
                 limit = max_tokens if max_tokens > 0 else DEFAULT_MAX_TOKENS
-                reason = f"the model `{_inline(model)}` hit the output limit (max_tokens={limit}) before answering"
+                failure_reason = f"the model `{_inline(model)}` hit the output limit (max_tokens={limit}) before answering"
             else:
-                reason = f"the model `{_inline(model)}` answered outside the JSON contract, so no finding was read"
+                failure_reason = f"the model `{_inline(model)}` answered outside the JSON contract, so no finding was read"
             if len(chunks) > 1:
-                reason = f"chunk {chunk_index} of {len(chunks)}: {reason}"
-            report = render_failed(reason) if fail_closed else render_skipped(reason)
-            usage_line = format_usage(_merge_usage(usages))
-            if usage_line:
-                report = report + "\n\n" + usage_line
-            return (1 if fail_closed else 0), report
+                failure_reason = f"chunk {chunk_index} of {len(chunks)}: {failure_reason}"
+            break
         grounded, dropped, downgraded_chunk = ground_findings(findings, diff_text)
         collected.extend(grounded)
         dropped_claims.extend(dropped)
         downgraded += downgraded_chunk
-    findings = collected[:MAX_FINDINGS]
     usage_line = format_usage(_merge_usage(usages))
+    if failure_reason and not collected:
+        report = render_failed(failure_reason) if fail_closed else render_skipped(failure_reason)
+        if usage_line:
+            report = report + "\n\n" + usage_line
+        return (1 if fail_closed else 0), report
+    findings = sorted(
+        collected, key=lambda finding: 0 if finding.get("confidence") == BLOCKING_CONFIDENCE else 1
+    )[:MAX_FINDINGS]
     notes: list[str] = []
-    if len(chunks) > 1:
+    if failure_reason:
+        if fail_closed:
+            notes.append(f"Fresh review failed closed on an incomplete chunk: {failure_reason}.")
+        else:
+            notes.append(f"Review incomplete: {failure_reason}.")
+    elif len(chunks) > 1:
         notes.append(
             f"Reviewed {len(chunks)} diff chunks, each within the {MAX_DIFF_CHARS}-character budget."
         )
@@ -830,7 +895,10 @@ def run(
         notes.append(
             f"Downgraded {downgraded} high finding(s) with no evidence or named file to advisory."
         )
-    return (1 if blocking(findings) else 0), render(model, findings, notes, usage_line)
+    blocked = bool(blocking(findings)) or (fail_closed and bool(failure_reason))
+    return (1 if blocked else 0), render(
+        model, findings, notes, usage_line, failure_reason if fail_closed else ""
+    )
 
 
 def write_report(path: pathlib.Path, report: str) -> None:

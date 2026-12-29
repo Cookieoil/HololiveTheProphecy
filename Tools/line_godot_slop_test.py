@@ -56,9 +56,12 @@ def write(rel: str, text: str) -> Path:
 
 def write_baseline(data: dict) -> None:
     """Replaces the scratch ratchet baseline (missing sections are filled in)."""
+    payload = dict(data)
+    payload.setdefault("tools_lines", {"total": slop._tools_line_count(WORK)})
+    payload.setdefault("legacy_clones", {"pairs": slop._legacy_clone_count(WORK)})
     path = WORK / slop.BASELINE_RELATIVE
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data), encoding="utf-8")
+    path.write_text(json.dumps(payload), encoding="utf-8")
 
 
 def clear() -> None:
@@ -950,7 +953,42 @@ TOOLS_COUNT_ROOT = Path(tempfile.mkdtemp(prefix="slop-tools-"))
 check("the harness line count ignores test files",
       slop._tools_line_count(TOOLS_COUNT_ROOT) == 5,
       str(slop._tools_line_count(TOOLS_COUNT_ROOT)))
+tree_errors: list[str] = []
+slop._check_tree_ratchets(
+    TOOLS_COUNT_ROOT,
+    {"tools_lines": {"total": 4}, "legacy_clones": {"pairs": 0}},
+    tree_errors,
+    [],
+)
+check("the harness-size ratchet rejects growth above its baseline",
+      any("`Tools/` non-test lines" in item and "over the ratchet" in item for item in tree_errors),
+      str(tree_errors))
+tree_errors = []
+slop._check_tree_ratchets(TOOLS_COUNT_ROOT, {}, tree_errors, [])
+check("a missing tree ratchet section is an error instead of a disabled gate",
+      len(tree_errors) == 2 and all("missing" in item for item in tree_errors),
+      str(tree_errors))
+TREE_COUNT_ROOT = Path(tempfile.mkdtemp(prefix="slop-tree-"))
+(TREE_COUNT_ROOT / "Core").mkdir()
+duplicate_body = (
+    "extends RefCounted\n\nfunc _same(value: int) -> int:\n"
+    + "".join(f"\tif value == {i}:\n\t\treturn {i}\n" for i in range(1, 8))
+    + "\treturn 0\n"
+)
+(TREE_COUNT_ROOT / "Core" / "A.gd").write_text(duplicate_body, encoding="utf-8")
+(TREE_COUNT_ROOT / "Core" / "B.gd").write_text(duplicate_body, encoding="utf-8")
+tree_errors = []
+slop._check_tree_ratchets(
+    TREE_COUNT_ROOT,
+    {"tools_lines": {"total": 0}, "legacy_clones": {"pairs": 0}},
+    tree_errors,
+    [],
+)
+check("the legacy-clone ratchet rejects a duplicate pair even at zero",
+      any("legacy duplicate" in item and "over the ratchet" in item for item in tree_errors),
+      str(tree_errors))
 shutil.rmtree(TOOLS_COUNT_ROOT, ignore_errors=True)
+shutil.rmtree(TREE_COUNT_ROOT, ignore_errors=True)
 
 if shutil.which("git") is not None:
     BASE_REPO = Path(tempfile.mkdtemp(prefix="slop-base-"))

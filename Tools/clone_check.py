@@ -366,10 +366,10 @@ def _tree_windows(
 def _index_run(
     index: dict[tuple[str, ...], tuple[str, int]], rel: str, run: list[tuple[int, str]]
 ) -> None:
-    width = _min_block_lines(rel)
-    for start in range(0, len(run) - width + 1):
-        window = tuple(norm for _, norm in run[start:start + width])
-        index.setdefault(window, (rel, run[start][0]))
+    for width in sorted({MIN_BLOCK_LINES, TOOL_MIN_BLOCK_LINES}):
+        for start in range(0, len(run) - width + 1):
+            window = tuple(norm for _, norm in run[start:start + width])
+            index.setdefault(window, (rel, run[start][0]))
 
 
 def _block_messages(

@@ -589,8 +589,6 @@ func _percent_of(raw: Variant) -> int:
 	return HudValues.percent_of(raw)
 
 
-func _truthy(raw: Variant) -> bool:
-	return HudValues.truthy(raw)
 #endregion
 
 
