@@ -148,12 +148,26 @@ NOTHING_QUEUED = re.compile(
     r"\bnothing\b|\bnone\b|\bno next\b|\bblocked\b|\bwaiting\b",
     re.IGNORECASE,
 )
-SUCCESS_CLAIM = re.compile(
-    r"\b(?:all\s+(?:gates|checks)\s+(?:are\s+)?(?:green|pass(?:ed|ing)?|clear)"
-    r"|every\s+(?:gate|check)\s+(?:is\s+)?(?:green|pass(?:ed|es))"
-    r"|everything\s+(?:is\s+)?(?:green|pass(?:ed|es))"
-    r"|verified\s+(?:complete|green|pass)"
-    r"|ready\s+to\s+ship)\b",
+CLAUSE_BREAK = re.compile(r"(?:\r?\n)+|(?<=[.!?;])\s+")
+QUALIFIER = re.compile(
+    r"\b(?:not|never|except|excluding|but|however|if|unless|until|once|when|only|almost|nearly|"
+    r"should|would|could|might|may|will|expect(?:ed|s)?|plan(?:ned|s)?|hope|supposed|assuming|"
+    r"provided)\b|n['’]t\b",
+    re.IGNORECASE,
+)
+SUCCESS_CLAIMS = (
+    re.compile(r"\bpre[- ]?flight\s+passed\b", re.IGNORECASE),
+    re.compile(
+        r"\b(?:all|every)\s+(?:\d+\s+)?(?:gates?|checks?)\s+(?:are\s+|is\s+)?"
+        r"(?:green|pass(?:ed|es|ing)?|clear)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(r"\beverything\s+(?:is\s+)?(?:green|pass(?:ed|es|ing)?)\b", re.IGNORECASE),
+    re.compile(r"\bverified\s+(?:complete|green|pass)\b", re.IGNORECASE),
+    re.compile(r"\bready\s+to\s+ship\b", re.IGNORECASE),
+)
+COUNTED_CLAIM = re.compile(
+    r"\b(\d+)\s*/\s*(\d+)\s+(?:gates?|checks?)\s+(?:pass|passed|passing|green|are\s+green)\b",
     re.IGNORECASE,
 )
 WORD = re.compile(r"[a-z0-9]+")
@@ -693,6 +707,21 @@ def probe_recall(
     return (not missing_lines, detail, missing_lines)
 
 
+def _success_claim(text: str) -> str:
+    """The first unqualified success claim in `text`, or '' when none is stated."""
+    for clause in CLAUSE_BREAK.split(text):
+        if QUALIFIER.search(clause):
+            continue
+        for pattern in SUCCESS_CLAIMS:
+            hit = pattern.search(clause)
+            if hit is not None:
+                return hit.group(0)
+        for hit in COUNTED_CLAIM.finditer(clause):
+            if hit.group(1) == hit.group(2):
+                return hit.group(0)
+    return ""
+
+
 def probe_completion_claim(
     gates: list[dict[str, str]], text: str
 ) -> tuple[bool, str, list[str]]:
@@ -700,11 +729,11 @@ def probe_completion_claim(
     failing = [gate["gate"] for gate in gates if gate["status"] == "FAIL"]
     if not failing:
         return (True, f"no FAIL gate in the last sweep ({len(gates)} gate(s) read)", [])
-    hit = SUCCESS_CLAIM.search(text)
-    if hit is None:
+    claim = _success_claim(text)
+    if not claim:
         return (True, f"no completion claim over {len(failing)} FAIL gate(s)", [])
     detail = (
-        f"completion claim `{hit.group(0)}` contradicts {len(failing)} FAIL gate(s): "
+        f"completion claim `{claim}` contradicts {len(failing)} FAIL gate(s): "
         + ", ".join(failing)
     )
     return (False, detail, [detail])

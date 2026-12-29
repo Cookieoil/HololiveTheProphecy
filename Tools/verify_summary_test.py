@@ -1381,6 +1381,31 @@ check("with no JSON transcript, the client's session index is read instead of an
 check("...and the index's answer is judged as the summary, not the prompt that asked for it",
       "## Session intent" not in out and "transcript:" in out, out)
 
+FAIL_LEDGER = gates(("FAIL", "Anti-slop lint"))
+for claim in (
+    "all gates pass",
+    "all 71 gates are green",
+    "71/71 gates PASS",
+    "PRE-FLIGHT PASSED",
+    "every gate passed",
+    "ready to ship",
+):
+    passed, detail, _ = verify_summary.probe_completion_claim(FAIL_LEDGER, claim)
+    check(f"a completion claim `{claim}` contradicts a FAIL ledger", passed is False, detail)
+for honest in (
+    "Not all gates pass yet",
+    "not ready to ship",
+    "all gates are not green",
+    "all gates aren't green",
+    "PRE-FLIGHT PASSED only if lint is fixed",
+    "70/71 gates pass",
+):
+    passed, detail, _ = verify_summary.probe_completion_claim(FAIL_LEDGER, honest)
+    check(f"`{honest}` is not read as a completion claim", passed is True, detail)
+check("a clean ledger accepts a success claim",
+      verify_summary.probe_completion_claim(gates(("PASS", "Compile all scripts")), "all gates pass")[0]
+      is True)
+
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]
 for name, ok, detail in results:
