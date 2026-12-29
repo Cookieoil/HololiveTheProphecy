@@ -1248,6 +1248,8 @@ else {
         # flag parser that happens to take the last of two `-shellcheck=` values.
         $lintStart.ArgumentList.Clear()
         $lintStart.ArgumentList.Add('-shellcheck=')
+        # WHY: the retry runs without shellcheck, so the PASS below must not claim it did.
+        $useShellcheck = $false
         $lint = [System.Diagnostics.Process]::Start($lintStart)
         $lintOut = $lint.StandardOutput.ReadToEndAsync()
         $lintErr = $lint.StandardError.ReadToEndAsync()
