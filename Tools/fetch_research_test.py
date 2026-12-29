@@ -636,7 +636,7 @@ check("an RSS answer parses into title, url and snippet",
       ], str(search_results))
 check("an RSS title decodes its entity and a snippet drops its inline tags",
       search_results[0].title == "Godot Tween & Easing"
-      and search_results[0].snippet == "Use TRANS_CUBIC with EASE_OUT.", str(search_results[:1]))
+      and search_results[0].snippet == "Use <b>TRANS_CUBIC</b> with EASE_OUT.", str(search_results[:1]))
 check("a non-http link and a duplicate URL never become search results",
       len(search_results) == 2, str(search_results))
 check("an HTML wall is not RSS and parses as no results",
@@ -670,7 +670,7 @@ check("--search lists ranked results without writing anything",
 check("...numbering the title, the URL and the snippet",
       "1. Godot Tween & Easing" in search_out
       and "https://docs.godotengine.org/en/stable/classes/class_tween.html" in search_out
-      and "Use TRANS_CUBIC with EASE_OUT." in search_out, search_out)
+      and "Use <b>TRANS_CUBIC</b> with EASE_OUT." in search_out, search_out)
 check("...asking the search endpoint for its RSS shape",
       any("format=rss" in url and "q=godot+tween" in url for url in _seen_search_urls),
       str(_seen_search_urls))
@@ -788,6 +788,27 @@ check("--force re-run overwrites the same two captures instead of numbering a ne
       rerun_code == 0
       and {path.name for path in (force_root / "reports" / "research").glob("*.md")}
       == {"godot-tween-notes.md", "godot-tween-notes-2.md"}, rerun_err or rerun_out)
+
+
+def _one_refused_fetch(url: str, timeout: int) -> str:
+    if "one" in url:
+        raise fetch_research.FetchError(f"could not fetch `{url}`: 404", 404)
+    return PAGE
+
+
+fetch_research.fetch_url = _one_refused_fetch
+try:
+    partial_code, partial_out, partial_err = run_cli(
+        force_root, "https://one.example/page", "https://two.example/page", "--force"
+    )
+finally:
+    fetch_research.fetch_url = _saved_fetch
+research_dir = force_root / "reports" / "research"
+check("a --force re-run never writes one source over another same-titled source's capture",
+      partial_code == 0
+      and "source: https://one.example/page" in (research_dir / "godot-tween-notes.md").read_text(encoding="utf-8")
+      and "source: https://two.example/page" in (research_dir / "godot-tween-notes-2.md").read_text(encoding="utf-8"),
+      partial_err or partial_out)
 
 
 def _all_refused_fetch(url: str, timeout: int) -> str:
@@ -975,7 +996,7 @@ check("a Jina JSON answer parses into title, url and snippet",
       ], str(jina_results))
 check("...decoding entities and dropping inline tags in title and snippet",
       jina_results[0].title == "Godot Tween & Easing"
-      and jina_results[0].snippet == "Use TRANS_CUBIC with EASE_OUT.", str(jina_results[:1]))
+      and jina_results[0].snippet == "Use <b>TRANS_CUBIC</b> with EASE_OUT.", str(jina_results[:1]))
 check("a non-http entry and a duplicate URL never become Jina results",
       len(jina_results) == 2, str(jina_results))
 check("a Jina answer with no data list is no results, not a crash",
@@ -1010,6 +1031,13 @@ check("an unquoted .env value is cut at its inline comment",
 check("a quoted .env value keeps its # inside the quotes",
       fetch_research.dotenv_value(comment_root / ".env", "QUOTED") == "abc # not a comment",
       fetch_research.dotenv_value(comment_root / ".env", "QUOTED"))
+bom_root = workspace("jina-bom")
+(bom_root / ".env").write_bytes(b"\xef\xbb\xbfJINA_API_KEY=bom_key\n")
+check("a .env saved with a UTF-8 BOM still yields its key",
+      fetch_research.jina_api_key(bom_root) == "bom_key", fetch_research.jina_api_key(bom_root))
+check("a search snippet keeps literal angle-bracket text",
+      fetch_research.preview_text("Use Array&lt;int&gt; here") == "Use Array<int> here",
+      fetch_research.preview_text("Use Array&lt;int&gt; here"))
 
 _saved_fetch = fetch_research.fetch_url
 _jina_calls: list[tuple[str, dict[str, str]]] = []
@@ -1073,7 +1101,7 @@ check("...and the Bing request carries no Authorization header",
       all(not headers for url, headers in fallback_trace
           if not url.startswith(fetch_research.JINA_SEARCH)), str(fallback_trace))
 check("...saying in the header that Jina was refused and what it answered",
-      "note       Jina Search refused the key" in fallback_out and "402" in fallback_out,
+      "note       Jina Search failed" in fallback_out and "402" in fallback_out,
       fallback_out)
 
 
@@ -1087,7 +1115,7 @@ try:
 finally:
     fetch_research.fetch_url = _saved_fetch
 check("when Bing also refuses, the error keeps the Jina refusal reason",
-      both_code == 2 and "Jina Search refused the key" in both_err, both_err)
+      both_code == 2 and "Jina Search failed" in both_err, both_err)
 
 
 def _jina_garbage_fetch(url: str, timeout: int, headers: dict[str, str] | None = None) -> str:

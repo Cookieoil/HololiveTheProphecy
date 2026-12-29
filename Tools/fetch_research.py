@@ -503,7 +503,7 @@ def reader_title(text: str) -> str:
 def dotenv_value(path: pathlib.Path, name: str) -> str:
     """The `NAME=value` a `.env` file holds, with comments, blank lines and quotes stripped."""
     try:
-        text = path.read_text(encoding="utf-8", errors="replace")
+        text = path.read_text(encoding="utf-8-sig", errors="replace")
     except OSError:
         return ""
     for line in text.splitlines():
@@ -540,7 +540,8 @@ def fetch_reader(url: str, timeout: int, api_key: str = "") -> str:
         return fetch_url(JINA_READER + url, timeout)
     try:
         return fetch_url(JINA_READER + url, timeout, headers=jina_auth(api_key))
-    except ResearchError:
+    except ResearchError as refusal:
+        print(f"fetch_research: r.jina.ai failed with the key ({refusal}); retrying keyless", file=sys.stderr)
         return fetch_url(JINA_READER + url, timeout)
 
 
@@ -1262,7 +1263,7 @@ def next_line(saved: str | None) -> str:
 
 def preview_text(text: str, limit: int = PREVIEW_CHARS) -> str:
     """One bounded line of plain text: tags dropped, entities decoded, whitespace collapsed."""
-    cleaned = " ".join(INLINE_TAG.sub(" ", html.unescape(text)).split())
+    cleaned = " ".join(html.unescape(INLINE_TAG.sub(" ", text)).split())
     if len(cleaned) <= limit:
         return cleaned
     return cleaned[: limit - 3].rstrip() + "..."
@@ -1336,7 +1337,7 @@ def search_web(query: str, top: int, timeout: int, key: str = "") -> SearchAnswe
         try:
             return SearchAnswer(jina_search(query, top, timeout, key), JINA_SEARCH_VIA)
         except ResearchError as refusal:
-            note = f"Jina Search refused the key ({refusal}); answered by Bing RSS"
+            note = f"Jina Search failed ({refusal}); answered by Bing RSS"
     parameters = urllib.parse.urlencode({"q": query, "format": SEARCH_FORMAT})
     try:
         results = parse_search_rss(fetch_url(f"{SEARCH_URL}?{parameters}", timeout))
@@ -1444,14 +1445,39 @@ def collect_many(
 
 
 def free_target(
-    directory: pathlib.Path, slug: str, reserved: set[pathlib.Path] | None = None,
-    overwrite: bool = False,
+    directory: pathlib.Path, slug: str, reserved: set[pathlib.Path] | None = None
 ) -> pathlib.Path:
     """A batch capture path that cannot overwrite an earlier one: `slug.md`, `slug-2.md`, ..."""
     taken = reserved or set()
     target = directory / f"{slug}.md"
     counter = 2
-    while target in taken or (not overwrite and target.exists()):
+    while target.exists() or target in taken:
+        target = directory / f"{slug}-{counter}.md"
+        counter += 1
+    return target
+
+
+def capture_source(path: pathlib.Path) -> str:
+    """The `source:` line an existing capture names, or "" when the file is not a capture."""
+    try:
+        with path.open(encoding="utf-8", errors="replace") as handle:
+            for index, line in enumerate(handle):
+                if index >= 16:
+                    break
+                if line.startswith("source: "):
+                    return line[len("source: "):].strip()
+    except OSError:
+        return ""
+    return ""
+
+
+def forced_target(
+    directory: pathlib.Path, slug: str, source: str, reserved: set[pathlib.Path],
+) -> pathlib.Path:
+    """Where a --force batch writes a source: its own capture, never another source's."""
+    target = directory / f"{slug}.md"
+    counter = 2
+    while target in reserved or (target.exists() and capture_source(target) != source):
         target = directory / f"{slug}-{counter}.md"
         counter += 1
     return target
@@ -1687,8 +1713,10 @@ def run_many(
         if not arguments.digest_only:
             slug = slugify(outcome.title or outcome.source)
             target = directory / f"{slug}.md"
-            if not arguments.force or target in written:
-                target = free_target(directory, slug, written, arguments.force)
+            if arguments.force:
+                target = forced_target(directory, slug, outcome.source, written)
+            else:
+                target = free_target(directory, slug, written)
             prefix = capture_prefix(
                 outcome.source, outcome.kind, outcome.title, body, truncated, outcome.via
             )
