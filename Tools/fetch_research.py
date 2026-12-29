@@ -7,6 +7,9 @@
     python Tools/fetch_research.py <url> --digest-only      # judge it before capturing
     python Tools/fetch_research.py <url> --show             # print the captured body
     python Tools/fetch_research.py "https://host/anim.gif" --fetch-media   # save it, tile a gif
+    python Tools/fetch_research.py --search "godot tween easing"          # ranked URLs, read-only
+    python Tools/fetch_research.py <url> <url> --digest-only --grep tween # parallel batch + filter
+    python Tools/fetch_research.py --research "godot tween easing" --top 5 --digest-only
 
 Why this exists: the repository has no shortage of tools that answer questions about *this* tree
 (`Tools/context_pack.py`, `Docs/symbols.tsv`) and `context7` answers for a library
@@ -16,6 +19,19 @@ technique someone just shipped. Piping one of those into the conversation costs 
 boilerplate per page, and a YouTube link yields a consent wall rather than a transcript, so the Plan
 model either burns its window or invents the content. This tool is the missing elbow: one URL in, a
 bounded Markdown capture on disk plus a digest that names it.
+
+Discovery and batch: research is usually several pages and a Plan model cannot spend a turn per page.
+`--search` asks Jina Search (`s.jina.ai`) when `JINA_API_KEY` is set in the environment or the
+gitignored `.env`, and falls back to Bing's RSS answer (`format=rss`) when no key is present or
+Jina refuses - every keyless HTML engine tested answers a stdlib fetch with a wall (DuckDuckGo a
+challenge, Mojeek a captcha, Brave 429, Jina Search 401). `--research` chains that search into a
+positional list of URLs fetched through one `ThreadPoolExecutor`, and `--grep`/`--query` narrows
+each body to matching lines with line numbers. With `--digest-only` every one of those modes writes
+nothing, so a plan-mode turn can research read-only.
+
+The Jina key: `JINA_API_KEY` from the environment (first) or `<root>/.env` (gitignored) upgrades
+both Jina endpoints - `s.jina.ai` for search and `r.jina.ai` for the reader fallback. It is sent
+only to those two hosts, never printed and never written into a capture.
 
 Why the capture lands in `reports/` rather than in the tree: it is evidence for one decision, not
 source of truth. `reports/` is gitignored, `Tools/ReportsDir.gd` and every other capture tool write
@@ -42,20 +58,22 @@ cannot run is a tool the gates cannot trust; the local-file path needs nothing i
 Bot walls: a page behind a JavaScript challenge answers a plain fetch with `403`. The User-Agent here
 is an honest tool token rather than a spoofed browser, which most walls now serve, but a stricter one
 still refuses it - so a `403`/`429`/`503` on a public URL is retried once through the reader proxy at
-`https://r.jina.ai/` and the capture's header records `via: jina-reader`. A `404`, a private host or
-`--no-fallback` is refused at once, because the proxy cannot fix a wrong URL and a third party must
-never be handed an internal one. Images stay in the capture as `![alt](url)`; `--fetch-media` pulls
+`https://r.jina.ai/` (authenticated with the same `JINA_API_KEY` when set), and the capture's header
+records `via: jina-reader`. A `404`, a private host or `--no-fallback` is refused at once, because
+the proxy cannot fix a wrong URL and a third party must never be handed an internal one. Images stay
+in the capture as `![alt](url)`; `--fetch-media` pulls
 one under `reports/research/media` and, for a gif, tiles the whole animation into a contact sheet when
 `ffmpeg` is on PATH (optional, exactly as `yt-dlp` is).
 
-Exit codes: 0 the source was captured (or digested with `--digest-only`); 2 a refused call - an
-unusable source, a fetch that failed, a video with no reachable transcript, or a capture that
-already exists.
+Exit codes: 0 the source was captured (or digested with `--digest-only`) and for a batch any source
+that answered; 2 a refused call - an unusable source, a failed fetch, a video with no reachable
+transcript, an existing capture, or a batch where every source refused.
 """
 
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import datetime
 import hashlib
 import html
@@ -74,6 +92,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from html.parser import HTMLParser
+from typing import NamedTuple
 
 RESEARCH_DIR = "reports/research"
 GODOT_IGNORE = "reports/.gdignore"
@@ -117,6 +136,12 @@ BLANK_RUN = re.compile(r"\n{3,}")
 PRIVATE_USE = re.compile(r"[\ue000-\uf8ff\u200b-\u200f\ufeff]")
 JINA_READER = "https://r.jina.ai/"
 JINA_VIA = "jina-reader"
+JINA_SEARCH = "https://s.jina.ai/"
+JINA_ENV = "JINA_API_KEY"
+JINA_SEARCH_VIA = "jina-search"
+BING_VIA = "bing-rss"
+# QUOTA: search lists results only; --research fetches the pages itself, so bodies are skipped.
+JINA_NO_CONTENT = "no-content"
 # FALLBACK: only a status a bot wall sends; a 404 is a wrong URL the proxy could not answer either.
 FALLBACK_STATUSES = frozenset({403, 429, 503})
 BLOCKED_HOSTS = frozenset({"localhost", "localhost.localdomain"})
@@ -137,6 +162,24 @@ CONTACT_SHEET_COLUMNS = 4
 FFMPEG = "ffmpeg"
 FFPROBE = "ffprobe"
 IMAGE_MARKER = re.compile(r"!\[[^\]]*\]\(")
+# SEARCH: Bing format=rss is the keyless shape a stdlib fetch parses; DDG/Mojeek/Brave wall.
+SEARCH_URL = "https://www.bing.com/search"
+SEARCH_FORMAT = "rss"
+DEFAULT_TOP_RESULTS = 5
+DEFAULT_WORKERS = 4
+MAX_WORKERS = 8
+DEFAULT_MAX_MATCHES = 5
+BATCH_HEADINGS = 4
+PREVIEW_CHARS = 200
+MATCH_PREVIEW_CHARS = 160
+RSS_ITEM = re.compile(r"<item>(.*?)</item>", re.DOTALL)
+SINGLE_ONLY_FLAGS = (
+    ("slug", "--slug"),
+    ("title", "--title"),
+    ("transcript_file", "--transcript-file"),
+    ("show", "--show"),
+    ("fetch_media", "--fetch-media"),
+)
 
 
 class ResearchError(ValueError):
@@ -159,6 +202,33 @@ class FetchError(ResearchError):
     def __init__(self, message: str, status: int | None = None) -> None:
         super().__init__(message)
         self.status = status
+
+
+class SearchResult(NamedTuple):
+    """One ranked web result: its title, the URL a fetch can take, and a bounded snippet."""
+
+    title: str
+    url: str
+    snippet: str
+
+
+class SearchAnswer(NamedTuple):
+    """A ranked result list plus the engine that answered, so the header can name it."""
+
+    results: list[SearchResult]
+    via: str
+    note: str = ""
+
+
+class SourceOutcome(NamedTuple):
+    """One source's fate in a batch: the fetched body, or the refusal that replaced it."""
+
+    source: str
+    title: str = ""
+    body: str = ""
+    kind: str = ""
+    via: str = ""
+    error: str = ""
 
 
 class MarkdownWriter(HTMLParser):
@@ -356,11 +426,18 @@ def youtube_video_id(source: str) -> str:
     return ""
 
 
-def fetch_url(url: str, timeout: int) -> str:
+def fetch_url(url: str, timeout: int, headers: dict[str, str] | None = None) -> str:
     """The response body of a URL, decoded; a failed fetch is a refused call, never an empty page."""
-    request = urllib.request.Request(
-        url, headers={"User-Agent": USER_AGENT, "Accept-Language": "en-US,en;q=0.9"}
-    )
+    request_headers = {"User-Agent": USER_AGENT, "Accept-Language": "en-US,en;q=0.9"}
+    if headers:
+        request_headers.update(headers)
+    request = urllib.request.Request(url)
+    for name, value in request_headers.items():
+        # REDIRECT: urllib copies headers onto a redirect, so the bearer token must not live there.
+        if name.lower() == "authorization":
+            request.add_unredirected_header(name, value)
+        else:
+            request.add_header(name, value)
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             raw = response.read(MAX_RAW_BYTES)
@@ -423,7 +500,54 @@ def reader_title(text: str) -> str:
     return ""
 
 
-def fetch_page(url: str, timeout: int, allow_fallback: bool = True) -> tuple[str, str]:
+def dotenv_value(path: pathlib.Path, name: str) -> str:
+    """The `NAME=value` a `.env` file holds, with comments, blank lines and quotes stripped."""
+    try:
+        text = path.read_text(encoding="utf-8-sig", errors="replace")
+    except OSError:
+        return ""
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#") or "=" not in stripped:
+            continue
+        key, _, value = stripped.partition("=")
+        if key.strip() != name:
+            continue
+        cleaned = value.strip()
+        if cleaned[:1] in ("'", '"'):
+            closing = cleaned.find(cleaned[0], 1)
+            if closing > 0:
+                return cleaned[1:closing]
+        cleaned = re.split(r"(?:^|\s+)#", cleaned, maxsplit=1)[0]
+        return cleaned.strip()
+    return ""
+
+
+def jina_api_key(root: pathlib.Path) -> str:
+    """The Jina key: the environment wins, then the gitignored `<root>/.env`; "" when unset."""
+    from_env = os.environ.get(JINA_ENV, "").strip()
+    return from_env or dotenv_value(root / ".env", JINA_ENV)
+
+
+def jina_auth(key: str) -> dict[str, str]:
+    """The header both Jina endpoints read; attached to `s.jina.ai`/`r.jina.ai` and nowhere else."""
+    return {"Authorization": f"Bearer {key}"}
+
+
+def fetch_reader(url: str, timeout: int, api_key: str = "") -> str:
+    """The reader proxy's answer for a public URL, authenticated when a Jina key is set."""
+    if not api_key:
+        return fetch_url(JINA_READER + url, timeout)
+    try:
+        return fetch_url(JINA_READER + url, timeout, headers=jina_auth(api_key))
+    except ResearchError as refusal:
+        print(f"fetch_research: r.jina.ai failed with the key ({refusal}); retrying keyless", file=sys.stderr)
+        return fetch_url(JINA_READER + url, timeout)
+
+
+def fetch_page(
+    url: str, timeout: int, allow_fallback: bool = True, api_key: str = ""
+) -> tuple[str, str]:
     """`(body, via)` for a page: direct first, the public reader proxy on a status it can answer.
 
     A bot wall answers the honest User-Agent with a 403 a plain fetch cannot solve, so the proxy is
@@ -435,7 +559,7 @@ def fetch_page(url: str, timeout: int, allow_fallback: bool = True) -> tuple[str
     except FetchError as refusal:
         if not (allow_fallback and refusal.status in FALLBACK_STATUSES and is_public_http(url)):
             raise
-    return fetch_url(JINA_READER + url, timeout), JINA_VIA
+    return fetch_reader(url, timeout, api_key), JINA_VIA
 
 
 def fetch_binary(url: str, timeout: int) -> tuple[bytes, str]:
@@ -772,10 +896,10 @@ def count_images(body: str) -> int:
     return len(IMAGE_MARKER.findall(body))
 
 
-def build_capture(
+def capture_prefix(
     source: str, kind: str, title: str, body: str, truncated: bool, via: str = "direct"
 ) -> str:
-    """The capture file: a citation header a reader can verify, then the body itself."""
+    """Everything a capture writes above its body: the citation header and the opening title."""
     digest = hashlib.sha256(body.encode("utf-8")).hexdigest()[:16]
     fetched = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     header = [
@@ -792,7 +916,7 @@ def build_capture(
         "",
     ]
     opening = "" if body.lstrip().startswith("# ") else f"# {title or 'capture'}\n\n"
-    return "\n".join(header) + opening + body
+    return "\n".join(header) + opening
 
 
 def local_directory(root: pathlib.Path, out: str | None) -> pathlib.Path:
@@ -940,7 +1064,7 @@ def render_contact_sheet(
 
 def fetch_media(arguments: argparse.Namespace, root: pathlib.Path) -> str:
     """Save an image or gif under `reports/research/media`, plus a contact sheet for a gif."""
-    source = arguments.source
+    source = arguments.source[0]
     parsed = urllib.parse.urlparse(source)
     if parsed.scheme in ("http", "https"):
         data, content_type = fetch_binary(source, arguments.timeout)
@@ -1041,7 +1165,11 @@ def collect(
             raise ResearchError(f"`{written}` carried no transcript text")
         return arguments.title or written.stem, body, "transcript", "local"
 
-    video_id = youtube_video_id(source)
+    try:
+        video_id = youtube_video_id(source)
+        parsed = urllib.parse.urlparse(source)
+    except ValueError as refusal:
+        raise ResearchError(f"`{source}` is not a valid URL: {refusal}") from refusal
     if video_id:
         page_title, body = embed_transcript(video_id, arguments.timeout)
         if not body.strip():
@@ -1051,7 +1179,6 @@ def collect(
             raise ResearchError(f"no transcript came back for that video - {CAPTION_RECOVERY}")
         return arguments.title or page_title or f"YouTube {video_id}", body, "transcript", "direct"
 
-    parsed = urllib.parse.urlparse(source)
     if parsed.scheme in ("http", "https"):
         allow = not arguments.no_fallback
         if parsed.path.lower().endswith((".json3", ".vtt", ".srt")):
@@ -1060,7 +1187,9 @@ def collect(
             fallback = pathlib.PurePosixPath(parsed.path).stem or parsed.netloc
             return arguments.title or fallback, body, "transcript", "direct"
         fallback = pathlib.PurePosixPath(parsed.path).stem or parsed.netloc
-        raw, via = fetch_page(source, arguments.timeout, allow_fallback=allow)
+        raw, via = fetch_page(
+            source, arguments.timeout, allow_fallback=allow, api_key=jina_api_key(root)
+        )
         if via == JINA_VIA:
             title = reader_title(raw)
             body = raw.strip() + "\n"
@@ -1068,7 +1197,7 @@ def collect(
             title, body = html_to_markdown(raw, base_url=source)
             if not body.strip() and allow and is_public_http(source):
                 try:
-                    proxy = fetch_url(JINA_READER + source, arguments.timeout)
+                    proxy = fetch_reader(source, arguments.timeout, jina_api_key(root))
                 except ResearchError as refusal:
                     raise ResearchError(
                         f"`{source}` produced no readable HTML and the reader proxy also failed: "
@@ -1125,13 +1254,292 @@ def next_line(saved: str | None) -> str:
     return f"next: read {saved} with a line range, or add --show to print the whole body"
 
 
+def preview_text(text: str, limit: int = PREVIEW_CHARS) -> str:
+    """One bounded line of plain text: tags dropped, entities decoded, whitespace collapsed."""
+    cleaned = " ".join(html.unescape(INLINE_TAG.sub(" ", text)).split())
+    if len(cleaned) <= limit:
+        return cleaned
+    return cleaned[: limit - 3].rstrip() + "..."
+
+
+def rss_field(block: str, name: str) -> str:
+    """The text between the first `<name>...</name>` pair of one RSS item, or ""."""
+    match = re.search(rf"<{name}>(.*?)</{name}>", block, re.DOTALL)
+    return match.group(1) if match else ""
+
+
+def parse_search_rss(markup: str) -> list[SearchResult]:
+    """`(title, url, snippet)` per `<item>` of an RSS answer, deduped by URL, non-http dropped.
+
+    A bot wall answering HTML is not RSS and reads as zero items rather than an error here: only
+    the caller knows the query, so only it can say what a search with no results means.
+    """
+    results: list[SearchResult] = []
+    seen: set[str] = set()
+    for block in RSS_ITEM.findall(markup):
+        link = html.unescape(rss_field(block, "link")).strip()
+        title = preview_text(rss_field(block, "title"))
+        if not title or not link.startswith(("http://", "https://")) or link in seen:
+            continue
+        seen.add(link)
+        results.append(SearchResult(title, link, preview_text(rss_field(block, "description"))))
+    return results
+
+
+def parse_jina_search(payload: str) -> list[SearchResult]:
+    """`(title, url, snippet)` per entry of a `s.jina.ai` JSON answer, deduped, non-http dropped.
+
+    A payload that is not JSON is a refused call rather than an empty list: the caller falls back to
+    Bing on either, and only a refusal carries the reason into the fallback decision.
+    """
+    try:
+        parsed = json.loads(payload)
+    except json.JSONDecodeError as refusal:
+        raise ResearchError(f"s.jina.ai answered something that is not JSON: {refusal}") from refusal
+    entries = parsed.get("data") if isinstance(parsed, dict) else None
+    if not isinstance(entries, list):
+        return []
+    results: list[SearchResult] = []
+    seen: set[str] = set()
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        link = str(entry.get("url") or "").strip()
+        title = preview_text(str(entry.get("title") or ""))
+        if not title or not link.startswith(("http://", "https://")) or link in seen:
+            continue
+        seen.add(link)
+        results.append(SearchResult(title, link, preview_text(str(entry.get("description") or ""))))
+    return results
+
+
+def jina_search(query: str, top: int, timeout: int, key: str) -> list[SearchResult]:
+    """Ranked results from `s.jina.ai`; a refusal or an empty list is the caller's cue to fall back."""
+    parameters = urllib.parse.urlencode({"q": query})
+    headers = {**jina_auth(key), "Accept": "application/json", "X-Respond-With": JINA_NO_CONTENT}
+    results = parse_jina_search(fetch_url(f"{JINA_SEARCH}?{parameters}", timeout, headers=headers))
+    if not results:
+        raise ResearchError(f"s.jina.ai answered no results for `{query}`")
+    return results[: max(1, top)]
+
+
+def search_web(query: str, top: int, timeout: int, key: str = "") -> SearchAnswer:
+    """Ranked results: Jina Search when a key is set, Bing RSS when keyless or when Jina refuses."""
+    note = ""
+    if key:
+        try:
+            return SearchAnswer(jina_search(query, top, timeout, key), JINA_SEARCH_VIA)
+        except ResearchError as refusal:
+            note = f"Jina Search failed ({refusal}); answered by Bing RSS"
+    parameters = urllib.parse.urlencode({"q": query, "format": SEARCH_FORMAT})
+    try:
+        results = parse_search_rss(fetch_url(f"{SEARCH_URL}?{parameters}", timeout))
+    except ResearchError as refusal:
+        raise ResearchError(f"{refusal} ({note})" if note else str(refusal)) from refusal
+    if not results:
+        message = (
+            f"no search results for `{query}` - the endpoint answered a wall or nothing; "
+            "rephrase the query, or pass a known URL instead"
+        )
+        raise ResearchError(f"{message} ({note})" if note else message)
+    return SearchAnswer(results[: max(1, top)], BING_VIA, note)
+
+
+def build_match_pattern(arguments: argparse.Namespace) -> re.Pattern[str] | None:
+    """The line filter a digest prints: the `--grep` regex, or `--query` terms matched any-of."""
+    if arguments.grep:
+        try:
+            return re.compile(arguments.grep, re.IGNORECASE)
+        except re.error as refusal:
+            raise ResearchError(f"--grep is not a valid regex: {refusal}") from refusal
+    terms = [re.escape(term) for term in (arguments.query or "").split() if term]
+    return re.compile("|".join(terms), re.IGNORECASE) if terms else None
+
+
+def match_preview(line: str, found: re.Match[str], limit: int) -> str:
+    """A bounded body-line preview that keeps the match in view and never HTML-cleans the text."""
+    if len(line) <= limit:
+        return " ".join(line.split())
+    start, end = found.start(), found.end()
+    room = max(0, limit - (end - start))
+    left = max(0, start - room // 2)
+    right = min(len(line), max(end, left + limit))
+    left = max(0, right - limit)
+    piece = " ".join(line[left:right].split())
+    head = "..." if left > 0 else ""
+    tail = "..." if right < len(line) else ""
+    return f"{head}{piece}{tail}"
+
+
+def find_matches(
+    body: str, pattern: re.Pattern[str], limit: int
+) -> tuple[list[tuple[int, str]], int]:
+    """`(line number, preview)` for up to `limit` lines matching `pattern`, and the full count."""
+    hits: list[tuple[int, str]] = []
+    total = 0
+    for number, line in enumerate(body.splitlines(), start=1):
+        found = pattern.search(line)
+        if found is None:
+            continue
+        total += 1
+        if len(hits) < limit:
+            hits.append((number, match_preview(line, found, MATCH_PREVIEW_CHARS)))
+    return hits, total
+
+
+def match_lines(
+    body: str, pattern: re.Pattern[str], limit: int, line_offset: int = 0,
+    full_body: str | None = None,
+) -> list[str]:
+    """The match block: numbered where the capture puts them, plus how many matches the cut hid."""
+    hits, total = find_matches(body, pattern, limit)
+    lines = [f"  matches    {len(hits)} of {total}"]
+    for line_number, text in hits:
+        lines.append(f"    L{line_number + line_offset}: {text}")
+    hidden = 0 if full_body is None else find_matches(full_body, pattern, limit)[1] - total
+    if hidden > 0:
+        lines.append(f"  note       {hidden} more match(es) lie past --max-chars - raise it to capture them")
+    return lines
+
+
+def print_matches(
+    body: str, pattern: re.Pattern[str], limit: int, line_offset: int = 0,
+    full_body: str | None = None,
+) -> None:
+    """The single-source digest's match block, in the same shape a batch prints."""
+    for line in match_lines(body, pattern, limit, line_offset, full_body):
+        print(line)
+
+
+def collect_safely(source: str, arguments: argparse.Namespace, root: pathlib.Path) -> SourceOutcome:
+    """One source's outcome: the fetched body, or the refusal recorded against that URL."""
+    try:
+        title, body, kind, via = collect(source, arguments, root)
+    except ResearchError as refusal:
+        return SourceOutcome(source=source, error=str(refusal))
+    except ValueError as refusal:
+        return SourceOutcome(source=source, error=f"could not read `{source}`: {refusal}")
+    return SourceOutcome(source=source, title=title, body=body, kind=kind, via=via)
+
+
+def collect_many(
+    sources: list[str], arguments: argparse.Namespace, root: pathlib.Path
+) -> list[SourceOutcome]:
+    """Fetch every source concurrently, keeping input order; one refusal never aborts the batch."""
+    workers = max(1, min(arguments.workers, len(sources), MAX_WORKERS))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+        return list(pool.map(lambda source: collect_safely(source, arguments, root), sources))
+
+
+def free_target(
+    directory: pathlib.Path, slug: str, reserved: set[pathlib.Path] | None = None
+) -> pathlib.Path:
+    """A batch capture path that cannot overwrite an earlier one: `slug.md`, `slug-2.md`, ..."""
+    taken = reserved or set()
+    target = directory / f"{slug}.md"
+    counter = 2
+    while target.exists() or target in taken:
+        target = directory / f"{slug}-{counter}.md"
+        counter += 1
+    return target
+
+
+def capture_source(path: pathlib.Path) -> str:
+    """The `source:` line an existing capture names, or "" when the file is not a capture."""
+    try:
+        with path.open(encoding="utf-8", errors="replace") as handle:
+            for index, line in enumerate(handle):
+                if index >= 16:
+                    break
+                if line.startswith("source: "):
+                    return line[len("source: "):].strip()
+    except OSError:
+        return ""
+    return ""
+
+
+def forced_target(
+    directory: pathlib.Path, slug: str, source: str, reserved: set[pathlib.Path],
+) -> pathlib.Path:
+    """Where a --force batch writes a source: its own capture, never another source's."""
+    target = directory / f"{slug}.md"
+    counter = 2
+    while target in reserved or (target.exists() and capture_source(target) != source):
+        target = directory / f"{slug}-{counter}.md"
+        counter += 1
+    return target
+
+
+def source_lines(
+    index: int, total: int, outcome: SourceOutcome, body: str, saved: str | None,
+    match_block: list[str],
+) -> list[str]:
+    """One bounded block of a batch report: provenance, headings, and the lines a filter matched."""
+    lines = [f"[{index}/{total}] {outcome.title or outcome.source}"]
+    lines.append(f"  source     {outcome.source}")
+    lines.append(f"  kind       {outcome.kind}  via {outcome.via}")
+    if saved is None:
+        lines.append("  capture    (not written - --digest-only)")
+    else:
+        lines.append(f"  capture    {saved}  ({len(body):,} chars, ~{len(body) // 4:,} tokens)")
+    found, headings = headings_of(body, BATCH_HEADINGS)
+    lines.append(f"  headings   {headings}")
+    for number, heading in enumerate(found, start=1):
+        lines.append(f"    {number}. {heading}")
+    lines.extend(match_block)
+    return lines
+
+
+def batch_next_line(ok: int, saved_any: bool) -> str:
+    """The one line that says where a batch report leads next."""
+    if ok == 0:
+        return "next: read the error lines above, or try one URL with --digest-only"
+    if saved_any:
+        return "next: read a capture path above with a line range, or add --grep to narrow the matches"
+    return "next: re-run without --digest-only to keep captures, or pass one URL with --show"
+
+
+def validate_arguments(arguments: argparse.Namespace) -> None:
+    """Refuse bad flag combinations and malformed filters before a single request is spent."""
+    sources = list(arguments.source)
+    query_mode = arguments.search is not None or arguments.research is not None
+    if query_mode and sources:
+        raise ResearchError("--search/--research take a query instead of source arguments")
+    if not query_mode and not sources:
+        raise ResearchError("pass a source URL, or --search/--research with a query")
+    query = arguments.search if arguments.search is not None else arguments.research
+    if query is not None and not query.strip():
+        raise ResearchError("--search/--research needs a non-empty query")
+    if arguments.search is not None and (arguments.grep or arguments.query):
+        raise ResearchError("--search lists results only - use --research to filter fetched pages")
+    if arguments.grep and arguments.query:
+        raise ResearchError("pass --grep or --query, not both")
+    if arguments.grep is not None and not arguments.grep.strip():
+        raise ResearchError("--grep needs a non-empty pattern")
+    if arguments.query is not None and not arguments.query.strip():
+        raise ResearchError("--query needs at least one non-empty term")
+    build_match_pattern(arguments)
+    if len(sources) > 1 or query_mode:
+        for attribute, flag in SINGLE_ONLY_FLAGS:
+            if getattr(arguments, attribute):
+                raise ResearchError(f"{flag} applies to one source - pass a single URL or drop it")
+    for option, value in (
+        ("--top", arguments.top), ("--workers", arguments.workers), ("--max-matches", arguments.max_matches),
+    ):
+        if value < 1:
+            raise ResearchError(f"{option} must be at least 1")
+
+
 def build_parser() -> argparse.ArgumentParser:
     """The command line: one source, and the budgets a bounded capture needs."""
     parser = argparse.ArgumentParser(
         description="Capture external research (a page or a talk) as bounded Markdown."
     )
     parser.add_argument(
-        "source", help="An http(s) URL or a local .html/.md/.json3/.vtt/.srt/.txt file."
+        "source",
+        nargs="*",
+        help="One or more http(s) URLs or local .html/.md/.json3/.vtt/.srt/.txt files; "
+        "several URLs are fetched in parallel.",
     )
     parser.add_argument("--root", default=".", help="The checkout to read and write (default: cwd).")
     parser.add_argument("--out", default=None, help=f"Capture directory (default: {RESEARCH_DIR}).")
@@ -1166,7 +1574,168 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Treat the source as an image/gif and save it under reports/research/media.",
     )
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument(
+        "--search",
+        metavar="QUERY",
+        default=None,
+        help="Search the web and print the top results without writing anything.",
+    )
+    modes.add_argument(
+        "--research",
+        metavar="QUERY",
+        default=None,
+        help="Search, then fetch the top --top results in parallel and print one digest.",
+    )
+    parser.add_argument(
+        "--top",
+        type=int,
+        default=DEFAULT_TOP_RESULTS,
+        help=f"Search results to use (default {DEFAULT_TOP_RESULTS}; Bing answers at most 10).",
+    )
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=DEFAULT_WORKERS,
+        help=f"Parallel fetches for a batch (default {DEFAULT_WORKERS}, max {MAX_WORKERS}).",
+    )
+    parser.add_argument(
+        "--grep",
+        default=None,
+        help="Regex: print only the body lines that match, with line numbers.",
+    )
+    parser.add_argument(
+        "--query",
+        default=None,
+        help="Plain terms: print body lines matching any term, case-insensitive.",
+    )
+    parser.add_argument(
+        "--max-matches",
+        type=int,
+        default=DEFAULT_MAX_MATCHES,
+        help=f"Matched lines printed per source (default {DEFAULT_MAX_MATCHES}).",
+    )
     return parser
+
+
+def run_search(arguments: argparse.Namespace, root: pathlib.Path) -> int:
+    """`--search`: a ranked, read-only list a caller can pick a URL from."""
+    answer = search_web(arguments.search, arguments.top, arguments.timeout, jina_api_key(root))
+    lines = [
+        f'fetch_research: search "{arguments.search}"',
+        f"  results    {len(answer.results)}",
+        f"  via        {answer.via}",
+    ]
+    if answer.note:
+        lines.append(f"  note       {answer.note}")
+    for index, result in enumerate(answer.results, start=1):
+        lines.append(f"  {index}. {result.title}")
+        lines.append(f"     {result.url}")
+        if result.snippet:
+            lines.append(f"     {result.snippet}")
+    lines.append(
+        f'next: pass one of those URLs to fetch_research, or run --research "{arguments.search}" '
+        "--digest-only"
+    )
+    print("\n".join(lines))
+    return 0
+
+
+def run_single(source: str, arguments: argparse.Namespace, root: pathlib.Path) -> int:
+    """One source: the capture/digest path, with the optional match block before `next:`."""
+    pattern = build_match_pattern(arguments)
+    title, full_body, kind, via = collect(source, arguments, root)
+    body, truncated = truncate(full_body, max(1, arguments.max_chars))
+    saved: str | None = None
+    line_offset: int = 0
+    match_body: str = full_body
+    if not arguments.digest_only:
+        target = local_directory(root, arguments.out) / (
+            (arguments.slug or slugify(title or source)) + ".md"
+        )
+        if target.exists() and not arguments.force:
+            print(
+                f"fetch_research: `{display_path(target, root)}` already exists - pass --force to "
+                "overwrite it, or --slug to keep both",
+                file=sys.stderr,
+            )
+            return 2
+        prefix = capture_prefix(source, kind, title, body, truncated, via)
+        write_capture(root, target, prefix + body)
+        line_offset = prefix.count("\n")
+        match_body = body
+        saved = display_path(target, root)
+    print(digest_report(source, kind, title, body, saved, len(body) // 4))
+    if pattern is not None:
+        print_matches(match_body, pattern, arguments.max_matches, line_offset, full_body)
+    if arguments.show:
+        print("")
+        print(body)
+    print(next_line(saved))
+    return 0
+
+
+def run_many(
+    sources: list[str], arguments: argparse.Namespace, root: pathlib.Path,
+    header: list[str] | None = None,
+) -> int:
+    """Many sources: parallel fetch, one bounded block each, a summary and a real exit code."""
+    pattern = build_match_pattern(arguments)
+    outcomes = collect_many(sources, arguments, root)
+    directory = local_directory(root, arguments.out)
+    lines = list(header or [f"fetch_research: {len(sources)} sources"])
+    ok = 0
+    saved_any = False
+    written: set[pathlib.Path] = set()
+    for index, outcome in enumerate(outcomes, start=1):
+        if outcome.error:
+            lines.append(f"[{index}/{len(outcomes)}] {outcome.source}")
+            lines.append(f"  error      {outcome.error}")
+            continue
+        ok += 1
+        body, truncated = truncate(outcome.body, max(1, arguments.max_chars))
+        saved: str | None = None
+        line_offset: int = 0
+        match_body: str = outcome.body
+        if not arguments.digest_only:
+            slug = slugify(outcome.title or outcome.source)
+            target = directory / f"{slug}.md"
+            if arguments.force:
+                target = forced_target(directory, slug, outcome.source, written)
+            else:
+                target = free_target(directory, slug, written)
+            prefix = capture_prefix(
+                outcome.source, outcome.kind, outcome.title, body, truncated, outcome.via
+            )
+            write_capture(root, target, prefix + body)
+            written.add(target)
+            line_offset = prefix.count("\n")
+            match_body = body
+            saved = display_path(target, root)
+            saved_any = True
+        match_block: list[str] = []
+        if pattern is not None:
+            match_block = match_lines(
+                match_body, pattern, arguments.max_matches, line_offset, outcome.body
+            )
+        lines.extend(source_lines(index, len(outcomes), outcome, body, saved, match_block))
+    lines.append(f"  sources    {ok} ok, {len(outcomes) - ok} failed")
+    lines.append(batch_next_line(ok, saved_any))
+    print("\n".join(lines))
+    return 0 if ok else 2
+
+
+def run_research(arguments: argparse.Namespace, root: pathlib.Path) -> int:
+    """`--research`: search, then fetch and digest the top hits in one bounded call."""
+    answer = search_web(arguments.research, arguments.top, arguments.timeout, jina_api_key(root))
+    header = [
+        f'fetch_research: research "{arguments.research}"',
+        f"  results    {len(answer.results)}",
+        f"  via        {answer.via}",
+    ]
+    if answer.note:
+        header.append(f"  note       {answer.note}")
+    return run_many([result.url for result in answer.results], arguments, root, header)
 
 
 def main(argv: list[str]) -> int:
@@ -1182,34 +1751,20 @@ def main(argv: list[str]) -> int:
         print(f"fetch_research: {arguments.root} is not a directory", file=sys.stderr)
         return 2
     try:
+        validate_arguments(arguments)
         if arguments.fetch_media:
             print(fetch_media(arguments, root))
             return 0
-        title, body, kind, via = collect(arguments.source, arguments, root)
+        if arguments.search is not None:
+            return run_search(arguments, root)
+        if arguments.research is not None:
+            return run_research(arguments, root)
+        if len(arguments.source) == 1:
+            return run_single(arguments.source[0], arguments, root)
+        return run_many(list(arguments.source), arguments, root)
     except ResearchError as refusal:
         print(f"fetch_research: {refusal}", file=sys.stderr)
         return 2
-    body, truncated = truncate(body, max(1, arguments.max_chars))
-    saved: str | None = None
-    if not arguments.digest_only:
-        target = local_directory(root, arguments.out) / (
-            (arguments.slug or slugify(title or arguments.source)) + ".md"
-        )
-        if target.exists() and not arguments.force:
-            print(
-                f"fetch_research: `{display_path(target, root)}` already exists - pass --force to "
-                "overwrite it, or --slug to keep both",
-                file=sys.stderr,
-            )
-            return 2
-        write_capture(root, target, build_capture(arguments.source, kind, title, body, truncated, via))
-        saved = display_path(target, root)
-    print(digest_report(arguments.source, kind, title, body, saved, len(body) // 4))
-    if arguments.show:
-        print("")
-        print(body)
-    print(next_line(saved))
-    return 0
 
 
 if __name__ == "__main__":

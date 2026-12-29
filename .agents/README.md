@@ -15,7 +15,7 @@ parses only `.gd` and `.tscn`, so these `.md` files are invisible to every gate.
 | name a domain concept (a mechanic, a module, a test) | [`../GLOSSARY.md`](../GLOSSARY.md) |
 | wonder *why* the code is shaped this way | [`adr/`](adr/README.md) |
 | answer "what is this, and what breaks if I change it" in one call | `python Tools/context_pack.py <symbol or path>` |
-| bring an outside source (a docs page, a proposal, a talk) in as a cited note, not a raw page | `python Tools/fetch_research.py <url> --digest-only` ([`../.cline/workflows/learn.md`](../.cline/workflows/learn.md), `/learn`) |
+| bring an outside source (a docs page, a proposal, a talk) in as a cited note, not a raw page | `python Tools/fetch_research.py <url> --digest-only`, or `--search "<q>"` / `--research "<q>" --digest-only` to find and batch pages in parallel ([`../.cline/workflows/learn.md`](../.cline/workflows/learn.md), `/learn`) |
 | answer a side question without moving the task | [`../.cline/workflows/btw.md`](../.cline/workflows/btw.md) (`/btw`) |
 | read one symbol's body without pulling its whole file into the conversation | `repo_read_symbol` (the `repo` MCP server, by `name` and optionally `path`) |
 | touch a player-facing screen, or turn "fix the sidebar" into a node and a test | [`feature-map.md`](feature-map.md) |
@@ -74,7 +74,7 @@ only names the folder, because the list is paid for on every turn and this is no
 | `/research` | understanding comes before code — writes a `path:line`-anchored `PLAN.md` and compacts at that boundary |
 | `/plan` | the work is understood and the next turn is a fast Act model — writes `PLAN.md` in the execution-plan shape, then lints it |
 | `/execute` | a linted `PLAN.md` runs to green: every box executed, every `Check:` pasted, six named reasons to interrupt |
-| `/learn` | an outside source (a docs page, a proposal, a talk) becomes a cited note under `reports/research/` |
+| `/learn` | an outside source (a docs page, a proposal, a talk) becomes a cited note under `reports/research/`, found with `--search` and batched with `--research` |
 | `/btw` | a side question answered read-only in ten lines, ending with the step that resumes |
 | `/doctor` | the harness audits itself: steering budget, MCP registry, picker, recurring dead ends |
 | `/gates` | one gate is red and the command behind it is not obvious (`runbooks/gates.md`) |
