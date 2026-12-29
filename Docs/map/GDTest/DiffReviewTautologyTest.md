@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/DiffReviewTautologyTest.gd` — `class_name DiffReviewTautologyTest` extends `GdUnitTestSuite`
 
-`140` lines · [back to the map](../../CODEBASE_MAP.md)
+`175` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Fixture tests for the presence-only test rule behind Tools/review_diff.gd (`trivial_new_assertion`): a newly added `GDTest/` test whose only assertions prove a…
 
@@ -14,6 +14,9 @@ Public API:
 - L104-113 `test_a_renamed_test_does_not_borrow_its_context_assertions() -> void`
 - L116-125 `test_a_quoted_assertion_mention_does_not_count_as_a_strong_assertion() -> void`
 - L128-139 `test_a_weak_assertion_in_a_non_test_file_is_out_of_scope() -> void`
+- L142-150 `test_a_presence_matcher_chained_with_a_value_matcher_is_strong() -> void`
+- L153-161 `test_a_message_override_on_a_presence_assertion_stays_weak() -> void`
+- L164-174 `test_a_context_value_assertion_keeps_a_renamed_test_unflagged() -> void`
 
 Private:
 - L8-16 `_rules`

@@ -72,10 +72,13 @@ static func _passthrough_counts(entries: Array) -> Dictionary:
 			continue
 		var signature: String = CodeIndexParser.dict_string(entry, "text")
 		index += 1
-		while index < entries.size() and not CodeIndexParser.signature_complete(signature):
+		while index < entries.size() and not _signature_complete(signature):
 			signature += " " + CodeIndexParser.dict_string(_dict(entries[index]), "text")
 			index += 1
 		var body: Array[String] = []
+		var inline_body: String = _inline_body(signature)
+		if not inline_body.is_empty():
+			body.append(inline_body)
 		while index < entries.size():
 			var next_text: String = CodeIndexParser.dict_string(_dict(entries[index]), "text")
 			if not _is_body_line(next_text):
@@ -90,6 +93,42 @@ static func _passthrough_counts(entries: Array) -> Dictionary:
 		if _is_passthrough(body):
 			counts["passthrough"] = CodeIndexParser.dict_int(counts, "passthrough") + 1
 	return counts
+
+
+static func _signature_complete(signature: String) -> bool:
+	if CodeIndexParser.signature_complete(signature):
+		return true
+	return not _inline_body(signature).is_empty()
+
+
+static func _inline_body(signature: String) -> String:
+	var end: int = _header_end(signature)
+	if end < 0:
+		return ""
+	return _code_text(signature.substr(end + 1))
+
+
+static func _header_end(signature: String) -> int:
+	var depth: int = 0
+	var quote: String = ""
+	for index: int in range(signature.length()):
+		var symbol: String = signature[index]
+		if not quote.is_empty():
+			if symbol == quote:
+				quote = ""
+			continue
+		if symbol == "\"" or symbol == "'":
+			quote = symbol
+			continue
+		if symbol == "#":
+			return -1
+		if symbol == "(" or symbol == "[" or symbol == "{":
+			depth += 1
+		elif symbol == ")" or symbol == "]" or symbol == "}":
+			depth -= 1
+		elif symbol == ":" and depth == 0:
+			return index
+	return -1
 
 
 static func _is_body_line(text: String) -> bool:
@@ -117,12 +156,12 @@ static func _code_text(text: String) -> String:
 	var quote: String = ""
 	var index: int = 0
 	while index < text.length():
-		var char: String = text[index]
-		if char == quote:
+		var symbol: String = text[index]
+		if symbol == quote:
 			quote = ""
-		elif quote.is_empty() and (char == "\"" or char == "'"):
-			quote = char
-		elif quote.is_empty() and char == "#":
+		elif quote.is_empty() and (symbol == "\"" or symbol == "'"):
+			quote = symbol
+		elif quote.is_empty() and symbol == "#":
 			return text.substr(0, index).strip_edges()
 		index += 1
 	return text.strip_edges()

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/DiffReviewSliceTest.gd` — `class_name DiffReviewSliceTest` extends `GdUnitTestSuite`
 
-`176` lines · [back to the map](../../CODEBASE_MAP.md)
+`193` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Fixture tests for the shallow-slicing rule behind Tools/review_diff.gd (`shallow_slice`): a brand-new `*Helper`/`*Binding` file, or a new script whose public me…
 
@@ -15,6 +15,7 @@ Public API:
 - L128-135 `test_a_test_file_named_helper_is_out_of_scope() -> void`
 - L138-162 `test_a_wrapped_signature_passthrough_still_counts() -> void`
 - L165-175 `test_editing_an_existing_helper_is_not_a_new_slice() -> void`
+- L178-192 `test_inline_body_passthroughs_are_counted() -> void`
 
 Private:
 - L8-16 `_rules`

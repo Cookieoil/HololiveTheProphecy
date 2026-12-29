@@ -173,3 +173,20 @@ func test_editing_an_existing_helper_is_not_a_new_slice() -> void:
 		"",
 	])
 	assert_bool(_rules(_review(fixture)).has("shallow_slice")).is_false()
+
+
+func test_inline_body_passthroughs_are_counted() -> void:
+	var fixture: String = _new_file_fixture("Core/Deck.gd", [
+		"extends RefCounted",
+		"",
+		"func size() -> int: return _deck.size()",
+		"",
+		"func is_empty() -> bool: return _deck.is_empty()",
+		"",
+		"func draw_one() -> int: return _deck.draw_one()",
+		"",
+		"func peek() -> int: return _deck.peek()",
+	])
+	var result: Dictionary = _review(fixture)
+	assert_bool(_rules(result).has("shallow_slice")).is_true()
+	assert_str(_where(result, "shallow_slice")).is_equal("Core/Deck.gd")

@@ -137,3 +137,38 @@ func test_a_weak_assertion_in_a_non_test_file_is_out_of_scope() -> void:
 	])
 	var result: Dictionary = _review(fixture)
 	assert_bool(_rules(result).has("trivial_new_assertion")).is_false()
+
+
+func test_a_presence_matcher_chained_with_a_value_matcher_is_strong() -> void:
+	var fixture: String = _test_file_fixture([
+		"@@ -10,2 +10,4 @@",
+		"+func test_thing() -> void:",
+		"+\tvar name: String = \"Fireball\"",
+		"+\tassert_str(name).is_not_empty().is_equal(\"Fireball\")",
+	])
+	var result: Dictionary = _review(fixture)
+	assert_bool(_rules(result).has("trivial_new_assertion")).is_false()
+
+
+func test_a_message_override_on_a_presence_assertion_stays_weak() -> void:
+	var fixture: String = _test_file_fixture([
+		"@@ -10,2 +10,4 @@",
+		"+func test_thing() -> void:",
+		"+\tvar value: Variant = null",
+		"+\tassert_object(value).is_not_null().override_failure_message(\"missing\")",
+	])
+	var result: Dictionary = _review(fixture)
+	assert_bool(_rules(result).has("trivial_new_assertion")).is_true()
+
+
+func test_a_context_value_assertion_keeps_a_renamed_test_unflagged() -> void:
+	var fixture: String = _test_file_fixture([
+		"@@ -10,3 +10,4 @@",
+		"-func test_old_name() -> void:",
+		"+func test_new_name() -> void:",
+		" \tvar value: int = 3",
+		" \tassert_int(value).is_equal(3)",
+		"+\tassert_object(value).is_not_null()",
+	])
+	var result: Dictionary = _review(fixture)
+	assert_bool(_rules(result).has("trivial_new_assertion")).is_false()

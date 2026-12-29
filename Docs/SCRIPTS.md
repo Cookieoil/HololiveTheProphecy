@@ -171,7 +171,7 @@
 | [`Skills/SkillPreviewFormatter.gd`](map/Skills/SkillPreviewFormatter.md) | `SkillPreviewFormatter` | 573 | extends RefCounted, 27 function(s) |
 | [`Tools/BattleSimulator.gd`](map/Tools/BattleSimulator.md) | `BattleSimulator` | 373 | Drives a whole battle headlessly through the GameUI contract… |
 | [`Tools/CodeIndexParser.gd`](map/Tools/CodeIndexParser.md) | `CodeIndexParser` | 846 | Pure parsing layer behind Tools/gen_code_index.gd. Every fun… |
-| [`Tools/DiffReviewFormatter.gd`](map/Tools/DiffReviewFormatter.md) | `DiffReviewFormatter` | 377 | Rendering layer behind Tools/review_diff.gd. Turns the plain… |
+| [`Tools/DiffReviewFormatter.gd`](map/Tools/DiffReviewFormatter.md) | `DiffReviewFormatter` | 379 | Rendering layer behind Tools/review_diff.gd. Turns the plain… |
 | [`Tools/DiffReviewParser.gd`](map/Tools/DiffReviewParser.md) | `DiffReviewParser` | 856 | Pure review layer behind Tools/review_diff.gd. Every functio… |
 | [`Tools/FontProbe.gd`](map/Tools/FontProbe.md) | — | 474 | Measures how sharp the project's UI text is at each canvas s… |
 | [`Tools/GameDataValidator.gd`](map/Tools/GameDataValidator.md) | `GameDataValidator` | 898 | Pure schema and semantic rules for the game data in res://Da… |
@@ -183,10 +183,10 @@
 | [`Tools/PlaytestRunner.gd`](map/Tools/PlaytestRunner.md) | — | 893 | Opens the real battle scene and plays it with real mouse and… |
 | [`Tools/PlaytestTooltips.gd`](map/Tools/PlaytestTooltips.md) | `PlaytestTooltips` | 51 | Reads the hover slab the board draws, for the playtest steps… |
 | [`Tools/ReportsDir.gd`](map/Tools/ReportsDir.md) | `ReportsDir` | 73 | Prepares the throwaway `reports/` directory a capturing tool… |
-| [`Tools/ShallowSliceRule.gd`](map/Tools/ShallowSliceRule.md) | `ShallowSliceRule` | 162 | Shallow-slicing rule behind Tools/review_diff.gd: a brand-ne… |
+| [`Tools/ShallowSliceRule.gd`](map/Tools/ShallowSliceRule.md) | `ShallowSliceRule` | 201 | Shallow-slicing rule behind Tools/review_diff.gd: a brand-ne… |
 | [`Tools/SnapshotRunner.gd`](map/Tools/SnapshotRunner.md) | — | 732 | Renders the canonical battle screens to PNGs for the "align… |
 | [`Tools/TriageParser.gd`](map/Tools/TriageParser.md) | `TriageParser` | 465 | Pure task-intake layer behind Tools/triage.gd: "forward pres… |
-| [`Tools/TrivialAssertionRule.gd`](map/Tools/TrivialAssertionRule.md) | `TrivialAssertionRule` | 158 | Presence-only test rule behind Tools/review_diff.gd: a newly… |
+| [`Tools/TrivialAssertionRule.gd`](map/Tools/TrivialAssertionRule.md) | `TrivialAssertionRule` | 211 | Presence-only test rule behind Tools/review_diff.gd: a newly… |
 | [`Tools/UiInteractionDriver.gd`](map/Tools/UiInteractionDriver.md) | `UiInteractionDriver` | 544 | Drives a live UI with real pointer and keyboard events and r… |
 | [`Tools/UiLayoutAudit.gd`](map/Tools/UiLayoutAudit.md) | `UiLayoutAudit` | 135 | Headless layout invariants for a screen at more than one vie… |
 | [`Tools/ValidationReporter.gd`](map/Tools/ValidationReporter.md) | `ValidationReporter` | 225 | GitHub Actions reporting for the game-data validator: workfl… |
@@ -243,8 +243,8 @@
 | [`GDTest/DiffReviewCommentTest.gd`](map/GDTest/DiffReviewCommentTest.md) | `DiffReviewCommentTest` | 117 | Fixture tests for the comment-hygiene rule in Tools/DiffRevi… |
 | [`GDTest/DiffReviewOwnerSummaryTest.gd`](map/GDTest/DiffReviewOwnerSummaryTest.md) | `DiffReviewOwnerSummaryTest` | 221 | Fixture tests for the plain-English owner check Tools/DiffRe… |
 | [`GDTest/DiffReviewScopeTest.gd`](map/GDTest/DiffReviewScopeTest.md) | `DiffReviewScopeTest` | 32 | Fixture tests for which paths the review rules may read a de… |
-| [`GDTest/DiffReviewSliceTest.gd`](map/GDTest/DiffReviewSliceTest.md) | `DiffReviewSliceTest` | 176 | Fixture tests for the shallow-slicing rule behind Tools/revi… |
-| [`GDTest/DiffReviewTautologyTest.gd`](map/GDTest/DiffReviewTautologyTest.md) | `DiffReviewTautologyTest` | 140 | Fixture tests for the presence-only test rule behind Tools/r… |
+| [`GDTest/DiffReviewSliceTest.gd`](map/GDTest/DiffReviewSliceTest.md) | `DiffReviewSliceTest` | 193 | Fixture tests for the shallow-slicing rule behind Tools/revi… |
+| [`GDTest/DiffReviewTautologyTest.gd`](map/GDTest/DiffReviewTautologyTest.md) | `DiffReviewTautologyTest` | 175 | Fixture tests for the presence-only test rule behind Tools/r… |
 | [`GDTest/DiffReviewTest.gd`](map/GDTest/DiffReviewTest.md) | `DiffReviewTest` | 887 | Fixture tests for the review layer behind Tools/review_diff.… |
 | [`GDTest/DisplayDebugPlaytestTest.gd`](map/GDTest/DisplayDebugPlaytestTest.md) | `DisplayDebugPlaytestTest` | 288 | Locks the tester's own route to a vertical-monitor reproduct… |
 | [`GDTest/DisplayModePlanTest.gd`](map/GDTest/DisplayModePlanTest.md) | `DisplayModePlanTest` | 268 | Locks the translation from a display record to a window on a… |

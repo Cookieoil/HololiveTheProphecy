@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/ShallowSliceRule.gd` — `class_name ShallowSliceRule` extends `RefCounted`
 
-`162` lines · [back to the map](../../CODEBASE_MAP.md)
+`201` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Shallow-slicing rule behind Tools/review_diff.gd: a brand-new `*Helper`/`*Binding`/ `*Utils` file, or a new script whose public methods are mostly one-line pass…
 
@@ -21,13 +21,16 @@ Public API:
 Private:
 - L36-42 `_is_new_game_script`
 - L45-59 `_file_findings`
-- L62-92 `_passthrough_counts`
-- L95-98 `_is_body_line`
-- L101-113 `_is_passthrough`
-- L116-128 `_code_text`
-- L131-142 `_declared_name`
-- L145-153 `_finding`
-- L156-160 `_dict`
+- L62-95 `_passthrough_counts`
+- L98-101 `_signature_complete`
+- L104-108 `_inline_body`
+- L111-131 `_header_end`
+- L134-137 `_is_body_line`
+- L140-152 `_is_passthrough`
+- L155-167 `_code_text`
+- L170-181 `_declared_name`
+- L184-192 `_finding`
+- L195-199 `_dict`
 
 Uses: CodeIndexParser
 Used by: Tools/DiffReviewParser.gd

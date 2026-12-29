@@ -295,6 +295,8 @@ jobs:
           python3 Tools/sprint_tracker_test.py
           python3 Tools/sprint_tracker.py --check
           python3 Tools/fresh_review_test.py
+          python3 Tools/clone_check_test.py
+          python3 Tools/mutate_diff_test.py
 
       # The Python tooling is a gate suite in its own right - every script whose output is
       # read as evidence - and nothing checked it statically: an undefined name or a

@@ -49,6 +49,8 @@ const SAFETY_GATE_FILES: Array[String] = [
 	"Tools/TrivialAssertionRule.gd",
 	"Tools/ShallowSliceRule.gd",
 	"Tools/clone_check.py",
+	"Tools/mutate_diff.py",
+	"Tools/UiLayoutAudit.gd",
 	"Tools/review_diff.gd",
 	"Tools/fresh_review.py",
 	"Tools/preflight.ps1",
