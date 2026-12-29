@@ -58,6 +58,8 @@ TEXTURE_EDGE_ALLOWLIST: frozenset[str] = frozenset()
 TEXTURE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
 # Authoring sources that belong in SpineSource/ or an art tool, never in a shipped directory.
 BANNED_SOURCE_SUFFIXES = (".psd", ".aseprite", ".ase", ".kra", ".xcf", ".blend", ".clip", ".sai")
+# Raster formats Godot imports that the gate cannot measure: convert to png, jpg or webp.
+UNMEASURED_RASTER_SUFFIXES = (".bmp", ".tga", ".exr", ".hdr", ".dds")
 # Total shipped payload today is ~9 MB; 48 MB leaves real headroom without being a rubber stamp.
 MAX_TOTAL_BYTES = 48 * 1024 * 1024
 
@@ -168,6 +170,10 @@ def _file_violations(root: pathlib.Path, path: pathlib.Path) -> list[str]:
     problems: list[str] = []
     if suffix in BANNED_SOURCE_SUFFIXES:
         return [f"{relative}: authoring source ({suffix}) is not allowed in a shipped directory"]
+    if suffix in UNMEASURED_RASTER_SUFFIXES:
+        problems.append(
+            f"{relative}: {suffix[1:]} is not a budgeted texture format; ship png, jpg or webp"
+        )
     size = path.stat().st_size
     limit = MAX_FILE_BYTES.get(suffix)
     if limit is not None and size > limit:

@@ -46,6 +46,9 @@ jobs:
     name: Resolve version and tag
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
     outputs:
       godot: ${{ steps.read.outputs.version }}
       tag: ${{ steps.release.outputs.tag }}
@@ -55,6 +58,21 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Require a green Validate Game Data run for this commit
+        if: ${{ inputs.release_mode != 'dry_run' }}
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERDICT="$(gh api \
+            "repos/$GITHUB_REPOSITORY/actions/workflows/validate_game_data.yml/runs?head_sha=$GITHUB_SHA&event=push&per_page=50" \
+            --jq '[.workflow_runs[] | select(.status == "completed")] | first | .conclusion // ""')"
+          if [ "$VERDICT" != "success" ]; then
+            echo "::error::no successful Validate Game Data push run for $GITHUB_SHA (got '${VERDICT:-none}')"
+            exit 1
+          fi
 
       - name: Read version from project.godot
         id: read

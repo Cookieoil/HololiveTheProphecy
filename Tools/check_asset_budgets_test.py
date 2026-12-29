@@ -144,6 +144,10 @@ violations, _ = budgets.check_root(authoring)
 check("an authoring source in a shipped directory fails",
       any("source.psd" in v and "authoring source" in v for v in violations),
       str(violations))
+unmeasured = fixture("unmeasured", {"Scenes/Textures/raw.tga": b"\x00" * 64})
+violations, _ = budgets.check_root(unmeasured)
+check("an unbudgeted raster format fails instead of bypassing the size and edge checks",
+      any("raw.tga" in v and "budgeted texture format" in v for v in violations), str(violations))
 
 # unreadable png header
 broken = fixture("broken", {"Scenes/Textures/broken.png": b"not a png header at all!!"})
