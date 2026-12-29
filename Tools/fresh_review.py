@@ -16,7 +16,8 @@ diff, POSTs it to an OpenAI-compatible chat-completions endpoint, and turns the
 answer into a markdown section plus an exit code.
 
 Only semantic categories are accepted (`semantic_bug`, `spec_drift`,
-`tautological_test`, `hidden_fallback`, `invariant_missing`). Style, naming, typing,
+`tautological_test`, `hidden_fallback`, `invariant_missing`, `removable_redundancy`).
+Style, naming, typing,
 comment shapes and every other gate-owned rule are refused in the prompt and dropped
 by the parser, so a noisy answer cannot become a second linter.
 
@@ -90,6 +91,7 @@ CATEGORIES: tuple[tuple[str, str], ...] = (
     ("tautological_test", "a test asserts what the implementation happens to do, or a constant, instead of the behaviour the spec names"),
     ("hidden_fallback", "a missing value or an error is swallowed into a default or empty result instead of surfacing"),
     ("invariant_missing", "a stated invariant or adversarial question is broken and no test would catch the regression"),
+    ("removable_redundancy", "an added branch, wrapper, parameter or helper that can be removed without violating the stated spec"),
 )
 CATEGORY_IDS = tuple(category for category, _ in CATEGORIES)
 FENCED_BLOCK = re.compile(r"```(?:json)?\s*\n(.*?)```", re.DOTALL)
@@ -159,7 +161,7 @@ def truncate_keep_tail(text: str, limit: int, label: str) -> str:
 
 
 def system_prompt() -> str:
-    """The reviewer contract: five semantic categories, gate-owned shapes refused, JSON only."""
+    """The reviewer contract: six semantic categories, gate-owned shapes refused, JSON only."""
     lines = [
         "You are the fresh, context-isolated reviewer for a pull request in this repository.",
         "You never saw the authoring conversation, so your job is to BREAK the change, not defend it.",
@@ -696,6 +698,11 @@ def run(
         return 0, report
     findings, dropped_claims, downgraded = ground_findings(findings, diff_text)
     notes: list[str] = []
+    if not body.strip():
+        notes.append(
+            "No pull-request description: `spec_drift` and `removable_redundancy` cannot be "
+            "judged against a spec - fill the PR body."
+        )
     if dropped_claims:
         hidden = ", ".join(f'"{_inline(claim)[:MAX_NOTE_CLAIM_CHARS]}"' for claim in dropped_claims)
         notes.append(f"Filtered {len(dropped_claims)} finding(s) naming a file outside the diff: {hidden}.")

@@ -42,12 +42,17 @@ Deliberately not checked here: a stale `Tools/slop_baseline.json` entry, which
 `Tools/line_godot_slop.py --strict` already fails on, and anything the navigation index
 already proves. A second copy of a gate is a cache that goes stale.
 
+A sixth is a **dead private function**: a `func _probe(` nothing in the tree names (the
+engine's own virtuals excluded). It compiles and lints, and it is the removable
+exploratory edit an agent leaves behind in an otherwise clean patch (TRIM, arXiv:2607.18161).
+
 Exit codes: 0 no drift, 1 at least one finding.
 """
 
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import pathlib
 import re
@@ -81,6 +86,20 @@ SCRATCH_PARTS = ("Tools", TEST_DIR, *RUNTIME_DIRS)
 # `.connect(` quoted in a comment listens to nothing. Stripping the lines before the search
 # is what keeps the audit from being satisfied by a mention.
 COMMENT_LINE = re.compile(r"^[ \t]*#.*$", re.MULTILINE)
+
+# TRIM: a private function nothing names is a removable edit; engine virtuals are excluded.
+PRIVATE_FUNCTION = re.compile(r"^(?:static\s+)?func\s+(_[A-Za-z0-9_]+)\s*\(", re.MULTILINE)
+VIRTUAL_FUNCTIONS = frozenset({
+    "_init", "_ready", "_process", "_physics_process", "_enter_tree", "_exit_tree",
+    "_input", "_unhandled_input", "_unhandled_key_input", "_shortcut_input", "_gui_input",
+    "_draw", "_notification", "_to_string", "_get_property_list", "_set", "_get",
+    "_validate_property", "_can_drop_data", "_drop_data", "_get_drag_data",
+    "_make_custom_tooltip", "_get_configuration_warnings", "_integrate_forces",
+    "_visibility_changed", "_get_minimum_size", "_has_point", "_get_tooltip", "_about_to_stringify",
+})
+# The files that can name a private function: tests call internals, scenes connect handlers.
+REFERENCE_SUFFIXES = (".gd", ".tscn")
+EXCLUDED_PARTS = {"addons", ".godot", ".git", "Trash", "bin", "reports", "__pycache__", "Playground"}
 
 
 def _runtime_sources(root: pathlib.Path) -> list[tuple[str, str]]:
@@ -122,6 +141,67 @@ def _share(entry: dict) -> int:
         return -1
 
 
+def _reference_texts(root: pathlib.Path, runtime: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """Every file that could name a private function: runtime code, tools, tests and scenes.
+
+    Comments in `.gd` are stripped for the same reason a flag search strips them: a name
+    quoted in prose is not a call. A `.tscn` connection or animation track is a real caller.
+    """
+    texts: list[tuple[str, str]] = list(runtime)
+    seen = {rel for rel, _ in runtime}
+    for path in sorted(root.rglob("*")):
+        if not path.is_file() or path.suffix not in REFERENCE_SUFFIXES:
+            continue
+        rel = path.relative_to(root).as_posix()
+        if EXCLUDED_PARTS.intersection(path.parts) or rel in seen:
+            continue
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        code = COMMENT_LINE.sub("", text) if path.suffix == ".gd" else text
+        texts.append((path.relative_to(root).as_posix(), code))
+    return texts
+
+
+def _dead_private_findings(root: pathlib.Path, runtime: list[tuple[str, str]]) -> tuple[list[str], int]:
+    """Findings for private functions nothing in the tree names, plus how many were scanned."""
+    references = _reference_texts(root, runtime)
+    findings: list[str] = []
+    scanned = 0
+    for rel, code in runtime:
+        for match in PRIVATE_FUNCTION.finditer(code):
+            name = match.group(1)
+            if name in VIRTUAL_FUNCTIONS:
+                continue
+            scanned += 1
+            declaration = re.compile(r"(?m)^(?:static\s+)?func\s+" + re.escape(name) + r"\s*\(")
+            declarations = sum(len(declaration.findall(text)) for _, text in references)
+            use = re.compile(r"\b" + re.escape(name) + r"\b")
+            occurrences = sum(len(use.findall(text)) for _, text in references)
+            if occurrences > declarations:
+                continue
+            line = code.count("\n", 0, match.start()) + 1
+            findings.append(
+                f"{rel}:{line}: private function `{name}` is never referenced anywhere in the tree - "
+                "a dead probe left behind; delete it or call it"
+            )
+    return findings, scanned
+
+
+def _clone_module():
+    """Tools/clone_check.py loaded by path, so `--grade` can report legacy clones."""
+    path = pathlib.Path(__file__).with_name("clone_check.py")
+    if not path.is_file():
+        return None
+    spec = importlib.util.spec_from_file_location("clone_check", path)
+    if spec is None or spec.loader is None:
+        return None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def check(root: pathlib.Path) -> tuple[list[str], list[str], dict[str, int]]: # noqa: C901 - legacy: complexity 21, do not grow
     """Findings (which fail the gate), notes (which do not), and what was actually read.
 
@@ -130,7 +210,7 @@ def check(root: pathlib.Path) -> tuple[list[str], list[str], dict[str, int]]: # 
     """
     findings: list[str] = []
     notes: list[str] = []
-    counts = {"flags": 0, "signals": 0, "graduated": 0, "parked": 0, "scratch": 0}
+    counts = {"flags": 0, "signals": 0, "graduated": 0, "parked": 0, "scratch": 0, "private": 0}
 
     sources = _runtime_sources(root)
     if not sources:
@@ -190,6 +270,10 @@ def check(root: pathlib.Path) -> tuple[list[str], list[str], dict[str, int]]: # 
                 f"{EVENT_BUS_PATH}: signal `{name}` is declared but nothing emits or "
                 "connects it, so it is a promise the tree no longer keeps"
             )
+
+    dead_private, private_count = _dead_private_findings(root, sources)
+    findings.extend(dead_private)
+    counts["private"] = private_count
 
     graduated: list[str] = []
     parked: list[str] = []
@@ -272,6 +356,13 @@ def grade(root: pathlib.Path) -> str:
                       reverse=True)
     sections.append("## Comment lines (single `#`)\n"
                     + "\n".join(f"{count:>4} line(s)  {name}" for count, name in weighted[:GRADE_TOP]))
+
+    clone = _clone_module()
+    if clone is not None:
+        duplicates = clone.tree_duplicates(root, limit=GRADE_TOP)
+        sections.append("## Duplicated functions\n"
+                        + ("\n".join(duplicates) if duplicates
+                           else "none - no function in the game tree duplicates another at 90% or more"))
     return "\n\n".join(sections)
 
 
@@ -301,13 +392,15 @@ def main() -> int:
             "source - no gate can see a flag that gates nothing.\n"
             "  FIX: a dead flag is deleted from `Data/json/features.json` (or read by the "
             "script that should gate on it); an orphan signal is deleted from "
-            "`Managers/EventBus.gd` (or emitted and connected where it was promised); a scratch "
-            "script is deleted once its answer is recorded."
+            "`Managers/EventBus.gd` (or emitted and connected where it was promised); a dead "
+            "private function is deleted or called; a scratch script is deleted once its "
+            "answer is recorded."
         )
         return 1
     print(
         f"Entropy audit passed ({counts['flags']} flag(s) read, "
         f"{counts['signals']} EventBus signal(s) in use, "
+        f"{counts['private']} private function(s) referenced, "
         f"{counts['graduated']} graduation candidate(s), "
         f"{counts['parked']} parked, {counts['scratch']} scratch script(s))."
     )

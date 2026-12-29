@@ -110,7 +110,8 @@ comment. The fresh-review step calls the model only when `validate` passed and t
 not a draft, and it writes a "did not run" note naming the reason otherwise, so a broken or
 work-in-progress push never spends model tokens while the free deterministic report still posts;
 `ready_for_review` re-triggers the workflow so marking a draft ready is reviewed. Only
-`semantic_bug`, `spec_drift`, `tautological_test`, `hidden_fallback` and `invariant_missing` are
+`semantic_bug`, `spec_drift`, `tautological_test`, `hidden_fallback`, `invariant_missing` and
+`removable_redundancy` are
 accepted and style is refused in the prompt, so the answer cannot become a second linter; a finding
 naming a file outside the diff is dropped (the report names its claim), and a `high` finding with
 no evidence or no named file is downgraded to advisory. A `high`-confidence finding fails the

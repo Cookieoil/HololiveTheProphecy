@@ -29,5 +29,5 @@ translation is ever lost by a data change.
 
 ## Running the game from source
 
-1. Install [Godot 4.7](https://godotengine.org/download).
+1. Install [Godot 4.8](https://godotengine.org/download).
 2. Import this folder as a project and press **F5**.

@@ -108,6 +108,12 @@ DATA_PROOF = "validator.tscn"
 SUITE = re.compile(r"-Suite\s+(\S+)", re.IGNORECASE)
 # The flag-off half `.agents/templates/feature_checklist.md` requires of any flag-gated change.
 FLAG_OFF = re.compile(r"(?<![a-z0-9])(?:off|disabled|unchanged)(?![a-z0-9])")
+# TRIM: a trunk touch owes the edge-case table at any tier - state transitions nobody tests.
+TRUNK_TOUCH_PREFIXES = ("core/", "managers/", "skills/")
+SAVE_TOUCH_MARKERS = ("core/save/", "gamestate")
+SAVE_ROW = re.compile(r"\b(?:save[sd]?|loads?|loading|round-?trip|serial\w*|deserial\w*)\b", re.IGNORECASE)
+SCENE_TOUCH_PREFIX = "scenes/"
+CANCEL_ROW = re.compile(r"\b(?:cancel\w*|abort\w*|escape|close[sd]?|interrupt\w*)\b", re.IGNORECASE)
 FLAG_OFF_LITERAL = "=false"
 FLAG_NONE = ("none", "no flag", "n a")
 BLAST_RADII = ("high", "medium", "low")
@@ -430,6 +436,50 @@ def check_overlap(touch: list[list[str]], protect: list[tuple[int, str]]) -> lis
     return findings
 
 
+def check_trunk_edge_invariants(
+    touch: list[list[str]], found: dict[str, tuple[int, list[str]]]
+) -> list[tuple[int, str]]:
+    """Trunk-touching plans carry the edge-case table, with the row their state owes.
+
+    A one-file fix in `Core/` is still a state machine: without the table the act model
+    invents the reload, cancel and flag-off behaviour the plan was supposed to name. So a
+    trunk touch requires the section at any tier, a `Core/Save/` or `GameState` touch names
+    a save/load row, and a `Scenes/` touch names a cancel or abort row when the table exists.
+    """
+    touched = [path_key(row[1]) for row in touch if len(row) > 1]
+    findings: list[tuple[int, str]] = []
+    if "edge cases" not in found:
+        if any(path.startswith(TRUNK_TOUCH_PREFIXES) for path in touched):
+            line = found["file touch map"][0] if "file touch map" in found else 0
+            findings.append((
+                line,
+                (
+                    "a plan touching `Core/`/`Managers/`/`Skills/` must carry the `### Edge Cases` "
+                    "table even at `--tier micro` - trunk state transitions are what nobody tests"
+                ),
+            ))
+        return findings
+    line, body = found["edge cases"]
+    text = " ".join(" ".join(row) for row in table_rows(body))
+    if any(any(marker in path for marker in SAVE_TOUCH_MARKERS) for path in touched) and not SAVE_ROW.search(text):
+        findings.append((
+            line,
+            (
+                "a plan touching `Core/Save/` or `GameState` needs an edge-case row naming the "
+                "save/load round-trip - a field that does not survive save is the silent loss"
+            ),
+        ))
+    if any(path.startswith(SCENE_TOUCH_PREFIX) for path in touched) and not CANCEL_ROW.search(text):
+        findings.append((
+            line,
+            (
+                "a plan touching `Scenes/` needs an edge-case row naming cancel/abort or close - "
+                "the player's way out of the state the plan adds"
+            ),
+        ))
+    return findings
+
+
 def check_anchors(lines: list[str], outside: list[bool], root: pathlib.Path) -> tuple[list[tuple[int, str]], int]:
     """Every cited `path:start-end` is read here, so a stale range cannot travel into act mode.
 
@@ -630,6 +680,7 @@ def check(text: str, root: pathlib.Path, tier: str) -> Report: # noqa: C901 - le
     if "do not touch" in found:
         protect_line, protect_body = found["do not touch"]
         findings.extend(check_overlap(touch_rows, numbered(protect_line, protect_body)))
+    findings.extend(check_trunk_edge_invariants(touch_rows, found))
     for name in ("locked values", "contracts"):
         if name in found:
             line, body = found[name]

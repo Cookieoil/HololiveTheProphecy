@@ -3,6 +3,15 @@
 The headless gates rasterise nothing and cannot see a click. Two runners exist for the two
 things they are blind to. **Required for any change under `Scenes/` or `Shaders/`.**
 
+## 0. Layout invariants at more than one viewport — headless, every change
+
+`GDTest/UiLayoutResolutionTest.gd` mounts the shipped battle scene and runs
+`Tools/UiLayoutAudit.gd` at a 1280x720 and a 1920x1080 logical canvas
+(`content_scale_size`): no visible button leaves the screen, no two sibling buttons overlap,
+and no unwrapped label is wider than the panel holding it. It runs in the unit-test gate, so
+a screen that only fits one resolution fails without a snapshot, a window, or a player
+noticing a button they cannot reach.
+
 ## 1. Look at the pixels — snapshot
 
 ```powershell

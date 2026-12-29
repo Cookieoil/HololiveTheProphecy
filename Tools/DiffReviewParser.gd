@@ -215,6 +215,8 @@ static func review(diff_text: String, options: Dictionary = {}) -> Dictionary:
 	advisory.append_array(_change_findings(changed, files))
 	advisory.append_array(_assertionless_findings(files))
 	advisory.append_array(WeakenedAssertionRule.findings(files))
+	advisory.append_array(TrivialAssertionRule.findings(files))
+	advisory.append_array(ShallowSliceRule.findings(files))
 	advisory.append_array(_rollout_findings(files))
 	var door: Dictionary = reversibility(files)
 	advisory.append_array(_one_way_findings(door))
@@ -712,7 +714,7 @@ static func _todo_finding(path_value: String, line: int, text: String) -> Dictio
 
 
 static func _api_finding(path_value: String, line: int, text: String, previous: String) -> Dictionary:
-	if path_value.begins_with(TEST_DIR):
+	if path_value.begins_with(TEST_DIR) or not path_value.ends_with(SCRIPT_SUFFIX):
 		return {}
 	if not _is_public_function(text) or previous.begins_with("##"):
 		return {}
