@@ -1,14 +1,10 @@
 extends Node
-## Opens the real battle scene and plays it with real mouse and keyboard input, reporting every step.
+## Opens the real battle scene and drives it with real mouse and keyboard input.
 ##
 ##   godot --audio-driver Dummy --position -4000,-4000 --fixed-fps 60 --path . res://Tools/playtest_runner.tscn
 ##   ... -- --dump-ui | -- --scenario Tools/playtest_scenario.txt | -- --output-dir reports/ui-playtest | -- --screenshot shot.png | -- --flag name=true
-##
-## Every step goes through Tools/UiInteractionDriver.gd: real events at real coordinates, read
-## back with the engine's own hit test. A scene on purpose, not a `--script`: BattleScene needs
-## the EventBus and ColorUtils autoloads that a main-loop script compiles before.
-##
-## Exit code 0 = every step passed; the step list, control audit and runtime metrics land in manifest.json.
+## Steps use Tools/UiInteractionDriver.gd; a scene because BattleScene needs autoloads a `--script` compiles before.
+## Exit code 0 = every step passed; steps, control audit and runtime metrics land in manifest.json.
 
 #region Constants
 const SCENE_PATH: String = "res://Scenes/BattleScene/BattleScene.tscn"

@@ -893,8 +893,16 @@ check(
     str([user[:80] for user in chunk_users]),
 )
 check(
-    "an explicit reasoning effort is not overridden by the one-way-door escalation",
-    fresh_review.effective_reasoning_effort("ONE-WAY DOOR", "low") == "low",
+    "a one-way door escalates even an explicit reasoning effort",
+    fresh_review.effective_reasoning_effort("ONE-WAY DOOR", "low") == "high",
+)
+check(
+    "a safety-gate change escalates an explicit effort to high",
+    fresh_review.effective_reasoning_effort("Safety gates changed: yes", "medium") == "high",
+)
+check(
+    "a two-way leaf change keeps the configured reasoning effort",
+    fresh_review.effective_reasoning_effort("Reversibility: two-way door", "low") == "low",
 )
 escalated = FakeTransport(answer())
 fresh_review.run(

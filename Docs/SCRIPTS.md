@@ -45,7 +45,7 @@
 | [`Core/Inventory/StoneEffect.gd`](map/Core/Inventory/StoneEffect.md) | `StoneEffect` | 417 | The vocabulary a completed item and a stone share, and the c… |
 | [`Core/Inventory/StoneRunner.gd`](map/Core/Inventory/StoneRunner.md) | `StoneRunner` | 205 | Runs a compiled item effect when something happens on the bo… |
 | [`Core/Inventory/StoneText.gd`](map/Core/Inventory/StoneText.md) | `StoneText` | 308 | Turns a compiled item effect into the sentence the inventory… |
-| [`Core/JsonCoerce.gd`](map/Core/JsonCoerce.md) | `JsonCoerce` | 66 | Typed JSON coercion helpers shared by loaders, save serializ… |
+| [`Core/JsonCoerce.gd`](map/Core/JsonCoerce.md) | `JsonCoerce` | 73 | Typed JSON coercion helpers shared by loaders, save serializ… |
 | [`Core/Localization/FontFallbackPlan.gd`](map/Core/Localization/FontFallbackPlan.md) | `FontFallbackPlan` | 241 | The scripts the interface has to draw, and the font layers t… |
 | [`Core/Localization/LanguageSettings.gd`](map/Core/Localization/LanguageSettings.md) | `LanguageSettings` | 206 | The player's interface language and the sample copy the Gene… |
 | [`Core/Localization/TranslationLoader.gd`](map/Core/Localization/TranslationLoader.md) | `TranslationLoader` | 180 | Registers the catalogs in `Data/Localization/` with Godot's… |
@@ -54,7 +54,7 @@
 | [`Core/Save/RunCheckpoint.gd`](map/Core/Save/RunCheckpoint.md) | `RunCheckpoint` | 66 | Binds one run to the checkpoint file it is kept in: it captu… |
 | [`Core/Save/RunSaveSerializer.gd`](map/Core/Save/RunSaveSerializer.md) | `RunSaveSerializer` | 661 | Turns one run into a plain dictionary and a plain dictionary… |
 | [`Core/Save/RunSaveStore.gd`](map/Core/Save/RunSaveStore.md) | `RunSaveStore` | 172 | Crash-safe storage for the run checkpoint: one JSON file und… |
-| [`Core/SettingsStorage.gd`](map/Core/SettingsStorage.md) | `SettingsStorage` | 20 | File IO shared by schema-versioned settings records. |
+| [`Core/SettingsStorage.gd`](map/Core/SettingsStorage.md) | `SettingsStorage` | 24 | File IO shared by schema-versioned settings records. |
 | [`Core/Stage/BattleCameraRig.gd`](map/Core/Stage/BattleCameraRig.md) | `BattleCameraRig` | 612 | The camera behind the multi-plane battle stage: one resting… |
 | [`Core/Stage/CameraChoreography.gd`](map/Core/Stage/CameraChoreography.md) | `CameraChoreography` | 267 | The camera's script: which move each kind of skill earns, an… |
 | [`Core/Stage/CameraCue.gd`](map/Core/Stage/CameraCue.md) | `CameraCue` | 73 | One beat of a camera shot, written the way a director thinks… |
@@ -133,7 +133,7 @@
 | [`Scenes/HUD/HotkeysTabView.gd`](map/Scenes/HUD/HotkeysTabView.md) | `HotkeysTabView` | 524 | The Hotkeys page of the options window: one keycap per actio… |
 | [`Scenes/HUD/HudTooltip.gd`](map/Scenes/HUD/HudTooltip.md) | `HudTooltip` | 136 | Marks a top-bar widget (or the Debug button) as one that des… |
 | [`Scenes/HUD/HudTooltipOverlay.gd`](map/Scenes/HUD/HudTooltipOverlay.md) | `HudTooltipOverlay` | 227 | Draws every hover tooltip in the game on the board's own can… |
-| [`Scenes/HUD/HudValues.gd`](map/Scenes/HUD/HudValues.md) | `HudValues` | 42 | Shared HUD helpers for percent conversion, loose booleans an… |
+| [`Scenes/HUD/HudValues.gd`](map/Scenes/HUD/HudValues.md) | `HudValues` | 47 | Shared HUD helpers for percent conversion, loose booleans an… |
 | [`Scenes/HUD/InventoryBenchView.gd`](map/Scenes/HUD/InventoryBenchView.md) | `InventoryBenchView` | 260 | The crafting bench: one card per recipe, the ones the bag al… |
 | [`Scenes/HUD/InventoryBonusView.gd`](map/Scenes/HUD/InventoryBonusView.md) | `InventoryBonusView` | 81 | The squad bonus: what the items placed in the bag add to eve… |
 | [`Scenes/HUD/InventoryGridCanvas.gd`](map/Scenes/HUD/InventoryGridCanvas.md) | `InventoryGridCanvas` | 568 | The drawn half of the shared inventory: one cell per grid sq… |
@@ -182,9 +182,9 @@
 | [`Tools/OneWayDoorClassifier.gd`](map/Tools/OneWayDoorClassifier.md) | `OneWayDoorClassifier` | 136 | Reversibility classification behind Tools/review_diff.gd: is… |
 | [`Tools/PlaytestActions.gd`](map/Tools/PlaytestActions.md) | `PlaytestActions` | 394 | Pure parser for a playtest action script: a list of things a… |
 | [`Tools/PlaytestFlags.gd`](map/Tools/PlaytestFlags.md) | `PlaytestFlags` | 95 | Merges a runner's `--flag name=true\|false` arguments into a… |
-| [`Tools/PlaytestMetrics.gd`](map/Tools/PlaytestMetrics.md) | `PlaytestMetrics` | 27 | Runtime budget sampling shared by the UI playtest runner. |
+| [`Tools/PlaytestMetrics.gd`](map/Tools/PlaytestMetrics.md) | `PlaytestMetrics` | 33 | Runtime budget sampling shared by the UI playtest runner. |
 | [`Tools/PlaytestRecorder.gd`](map/Tools/PlaytestRecorder.md) | `PlaytestRecorder` | 304 | Samples one `record` step: a trace row per frame per watched… |
-| [`Tools/PlaytestRunner.gd`](map/Tools/PlaytestRunner.md) | — | 898 | Opens the real battle scene and plays it with real mouse and… |
+| [`Tools/PlaytestRunner.gd`](map/Tools/PlaytestRunner.md) | — | 894 | Opens the real battle scene and drives it with real mouse an… |
 | [`Tools/PlaytestTooltips.gd`](map/Tools/PlaytestTooltips.md) | `PlaytestTooltips` | 51 | Reads the hover slab the board draws, for the playtest steps… |
 | [`Tools/ReportsDir.gd`](map/Tools/ReportsDir.md) | `ReportsDir` | 73 | Prepares the throwaway `reports/` directory a capturing tool… |
 | [`Tools/ShallowSliceRule.gd`](map/Tools/ShallowSliceRule.md) | `ShallowSliceRule` | 201 | Shallow-slicing rule behind Tools/review_diff.gd: a brand-ne… |
@@ -208,7 +208,7 @@
 | [`Tools/validate_gameData.gd`](map/Tools/validate_gameData.md) | `GameDataValidatorRunner` | 366 | Headless, offline validator for the whole game-data pipeline… |
 | [`Tools/xlsx_reader.gd`](map/Tools/xlsx_reader.md) | `XlsxReader` | 172 | Reads an .xlsx workbook (a zip of XML parts) into { sheet_na… |
 
-## Tests at a glance (136)
+## Tests at a glance (138)
 
 | Script | class_name | lines | role |
 | --- | --- | --- | --- |
@@ -291,6 +291,7 @@
 | [`GDTest/ItemRulesTest.gd`](map/GDTest/ItemRulesTest.md) | `ItemRulesTest` | 450 | Locks every rule the game-data gate enforces on `items.json`… |
 | [`GDTest/ItemShapeIconTest.gd`](map/GDTest/ItemShapeIconTest.md) | `ItemShapeIconTest` | 125 | Pins the silhouette's geometry: cells that touch are painted… |
 | [`GDTest/ItemSocketTest.gd`](map/GDTest/ItemSocketTest.md) | `ItemSocketTest` | 634 | Locks the compositional socket system in `Core/Inventory/`:… |
+| [`GDTest/JsonCoerceTest.gd`](map/GDTest/JsonCoerceTest.md) | `JsonCoerceTest` | 36 | Pins the JSON coercion contract shared by loaders, serialize… |
 | [`GDTest/KanbanPluginTest.gd`](map/GDTest/KanbanPluginTest.md) | `KanbanPluginTest` | 387 | Locks the vendored Kanban board's schema and the scripts thi… |
 | [`GDTest/KeywordGlossaryTest.gd`](map/GDTest/KeywordGlossaryTest.md) | `KeywordGlossaryTest` | 423 | Locks the chained keyword extraction down: the cards a skill… |
 | [`GDTest/KeywordInspectionTest.gd`](map/GDTest/KeywordInspectionTest.md) | `KeywordInspectionTest` | 212 | Locks the two surfaces a player points at, driven by real po… |
@@ -315,6 +316,7 @@
 | [`GDTest/SettingsChromePlaytestTest.gd`](map/GDTest/SettingsChromePlaytestTest.md) | `SettingsChromePlaytestTest` | 150 | Locks the chrome the options window wears above and around i… |
 | [`GDTest/SettingsPopupStyleTest.gd`](map/GDTest/SettingsPopupStyleTest.md) | `SettingsPopupStyleTest` | 297 | Locks the options window's shell to its scene and the shared… |
 | [`GDTest/SettingsRowStyleTest.gd`](map/GDTest/SettingsRowStyleTest.md) | `SettingsRowStyleTest` | 136 | Locks the record-backed options pages to the shared HUD them… |
+| [`GDTest/SettingsStorageTest.gd`](map/GDTest/SettingsStorageTest.md) | `SettingsStorageTest` | 69 | Locks the shared settings file contract: schema-versioned wr… |
 | [`GDTest/SettingsViewportPlaytestTest.gd`](map/GDTest/SettingsViewportPlaytestTest.md) | `SettingsViewportPlaytestTest` | 193 | Holds the options window inside the screen the player is act… |
 | [`GDTest/SkillCameraTargetsTest.gd`](map/GDTest/SkillCameraTargetsTest.md) | `SkillCameraTargetsTest` | 118 | Locks what a camera cue is handed after a skill resolves (Sk… |
 | [`GDTest/SkillContextFactoryTest.gd`](map/GDTest/SkillContextFactoryTest.md) | `SkillContextFactoryTest` | 346 | Locks Managers/SkillContextFactory.gd directly: the callable… |

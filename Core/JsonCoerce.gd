@@ -2,6 +2,8 @@ class_name JsonCoerce
 extends RefCounted
 ## Typed JSON coercion helpers shared by loaders, save serializers and settings records.
 
+#region Public Methods
+## Coerces a JSON scalar to int, accepting bool and numeric strings; else `fallback`.
 static func to_int(value: Variant, fallback: int = 0) -> int:
 	if value is int:
 		var int_value: int = value
@@ -21,6 +23,7 @@ static func to_int(value: Variant, fallback: int = 0) -> int:
 	return fallback
 
 
+## Coerces int, float or an integer string to int; anything else returns `fallback`.
 static func to_int_plain(value: Variant, fallback: int) -> int:
 	if value is int:
 		var int_value: int = value
@@ -35,6 +38,7 @@ static func to_int_plain(value: Variant, fallback: int) -> int:
 	return fallback
 
 
+## Coerces int or float to int; any other type returns `fallback`.
 static func to_int_number(value: Variant, fallback: int) -> int:
 	if value is int:
 		var int_value: int = value
@@ -45,6 +49,7 @@ static func to_int_number(value: Variant, fallback: int) -> int:
 	return fallback
 
 
+## Coerces a bool or non-zero number to bool; other types return `fallback`.
 static func to_bool(value: Variant, fallback: bool) -> bool:
 	if value is bool:
 		var bool_value: bool = value
@@ -58,8 +63,10 @@ static func to_bool(value: Variant, fallback: bool) -> bool:
 	return fallback
 
 
+## Coerces a bool to bool; any non-bool value returns `fallback`.
 static func to_bool_strict(value: Variant, fallback: bool) -> bool:
 	if value is bool:
 		var bool_value: bool = value
 		return bool_value
 	return fallback
+#endregion

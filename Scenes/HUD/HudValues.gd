@@ -2,6 +2,8 @@ class_name HudValues
 extends RefCounted
 ## Shared HUD helpers for percent conversion, loose booleans and fade-in tweens.
 
+#region Public Methods
+## Converts a 0.0-1.0 linear value to the 0-100 HUD percentage scale.
 static func percent_of(raw: Variant) -> int:
 	var linear: float = 0.0
 	if raw is float:
@@ -14,6 +16,7 @@ static func percent_of(raw: Variant) -> int:
 	return clampi(int(roundf(scaled)), 0, AudioSettings.PERCENT_MAX)
 
 
+## Coerces a bool or non-zero number to a loose boolean; other types are false.
 static func truthy(raw: Variant) -> bool:
 	if raw is bool:
 		var bool_value: bool = raw
@@ -27,6 +30,7 @@ static func truthy(raw: Variant) -> bool:
 	return false
 
 
+## Starts a fade-in tween, or snaps visible under reduced motion; returns the tween or null.
 static func fade_in(owner: CanvasItem, existing: Tween, duration: float, reduced_motion: bool) -> Tween:
 	if existing != null and existing.is_valid():
 		existing.kill()
@@ -39,3 +43,4 @@ static func fade_in(owner: CanvasItem, existing: Tween, duration: float, reduced
 		owner, "modulate:a", 1.0, AccessibilityProfile.motion_duration(duration)
 	).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	return tween
+#endregion

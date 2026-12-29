@@ -173,11 +173,9 @@ def split_diff(diff_text: str, limit: int) -> list[str]:
 
 def effective_reasoning_effort(review_text: str, configured: str) -> str:
     """The configured effort, escalated to high for a one-way door or a safety-gate change."""
-    if configured.strip():
-        return configured.strip()
     if any(marker in review_text for marker in ONE_WAY_MARKERS):
         return "high"
-    return ""
+    return configured.strip()
 
 
 def truncate_keep_tail(text: str, limit: int, label: str) -> str:
