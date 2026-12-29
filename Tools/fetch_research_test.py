@@ -634,9 +634,12 @@ check("an RSS answer parses into title, url and snippet",
           "https://docs.godotengine.org/en/stable/classes/class_tween.html",
           "https://example.com/tween-talk",
       ], str(search_results))
-check("an RSS title decodes its entity and a snippet drops its inline tags",
+check("an RSS title decodes its entity and an entity-encoded snippet keeps its brackets",
       search_results[0].title == "Godot Tween & Easing"
       and search_results[0].snippet == "Use <b>TRANS_CUBIC</b> with EASE_OUT.", str(search_results[:1]))
+check("a raw inline tag in a snippet is dropped before entities are decoded",
+      fetch_research.preview_text("Use <b>TRANS_CUBIC</b> now") == "Use TRANS_CUBIC now",
+      fetch_research.preview_text("Use <b>TRANS_CUBIC</b> now"))
 check("a non-http link and a duplicate URL never become search results",
       len(search_results) == 2, str(search_results))
 check("an HTML wall is not RSS and parses as no results",
@@ -994,7 +997,7 @@ check("a Jina JSON answer parses into title, url and snippet",
           "https://docs.godotengine.org/en/stable/classes/class_tween.html",
           "https://example.com/tween-talk",
       ], str(jina_results))
-check("...decoding entities and dropping inline tags in title and snippet",
+check("...decoding entities and keeping an entity-encoded snippet's brackets",
       jina_results[0].title == "Godot Tween & Easing"
       and jina_results[0].snippet == "Use <b>TRANS_CUBIC</b> with EASE_OUT.", str(jina_results[:1]))
 check("a non-http entry and a duplicate URL never become Jina results",
