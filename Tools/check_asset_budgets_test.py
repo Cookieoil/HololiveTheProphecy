@@ -40,6 +40,11 @@ def jpeg_header(width: int, height: int) -> bytes:
     return b"\xff\xd8" + app0 + sof
 
 
+def jpeg_with_metadata(width: int, height: int) -> bytes:
+    app1 = b"\xff\xe1" + struct.pack(">H", 65535) + bytes(65533)
+    return b"\xff\xd8" + app1 + app1 + jpeg_header(width, height)[2:]
+
+
 def webp_header(width: int, height: int) -> bytes:
     body = b"VP8X" + struct.pack("<I", 10) + bytes(4)
     body += (width - 1).to_bytes(3, "little") + (height - 1).to_bytes(3, "little")
@@ -66,6 +71,9 @@ check("jpeg dimensions read the SOF segment",
       str(budgets.jpeg_dimensions(jpeg_header(3000, 1000))))
 check("a non-JPEG header reads as None rather than a bogus size",
       budgets.jpeg_dimensions(b"not a jpeg at all") is None)
+check("a JPEG whose SOF sits past 64 KB of metadata still reads its size",
+      budgets.jpeg_dimensions(jpeg_with_metadata(3000, 1000)) == (3000, 1000),
+      str(budgets.jpeg_dimensions(jpeg_with_metadata(3000, 1000))))
 check("webp dimensions read the VP8X canvas",
       budgets.webp_dimensions(webp_header(3000, 1000)) == (3000, 1000),
       str(budgets.webp_dimensions(webp_header(3000, 1000))))
@@ -109,6 +117,11 @@ wide_webp = fixture("wide-webp", {"Scenes/Textures/portrait.webp": webp_header(3
 violations, _ = budgets.check_root(wide_webp)
 check("an oversized WebP texture fails the edge budget",
       any("3000x1000" in v for v in violations), str(violations))
+heavy_jpeg = fixture("heavy-jpeg", {"Scenes/Textures/heavy.jpg": jpeg_with_metadata(3000, 1000)})
+violations, _ = budgets.check_root(heavy_jpeg)
+check("a JPEG with more than 64 KB of metadata is measured, not called unreadable",
+      any("3000x1000" in v for v in violations) and not any("unreadable" in v for v in violations),
+      str(violations))
 original_allowlist = budgets.TEXTURE_EDGE_ALLOWLIST
 budgets.TEXTURE_EDGE_ALLOWLIST = frozenset({"Scenes/Textures/portrait.png"})
 try:

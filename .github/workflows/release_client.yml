@@ -196,11 +196,18 @@ jobs:
         run: |
           set -euo pipefail
           ls -l dist
+          TAG_PAIR="$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$TAG" \
+            --jq ".[] | select(.ref == \"refs/tags/$TAG\") | [.object.type, .object.sha] | @tsv")"
+          TAG_COMMIT=""
+          if [ -n "$TAG_PAIR" ]; then
+            read -r TAG_KIND TAG_COMMIT <<< "$TAG_PAIR"
+            if [ "$TAG_KIND" = "tag" ]; then
+              TAG_COMMIT="$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$TAG_COMMIT" --jq .object.sha)"
+            fi
+          fi
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            TARGET="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" \
-              --json targetCommitish --jq .targetCommitish)"
-            if [ "$TARGET" != "$GITHUB_SHA" ]; then
-              echo "::error::release $TAG already targets $TARGET; this run built $GITHUB_SHA, so its assets stay"
+            if [ "$TAG_COMMIT" != "$GITHUB_SHA" ]; then
+              echo "::error::release $TAG has tag $TAG_COMMIT; this run built $GITHUB_SHA, so its assets stay"
               exit 1
             fi
             gh release upload "$TAG" dist/HololiveTheProphecy-*.zip dist/SHA256SUMS.txt \
@@ -209,16 +216,9 @@ jobs:
               gh release edit "$TAG" --prerelease=false --repo "$GITHUB_REPOSITORY"
             fi
           else
-            TAG_REF="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" 2>/dev/null || true)"
-            if [ -n "$TAG_REF" ]; then
-              TAG_COMMIT="$(printf '%s' "$TAG_REF" | jq -r '.object.sha')"
-              if [ "$(printf '%s' "$TAG_REF" | jq -r '.object.type')" = "tag" ]; then
-                TAG_COMMIT="$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$TAG_COMMIT" --jq .object.sha)"
-              fi
-              if [ "$TAG_COMMIT" != "$GITHUB_SHA" ]; then
-                echo "::error::tag $TAG points at $TAG_COMMIT; this run built $GITHUB_SHA, so no release is attached to it"
-                exit 1
-              fi
+            if [ -n "$TAG_COMMIT" ] && [ "$TAG_COMMIT" != "$GITHUB_SHA" ]; then
+              echo "::error::tag $TAG points at $TAG_COMMIT; this run built $GITHUB_SHA, so no release is attached to it"
+              exit 1
             fi
             if [ "$MODE" = "prerelease" ]; then
               gh release create "$TAG" dist/HololiveTheProphecy-*.zip dist/SHA256SUMS.txt \

@@ -22,9 +22,10 @@ GitHub prerelease for `v<config/version>`; `-f release_mode=release` publishes a
 
 ## Optional itch.io delivery
 
-Set the `BUTLER_API_KEY` secret and the `ITCH_TARGET` variable (`user/game`) on the repository. The
-publish job then pushes the same archives to the `windows`, `linux` and `web` channels with
-`butler`; with either unset it prints a notice and ships the GitHub release only.
+Set the `BUTLER_API_KEY` secret and the `ITCH_TARGET` variable (`user/game`) on the repository. A
+`release_mode=release` run then pushes the same archives to the `windows`, `linux` and `web`
+channels with `butler`; any other mode, or either value unset, prints a notice and ships the GitHub
+release only.
 
 ## Budgets
 

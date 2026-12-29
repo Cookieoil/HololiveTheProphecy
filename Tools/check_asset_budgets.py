@@ -64,7 +64,7 @@ MAX_TOTAL_BYTES = 48 * 1024 * 1024
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 JPEG_START = b"\xff\xd8"
 JPEG_SOF_MARKERS = (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF)
-# A JPEG SOF segment sits after the metadata segments; 64 KB reads past any EXIF block we ship.
+# PNG and WebP dims sit in the first bytes; a JPEG's SOF can follow any amount of metadata.
 TEXTURE_HEADER_BYTES = 65536
 
 
@@ -122,9 +122,11 @@ def webp_dimensions(data: bytes) -> tuple[int, int] | None:
 
 def image_dimensions(path: pathlib.Path) -> tuple[int, int] | None:
     """Width and height of a raster texture, read from its header only; None when unreadable."""
+    suffix = path.suffix.lower()
     with path.open("rb") as handle:
         head = handle.read(TEXTURE_HEADER_BYTES)
-    suffix = path.suffix.lower()
+        if suffix in (".jpg", ".jpeg"):
+            head += handle.read()
     if suffix == ".png":
         return png_dimensions(head)
     if suffix in (".jpg", ".jpeg"):
