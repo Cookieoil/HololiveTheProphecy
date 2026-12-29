@@ -9,53 +9,52 @@ Sections: Constants · Private Variables · Lifecycle Methods · Private Methods
 
 Constants:
 - L8 `SCENE_PATH: String`
-- L10 `TOOLTIP_LAYER_PATH: String = "HudTooltipLayer"` — The layer `HudTooltipOverlay` hangs off, so a step can check it paints above the Settings window.
-- L11 `OUTPUT_DIR: String = "res://reports/ui-playtest"`
-- L12 `MANIFEST_NAME: String = "manifest.json"`
-- L15 `CONSENT_FILE_NAME: String = "_playtest_consent.json"` — Throwaway consent/audio/bind/language files and the run checkpoint: playing the game must never overwrite a real `user://` answer, mix, set of keybinds, languag…
-- L16 `AUDIO_FILE_NAME: String = "_playtest_audio.json"`
-- L17 `HOTKEY_FILE_NAME: String = "_playtest_hotkeys.json"`
-- L18 `CONTROLLER_FILE_NAME: String = "_playtest_controller.json"`
-- L19 `LANGUAGE_FILE_NAME: String = "_playtest_language.json"`
-- L20 `DISPLAY_DIR_NAME: String = "display"`
-- L23 `SEED: int = 424242` — A fixed seed, so the dealt hand, the rolls and the enemy intents agree between runs - a step that fails then fails for the same reason twice.
-- L24 `SETTLE_FRAMES: int = 24`
-- L25 `MAX_WAIT_FRAMES: int = 600`
-- L28 `SLIDER_RATIO: float = 0.35` — Where on the Music slider the pointer is dragged to: far enough to move the value, not so far that it pins at either end.
-- L31 `CARD_LIFT: Vector2 = Vector2(640.0, 300.0)` — The point a card is dragged to and released on: board space, where nothing accepts a drop, which is exactly the cancel path.
-- L32 `ARG_OUTPUT_DIR: String = "--output-dir"`
-- L33 `ARG_SCENARIO: String = "--scenario"`
-- L34 `ARG_DUMP: String = "--dump-ui"`
-- L36 `ARG_SCREENSHOT: String = "--screenshot"` — Captures the exercised board to `<name>` in the output directory when the run finishes.
-- L40 `FORCED_FLAGS: Dictionary = {}` — Flags a step needs whatever canary bucket the run's seed lands in. Empty because every flag the smoke pass and Tools/scenarios/ reach has graduated to a full ro…
+- L9 `OUTPUT_DIR: String = "res://reports/ui-playtest"`
+- L10 `MANIFEST_NAME: String = "manifest.json"`
+- L13 `CONSENT_FILE_NAME: String = "_playtest_consent.json"` — Throwaway consent/audio/bind/language files and the run checkpoint: playing the game must never overwrite a real `user://` answer, mix, set of keybinds, languag…
+- L14 `AUDIO_FILE_NAME: String = "_playtest_audio.json"`
+- L15 `HOTKEY_FILE_NAME: String = "_playtest_hotkeys.json"`
+- L16 `CONTROLLER_FILE_NAME: String = "_playtest_controller.json"`
+- L17 `LANGUAGE_FILE_NAME: String = "_playtest_language.json"`
+- L18 `DISPLAY_DIR_NAME: String = "display"`
+- L21 `SEED: int = 424242` — A fixed seed, so the dealt hand, the rolls and the enemy intents agree between runs - a step that fails then fails for the same reason twice.
+- L22 `SETTLE_FRAMES: int = 24`
+- L23 `MAX_WAIT_FRAMES: int = 600`
+- L26 `SLIDER_RATIO: float = 0.35` — Where on the Music slider the pointer is dragged to: far enough to move the value, not so far that it pins at either end.
+- L29 `CARD_LIFT: Vector2 = Vector2(640.0, 300.0)` — The point a card is dragged to and released on: board space, where nothing accepts a drop, which is exactly the cancel path.
+- L30 `ARG_OUTPUT_DIR: String = "--output-dir"`
+- L31 `ARG_SCENARIO: String = "--scenario"`
+- L32 `ARG_DUMP: String = "--dump-ui"`
+- L34 `ARG_SCREENSHOT: String = "--screenshot"` — Captures the exercised board to `<name>` in the output directory when the run finishes.
+- L38 `FORCED_FLAGS: Dictionary = {}` — Flags a step needs whatever canary bucket the run's seed lands in. Empty because every flag the smoke pass and Tools/scenarios/ reach has graduated to a full ro…
 
 State:
-- L44 `_output_abs: String = ""`
-- L45 `_failures: PackedStringArray = PackedStringArray()`
-- L46 `_steps: Array[Dictionary] = []`
-- L47 `_scene: BattleScene`
-- L48 `_driver: UiInteractionDriver`
-- L49 `_shots: PackedStringArray = PackedStringArray()`
-- L50 `_recorder: PlaytestRecorder`
-- L51 `_record_follows: bool = false`
-- L52 `_metrics: Dictionary[String, float] = {}`
-- L53 `_breached_budgets: Array[String] = []`
+- L42 `_output_abs: String = ""`
+- L43 `_failures: PackedStringArray = PackedStringArray()`
+- L44 `_steps: Array[Dictionary] = []`
+- L45 `_scene: BattleScene`
+- L46 `_driver: UiInteractionDriver`
+- L47 `_shots: PackedStringArray = PackedStringArray()`
+- L48 `_recorder: PlaytestRecorder`
+- L49 `_record_follows: bool = false`
+- L50 `_metrics: Dictionary[String, float] = {}`
+- L51 `_breached_budgets: Array[String] = []`
 
 Private:
-- L57-77 `_ready`
-- L81-106 `_open_scene`
-- L109-111 `_frames`
-- L114-117 `_settle_after`
-- L120-124 `_fresh_scratch_path`
-- L127-133 `_wait_for_consent`
-- L136-142 `_wait_for_player_action`
-- L145-158 `_run_smoke`
-- L161-166 `_record`
-- L169-171 `_fail`
-- L174-178 `_check`
-- L181-188 `_step_consent_gate`
-- L191-210 `_step_hover_stat`
-- L214-230 `_step_settings_tooltip`
+- L55-75 `_ready`
+- L79-104 `_open_scene`
+- L107-109 `_frames`
+- L112-115 `_settle_after`
+- L118-122 `_fresh_scratch_path`
+- L125-131 `_wait_for_consent`
+- L134-140 `_wait_for_player_action`
+- L143-156 `_run_smoke`
+- L159-164 `_record`
+- L167-169 `_fail`
+- L172-176 `_check`
+- L179-186 `_step_consent_gate`
+- L189-212 `_step_hover_stat`
+- L216-230 `_step_settings_tooltip`
 - L233-263 `_step_settings_window`
 - L266-333 `_step_display_pages`
 - L336-345 `_step_hotkey`

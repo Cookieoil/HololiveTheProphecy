@@ -1,5 +1,5 @@
 hover #DeckStat
-wait 20
+wait 40
 shot 00_deck_hover.png
 click #DeckStat
 wait 30

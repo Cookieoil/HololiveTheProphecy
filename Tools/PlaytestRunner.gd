@@ -6,8 +6,6 @@ extends Node
 
 #region Constants
 const SCENE_PATH: String = "res://Scenes/BattleScene/BattleScene.tscn"
-## The layer `HudTooltipOverlay` hangs off, so a step can check it paints above the Settings window.
-const TOOLTIP_LAYER_PATH: String = "HudTooltipLayer"
 const OUTPUT_DIR: String = "res://reports/ui-playtest"
 const MANIFEST_NAME: String = "manifest.json"
 ## Throwaway consent/audio/bind/language files and the run checkpoint: playing the game must
@@ -196,8 +194,12 @@ func _step_hover_stat() -> void:
 	var hovered: Control = _driver.hover_control(target)
 	var reached: bool = hovered != null and (hovered == target or target.is_ancestor_of(hovered))
 	_record("the wave stat keeps its own hover", reached, _path_of(hovered))
-	await _frames(SETTLE_FRAMES)
 	var overlay: HudTooltipOverlay = PlaytestTooltips.overlay(get_tree().root)
+	# DWELL: a quiet tooltip opens only after the pointer rests, so the step waits it out.
+	for _i: int in range(MAX_WAIT_FRAMES):
+		if overlay == null or overlay.is_open():
+			break
+		await RenderingServer.frame_post_draw
 	if overlay == null:
 		_record("the hovered tooltip is drawn on the board", false, "there is no HudTooltipOverlay")
 		return
@@ -210,7 +212,7 @@ func _step_hover_stat() -> void:
 		PlaytestTooltips.visible_popup(get_tree().root) == null, "")
 
 
-# The Sound page is built in code, so the engine would have drawn its own popup over it.
+# QUIET: a settings row's help reads in the description strip, not a slab beside the row.
 func _step_settings_tooltip(slider: HSlider) -> void:
 	_driver.hover_control(slider)
 	await _frames(SETTLE_FRAMES)
@@ -218,14 +220,12 @@ func _step_settings_tooltip(slider: HSlider) -> void:
 	if overlay == null:
 		_record("a Settings row gets a tooltip", false, "there is no HudTooltipOverlay")
 		return
-	var on_board: bool = overlay.is_open() and overlay.slab() != null \
-		and overlay.slab().get_window() == _scene.get_window()
-	_record("the Settings tooltip is drawn on the board", on_board, _path_of(overlay.slab()))
-	_record("the Settings tooltip names the slider",
-		PlaytestTooltips.title(overlay) == "Music Volume", PlaytestTooltips.title(overlay))
-	var layer: CanvasLayer = _scene.get_node_or_null(TOOLTIP_LAYER_PATH) as CanvasLayer
-	var above: bool = layer != null and layer.layer > _scene.settings_layer.layer
-	_record("the Settings tooltip is painted above the window", above, "")
+	var promised: PackedStringArray = slider.tooltip_text.split("\n")
+	var strip: Label = _scene.settings_popup.description_label
+	var shown: String = strip.text.strip_edges() if strip != null else ""
+	_record("the Settings row's help reads in the description strip",
+		shown == promised[promised.size() - 1].strip_edges(), shown)
+	_record("no slab opens over the Settings row", not overlay.is_open(), "")
 	_record("no embedded tooltip popup was built in Settings",
 		PlaytestTooltips.visible_popup(get_tree().root) == null, "")
 
