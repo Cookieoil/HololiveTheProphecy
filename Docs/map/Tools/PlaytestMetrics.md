@@ -17,6 +17,6 @@ Public API:
 - L25-31 `static breaches(metrics: Dictionary[String, float]) -> Array[String]` — Returns the budget keys whose sampled metric exceeds its limit.
 
 Uses: —
-Used by: GDTest/PlaytestMetricsTest.gd, Tools/PlaytestRunner.gd
+Used by: GDTest/BattleSceneSoakTest.gd, GDTest/PlaytestMetricsTest.gd, Tools/PlaytestRunner.gd
 Loads: —
 

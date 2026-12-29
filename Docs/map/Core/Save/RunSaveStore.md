@@ -35,6 +35,6 @@ Private:
 - L169-170 `_absolute`
 
 Uses: —
-Used by: Core/Save/RunCheckpoint.gd, GDTest/PauseMenuPlaytestTest.gd, GDTest/RunSaveCheckpointTest.gd, GDTest/RunSaveResumePlaytestTest.gd, GDTest/RunSaveStoreTest.gd, Scenes/BattleScene/RunSaveBinding.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
+Used by: Core/Save/RunCheckpoint.gd, GDTest/BattleSceneSoakTest.gd, GDTest/PauseMenuPlaytestTest.gd, GDTest/RunSaveCheckpointTest.gd, GDTest/RunSaveResumePlaytestTest.gd, GDTest/RunSaveStoreTest.gd, Scenes/BattleScene/RunSaveBinding.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
 Loads: —
 
