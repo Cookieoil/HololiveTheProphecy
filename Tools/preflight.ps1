@@ -710,6 +710,18 @@ else {
     }
 }
 
+# Shipped assets stay inside their size, texture-edge, authoring-source and total-payload
+# budgets. Static and deterministic: no engine needed, and the same command CI runs.
+Write-Host ''
+Write-Host '=== Asset budgets ===' -ForegroundColor Cyan
+if (-not $python) {
+    Write-Host 'SKIPPED: python not found (reported by the anti-slop gate above)' -ForegroundColor Red
+    $skipped += 'Asset budgets'
+}
+else {
+    Invoke-Gate -Name 'Asset budgets' -FilePath $python.Source -Arguments @('Tools/check_asset_budgets.py')
+}
+
 # The steering documents are the only files in the repository that name other files and
 # are read by nobody's compiler: the navigation index parses `.gd` and `.tscn` only. A
 # rename or a delete therefore leaves `AGENTS.md`, `.clinerules`, `.agents/` or `.cline/`
@@ -764,6 +776,10 @@ if (-not $python) {
 else {
     $pythonSuites = @(
         @{ Name = 'Anti-slop lint rules'; Script = 'Tools/line_godot_slop_test.py' },
+        # The asset budget gate is the only thing between a 4096 px portrait or an authoring
+        # .psd and the pack a player downloads, so both directions are pinned: a budget too
+        # lax passes the asset it exists to stop, too eager reddens a legal tree.
+        @{ Name = 'Asset budget rules'; Script = 'Tools/check_asset_budgets_test.py' },
         # The copy-paste gate compares a change's added functions and blocks against the tree, so
         # both directions are pinned: a pasted helper is named and an original helper is not - and
         # a legacy duplicate already in the tree must never be re-judged.

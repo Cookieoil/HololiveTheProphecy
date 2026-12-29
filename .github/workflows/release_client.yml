@@ -1,0 +1,234 @@
+# .github/workflows/release_client.yml
+name: Release Client
+
+# The client half of the pipeline: `validate_game_data.yml` proves a change is correct, this
+# turns a green commit into the file a player downloads. It exports Windows, Linux and Web
+# from one runner, scrubs every pack with `Tools/sanitize_export.py` (and refuses the build
+# if `--audit` still finds a dev tool or internal token), hashes the archives, and publishes
+# a GitHub Release. `workflow_dispatch` rehearses the whole export without publishing.
+#
+# Why the presets are copied from `Tools/export_presets.ci.cfg`: the real
+# `export_presets.cfg` is gitignored because Godot can store signing/encryption material in
+# it. The committed template carries no secret and no signing step.
+#
+# Optional itch.io delivery is off until configured, the same rule `deploy_server.yml`
+# follows for its credentials: set the `BUTLER_API_KEY` secret and the `ITCH_TARGET`
+# variable (`user/game`) and the publish job pushes the three archives to the `windows`,
+# `linux` and `web` channels. With either unset the job prints a notice and ships only the
+# GitHub release.
+#
+# Release tags must match `config/version` in project.godot (`v0.1.0` <->
+# `config/version="0.1.0"`), so a binary cannot claim a version the telemetry it emits does
+# not carry. Actions are pinned to commit SHAs on purpose: a moving major tag is a supply
+# chain risk. The trailing comment records the version each SHA was verified at.
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      release_mode:
+        description: "dry_run exports and uploads artifacts; prerelease/release publish a GitHub release"
+        type: choice
+        options: [dry_run, prerelease, release]
+        default: dry_run
+      tag:
+        description: "Tag to publish (empty means v<config/version>)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+# Never cancel a release part-way: a half-uploaded release is worse than a slow one.
+concurrency:
+  group: release-client-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Resolve version and tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      godot: ${{ steps.read.outputs.version }}
+      tag: ${{ steps.release.outputs.tag }}
+      mode: ${{ steps.release.outputs.mode }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read version from project.godot
+        id: read
+        run: |
+          set -euo pipefail
+          VERSION="$(grep -oE 'features=PackedStringArray\([^)]*\)' project.godot \
+                    | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -n 1 || true)"
+          if [ -z "$VERSION" ]; then
+            echo "::error::Could not read config/features from project.godot"
+            exit 1
+          fi
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            VERSION="${VERSION}.0"
+          fi
+          echo "Resolved Godot version: $VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Resolve release tag and mode
+        id: release
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_MODE: ${{ inputs.release_mode }}
+        run: |
+          set -euo pipefail
+          APP_VERSION="$(grep -oE 'config/version="[^"]+"' project.godot | head -n 1 | sed -E 's/.*"(.*)"/\1/')"
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            MODE="release"
+            TAG="$GITHUB_REF_NAME"
+          else
+            MODE="${INPUT_MODE:-dry_run}"
+            TAG="${INPUT_TAG:-v${APP_VERSION}}"
+          fi
+          if [ "$MODE" != "dry_run" ] && [ "$TAG" != "v${APP_VERSION}" ]; then
+            echo "::error::tag $TAG does not match project.godot config/version ${APP_VERSION}"
+            exit 1
+          fi
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Release mode: $MODE, tag: $TAG (config/version $APP_VERSION)"
+
+  build:
+    name: Export and sanitize client builds
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Asset budgets
+        timeout-minutes: 5
+        run: python3 Tools/check_asset_budgets.py
+
+      - name: Setup Godot
+        uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6 # v2
+        with:
+          version: ${{ needs.version.outputs.godot }}
+          use-dotnet: false
+          include-templates: true
+
+      - name: Import project
+        timeout-minutes: 5
+        run: godot --headless --path . --import
+
+      - name: Install CI export presets
+        run: cp Tools/export_presets.ci.cfg export_presets.cfg
+
+      - name: Export and sanitize Windows build
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          mkdir -p reports/release/windows
+          godot --headless --path . --export-release "Windows Desktop" \
+            reports/release/windows/HololiveTheProphecy.exe
+          python3 Tools/sanitize_export.py --scrub reports/release/windows/HololiveTheProphecy.exe
+          python3 Tools/sanitize_export.py --audit reports/release/windows/HololiveTheProphecy.exe
+
+      - name: Export and sanitize Linux build
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          mkdir -p reports/release/linux
+          godot --headless --path . --export-release "Linux" \
+            reports/release/linux/HololiveTheProphecy.x86_64
+          python3 Tools/sanitize_export.py --scrub reports/release/linux/HololiveTheProphecy.x86_64
+          python3 Tools/sanitize_export.py --audit reports/release/linux/HololiveTheProphecy.x86_64
+
+      - name: Export and sanitize Web build
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          mkdir -p reports/release/web
+          godot --headless --path . --export-release "Web" reports/release/web/index.html
+          python3 Tools/sanitize_export.py --scrub reports/release/web/index.html
+          python3 Tools/sanitize_export.py --audit reports/release/web/index.html
+
+      - name: Package builds
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          (cd reports/release/windows && zip -q -r -9 "$GITHUB_WORKSPACE/dist/HololiveTheProphecy-windows-x86_64.zip" .)
+          (cd reports/release/linux && zip -q -r -9 "$GITHUB_WORKSPACE/dist/HololiveTheProphecy-linux-x86_64.zip" .)
+          (cd reports/release/web && zip -q -r -9 "$GITHUB_WORKSPACE/dist/HololiveTheProphecy-web.zip" .)
+          (cd dist && sha256sum ./*.zip > SHA256SUMS.txt)
+          ls -l dist
+
+      - name: Upload release archives
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-client
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
+
+  publish:
+    name: Publish GitHub release
+    needs: [version, build]
+    if: needs.version.outputs.mode != 'dry_run'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download release archives
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-client
+          path: dist
+
+      - name: Create or update GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+          MODE: ${{ needs.version.outputs.mode }}
+        run: |
+          set -euo pipefail
+          ls -l dist
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/HololiveTheProphecy-*.zip dist/SHA256SUMS.txt \
+              --clobber --repo "$GITHUB_REPOSITORY"
+          elif [ "$MODE" = "prerelease" ]; then
+            gh release create "$TAG" dist/HololiveTheProphecy-*.zip dist/SHA256SUMS.txt \
+              --generate-notes --title "$TAG" --prerelease --target "$GITHUB_SHA" \
+              --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" dist/HololiveTheProphecy-*.zip dist/SHA256SUMS.txt \
+              --generate-notes --title "$TAG" --target "$GITHUB_SHA" \
+              --repo "$GITHUB_REPOSITORY"
+          fi
+
+      - name: Push to itch.io (optional)
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          ITCH_TARGET: ${{ vars.ITCH_TARGET }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ -z "${BUTLER_API_KEY:-}" ] || [ -z "${ITCH_TARGET:-}" ]; then
+            echo "::notice::BUTLER_API_KEY or ITCH_TARGET unset; skipping itch.io upload."
+            exit 0
+          fi
+          curl -sSfL -o /tmp/butler.zip https://broth.itch.zone/butler/linux-amd64/15.26.0/archive/default
+          echo "a425dfb5eb9a9fa5a628bceb91bcc04709660d1509302b9c58d23a7537219547  /tmp/butler.zip" | sha256sum -c -
+          unzip -q -o /tmp/butler.zip -d /tmp/butler
+          chmod +x /tmp/butler/butler
+          /tmp/butler/butler push dist/HololiveTheProphecy-windows-x86_64.zip "${ITCH_TARGET}:windows" --userversion "$TAG"
+          /tmp/butler/butler push dist/HololiveTheProphecy-linux-x86_64.zip "${ITCH_TARGET}:linux" --userversion "$TAG"
+          /tmp/butler/butler push dist/HololiveTheProphecy-web.zip "${ITCH_TARGET}:web" --userversion "$TAG"
+

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/SnapshotRunner.gd` extends `Node`
 
-`732` lines · [back to the map](../../CODEBASE_MAP.md)
+`802` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Renders the canonical battle screens to PNGs for the "align visually" loop. Every normal gate is headless, and Godot's headless display driver is the dummy rend…
 
@@ -34,60 +34,71 @@ Constants:
 - L80 `SHATTER_SHOT_FRAMES: int = 6` — How far into the death shatter the bar shot stops: the split, the beam and the flying shards are all still on screen at this point.
 - L83 `FLIGHT_STAGGER: float = 0.08` — Stagger between two cards leaving the deck, in seconds, for the deal-in shot. Chosen so one frame catches several different points of the flight (see `_capture_…
 - L84 `ARG_OUTPUT_DIR: String = "--output-dir"`
+- L89 `MAX_ORPHAN_NODES: int = 0` — Runtime budgets sampled from Performance monitors on every shot. Hardware frame time is deliberately not gated: software GL on a CI runner is noisy, while these…
+- L90 `MAX_NODE_COUNT: int = 1600`
+- L91 `MAX_DRAW_CALLS: int = 500`
+- L92 `MAX_STATIC_MEMORY_MB: float = 512.0`
+- L93 `MAX_VIDEO_MEMORY_MB: float = 384.0`
+- L94 `BYTES_PER_MB: float = 1048576.0`
 
 State:
-- L89 `_output_abs: String = ""`
-- L90 `_shots: Array[Dictionary] = []`
-- L91 `_failures: PackedStringArray = PackedStringArray()`
+- L99 `_output_abs: String = ""`
+- L100 `_shots: Array[Dictionary] = []`
+- L101 `_failures: PackedStringArray = PackedStringArray()`
+- L102 `_peak: Dictionary[String, float] = {`
+- L110 `_breached_budgets: Array[String] = []`
 
 Private:
-- L95-100 `_ready`
-- L104-109 `_output_dir`
-- L111-175 `_capture`
-- L178-186 `_capture_unsaved_settings`
-- L189-196 `_capture_hotkeys_tab`
-- L199-212 `_capture_general_tab`
-- L215-221 `_capture_general_preview`
-- L224-234 `_capture_graphics_tab`
-- L237-242 `_capture_accessibility_tab`
-- L245-250 `_capture_controller_tab`
-- L253-269 `_capture_orb_states`
-- L272-280 `_capture_cast_effects`
-- L283-298 `_capture_card_flight`
-- L301-316 `_capture_card_merge`
-- L319-326 `_mergeable_pair`
-- L329-349 `_capture_unit_bars`
-- L352-370 `_capture_pile_viewer`
-- L374-403 `_capture_unit_inspector`
-- L406-412 `_scaling_kit_ally`
-- L416-438 `_capture_inspector_keyword`
-- L441-467 `_open_inspector`
-- L470-481 `_portraits_of`
-- L484-492 `_units_of`
-- L495-498 `_drive_shield_gain`
-- L501-508 `_drive_heal_and_badges`
-- L511-515 `_drive_damage_chip`
-- L518-522 `_drive_shield_absorbed_hit`
-- L525-530 `_drive_death_shatter`
-- L533-555 `_open_scene`
-- L558-562 `_fresh_scratch_path`
-- L565-567 `_wait_frames`
-- L570-571 `_settle`
-- L574-579 `_wait_for_consent`
-- L582-587 `_wait_for_board`
-- L590-593 `_board_is_ready`
-- L596-601 `_show_ultimate_callout`
-- L604-613 `_unit_uis`
-- L616-622 `_orbs`
-- L625-629 `_orb_for`
-- L632-635 `_fill_moxie`
-- L638-645 `_callout_data`
-- L649-679 `_shot`
-- L682-691 `_distinct_colors`
-- L694-700 `_file_size`
-- L703-715 `_write_manifest`
-- L718-720 `_fail`
-- L723-730 `_finish`
+- L114-119 `_ready`
+- L123-128 `_output_dir`
+- L130-194 `_capture`
+- L197-205 `_capture_unsaved_settings`
+- L208-215 `_capture_hotkeys_tab`
+- L218-231 `_capture_general_tab`
+- L234-240 `_capture_general_preview`
+- L243-253 `_capture_graphics_tab`
+- L256-261 `_capture_accessibility_tab`
+- L264-269 `_capture_controller_tab`
+- L272-288 `_capture_orb_states`
+- L291-299 `_capture_cast_effects`
+- L302-317 `_capture_card_flight`
+- L320-335 `_capture_card_merge`
+- L338-345 `_mergeable_pair`
+- L348-368 `_capture_unit_bars`
+- L371-389 `_capture_pile_viewer`
+- L393-422 `_capture_unit_inspector`
+- L425-431 `_scaling_kit_ally`
+- L435-457 `_capture_inspector_keyword`
+- L460-486 `_open_inspector`
+- L489-500 `_portraits_of`
+- L503-511 `_units_of`
+- L514-517 `_drive_shield_gain`
+- L520-527 `_drive_heal_and_badges`
+- L530-534 `_drive_damage_chip`
+- L537-541 `_drive_shield_absorbed_hit`
+- L544-549 `_drive_death_shatter`
+- L552-574 `_open_scene`
+- L577-581 `_fresh_scratch_path`
+- L584-586 `_wait_frames`
+- L589-590 `_settle`
+- L593-598 `_wait_for_consent`
+- L601-606 `_wait_for_board`
+- L609-612 `_board_is_ready`
+- L615-620 `_show_ultimate_callout`
+- L623-632 `_unit_uis`
+- L635-641 `_orbs`
+- L644-648 `_orb_for`
+- L651-654 `_fill_moxie`
+- L657-664 `_callout_data`
+- L668-699 `_shot`
+- L702-711 `_distinct_colors`
+- L714-720 `_file_size`
+- L723-736 `_write_manifest`
+- L739-756 `_sample_metrics`
+- L759-765 `_check_budget`
+- L768-785 `_metrics_payload`
+- L788-790 `_fail`
+- L793-800 `_finish`
 
 Uses: AccessibilityTabView, AllyKitHitTest, AudioSettings, BattleScene, Card, CardUI, ControllerTabView, DataLoader, GameState, GameplaySettings, GeneralTabView, GraphicsTabView, HotkeySettings, HotkeysTabView, LanguageSettings, MoxieOrbUI, PileViewerBinding, PileViewerPopup, PlaytestFlags, ReportsDir, RunSaveStore, SoundTabView, UiInteractionDriver, Unit, UnitInspectorBinding, UnitInspectorPanel, UnitUI
 Used by: —

@@ -60,6 +60,7 @@ parses only `.gd` and `.tscn`, so these `.md` files are invisible to every gate.
 | ask where the sweep's time and failures actually go | `python Tools/gate_stats.py` (`reports/gate_history.jsonl`) |
 | keep a plan wider than one session, with its open boxes | [`templates/feature_checklist.md`](templates/feature_checklist.md) (`PLAN.md`, read with the handoff) |
 | land a green branch as a pull request, with the proof pasted | [`../.cline/workflows/ship.md`](../.cline/workflows/ship.md) |
+| cut a client release (Windows / Linux / Web), or rehearse the export without publishing | [`runbooks/release.md`](runbooks/release.md) |
 | sweep the drift no single-file gate can see (dead flags, orphan signals) | [`../.cline/workflows/gc.md`](../.cline/workflows/gc.md) |
 | invoke a ritual as one word instead of re-writing the prompt | [`../.cline/workflows/`](../.cline/workflows) |
 

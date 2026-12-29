@@ -122,6 +122,12 @@ jobs:
         timeout-minutes: 5
         run: godot --headless --path . "res://Tools/validator.tscn" -- --strict
 
+      # Static and deterministic: per-file size, texture-edge, authoring-source and total
+      # payload budgets over everything the export plugin ships. Same script preflight.ps1 runs.
+      - name: Asset budgets
+        timeout-minutes: 5
+        run: python3 Tools/check_asset_budgets.py
+
       # Architectural back pressure: bans imperative timers, frame pumps and
       # upward tree walks, keeps Node types out of Core/, and ratchets file size,
       # function size, function branching and get_parent() use. --strict is
@@ -268,6 +274,7 @@ jobs:
         timeout-minutes: 10
         run: |
           python3 Tools/line_godot_slop_test.py
+          python3 Tools/check_asset_budgets_test.py
           python3 Tools/arch_lint_test.py
           python3 Tools/pwsh_lint_test.py
           python3 Tools/analyze_telemetry_test.py
@@ -552,6 +559,13 @@ jobs:
               echo '| shot | bytes | sha256 |'
               echo '| --- | --- | --- |'
               jq -r '.shots[] | "| \(.file) | \(.bytes) | `\(.sha256[0:12])` |"' \
+                reports/ui-snapshots/manifest.json
+              echo ''
+              echo '### Runtime budgets'
+              echo ''
+              echo '| metric | peak | budget |'
+              echo '| --- | --- | --- |'
+              jq -r '.metrics as $m | $m.budget | to_entries[] | "| \(.key) | \($m.peak[.key]) | \(.value) |"' \
                 reports/ui-snapshots/manifest.json
             } >> "$GITHUB_STEP_SUMMARY"
           fi
