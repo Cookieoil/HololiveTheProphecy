@@ -106,9 +106,8 @@ DIFF_HEADER = re.compile(
 )
 LINE_SUFFIX = re.compile(r"(?:#L\d+(?:-L?\d+)?|:\d+(?::\d+|-L?\d+)?)$")
 HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
-ACCEPTANCE_HEADING = re.compile(r"(?im)^\s{0,3}#{1,6}\s*acceptance\s+criteria\b.*$")
-SECTION_HEADING = re.compile(r"(?m)^\s{0,3}#{1,6}\s")
-PLACEHOLDER_ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s*(?:\[[ xX]\]\s*)?(?:…|\.\.\.|<[^>]*>|`[^`]*`)?\s*$")
+ACCEPTANCE_HEADING = re.compile(r"(?im)^\s{0,3}(#{1,6})\s*acceptance\s+criteria\b.*$")
+PLACEHOLDER_ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s*(?:\[[ xX]\]\s*)?(?:…|\.\.\.|`…`|`\.\.\.`|<…>|<\.\.\.>)?\s*$")
 ESCAPED_BYTES: dict[str, int] = {
     "a": 7,
     "b": 8,
@@ -264,9 +263,10 @@ def has_acceptance_criteria(body: str) -> bool:
     """True when the `## Acceptance criteria` section holds at least one concrete line."""
     text = _body_text(body)
     heading = ACCEPTANCE_HEADING.search(text)
-    rest = text[heading.end():] if heading else ""
-    following = SECTION_HEADING.search(rest)
-    return bool(heading) and has_spec(rest[: following.start()] if following else rest)
+    if not heading:
+        return False
+    closer = r"(?m)^\s{0,3}#{1,%d}\s" % len(heading.group(1))
+    return has_spec(re.split(closer, text[heading.end():], maxsplit=1)[0])
 
 
 def system_prompt() -> str:

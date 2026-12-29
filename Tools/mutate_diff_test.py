@@ -31,17 +31,25 @@ def check(name: str, condition: bool, detail: str = "") -> None:
     results.append((name, bool(condition), detail))
 
 
-LOAD_PROBE = (
-    "import importlib.util, pathlib, sys; "
-    "s = importlib.util.spec_from_file_location('mutate_diff', pathlib.Path(sys.argv[1])); "
-    "m = importlib.util.module_from_spec(s); s.loader.exec_module(m)"
+LOAD_PROBE = """\
+import importlib.util, pathlib, sys
+s = importlib.util.spec_from_file_location("mutate_diff", pathlib.Path(sys.argv[1]))
+m = importlib.util.module_from_spec(s)
+s.loader.exec_module(m)
+diff = (
+    "diff --git a/Core/A.gd b/Core/A.gd\\n"
+    "--- a/Core/A.gd\\n+++ b/Core/A.gd\\n"
+    "@@ -0,0 +1,1 @@\\n+\\tif a == b:\\n"
 )
+loaded = m._tool_module("clone_check").added_lines(diff)
+assert loaded == {"Core/A.gd": [(1, "\\tif a == b:")]}, loaded
+"""
 probe = subprocess.run(
     [sys.executable, "-c", LOAD_PROBE, str(MODULE)],
     capture_output=True, text=True, cwd=str(WORK), check=False,
 )
 check(
-    "the module loads by path from a cwd that has no Tools/ on sys.path",
+    "the module and its clone_check sibling load by path with no Tools/ on sys.path",
     probe.returncode == 0,
     probe.stderr,
 )

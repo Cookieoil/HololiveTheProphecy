@@ -909,6 +909,42 @@ check(
     and "No pull-request description" not in criteria_report,
     criteria_report,
 )
+subheading_transport = FakeTransport(answer())
+subheading_code, subheading_report = fresh_review.run(
+    review_text="",
+    diff_text=DIFF,
+    title="feat: x",
+    body=(
+        "## What & why\nTrim the review notes.\n\n"
+        "## Acceptance criteria\n\n### Review gate\n"
+        "- A 5001-line diff exits 1 under --strict.\n\n"
+        "## Blast radius\n- Leaf\n"
+    ),
+    api_key="k-test",
+    transport=subheading_transport,
+)
+check(
+    "...and criteria grouped under a subheading still count as filled",
+    subheading_code == 0 and "No acceptance criteria" not in subheading_report,
+    subheading_report,
+)
+span_transport = FakeTransport(answer())
+span_code, span_report = fresh_review.run(
+    review_text="",
+    diff_text=DIFF,
+    title="feat: x",
+    body=(
+        "## What & why\nCap the diff.\n\n"
+        "## Acceptance criteria\n- `DiffReviewParser.exit_code(over) == 1`\n"
+    ),
+    api_key="k-test",
+    transport=span_transport,
+)
+check(
+    "...and a criterion written as one code span is not treated as a placeholder",
+    span_code == 0 and "No acceptance criteria" not in span_report,
+    span_report,
+)
 
 
 fail_closed_transport = FakeTransport(
