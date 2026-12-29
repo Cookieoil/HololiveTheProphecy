@@ -22,7 +22,7 @@
 | [`Core/Gameplay/BattleSpeedProfile.gd`](map/Core/Gameplay/BattleSpeedProfile.md) | `BattleSpeedProfile` | 59 | How fast the battle plays, published as static state so a le… |
 | [`Core/Gameplay/GameplaySettings.gd`](map/Core/Gameplay/GameplaySettings.md) | `GameplaySettings` | 160 | The player's gameplay preferences, starting with Battle Spee… |
 | [`Core/Gameplay/TooltipProfile.gd`](map/Core/Gameplay/TooltipProfile.md) | `TooltipProfile` | 46 | The tooltip comfort in force, published as static state so t… |
-| [`Core/Gameplay/TooltipSettings.gd`](map/Core/Gameplay/TooltipSettings.md) | `TooltipSettings` | 178 | The player's tooltip comfort preferences: how long a pointer… |
+| [`Core/Gameplay/TooltipSettings.gd`](map/Core/Gameplay/TooltipSettings.md) | `TooltipSettings` | 173 | The player's tooltip comfort preferences: how long a pointer… |
 | [`Core/Graphics/DisplayModePlan.gd`](map/Core/Graphics/DisplayModePlan.md) | `DisplayModePlan` | 180 | The window one display record asks for, worked out against t… |
 | [`Core/Graphics/FontOversampling.gd`](map/Core/Graphics/FontOversampling.md) | `FontOversampling` | 51 | How much denser than the window a glyph atlas is rasterised… |
 | [`Core/Graphics/GraphicsSettings.gd`](map/Core/Graphics/GraphicsSettings.md) | `GraphicsSettings` | 368 | The player's display preferences: fullscreen, monitor, resol… |
@@ -340,7 +340,7 @@
 | [`GDTest/TooltipIconCatalogTest.gd`](map/GDTest/TooltipIconCatalogTest.md) | `TooltipIconCatalogTest` | 199 | Tests for the inline tooltip icon system (TooltipIconCatalog… |
 | [`GDTest/TooltipInspectionPlaytestTest.gd`](map/GDTest/TooltipInspectionPlaytestTest.md) | `TooltipInspectionPlaytestTest` | 517 | Drives the player's own route through the shipped scene for… |
 | [`GDTest/TooltipInspectionStateTest.gd`](map/GDTest/TooltipInspectionStateTest.md) | `TooltipInspectionStateTest` | 261 | Locks the tooltip's lifecycle down: when a hovered callout m… |
-| [`GDTest/TooltipSettingsTest.gd`](map/GDTest/TooltipSettingsTest.md) | `TooltipSettingsTest` | 58 | Locks the TooltipSettings record and the TooltipProfile mirr… |
+| [`GDTest/TooltipSettingsTest.gd`](map/GDTest/TooltipSettingsTest.md) | `TooltipSettingsTest` | 88 | Locks the TooltipSettings record and the TooltipProfile mirr… |
 | [`GDTest/TranslationLoaderTest.gd`](map/GDTest/TranslationLoaderTest.md) | `TranslationLoaderTest` | 179 | Locks the runtime translation loader: the `.po` parser, the… |
 | [`GDTest/TriageParserTest.gd`](map/GDTest/TriageParserTest.md) | `TriageParserTest` | 191 | Locks the task-intake rules (Tools/TriageParser.gd): every t… |
 | [`GDTest/TurnLoopTest.gd`](map/GDTest/TurnLoopTest.md) | `TurnLoopTest` | 696 | Locks the turn machine in Managers/GameManager.gd: the eight… |

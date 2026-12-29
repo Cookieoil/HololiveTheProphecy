@@ -89,12 +89,9 @@ func is_shipped() -> bool:
 	return index_of(hover_delay_sec) == index_of(DEFAULT_DELAY) and minimal == DEFAULT_MINIMAL
 
 
-## The stop nearest `sec`, or the shipped one when the number is off the scale entirely.
+## The stop nearest `sec`; a tie half-way between two stops takes the shorter one.
 static func snap_delay(sec: float) -> float:
-	var exact: int = index_of(sec)
-	if exact >= 0:
-		return DELAYS[exact]
-	var best: float = DEFAULT_DELAY
+	var best: float = DELAYS[0]
 	for stop: float in DELAYS:
 		if absf(stop - sec) < absf(best - sec):
 			best = stop
@@ -156,8 +153,6 @@ func _read_delay(snapshot: Dictionary) -> float:
 	var raw: Variant = snapshot.get("hover_delay_sec")
 	if raw is float or raw is int:
 		var number: float = raw
-		if index_of(number) >= 0:
-			return number
 		return snap_delay(number)
 	return DEFAULT_DELAY
 

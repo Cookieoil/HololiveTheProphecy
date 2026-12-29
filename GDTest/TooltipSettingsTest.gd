@@ -3,6 +3,8 @@ extends GdUnitTestSuite
 ## Locks the TooltipSettings record and the TooltipProfile mirror the hover slab reads.
 
 const PATH: String = "user://_tooltip_settings_test.json"
+## A file inside a folder this suite never creates, so the write cannot open.
+const UNWRITABLE_PATH: String = "user://_tooltip_settings_missing_dir/record.json"
 
 
 func after_test() -> void:
@@ -42,6 +44,34 @@ func test_a_snapshot_round_trips_and_a_foreign_value_falls_back() -> void:
 	guarded.apply_dict({"hover_delay_sec": "soon", "minimal": "yes"})
 	assert_float(guarded.hover_delay_sec).is_equal(TooltipSettings.DEFAULT_DELAY)
 	assert_bool(guarded.minimal).is_false()
+
+	guarded.apply_dict({"minimal": 0})
+	assert_bool(guarded.minimal).is_false()
+	guarded.apply_dict({"minimal": 1})
+	assert_bool(guarded.minimal).is_true()
+
+
+func test_a_tie_takes_the_shorter_stop_and_delay_at_clamps_to_the_default() -> void:
+	assert_float(TooltipSettings.snap_delay(0.225)).is_equal(0.0)
+	assert_float(TooltipSettings.snap_delay(0.65)).is_equal(0.85)
+	assert_float(TooltipSettings.delay_at(-1)).is_equal(TooltipSettings.DEFAULT_DELAY)
+	assert_float(TooltipSettings.delay_at(TooltipSettings.DELAYS.size())).is_equal(
+		TooltipSettings.DEFAULT_DELAY
+	)
+	assert_float(TooltipSettings.delay_at(0)).is_equal(0.0)
+	assert_str(TooltipSettings.label_for(0.5)).is_equal("Normal")
+
+
+func test_save_and_load_round_trip_and_a_missing_folder_refuses_the_write() -> void:
+	var settings: TooltipSettings = TooltipSettings.new(PATH)
+	settings.set_hover_delay(0.85)
+	assert_bool(settings.save_to_path()).is_true()
+
+	var restored: TooltipSettings = TooltipSettings.new(PATH)
+	restored.load_from_path()
+	assert_float(restored.hover_delay_sec).is_equal(0.85)
+
+	assert_bool(settings.save_to_path(UNWRITABLE_PATH)).is_false()
 
 
 func test_the_profile_mirrors_the_record_and_resets() -> void:

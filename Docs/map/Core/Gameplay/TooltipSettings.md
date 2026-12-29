@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Gameplay/TooltipSettings.gd` — `class_name TooltipSettings` extends `RefCounted`
 
-`178` lines · [back to the map](../../../CODEBASE_MAP.md)
+`173` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The player's tooltip comfort preferences: how long a pointer rests before a hover slab opens, and whether the interface keeps only the tooltips that carry hidde…
 
@@ -29,17 +29,17 @@ Public API:
 - L78-79 `set_minimal(value: bool) -> void` — Turns minimal mode on or off.
 - L83-84 `delay_index() -> int` — Which stop the gauge should light.
 - L88-89 `is_shipped() -> bool` — True when the record asks for the shipped comfort.
-- L93-101 `static snap_delay(sec: float) -> float` — The stop nearest `sec`, or the shipped one when the number is off the scale entirely.
-- L105-109 `static index_of(sec: float) -> int` — The index of a stop in DELAYS, or -1 when the number is not one of them.
-- L113-116 `static delay_at(index: int) -> float` — The stop at an index, and the shipped one for an index off either end.
-- L122-126 `static label_for(sec: float) -> String` — What the gauge writes on a stop. Derived from the index rather than kept in a parallel list of strings, because two lists that have to stay the same length drif…
-- L130-137 `load_from_path(path: String = "") -> void` — Loads the record from disk. A missing or corrupt file leaves the defaults in place.
-- L141-150 `save_to_path(path: String = "") -> bool` — Saves the record. Returns false when the file cannot be written.
+- L93-98 `static snap_delay(sec: float) -> float` — The stop nearest `sec`; a tie half-way between two stops takes the shorter one.
+- L102-106 `static index_of(sec: float) -> int` — The index of a stop in DELAYS, or -1 when the number is not one of them.
+- L110-113 `static delay_at(index: int) -> float` — The stop at an index, and the shipped one for an index off either end.
+- L119-123 `static label_for(sec: float) -> String` — What the gauge writes on a stop. Derived from the index rather than kept in a parallel list of strings, because two lists that have to stay the same length drif…
+- L127-134 `load_from_path(path: String = "") -> void` — Loads the record from disk. A missing or corrupt file leaves the defaults in place.
+- L138-147 `save_to_path(path: String = "") -> bool` — Saves the record. Returns false when the file cannot be written.
 
 Private:
 - L46-48 `_init`
-- L155-162 `_read_delay`
-- L165-176 `_read_bool`
+- L152-157 `_read_delay`
+- L160-171 `_read_bool`
 
 Uses: —
 Used by: Core/Gameplay/TooltipProfile.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/TooltipDisciplineTest.gd, GDTest/TooltipSettingsTest.gd, Scenes/BattleScene/GeneralOptionBinding.gd, Scenes/HUD/GeneralTabView.gd, Scenes/HUD/SettingsPopup.gd
