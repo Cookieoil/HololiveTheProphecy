@@ -82,6 +82,16 @@ const SHATTER_SHOT_FRAMES: int = 6
 ## so one frame catches several different points of the flight (see `_capture_card_flight`).
 const FLIGHT_STAGGER: float = 0.08
 const ARG_OUTPUT_DIR: String = "--output-dir"
+## Runtime budgets sampled from Performance monitors on every shot. Hardware frame time is
+## deliberately not gated: software GL on a CI runner is noisy, while these counters are
+## deterministic and catch a node leak, a UI rebuild or an unbounded texture cache.
+## Measured peak on the seeded capture: 1290 nodes, 397 draw calls, 360 MB static, 279 MB VRAM.
+const MAX_ORPHAN_NODES: int = 0
+const MAX_NODE_COUNT: int = 1600
+const MAX_DRAW_CALLS: int = 500
+const MAX_STATIC_MEMORY_MB: float = 512.0
+const MAX_VIDEO_MEMORY_MB: float = 384.0
+const BYTES_PER_MB: float = 1048576.0
 
 #endregion
 
@@ -89,6 +99,15 @@ const ARG_OUTPUT_DIR: String = "--output-dir"
 var _output_abs: String = ""
 var _shots: Array[Dictionary] = []
 var _failures: PackedStringArray = PackedStringArray()
+var _peak: Dictionary[String, float] = {
+	"fps": 0.0,
+	"orphan_nodes": 0.0,
+	"node_count": 0.0,
+	"draw_calls": 0.0,
+	"static_memory_mb": 0.0,
+	"video_memory_mb": 0.0,
+}
+var _breached_budgets: Array[String] = []
 #endregion
 
 #region Lifecycle Methods
@@ -677,6 +696,7 @@ func _shot(file_name: String) -> void:
 		"sha256": FileAccess.get_sha256(path),
 	})
 	print("[snapshots] %s (%d distinct colours)" % [file_name, distinct])
+	_sample_metrics(file_name)
 
 
 func _distinct_colors(image: Image) -> int:
@@ -705,6 +725,7 @@ func _write_manifest() -> void:
 		"seed": SEED,
 		"window": {"width": WINDOW_SIZE.x, "height": WINDOW_SIZE.y},
 		"shots": _shots,
+		"metrics": _metrics_payload(),
 		"failures": _failures,
 	}
 	var file: FileAccess = FileAccess.open(_output_abs.path_join(MANIFEST_NAME), FileAccess.WRITE)
@@ -713,6 +734,55 @@ func _write_manifest() -> void:
 		return
 	file.store_string(JSON.stringify(manifest, "  "))
 	file.close()
+
+
+func _sample_metrics(file_name: String) -> void:
+	var static_mb: float = Performance.get_monitor(Performance.MEMORY_STATIC) / BYTES_PER_MB
+	var video_mb: float = Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / BYTES_PER_MB
+	var samples: Dictionary[String, float] = {
+		"fps": Performance.get_monitor(Performance.TIME_FPS),
+		"orphan_nodes": Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT),
+		"node_count": Performance.get_monitor(Performance.OBJECT_NODE_COUNT),
+		"draw_calls": Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+		"static_memory_mb": static_mb,
+		"video_memory_mb": video_mb,
+	}
+	for key: String in samples.keys():
+		_peak[key] = maxf(_peak[key], samples[key])
+	_check_budget(file_name, "orphan_nodes", samples["orphan_nodes"], float(MAX_ORPHAN_NODES))
+	_check_budget(file_name, "node_count", samples["node_count"], float(MAX_NODE_COUNT))
+	_check_budget(file_name, "draw_calls", samples["draw_calls"], float(MAX_DRAW_CALLS))
+	_check_budget(file_name, "static_memory_mb", static_mb, MAX_STATIC_MEMORY_MB)
+	_check_budget(file_name, "video_memory_mb", video_mb, MAX_VIDEO_MEMORY_MB)
+
+
+func _check_budget(file_name: String, key: String, value: float, limit: float) -> void:
+	if value <= limit:
+		return
+	if _breached_budgets.has(key):
+		return
+	_breached_budgets.append(key)
+	_fail("budget %s exceeded at %s: %.2f > %.2f" % [key, file_name, value, limit])
+
+
+func _metrics_payload() -> Dictionary:
+	return {
+		"peak": {
+			"fps": snappedf(_peak["fps"], 0.01),
+			"orphan_nodes": int(_peak["orphan_nodes"]),
+			"node_count": int(_peak["node_count"]),
+			"draw_calls": int(_peak["draw_calls"]),
+			"static_memory_mb": snappedf(_peak["static_memory_mb"], 0.01),
+			"video_memory_mb": snappedf(_peak["video_memory_mb"], 0.01),
+		},
+		"budget": {
+			"orphan_nodes": MAX_ORPHAN_NODES,
+			"node_count": MAX_NODE_COUNT,
+			"draw_calls": MAX_DRAW_CALLS,
+			"static_memory_mb": MAX_STATIC_MEMORY_MB,
+			"video_memory_mb": MAX_VIDEO_MEMORY_MB,
+		},
+	}
 
 
 func _fail(message: String) -> void:
