@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/DebugMenuPopup.gd` — `class_name DebugMenuPopup` extends `PanelContainer`
 
-`804` lines · [back to the map](../../../CODEBASE_MAP.md)
+`802` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Tester-only tool palette for the battle scene. Every button here is a *request*: it emits `debug_command_requested` upward and the turn loop performs the mutati…
 
@@ -112,39 +112,39 @@ Private:
 - L255-263 `_seat_above_bottom_left`
 - L266-278 `_move_by`
 - L281-291 `_apply_chrome`
-- L294-332 `_build_layout`
-- L335-382 `_build_cards_tab`
-- L385-427 `_build_resources_tab`
-- L430-481 `_build_units_tab`
-- L484-516 `_build_screen_tab`
-- L519-527 `_build_flags_tab`
-- L530-545 `_rebuild_flags`
-- L548-570 `_build_flag_rows`
-- L573-577 `_sync_flag_values`
-- L580-589 `_flag_enabled`
-- L592-600 `_flag_tooltip`
-- L603-607 `_on_flag_toggled`
-- L610-615 `_make_tab`
-- L618-624 `_make_label`
-- L627-628 `_make_section`
-- L631-636 `_make_row`
-- L639-647 `_make_gated_button`
-- L650-653 `_make_button`
-- L656-660 `_button_name`
-- L663-670 `_make_tool_button`
-- L673-694 `_display_text`
-- L697-698 `_make_unit_button`
-- L701-705 `_current_target_args`
-- L708-722 `_rebuild_targets`
-- L725-740 `_snap_int`
-- L743-751 `_snap_float`
-- L754-759 `_snap_vec`
-- L765-772 `_on_header_gui_input`
-- L775-776 `_on_close_pressed`
-- L779-780 `_on_action_pressed`
-- L783-784 `_on_display_tool_pressed`
-- L787-793 `_on_unit_action_pressed`
-- L796-800 `_on_spawn_custom_pressed`
+- L294-330 `_build_layout`
+- L333-380 `_build_cards_tab`
+- L383-425 `_build_resources_tab`
+- L428-479 `_build_units_tab`
+- L482-514 `_build_screen_tab`
+- L517-525 `_build_flags_tab`
+- L528-543 `_rebuild_flags`
+- L546-568 `_build_flag_rows`
+- L571-575 `_sync_flag_values`
+- L578-587 `_flag_enabled`
+- L590-598 `_flag_tooltip`
+- L601-605 `_on_flag_toggled`
+- L608-613 `_make_tab`
+- L616-622 `_make_label`
+- L625-626 `_make_section`
+- L629-634 `_make_row`
+- L637-645 `_make_gated_button`
+- L648-651 `_make_button`
+- L654-658 `_button_name`
+- L661-668 `_make_tool_button`
+- L671-692 `_display_text`
+- L695-696 `_make_unit_button`
+- L699-703 `_current_target_args`
+- L706-720 `_rebuild_targets`
+- L723-738 `_snap_int`
+- L741-749 `_snap_float`
+- L752-757 `_snap_vec`
+- L763-770 `_on_header_gui_input`
+- L773-774 `_on_close_pressed`
+- L777-778 `_on_action_pressed`
+- L781-782 `_on_display_tool_pressed`
+- L785-791 `_on_unit_action_pressed`
+- L794-798 `_on_spawn_custom_pressed`
 
 Uses: UiPalette
 Used by: GDTest/BattleScenePlaytestTest.gd, GDTest/DebugFlagsTest.gd, GDTest/DebugMenuTest.gd, GDTest/DisplayDebugPlaytestTest.gd, GDTest/DisplayOptionBindingTest.gd, GDTest/EndTurnButtonTest.gd, GDTest/HudTabsStyleTest.gd, GDTest/HudTooltipTest.gd, GDTest/UiTokensTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/DisplayOptionBinding.gd

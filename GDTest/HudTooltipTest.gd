@@ -68,6 +68,37 @@ const ICON_BUTTONS: Array[String] = [
 ]
 
 
+func before_test() -> void:
+	TooltipProfile.set_hover_delay(0.0)
+
+
+func after_test() -> void:
+	TooltipProfile.reset()
+
+
+## Minimal mode keeps only the tooltips that carry hidden state a player cannot read off the
+## screen; a status definition and a recipe survive, a plain HUD label does not.
+func test_only_hidden_state_tooltips_survive_minimal_mode() -> void:
+	var plain: Control = Control.new()
+	add_child(plain)
+	auto_free(plain)
+	plain.tooltip_text = "Actions\nLeft this turn."
+	assert_bool(HudTooltipOverlay.is_essential(plain)).is_false()
+
+	var essential: Control = Control.new()
+	add_child(essential)
+	auto_free(essential)
+	essential.tooltip_text = "Shield\nAbsorbs damage."
+	essential.set_meta(HudTooltipOverlay.TOOLTIP_ESSENTIAL_META, true)
+	assert_bool(HudTooltipOverlay.is_essential(essential)).is_true()
+
+	var recipe: Control = Control.new()
+	add_child(recipe)
+	auto_free(recipe)
+	recipe.set_meta(HudTooltipOverlay.TOOLTIP_BUILDER_META, func() -> Control: return Control.new())
+	assert_bool(HudTooltipOverlay.is_essential(recipe)).is_true()
+
+
 func _make_content(tooltip_text: String) -> Control:
 	var content: Control = HudTooltip.build_tooltip_content(tooltip_text)
 	add_child(content)

@@ -188,6 +188,7 @@ func test_every_bound_node_is_a_unique_name() -> void:
 		"Column/Header/RestoreButton",
 		"Column/Header/CloseButton",
 		"Column/Tabs",
+		"Column/Footer",
 		"Column/Footer/ApplyButton",
 		"Column/Footer/CancelButton",
 		"DropdownLayer/DropdownHost",
@@ -260,7 +261,7 @@ func test_the_scene_carries_the_window_numbers() -> void:
 	var header: Control = _node(popup, header_path)
 	assert_int(header.mouse_filter).is_equal(Control.MOUSE_FILTER_STOP)
 	assert_int(header.mouse_default_cursor_shape).is_equal(Control.CURSOR_MOVE)
-	assert_str(header.tooltip_text).is_equal("Drag to move the settings window")
+	assert_str(header.tooltip_text).is_empty()
 	var title_label: Label = _node(popup, header_path + "/TitleLabel") as Label
 	if title_label == null:
 		return
@@ -280,7 +281,7 @@ func test_the_scene_carries_the_window_numbers() -> void:
 		var wanted_size: Vector2 = entry[2]
 		assert_str(button.text).is_equal(str(entry[1]))
 		assert_bool(button.custom_minimum_size.is_equal_approx(wanted_size)).is_true()
-		assert_bool(button.tooltip_text.contains("\n")).is_true()
+		assert_str(button.tooltip_text).is_empty()
 	var layer: CanvasLayer = popup.get_node_or_null("DropdownLayer") as CanvasLayer
 	assert_object(layer).is_not_null()
 	if layer == null:

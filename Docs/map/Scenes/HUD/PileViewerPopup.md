@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/PileViewerPopup.gd` — `class_name PileViewerPopup` extends `Control`
 
-`607` lines · [back to the map](../../../CODEBASE_MAP.md)
+`606` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The Deck / Discard pile viewer, opened from the two top-bar stat widgets. The furniture is `Scenes/HUD/PileViewerPopup.tscn` on `HudPanelTheme.tres`; this scrip…
 
@@ -106,37 +106,37 @@ Private:
 - L147-154 `_ready`
 - L157-166 `_input`
 - L286-289 `_wire_layout`
-- L292-306 `_bind_scene_nodes`
-- L309-311 `_build_sort_rows`
-- L314-320 `_build_sort_row`
-- L323-326 `_connect_layout`
-- L329-338 `_render_piles`
-- L341-349 `_fill_grid`
-- L352-362 `_make_card_tile`
-- L366-372 `_sort_keys_for`
-- L375-383 `_make_sort_button`
-- L386-394 `_sort_id`
-- L397-405 `_sort_label`
-- L408-425 `_sync_sort_buttons`
-- L428-442 `_style_sort_button`
-- L445-457 `_sort_box`
-- L460-465 `_sort_focus_box`
-- L468-471 `_cards_of`
-- L474-484 `_fade_tile`
-- L487-493 `_release_tile_tween`
-- L496-502 `_sync_tab_titles`
-- L505-515 `_sync_empty_states`
-- L518-535 `_apply_copy`
-- L538-541 `_animate_in`
-- L544-553 `_fit_to_viewport`
-- L556-557 `_copy`
-- L560-567 `_to_int`
-- L570-574 `_tab_title`
-- L579-582 `_on_backdrop_gui_input`
-- L585-586 `_on_tab_changed`
-- L589-590 `_on_tile_mouse_entered`
-- L593-594 `_on_tile_mouse_exited`
-- L597-604 `_on_sort_pressed`
+- L292-305 `_bind_scene_nodes`
+- L308-310 `_build_sort_rows`
+- L313-319 `_build_sort_row`
+- L322-325 `_connect_layout`
+- L328-337 `_render_piles`
+- L340-348 `_fill_grid`
+- L351-361 `_make_card_tile`
+- L365-371 `_sort_keys_for`
+- L374-382 `_make_sort_button`
+- L385-393 `_sort_id`
+- L396-404 `_sort_label`
+- L407-424 `_sync_sort_buttons`
+- L427-441 `_style_sort_button`
+- L444-456 `_sort_box`
+- L459-464 `_sort_focus_box`
+- L467-470 `_cards_of`
+- L473-483 `_fade_tile`
+- L486-492 `_release_tile_tween`
+- L495-501 `_sync_tab_titles`
+- L504-514 `_sync_empty_states`
+- L517-534 `_apply_copy`
+- L537-540 `_animate_in`
+- L543-552 `_fit_to_viewport`
+- L555-556 `_copy`
+- L559-566 `_to_int`
+- L569-573 `_tab_title`
+- L578-581 `_on_backdrop_gui_input`
+- L584-585 `_on_tab_changed`
+- L588-589 `_on_tile_mouse_entered`
+- L592-593 `_on_tile_mouse_exited`
+- L596-603 `_on_sort_pressed`
 
 Uses: AccessibilityProfile, Card, CardAnimator, CardFace, PileSummary, TranslationLoader, UiPalette
 Used by: GDTest/InventoryModalPlaytestTest.gd, GDTest/PileViewerPlaytestTest.gd, GDTest/PileViewerStyleTest.gd, Scenes/BattleScene/PileViewerBinding.gd, Tools/SnapshotRunner.gd

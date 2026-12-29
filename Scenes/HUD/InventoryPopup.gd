@@ -264,8 +264,6 @@ func _bind_scene_nodes() -> void:
 func _apply_copy() -> void:
 	title_label.text = InventoryItemVisuals.copy(KEY_TITLE, SOURCE_TITLE)
 	hint_label.text = InventoryItemVisuals.copy(KEY_HINT, SOURCE_HINT)
-	hint_label.tooltip_text = hint_label.text
-	close_button.tooltip_text = InventoryItemVisuals.copy(KEY_CLOSE, SOURCE_CLOSE)
 	_bag_band_label.text = InventoryItemVisuals.copy(KEY_BAG, SOURCE_BAG)
 	_detail_band_label.text = InventoryItemVisuals.copy(KEY_INSPECT, SOURCE_INSPECT)
 	rotate_button.text = InventoryItemVisuals.copy(KEY_ROTATE, SOURCE_ROTATE)
@@ -387,7 +385,6 @@ func _refresh_hint() -> void:
 
 func _set_hint(text: String) -> void:
 	hint_label.text = text
-	hint_label.tooltip_text = text
 
 
 func _sync_scrim() -> void:
@@ -736,7 +733,6 @@ func _announce_craft(crafted: PlacedItem) -> void:
 	hint_label.text = InventoryItemVisuals.copy(KEY_CRAFTED, SOURCE_CRAFTED) % [
 		InventoryItemVisuals.item_name(state.item_definitions(), crafted.item_id), where
 	]
-	hint_label.tooltip_text = hint_label.text
 #endregion
 
 

@@ -47,6 +47,7 @@ func after_test() -> void:
 	Engine.time_scale = 1.0
 	AccessibilityProfile.reset()
 	BattleSpeedProfile.reset()
+	TooltipProfile.reset()
 
 
 ## The whole point of the overlay: the slab is a child of the board's canvas, so nothing
@@ -140,11 +141,10 @@ func test_leaving_the_bar_closes_the_slab() -> void:
 	assert_bool(overlay.is_open()).is_false()
 
 
-## The Settings window builds its own controls in code, and none of them can answer `_get_tooltip()`
-## the way a top-bar `HudTooltip` does - which is exactly the report this suite answers. The overlay
-## follows the pointer instead, and its slab has to be painted above the window it belongs to,
-## because a tooltip for a control inside that window is otherwise hidden behind it.
-func test_a_settings_slider_gets_its_slab_above_the_window() -> void:
+## The Settings window no longer pops a floating slab over its own rows: a hover writes the
+## control's help into the window's description strip instead, and the overlay's layer still
+## clears the window for any board surface that does open one.
+func test_a_settings_row_reads_its_help_in_the_description_strip() -> void:
 	var scene: BattleScene = await _open()
 	var slider: HSlider = await _open_settings_master_slider(scene)
 	if slider == null:
@@ -156,47 +156,198 @@ func test_a_settings_slider_gets_its_slab_above_the_window() -> void:
 	assert_object(overlay).is_not_null()
 	if overlay == null:
 		return
-	assert_bool(overlay.is_open()).is_true()
-	assert_object(overlay.current_anchor()).is_equal(slider)
+	assert_bool(overlay.is_open()).is_false()
+	assert_object(overlay.current_anchor()).is_null()
 	var promised: PackedStringArray = slider.tooltip_text.split("\n")
 	assert_int(promised.size()).is_equal(2)
-	assert_array(_texts(overlay.slab())).contains_exactly([promised[0], promised[1]])
-	assert_object(overlay.slab().get_window()).is_equal(scene.get_window())
+	assert_str(scene.settings_popup.description_label.text).is_equal(promised[1])
+	assert_str(scene.settings_popup.description_label.text).is_not_equal(promised[0])
 	assert_int((scene.get_node(OVERLAY_LAYER_PATH) as CanvasLayer).layer).is_greater(
 		scene.settings_layer.layer)
 	assert_object(_engine_popup()).is_null()
 
 
-## A payload without a line break is a description only - the shape every mute button wears - so
-## the slab must not demand a title line to lay out.
-func test_a_single_line_payload_draws_one_line() -> void:
-	var scene: BattleScene = await _open()
+## The kill switch is the control path: with the tooltip_comfort flag off a settings row opens
+## the board's floating slab again and the description strip stays empty.
+func test_the_flag_off_restores_the_settings_row_slab() -> void:
+	var scene: BattleScene = await _open({GeneralOptionBinding.TOOLTIP_FLAG: false})
 	var slider: HSlider = await _open_settings_master_slider(scene)
 	if slider == null:
 		return
-	var mute_raw: Variant = scene.settings_popup.sound_view.mute_buttons.get(AudioSettings.BUS_MASTER)
-	assert_bool(mute_raw is Button).is_true()
-	if not mute_raw is Button:
-		return
-	var mute: Button = mute_raw
-
-	_driver.hover_control(mute)
-	await _frames(SETTLE_FRAMES)
+	Engine.time_scale = 1.0
+	_driver.hover_control(slider)
+	await _frames(2)
+	assert_bool(scene.settings_popup.is_open()).is_true()
 	var overlay: HudTooltipOverlay = _overlay(scene)
 	assert_object(overlay).is_not_null()
 	if overlay == null:
 		return
+	assert_bool(overlay.is_open()).is_true()
+	assert_float(overlay.slab().modulate.a).is_equal(1.0)
+	assert_str(scene.settings_popup.description_label.text).is_empty()
+
+
+## The kill switch also overrides a saved Relaxed + Minimal record: the control run keeps the
+## instant slab, every hint and the board slab for settings rows, and hides the Tooltips group.
+func test_the_flag_off_overrides_a_stored_relaxed_minimal_record() -> void:
+	var record_path: String = DISPLAY_DIR.path_join(TooltipSettings.FILE_NAME)
+	var file: FileAccess = FileAccess.open(record_path, FileAccess.WRITE)
+	assert_object(file).is_not_null()
+	if file == null:
+		return
+	file.store_string(JSON.stringify({"schema_version": 1, "hover_delay_sec": 0.85, "minimal": true}))
+	file.close()
+	var scene: BattleScene = await _open({GeneralOptionBinding.TOOLTIP_FLAG: false})
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(record_path))
+	assert_float(TooltipProfile.hover_delay_sec).is_equal(0.0)
+	assert_bool(TooltipProfile.minimal).is_false()
+	assert_bool(TooltipProfile.strip_help()).is_false()
+	var view: GeneralTabView = scene.settings_popup.general_view
+	assert_object(view).is_not_null()
+	if view == null:
+		return
+	assert_bool(view.tooltip_delay_buttons[2].button_pressed).is_true()
+	assert_bool(view.minimal_check.button_pressed).is_true()
+	var group: Control = view.get_node_or_null("Tooltips") as Control
+	assert_object(group).is_not_null()
+	if group != null:
+		assert_bool(group.visible).is_false()
+
+
+## A quiet tooltip earns its slab: a pointer that only crosses a widget never opens it, and a
+## pointer that rests opens it only once the stop has elapsed.
+func test_a_slab_waits_out_the_dwell_and_a_short_pass_never_opens_it() -> void:
+	var scene: BattleScene = await _open()
+	TooltipProfile.set_hover_delay(TooltipSettings.DEFAULT_DELAY)
+	var stat: Control = scene.get_node_or_null(MERGES_PATH) as Control
+	assert_object(stat).is_not_null()
+	if stat == null:
+		return
+	var overlay: HudTooltipOverlay = _overlay(scene)
+	assert_object(overlay).is_not_null()
+	if overlay == null:
+		return
+
+	_driver.hover_control(stat)
+	await _rest_game_time(TooltipSettings.DEFAULT_DELAY * 0.5)
+	assert_bool(overlay.is_open()).is_false()
+	_driver.hover_at(OFF_BAR)
+	await _rest_game_time(TooltipSettings.DEFAULT_DELAY * 2.0)
+	assert_bool(overlay.is_open()).is_false()
+
+	_driver.hover_control(stat)
+	await _rest_game_time(TooltipSettings.DEFAULT_DELAY * 1.5)
+	assert_bool(overlay.is_open()).is_true()
+
+
+## An open slab follows its anchor: a changed tooltip_text reads at once, and a warm hand-off
+## onto a neighbouring stat keeps the slab opaque and names the new anchor.
+func test_an_open_slab_refreshes_its_text_without_blinking() -> void:
+	var scene: BattleScene = await _open()
+	Engine.time_scale = 1.0
+	TooltipProfile.set_hover_delay(TooltipSettings.DEFAULT_DELAY)
+	var stat: Control = scene.get_node_or_null(MERGES_PATH) as Control
+	var wave: Control = scene.get_node_or_null(WAVE_PATH) as Control
+	assert_object(stat).is_not_null()
+	assert_object(wave).is_not_null()
+	if stat == null or wave == null:
+		return
+	var overlay: HudTooltipOverlay = _overlay(scene)
+	assert_object(overlay).is_not_null()
+	if overlay == null:
+		return
+	var original: String = stat.tooltip_text
+	_driver.hover_control(stat)
+	await _rest_game_time(TooltipSettings.DEFAULT_DELAY * 1.5)
+	assert_bool(overlay.is_open()).is_true()
+
+	stat.tooltip_text = "Merges\nTwo of a kind make one rank up."
+	await _frames(2)
+	assert_array(_texts(overlay.slab())).contains("Two of a kind make one rank up.")
+	stat.tooltip_text = original
+
+	_driver.hover_control(wave)
+	var waited: float = 0.0
+	var handed: bool = false
+	while waited < HudTooltipOverlay.WARM_HANDOFF_SEC * 2.5:
+		await get_tree().process_frame
+		waited += get_process_delta_time()
+		if overlay.is_open() and overlay.current_anchor() == wave:
+			handed = true
+			assert_float(overlay.slab().modulate.a).is_equal(1.0)
+			break
+	assert_bool(handed).is_true()
+
+
+## Minimal mode keeps only the tooltips that explain hidden state: a plain top-bar stat stays
+## silent however long the pointer rests, and a hidden-state tip still opens.
+func test_minimal_mode_keeps_a_plain_stat_shut_and_an_essential_tip_open() -> void:
+	var scene: BattleScene = await _open()
+	TooltipProfile.set_minimal(true)
+	var stat: Control = scene.get_node_or_null(MERGES_PATH) as Control
+	assert_object(stat).is_not_null()
+	if stat == null:
+		return
+	var overlay: HudTooltipOverlay = _overlay(scene)
+	assert_object(overlay).is_not_null()
+	if overlay == null:
+		return
+	var layer: CanvasLayer = scene.get_node_or_null(OVERLAY_LAYER_PATH) as CanvasLayer
+	assert_object(layer).is_not_null()
+	if layer == null:
+		return
+	var essential: Control = Control.new()
+	essential.tooltip_text = "Shield\nAbsorbs damage."
+	essential.set_meta(HudTooltipOverlay.TOOLTIP_ESSENTIAL_META, true)
+	essential.mouse_filter = Control.MOUSE_FILTER_STOP
+	essential.position = Vector2(600.0, 360.0)
+	essential.size = Vector2(48.0, 24.0)
+	layer.add_child(essential)
+	await _frames(1)
+
+	_driver.hover_control(stat)
+	await _frames(SETTLE_FRAMES)
+	assert_bool(overlay.is_open()).is_false()
+	_driver.hover_control(essential)
+	await _frames(SETTLE_FRAMES)
+	assert_bool(overlay.is_open()).is_true()
+
+
+## A payload without a line break is a description only, so the slab must not demand a title
+## line to lay out. Driven through a bare control on the overlay's own layer so it is the
+## single-line shape at issue, not a settings row that now reads in the description strip.
+func test_a_single_line_payload_draws_one_line() -> void:
+	var scene: BattleScene = await _open()
+	var overlay: HudTooltipOverlay = _overlay(scene)
+	assert_object(overlay).is_not_null()
+	if overlay == null:
+		return
+	var layer: CanvasLayer = scene.get_node_or_null(OVERLAY_LAYER_PATH) as CanvasLayer
+	assert_object(layer).is_not_null()
+	if layer == null:
+		return
+	var anchor: Control = Control.new()
+	anchor.tooltip_text = MUTE_MASTER
+	anchor.mouse_filter = Control.MOUSE_FILTER_STOP
+	anchor.position = Vector2(600.0, 360.0)
+	anchor.size = Vector2(48.0, 24.0)
+	layer.add_child(anchor)
+	await _frames(1)
+
+	_driver.hover_control(anchor)
+	await _frames(SETTLE_FRAMES)
 	assert_array(_texts(overlay.slab())).contains_exactly([MUTE_MASTER])
 
 
-## Scrubbing a slider must not drag along the slab that describes it: a held button is a gesture,
-## and the tooltip comes back once the pointer is released over the same control.
+## A held pointer must take the slab away: it is a gesture, and the tip comes back once the
+## button is released over the same widget.
 func test_a_held_button_takes_the_tooltip_away() -> void:
 	var scene: BattleScene = await _open()
-	var slider: HSlider = await _open_settings_master_slider(scene)
-	if slider == null:
+	var stat: Control = scene.get_node_or_null(MERGES_PATH) as Control
+	assert_object(stat).is_not_null()
+	if stat == null:
 		return
-	_driver.hover_control(slider)
+	_driver.hover_control(stat)
 	await _frames(SETTLE_FRAMES)
 	var overlay: HudTooltipOverlay = _overlay(scene)
 	assert_object(overlay).is_not_null()
@@ -204,7 +355,7 @@ func test_a_held_button_takes_the_tooltip_away() -> void:
 		return
 	assert_bool(overlay.is_open()).is_true()
 
-	var centre: Vector2 = slider.get_global_rect().get_center()
+	var centre: Vector2 = stat.get_global_rect().get_center()
 	_driver.press_button_at(MOUSE_BUTTON_LEFT, centre)
 	await _frames(2)
 	assert_bool(overlay.is_open()).is_false()
@@ -212,8 +363,61 @@ func test_a_held_button_takes_the_tooltip_away() -> void:
 	_driver.release_button_at(MOUSE_BUTTON_LEFT, centre)
 	await _frames(SETTLE_FRAMES)
 	assert_bool(overlay.is_open()).is_true()
-	_driver.click_control(scene.settings_popup.cancel_button)
+
+
+## Escape is a player's way out of a slab, and the hover it dismissed has to stay quiet until
+## the pointer leaves it: a slab that re-opens on the next dwell is the key press doing nothing.
+## Combat hotkeys are off so Escape reaches the overlay alone - the scene spends it on the
+## options window otherwise.
+func test_escape_closes_the_slab_and_the_same_hover_stays_quiet() -> void:
+	var scene: BattleScene = await _open({BattleScene.HOTKEY_FLAG: false})
+	var stat: Control = scene.get_node_or_null(MERGES_PATH) as Control
+	assert_object(stat).is_not_null()
+	if stat == null:
+		return
+	_driver.hover_control(stat)
 	await _frames(SETTLE_FRAMES)
+	var overlay: HudTooltipOverlay = _overlay(scene)
+	assert_object(overlay).is_not_null()
+	if overlay == null:
+		return
+	assert_bool(overlay.is_open()).is_true()
+
+	_driver.press_key(KEY_ESCAPE)
+	await _frames(SETTLE_FRAMES)
+	assert_bool(overlay.is_open()).is_false()
+
+	_driver.hover_at(OFF_BAR)
+	await _frames(2)
+	_driver.hover_control(stat)
+	await _frames(SETTLE_FRAMES)
+	assert_bool(overlay.is_open()).is_true()
+
+
+## Reading an open slab leaves its exit grace armed. The grace is the window in which crossing
+## a one-pixel gutter between two widgets must not flash the slab shut, so a player who reads
+## for longer than that window still gets it. Set on the Normal stop: the instant one ships no
+## grace at all, by design.
+func test_reading_an_open_slab_keeps_the_exit_grace_armed() -> void:
+	var scene: BattleScene = await _open()
+	TooltipProfile.set_hover_delay(TooltipSettings.DEFAULT_DELAY)
+	var stat: Control = scene.get_node_or_null(MERGES_PATH) as Control
+	assert_object(stat).is_not_null()
+	if stat == null:
+		return
+	_driver.hover_control(stat)
+	await _rest_game_time(TooltipSettings.DEFAULT_DELAY)
+	var overlay: HudTooltipOverlay = _overlay(scene)
+	assert_object(overlay).is_not_null()
+	if overlay == null:
+		return
+	assert_bool(overlay.is_open()).is_true()
+
+	await _rest_game_time(HudTooltipOverlay.WARM_GRACE_SEC * 2.0)
+	assert_bool(overlay.is_open()).is_true()
+	_driver.hover_at(OFF_BAR)
+	await _frames(1)
+	assert_bool(overlay.is_open()).is_true()
 
 
 func _overlay(scene: BattleScene) -> HudTooltipOverlay:
@@ -313,6 +517,14 @@ func _engine_popup() -> Window:
 func _frames(count: int) -> void:
 	for i: int in range(count):
 		await get_tree().process_frame
+
+
+# CLOCK: the overlay counts in scaled seconds, so a wait is measured the way it measures.
+func _rest_game_time(seconds: float) -> void:
+	var elapsed: float = 0.0
+	while elapsed < seconds:
+		await get_tree().process_frame
+		elapsed += get_process_delta_time()
 
 
 ## The glossary slab is a board surface too: a card held over an ally opens the callout on the

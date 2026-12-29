@@ -555,7 +555,7 @@ func test_a_hover_fills_the_viewer_and_locking_opens_a_quick_review_card() -> vo
 	await _click(popup.inspector.lock_button)
 	assert_bool(popup.inspector.is_locked()).is_true()
 	_driver.hover_control(popup.canvas.item_control(other.instance_id))
-	await _frames(2)
+	await _frames(SETTLE_FRAMES)
 	assert_int(popup.inspector.inspected_instance_id()).is_equal(idol.instance_id)
 	assert_bool(overlay.is_open()).is_true()
 	var card: Control = overlay.slab().find_child("ItemTooltipCard", true, false) as Control

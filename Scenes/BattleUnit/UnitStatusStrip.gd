@@ -205,6 +205,7 @@ func _create_badge(tex: Texture2D, count: int, is_debuff: bool, status_id: Strin
 	box.clip_contents = false
 	box.mouse_filter = Control.MOUSE_FILTER_PASS
 	box.tooltip_text = tooltip_for(status_id, count)
+	box.set_meta(HudTooltipOverlay.TOOLTIP_ESSENTIAL_META, true)
 
 	var bg := StyleBoxFlat.new()
 	bg.bg_color = DEBUFF_TILE_COLOR if is_debuff else BUFF_TILE_COLOR

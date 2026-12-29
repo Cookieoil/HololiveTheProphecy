@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/DisplayRevertDialog.gd` — `class_name DisplayRevertDialog` extends `Control`
 
-`299` lines · [back to the map](../../../CODEBASE_MAP.md)
+`297` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Confirms a display-mode change before keeping it. Fullscreen, the monitor, the resolution and the aspect ratio can each leave a player looking at a black screen…
 
@@ -64,12 +64,12 @@ Private:
 - L184-191 `_update_countdown`
 - L194-202 `_sync_to_viewport`
 - L205-234 `_build_ui`
-- L237-252 `_build_buttons`
-- L255-263 `_make_button`
-- L266-275 `_make_label`
-- L278-288 `_make_panel_style`
-- L292-293 `_on_keep_pressed`
-- L296-297 `_on_revert_pressed`
+- L237-250 `_build_buttons`
+- L253-261 `_make_button`
+- L264-273 `_make_label`
+- L276-286 `_make_panel_style`
+- L290-291 `_on_keep_pressed`
+- L294-295 `_on_revert_pressed`
 
 Uses: UiPalette
 Used by: GDTest/BattleScenePlaytestTest.gd, GDTest/DisplayRevertPlaytestTest.gd, GDTest/HudTooltipTest.gd, GDTest/SettingsRowStyleTest.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Tools/PlaytestRunner.gd

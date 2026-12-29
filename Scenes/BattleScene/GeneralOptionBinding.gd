@@ -33,6 +33,9 @@ const LIVE_FLAG_NAME: String = "live_translations"
 ## Staged flag that bounds the Gameplay group and the pace it sets
 ## (Data/json/features.json). Off hides the row and forces the shipped speed.
 const SPEED_FLAG: String = "battle_speed"
+## Staged flag that bounds the Tooltips group and the comfort it applies
+## (Data/json/features.json). Off hides the rows and restores the instant slab.
+const TOOLTIP_FLAG: String = "tooltip_comfort"
 #endregion
 
 #region Public Variables
@@ -41,6 +44,9 @@ var settings: LanguageSettings
 ## The gameplay record. The General page's Gameplay group renders it, and
 ## BattleSpeedProfile mirrors it.
 var gameplay: GameplaySettings
+## The tooltip comfort record. The General page's Tooltips group renders it, and
+## TooltipProfile mirrors it.
+var tooltip: TooltipSettings
 #endregion
 
 #region Private Variables
@@ -48,6 +54,7 @@ var _scene: BattleScene
 var _popup: SettingsPopup
 var _snapshot: Dictionary = {}
 var _gameplay_snapshot: Dictionary = {}
+var _tooltip_snapshot: Dictionary = {}
 #endregion
 
 #region Lifecycle Methods
@@ -69,10 +76,18 @@ func setup(scene: BattleScene, popup: SettingsPopup, path_override: String) -> v
 		gameplay_path = path_override.get_base_dir().path_join(GameplaySettings.FILE_NAME)
 	gameplay = GameplaySettings.new(gameplay_path)
 	gameplay.load_from_path()
+	var tooltip_path: String = TooltipSettings.DEFAULT_PATH
+	if not path_override.is_empty():
+		tooltip_path = path_override.get_base_dir().path_join(TooltipSettings.FILE_NAME)
+	tooltip = TooltipSettings.new(tooltip_path)
+	tooltip.load_from_path()
 	apply_locale()
 	apply_speed()
+	apply_tooltip()
 	popup.language_changed.connect(_on_language_changed)
 	popup.battle_speed_changed.connect(_on_battle_speed_changed)
+	popup.tooltip_delay_changed.connect(_on_tooltip_delay_changed)
+	popup.minimal_tooltips_toggled.connect(_on_minimal_tooltips_toggled)
 	popup.opened.connect(_on_opened)
 	popup.accepted.connect(_on_accepted)
 	popup.cancelled.connect(_on_cancelled)
@@ -92,6 +107,7 @@ func refresh() -> void:
 	refresh_staged_flags()
 	_popup.refresh_general(settings)
 	_popup.refresh_gameplay(gameplay)
+	_popup.refresh_tooltip(tooltip)
 
 
 ## Applies the staged flags and republishes the pacing, without repainting either page.
@@ -104,9 +120,11 @@ func refresh_staged_flags() -> void:
 	if not is_instance_valid(_popup):
 		return
 	apply_speed()
-	_popup.set_general_tab_visible(_feature_active() or _speed_active())
+	apply_tooltip()
+	_popup.set_general_tab_visible(_feature_active() or _speed_active() or _tooltip_active())
 	_popup.set_language_group_visible(_feature_active())
 	_popup.set_gameplay_group_visible(_speed_active())
+	_popup.set_tooltips_group_visible(_tooltip_active())
 
 
 ## Points the engine at the stored locale. Called after every preview and after a
@@ -128,6 +146,19 @@ func apply_locale() -> void:
 ## shipped speed whatever the record says.
 func apply_speed() -> void:
 	BattleSpeedProfile.set_speed(_active_speed())
+
+
+## Publishes the tooltip comfort the overlay reads. Called after every stop and after a
+## rollback, and once more when the experiment's flag set resolves: a run outside the flag
+## keeps the instant slab and every hint, which is the control path.
+func apply_tooltip() -> void:
+	if not _tooltip_active():
+		TooltipProfile.set_hover_delay(0.0)
+		TooltipProfile.set_minimal(false)
+		TooltipProfile.set_strip_help(false)
+		return
+	TooltipProfile.set_strip_help(true)
+	TooltipProfile.apply(tooltip)
 #endregion
 
 #region Private Methods
@@ -158,6 +189,13 @@ func _speed_active() -> bool:
 	return FeatureFlags.is_active(state.flags, SPEED_FLAG)
 
 
+func _tooltip_active() -> bool:
+	var state: GameState = _state()
+	if state == null:
+		return true
+	return FeatureFlags.is_active(state.flags, TOOLTIP_FLAG)
+
+
 func _state() -> GameState:
 	if _scene == null or _scene.game_manager == null:
 		return null
@@ -181,17 +219,36 @@ func _on_battle_speed_changed(speed: float) -> void:
 	refresh()
 
 
+func _on_tooltip_delay_changed(delay: float) -> void:
+	if not _tooltip_active():
+		return
+	tooltip.set_hover_delay(delay)
+	apply_tooltip()
+	refresh()
+
+
+func _on_minimal_tooltips_toggled(enabled: bool) -> void:
+	if not _tooltip_active():
+		return
+	tooltip.set_minimal(enabled)
+	apply_tooltip()
+	refresh()
+
+
 func _on_opened() -> void:
 	_snapshot = settings.to_dict()
 	_gameplay_snapshot = gameplay.to_dict()
+	_tooltip_snapshot = tooltip.to_dict()
 	refresh()
 
 
 func _on_accepted() -> void:
 	settings.save_to_path()
 	gameplay.save_to_path()
+	tooltip.save_to_path()
 	_snapshot = {}
 	_gameplay_snapshot = {}
+	_tooltip_snapshot = {}
 
 
 func _on_cancelled() -> void:
@@ -199,18 +256,24 @@ func _on_cancelled() -> void:
 		settings.apply_dict(_snapshot)
 	if not _gameplay_snapshot.is_empty():
 		gameplay.apply_dict(_gameplay_snapshot)
+	if not _tooltip_snapshot.is_empty():
+		tooltip.apply_dict(_tooltip_snapshot)
 	_snapshot = {}
 	_gameplay_snapshot = {}
+	_tooltip_snapshot = {}
 	apply_locale()
 	apply_speed()
+	apply_tooltip()
 	refresh()
 
 
 func _on_restore_defaults() -> void:
 	settings.restore_defaults()
 	gameplay.restore_defaults()
+	tooltip.restore_defaults()
 	apply_locale()
 	apply_speed()
+	apply_tooltip()
 	refresh()
 
 

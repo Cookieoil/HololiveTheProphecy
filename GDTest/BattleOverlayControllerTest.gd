@@ -53,7 +53,6 @@ func _row_holder() -> Node:
 ## animation frame, a slice of a sprite sheet, a plain sprite or a big enough TextureRect,
 ## and a plain texture is handed over as-is rather than copied into an atlas.
 func test_the_portrait_lookup_understands_every_row_shape() -> void:
-	var controller: BattleOverlayController = _make_controller()
 	var source: Texture2D = _texture(16, 16)
 
 	var animated_row: Node = _row_holder()
@@ -64,14 +63,14 @@ func test_the_portrait_lookup_understands_every_row_shape() -> void:
 	animated.sprite_frames = frames
 	animated.animation = &"idle"
 	animated_row.add_child(animated)
-	assert_object(controller._find_character_texture_in_node(animated_row)).is_equal(source)
+	assert_object(UnitPortraitResolver.from_node(animated_row)).is_equal(source)
 
 	var sheet_row: Node = _row_holder()
 	var sheet: Sprite2D = Sprite2D.new()
 	sheet.texture = _texture(16, 8)
 	sheet.hframes = 2
 	sheet_row.add_child(sheet)
-	var sliced: Texture2D = controller._find_character_texture_in_node(sheet_row)
+	var sliced: Texture2D = UnitPortraitResolver.from_node(sheet_row)
 	assert_bool(sliced is AtlasTexture).is_true()
 	if sliced is AtlasTexture:
 		var atlas: AtlasTexture = sliced
@@ -82,11 +81,10 @@ func test_the_portrait_lookup_understands_every_row_shape() -> void:
 	var plain: Sprite2D = Sprite2D.new()
 	plain.texture = source
 	plain_row.add_child(plain)
-	assert_object(controller._find_character_texture_in_node(plain_row)).is_equal(source)
+	assert_object(UnitPortraitResolver.from_node(plain_row)).is_equal(source)
 
 
 func test_the_portrait_lookup_ignores_the_intent_and_status_chrome() -> void:
-	var controller: BattleOverlayController = _make_controller()
 	var chrome: Texture2D = _texture(64, 64)
 	var row: Node = _row_holder()
 	for name_value: String in ["IntentIcon", "ShieldBar", "StatusGrid", "IconRow"]:
@@ -96,7 +94,7 @@ func test_the_portrait_lookup_ignores_the_intent_and_status_chrome() -> void:
 		decoy.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		decoy.size = Vector2(64.0, 64.0)
 		row.add_child(decoy)
-	assert_object(controller._find_character_texture_in_node(row)).is_null()
+	assert_object(UnitPortraitResolver.from_node(row)).is_null()
 
 	var wrapper: MarginContainer = MarginContainer.new()
 	wrapper.name = "BodyVBox"
@@ -106,14 +104,14 @@ func test_the_portrait_lookup_ignores_the_intent_and_status_chrome() -> void:
 	small.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	small.size = Vector2(16.0, 16.0)
 	wrapper.add_child(small)
-	assert_object(controller._find_character_texture_in_node(row)).is_null()
+	assert_object(UnitPortraitResolver.from_node(row)).is_null()
 
 	var portrait: TextureRect = TextureRect.new()
 	portrait.texture = chrome
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.size = Vector2(40.0, 40.0)
 	wrapper.add_child(portrait)
-	assert_object(controller._find_character_texture_in_node(row)).is_equal(chrome)
+	assert_object(UnitPortraitResolver.from_node(row)).is_equal(chrome)
 
 
 func test_injected_scene_root_binds_both_entity_rows() -> void:

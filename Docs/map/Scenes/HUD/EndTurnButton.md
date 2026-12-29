@@ -61,6 +61,6 @@ Private:
 - L214-215 `_on_faded_out`
 
 Uses: AccessibilityProfile, OutlineGlow, TranslationLoader, UiPalette
-Used by: GDTest/ConvertButtonTest.gd, GDTest/EndTurnButtonTest.gd, Scenes/BattleScene/BattleScene.gd
+Used by: GDTest/ConvertButtonTest.gd, GDTest/EndTurnButtonTest.gd, GDTest/TooltipDisciplineTest.gd, Scenes/BattleScene/BattleScene.gd
 Loads: —
 

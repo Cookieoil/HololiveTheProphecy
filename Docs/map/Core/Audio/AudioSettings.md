@@ -52,6 +52,6 @@ Private:
 - L223-224 `_to_bool`
 
 Uses: JsonCoerce, SettingsStorage
-Used by: GDTest/AudioSystemTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/HudTooltipTest.gd, GDTest/SettingsChromePlaytestTest.gd, Managers/AudioManager.gd, Scenes/HUD/HudValues.gd, Scenes/HUD/SoundTabView.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
+Used by: GDTest/AudioSystemTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/HudTooltipTest.gd, GDTest/SettingsChromePlaytestTest.gd, GDTest/TooltipDisciplineTest.gd, Managers/AudioManager.gd, Scenes/HUD/HudValues.gd, Scenes/HUD/SoundTabView.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
 Loads: —
 

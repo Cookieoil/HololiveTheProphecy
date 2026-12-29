@@ -56,6 +56,7 @@ func after_test() -> void:
 	get_tree().root.content_scale_factor = 1.0
 	AccessibilityProfile.reset()
 	BattleSpeedProfile.reset()
+	TooltipProfile.reset()
 	if FileAccess.file_exists(HOTKEY_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(HOTKEY_PATH))
 	_remove_tree(DISPLAY_DIR)
@@ -89,6 +90,35 @@ func test_a_hovered_orb_opens_the_callout_and_lists_no_keyword() -> void:
 	assert_bool(tooltip.visible).is_false()
 	assert_bool(stack.is_open()).is_false()
 #endregion
+
+
+## The orb callout's own dwell: a pointer that passes before the capped wait never opens it,
+## and a pointer that rests opens it once the cap (not the player's slower stop) has elapsed.
+func test_an_orb_callout_waits_out_its_capped_dwell() -> void:
+	var scene: BattleScene = await _open()
+	Engine.time_scale = 1.0
+	var relaxed: float = TooltipSettings.DELAYS[TooltipSettings.DELAYS.size() - 1]
+	TooltipProfile.set_hover_delay(relaxed)
+	var orb: Control = _enemy_orb(scene)
+	assert_object(orb).is_not_null()
+	if orb == null:
+		return
+	var tooltip: SkillTooltipPopup = scene.battle_overlay.get_skill_tooltip()
+	assert_object(tooltip).is_not_null()
+	if tooltip == null:
+		return
+	var cap: float = HudTooltipOverlay.ESSENTIAL_MAX_DELAY_SEC
+
+	assert_object(_driver.hover_control(orb)).is_not_null()
+	await _frames(1)
+	assert_bool(tooltip.visible).is_false()
+	_driver.hover_at(OFF_BOARD)
+	await _wait_seconds(cap * 2.0)
+	assert_bool(tooltip.visible).is_false()
+
+	assert_object(_driver.hover_control(orb)).is_not_null()
+	await _wait_seconds((cap + relaxed) * 0.5)
+	assert_bool(tooltip.visible).is_true()
 
 
 #region Freezing
@@ -426,6 +456,8 @@ func _open() -> BattleScene:
 	await _wait_for_player_action()
 	Engine.time_scale = 1.0
 	await _frames(SETTLE_FRAMES)
+	# DWELL: this suite pins what the callout does once open, so the instant stop is used.
+	TooltipProfile.set_hover_delay(0.0)
 	return scene
 
 
