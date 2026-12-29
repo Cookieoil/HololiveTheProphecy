@@ -198,6 +198,21 @@ if (Test-Path -LiteralPath $progressPath) {
     }
 }
 
+# RT-13: the handoff and snapshot prose may not claim a green completion over a FAIL ledger.
+$pythonCommand = Get-Command python -ErrorAction SilentlyContinue
+if ($null -eq $pythonCommand) { $pythonCommand = Get-Command python3 -ErrorAction SilentlyContinue }
+$completionScript = Join-Path $root 'Tools/verify_summary.py'
+if ($null -ne $pythonCommand -and (Test-Path -LiteralPath $completionScript)) {
+    foreach ($claimName in @('HANDOFF.md', 'reports/session_snapshot.md')) {
+        $claimPath = Join-Path $root $claimName
+        if (-not (Test-Path -LiteralPath $claimPath)) { continue }
+        & $pythonCommand.Source $completionScript --root $root --completion-file $claimPath --json 2>$null | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            $problems += ('  completion claim in ' + $claimName + ' contradicts the gate ledger (Tools/verify_summary.py --completion-file ' + $claimName + ')')
+        }
+    }
+}
+
 # 4. Freshness: a verdict is about the bytes it read. Anything that changed after the
 # ledger was written - staged or not, added or deleted - makes it a verdict about a
 # previous tree.

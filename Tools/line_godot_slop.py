@@ -120,6 +120,12 @@ DEFAULT_MAX_FILE_LINES = 900
 NEW_FILE_MAX_LINES = 450
 ## The directories a new file is held to `NEW_FILE_MAX_LINES` in: game code, not tests or tools.
 NEW_FILE_GAME_DIRS = ("Core/", "Managers/", "Scenes/", "Skills/")
+## A new tool or test script is held to this separate ceiling inside `--diff`.
+NEW_FILE_TOOL_MAX_LINES = 500
+NEW_FILE_TOOL_DIRS = ("Tools/", "GDTest/")
+## Suffixes counted by the harness-size ratchet; `*_test.py` is test code, not harness.
+TOOLS_LINE_SUFFIXES = (".py", ".ps1", ".gd")
+TOOLS_TEST_SUFFIX = "_test.py"
 ## A new `Scenes/` script that hand-builds this many `Control.new()`-family nodes is a screen
 ## that belongs in a `.tscn` scene + a shared `Theme`, not imperative GDScript in a `.gd` file.
 IMPERATIVE_UI_THRESHOLD = 15
@@ -433,7 +439,7 @@ def _load_baseline(root: pathlib.Path) -> dict:
     except json.JSONDecodeError as exc:
         raise SystemExit(f"ERROR: {BASELINE_RELATIVE} is not valid JSON: {exc}")
     for section in ("defaults", "files", "functions", "complexity", "get_parent", "comments",
-                    "doc_header", "junk", "comment_block"):
+                    "doc_header", "junk", "comment_block", "tools_lines", "legacy_clones"):
         data.setdefault(section, {})
     return data
 
@@ -1333,6 +1339,17 @@ def _check_added(
                         "`*.new()`. Author it as a `.tscn` scene + a shared `Theme` resource so "
                         "a designer can inspect it, instead of imperative GDScript."
                     )
+        if (
+            path in new_paths
+            and path.endswith((".gd", ".py"))
+            and path.startswith(NEW_FILE_TOOL_DIRS)
+            and len(entries) > NEW_FILE_TOOL_MAX_LINES
+        ):
+            messages.append(
+                f"{path}: ERROR: this new script is {len(entries)} lines, over the "
+                f"{NEW_FILE_TOOL_MAX_LINES}-line ceiling for a new tool or test script. "
+                "Split it by responsibility."
+            )
     return messages
 
 
@@ -1347,6 +1364,63 @@ def _clone_check() -> Any:
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def _tools_line_count(root: pathlib.Path) -> int:
+    """Non-test lines under `Tools/`, held by the harness-size ratchet."""
+    tools = root / "Tools"
+    if not tools.is_dir():
+        return 0
+    total = 0
+    for path in sorted(tools.rglob("*")):
+        if not path.is_file() or path.suffix not in TOOLS_LINE_SUFFIXES:
+            continue
+        if path.name.endswith(TOOLS_TEST_SUFFIX) or EXCLUDED_PARTS.intersection(path.parts):
+            continue
+        try:
+            total += len(path.read_text(encoding="utf-8", errors="replace").splitlines())
+        except OSError:
+            continue
+    return total
+
+
+def _legacy_clone_count(root: pathlib.Path) -> int:
+    """Unique duplicate function pairs left in the game tree."""
+    module = _clone_check()
+    if module is None or not hasattr(module, "tree_duplicate_count"):
+        return 0
+    return int(module.tree_duplicate_count(root))
+
+
+def _check_tree_ratchets(
+    root: pathlib.Path, baseline: dict, errors: list[str], warnings: list[str]
+) -> None:
+    tools_section = baseline.get("tools_lines")
+    if isinstance(tools_section, dict):
+        allowed = int(tools_section.get("total", 0))
+        if allowed > 0:
+            _check_ratchet(
+                "`Tools/` non-test lines",
+                _tools_line_count(root),
+                allowed,
+                True,
+                "Shrink the harness instead of growing it.",
+                errors,
+                warnings,
+            )
+    clone_section = baseline.get("legacy_clones")
+    if isinstance(clone_section, dict):
+        allowed = int(clone_section.get("pairs", 0))
+        if allowed > 0:
+            _check_ratchet(
+                "legacy duplicate function pairs",
+                _legacy_clone_count(root),
+                allowed,
+                True,
+                "Reuse the existing owner instead of copying it.",
+                errors,
+                warnings,
+            )
 
 
 def _clone_findings(root: pathlib.Path, diff_text: str, extra, staged: bool) -> list[str]:
@@ -1525,6 +1599,7 @@ def lint(root: pathlib.Path, strict: bool, only=None) -> int:
     if scope is None:
         # A scoped run sees a handful of files, so every baseline entry it did not read
         # looks missing: the whole-tree sweep alone can judge a stale ratchet entry.
+        _check_tree_ratchets(root, baseline, errors, warnings)
         _warn_stale(set(file_baseline), seen_files, "file", warnings)
         _warn_stale(set(function_baseline), seen_functions, "function", warnings)
         _warn_stale(set(complexity_baseline), seen_functions, "function", warnings)

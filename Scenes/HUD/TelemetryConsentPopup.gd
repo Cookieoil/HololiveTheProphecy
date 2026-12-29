@@ -140,16 +140,7 @@ func decide(agreed: bool) -> void:
 
 #region Private Methods
 func _fade_in() -> void:
-	if _fade_tween != null and _fade_tween.is_valid():
-		_fade_tween.kill()
-	if AccessibilityProfile.reduced_motion:
-		modulate.a = 1.0
-		return
-	modulate.a = 0.0
-	_fade_tween = create_tween()
-	_fade_tween.tween_property(
-		self, "modulate:a", 1.0, AccessibilityProfile.motion_duration(OPEN_FADE_TIME)
-	).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_fade_tween = HudValues.fade_in(self, _fade_tween, OPEN_FADE_TIME, AccessibilityProfile.reduced_motion)
 
 
 # GODOT: top-left anchors; CanvasLayer parent rect is 0 and would collapse size.

@@ -148,6 +148,14 @@ NOTHING_QUEUED = re.compile(
     r"\bnothing\b|\bnone\b|\bno next\b|\bblocked\b|\bwaiting\b",
     re.IGNORECASE,
 )
+SUCCESS_CLAIM = re.compile(
+    r"\b(?:all\s+(?:gates|checks)\s+(?:are\s+)?(?:green|pass(?:ed|ing)?|clear)"
+    r"|every\s+(?:gate|check)\s+(?:is\s+)?(?:green|pass(?:ed|es))"
+    r"|everything\s+(?:is\s+)?(?:green|pass(?:ed|es))"
+    r"|verified\s+(?:complete|green|pass)"
+    r"|ready\s+to\s+ship)\b",
+    re.IGNORECASE,
+)
 WORD = re.compile(r"[a-z0-9]+")
 BULLET = re.compile(r"^\s*-\s+(?P<text>\S.*)$")
 # The two handoff sections a summary paraphrases away first: a decision loses "why" and a dead end
@@ -685,6 +693,23 @@ def probe_recall(
     return (not missing_lines, detail, missing_lines)
 
 
+def probe_completion_claim(
+    gates: list[dict[str, str]], text: str
+) -> tuple[bool, str, list[str]]:
+    """Refuse a prose success claim while the last gate ledger records a FAIL."""
+    failing = [gate["gate"] for gate in gates if gate["status"] == "FAIL"]
+    if not failing:
+        return (True, f"no FAIL gate in the last sweep ({len(gates)} gate(s) read)", [])
+    hit = SUCCESS_CLAIM.search(text)
+    if hit is None:
+        return (True, f"no completion claim over {len(failing)} FAIL gate(s)", [])
+    detail = (
+        f"completion claim `{hit.group(0)}` contradicts {len(failing)} FAIL gate(s): "
+        + ", ".join(failing)
+    )
+    return (False, detail, [detail])
+
+
 def names_token(text: str, token: str) -> bool:
     """True when `token` appears as a whole path, so `MyCard.gd` is not evidence of `Card.gd`."""
     # The lookarounds are the whole point: a plain `in` would let `Scenes/Card.gd` satisfy
@@ -1121,6 +1146,12 @@ def main(argv: list[str]) -> int: # noqa: C901 - legacy: complexity 33, do not g
         help="one task directory to read --latest-transcript from (default: this checkout's newest)",
     )
     parser.add_argument("--root", default="", help="repository root (default: this file's parent)")
+    parser.add_argument(
+        "--completion-file",
+        type=pathlib.Path,
+        default=None,
+        help="check one handoff or snapshot file for a success claim over a FAIL gate ledger",
+    )
     parser.add_argument("--json", action="store_true", help="machine-readable verdicts")
     parser.add_argument(
         "--patch",
@@ -1151,6 +1182,20 @@ def main(argv: list[str]) -> int: # noqa: C901 - legacy: complexity 33, do not g
     )
     # `--stats` answers from the history alone, so it needs no summary and judges none: running it
     # should not cost a row either, or measuring the checker would change what it measures.
+    if arguments.completion_file is not None:
+        passed, detail, missing = probe_completion_claim(
+            read_gates(root), flat(read_summary(str(arguments.completion_file)))
+        )
+        if arguments.json:
+            print(json.dumps({
+                "file": str(arguments.completion_file),
+                "passed": passed,
+                "detail": detail,
+                "missing": missing,
+            }, indent=2))
+        else:
+            print(f"{'PASS' if passed else 'FAIL'} completion claim: {detail}")
+        return 0 if passed else 1
     if arguments.stats:
         print_stats(read_history(root), as_json=arguments.json)
         return 0

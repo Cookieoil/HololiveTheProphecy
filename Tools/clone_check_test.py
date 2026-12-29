@@ -283,6 +283,17 @@ if git_fixture(staged_root):
 else:
     check("git is available to build the staged fixture", False, "git fixture failed")
 
+gdt_root = repo("gdt", {"GDTest/A.gd": OWNER, "GDTest/B.gd": COERCER})
+messages = clone_check.diff_duplicates(gdt_root, new_file_diff("GDTest/B.gd", COERCER))
+check("a new GDTest helper copied from another suite is a finding",
+      len(messages) == 1 and "GDTest/B.gd" in messages[0], str(messages))
+tools_root = repo("tools", {"Tools/A.gd": OWNER, "Tools/B.gd": COERCER})
+messages = clone_check.diff_duplicates(tools_root, new_file_diff("Tools/B.gd", COERCER))
+check("a new Tools script copied from another tool is a finding",
+      len(messages) == 1 and "Tools/B.gd" in messages[0], str(messages))
+check("the legacy clone count is exposed for the ratchet",
+      clone_check.tree_duplicate_count(block_owner) >= 1, str(clone_check.tree_duplicate_count(block_owner)))
+
 # summary
 failures = [entry for entry in results if not entry[1]]
 for name, ok, detail in results:

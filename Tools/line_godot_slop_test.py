@@ -921,6 +921,16 @@ check("a new 500-line test script is not held to the game-script ceiling",
       not any("over the 450-line ceiling" in m for m in slop._check_added(TOOL_BIG)),
       str(slop._check_added(TOOL_BIG)))
 
+TOOL_OVER = new_file_diff("GDTest/OverTest.gd", ["var x%d: int = 1" % i for i in range(501)])
+check("a new 501-line test script is refused at the tool ceiling",
+      any("over the 500-line ceiling" in m for m in slop._check_added(TOOL_OVER)),
+      str(slop._check_added(TOOL_OVER)))
+
+PY_OVER = new_file_diff("Tools/over.py", ["pass"] + ["x = 1"] * 500)
+check("a new 501-line Python tool is refused at the tool ceiling",
+      any("over the 500-line ceiling" in m for m in slop._check_added(PY_OVER)),
+      str(slop._check_added(PY_OVER)))
+
 UNTRACKED_SCENE = [("Scenes/HUD/Untracked.gd", index + 1, "Label.new()") for index in range(20)]
 check("an untracked new screen is judged at birth through the extra lines",
       any("hand-builds 20 UI nodes" in m for m in slop._check_added("", UNTRACKED_SCENE)),
@@ -932,6 +942,15 @@ UNTRACKED_BIG = [
 check("an untracked new 500-line game script is refused at birth",
       any("over the 450-line ceiling" in m for m in slop._check_added("", UNTRACKED_BIG)),
       str(slop._check_added("", UNTRACKED_BIG)))
+
+TOOLS_COUNT_ROOT = Path(tempfile.mkdtemp(prefix="slop-tools-"))
+(TOOLS_COUNT_ROOT / "Tools").mkdir()
+(TOOLS_COUNT_ROOT / "Tools" / "tool.py").write_text("x = 1\n" * 5, encoding="utf-8")
+(TOOLS_COUNT_ROOT / "Tools" / "tool_test.py").write_text("x = 1\n" * 50, encoding="utf-8")
+check("the harness line count ignores test files",
+      slop._tools_line_count(TOOLS_COUNT_ROOT) == 5,
+      str(slop._tools_line_count(TOOLS_COUNT_ROOT)))
+shutil.rmtree(TOOLS_COUNT_ROOT, ignore_errors=True)
 
 if shutil.which("git") is not None:
     BASE_REPO = Path(tempfile.mkdtemp(prefix="slop-base-"))

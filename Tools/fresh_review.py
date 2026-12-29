@@ -40,11 +40,11 @@ finding naming a file absent from the diff is dropped, and a `high` finding with
 evidence or no named file is downgraded to advisory (`medium`), because an unsupported
 claim must never block a merge. Every answer prints its token and dollar usage.
 
-Exit codes: 0 no high-confidence finding (or the review could not run), 1 at least
-one `high` finding: the merge should wait for it to be fixed or shown false. A
-transport failure or an answer outside the JSON contract exits 0 and says so in the
-report, because a third-party outage must not red the required check and a silent
-pass is worse than a named skip. The API key is never printed or written.
+Exit codes: 0 no high-confidence finding (or the review could not run in the default
+fail-open mode), 1 at least one `high` finding or a failure under `--fail-closed`.
+A transport failure or an answer outside the JSON contract exits 0 and says so in the
+report unless `--fail-closed` turns it into exit 1, and a silent pass is worse than a
+named skip. The API key is never printed or written.
 """
 
 from __future__ import annotations
@@ -55,6 +55,7 @@ import os
 import pathlib
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 from typing import Callable
@@ -71,6 +72,9 @@ REASONING_EFFORT_ENV = "FRESH_REVIEW_REASONING_EFFORT"
 DEFAULT_TIMEOUT = 120.0
 DEFAULT_MAX_TOKENS = 8192
 DEFAULT_REASONING_EFFORT = "medium"
+DEFAULT_RETRIES = 3
+RETRY_DELAY = 0.25
+ONE_WAY_MARKERS = ("ONE-WAY DOOR", "Safety gates changed: yes")
 OPENROUTER_HOST = "openrouter.ai"
 OPENAI_HOST = "api.openai.com"
 OPENROUTER_TITLE = "HololiveTheProphecy-fresh-review"
@@ -145,6 +149,35 @@ def truncate(text: str, limit: int, label: str) -> str:
     if len(text) <= limit:
         return text
     return f"{text[:limit]}\n... [{label} truncated: {limit} of {len(text)} characters shown]"
+
+
+def split_diff(diff_text: str, limit: int) -> list[str]:
+    """Split a unified diff on file boundaries when it exceeds `limit` characters."""
+    if len(diff_text) <= limit:
+        return [diff_text]
+    parts = re.split(r"(?m)(?=^diff --git )", diff_text)
+    chunks: list[str] = []
+    current = ""
+    for part in parts:
+        if not part:
+            continue
+        if current and len(current) + len(part) > limit:
+            chunks.append(current)
+            current = part
+            continue
+        current += part
+    if current:
+        chunks.append(current)
+    return chunks or [diff_text]
+
+
+def effective_reasoning_effort(review_text: str, configured: str) -> str:
+    """The configured effort, escalated to high for a one-way door or a safety-gate change."""
+    if configured.strip():
+        return configured.strip()
+    if any(marker in review_text for marker in ONE_WAY_MARKERS):
+        return "high"
+    return ""
 
 
 def truncate_keep_tail(text: str, limit: int, label: str) -> str:
@@ -569,6 +602,66 @@ def render_skipped(reason: str) -> str:
     return f"{REPORT_HEADING}: none)\n\n_Fresh review did not run: {reason}._"
 
 
+def render_failed(reason: str) -> str:
+    """The section written when fail-closed mode blocks a merge over a review failure."""
+    return f"{REPORT_HEADING}: BLOCKING)\n\n_Fresh review failed closed: {reason}._"
+
+
+def _merge_usage(usages: list[object]) -> dict[str, object]:
+    """Token and cost totals across chunk calls, shaped for `format_usage`."""
+    prompt = 0
+    completion = 0
+    reasoning = 0
+    cost = 0.0
+    has_cost = False
+    seen = False
+    for raw in usages:
+        if not isinstance(raw, dict):
+            continue
+        seen = True
+        prompt += _usage_int(raw.get("prompt_tokens"))
+        completion += _usage_int(raw.get("completion_tokens"))
+        details = raw.get("completion_tokens_details")
+        if isinstance(details, dict):
+            reasoning += _usage_int(details.get("reasoning_tokens"))
+        cost_value = raw.get("cost")
+        if isinstance(cost_value, (int, float)) and not isinstance(cost_value, bool):
+            cost += float(cost_value)
+            has_cost = True
+    if not seen:
+        return {}
+    merged: dict[str, object] = {
+        "prompt_tokens": prompt,
+        "completion_tokens": completion,
+        "completion_tokens_details": {"reasoning_tokens": reasoning},
+    }
+    if has_cost:
+        merged["cost"] = cost
+    return merged
+
+
+def _request_completion(
+    sender: Transport,
+    api_url: str,
+    headers: dict[str, str],
+    payload: dict[str, object],
+    timeout: float,
+    retries: int,
+    retry_delay: float,
+) -> tuple[dict[str, object] | None, str]:
+    """One completion with bounded retries; returns `(completion, error)`."""
+    attempts = max(1, retries)
+    error_text = ""
+    for attempt in range(attempts):
+        try:
+            return extract_completion(sender(api_url, headers, payload, timeout)), ""
+        except TransportError as error:
+            error_text = str(error)
+            if attempt + 1 < attempts and retry_delay > 0:
+                time.sleep(retry_delay * (2 ** attempt))
+    return None, error_text
+
+
 def _where(finding: dict[str, object]) -> str:
     path_value = _cell(_text(finding.get("file")))
     line = finding.get("line")
@@ -651,10 +744,14 @@ def run(
     max_tokens: int = 0,
     reasoning_effort: str = "",
     transport: Transport | None = None,
+    fail_closed: bool = False,
+    retries: int = DEFAULT_RETRIES,
+    retry_delay: float = RETRY_DELAY,
 ) -> tuple[int, str]:
     """(exit code, markdown report) for one fresh review; never raises on a model failure."""
     if not api_key.strip():
-        return 0, render_skipped(f"no API key configured (`{API_KEY_ENV}` is unset)")
+        reason = f"no API key configured (`{API_KEY_ENV}` is unset)"
+        return (1 if fail_closed else 0), (render_failed(reason) if fail_closed else render_skipped(reason))
     if not diff_text.strip():
         return 0, render_skipped("there is no diff to review")
     sender = transport or TRANSPORT
@@ -667,37 +764,60 @@ def run(
     }
     if openrouter:
         headers["X-Title"] = OPENROUTER_TITLE
-    payload = build_payload(
-        model,
-        title,
-        body,
-        review_text,
-        diff_text,
-        temperature=temperature,
-        max_tokens=max_tokens,
-        openrouter=openrouter,
-        reasoning_effort=reasoning_effort,
-        openai=is_openai(api_url),
-    )
-    try:
-        completion = extract_completion(sender(api_url, headers, payload, timeout))
-    except TransportError as error:
-        return 0, render_skipped(f"the endpoint did not answer ({error})")
-    usage_line = format_usage(completion.get("usage"))
-    content = completion.get("content")
-    findings, readable = extract_findings(content if isinstance(content, str) else "")
-    if not readable:
-        if completion.get("finish_reason") == "length":
-            limit = max_tokens if max_tokens > 0 else DEFAULT_MAX_TOKENS
-            reason = f"the model `{_inline(model)}` hit the output limit (max_tokens={limit}) before answering"
-        else:
-            reason = f"the model `{_inline(model)}` answered outside the JSON contract, so no finding was read"
-        report = render_skipped(reason)
-        if usage_line:
-            report = report + "\n\n" + usage_line
-        return 0, report
-    findings, dropped_claims, downgraded = ground_findings(findings, diff_text)
+    effort = effective_reasoning_effort(review_text, reasoning_effort)
+    chunks = split_diff(diff_text, MAX_DIFF_CHARS)
+    collected: list[dict[str, object]] = []
+    dropped_claims: list[str] = []
+    downgraded = 0
+    usages: list[object] = []
+    for chunk_index, chunk in enumerate(chunks, start=1):
+        payload = build_payload(
+            model,
+            title,
+            body,
+            review_text,
+            chunk,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            openrouter=openrouter,
+            reasoning_effort=effort,
+            openai=is_openai(api_url),
+        )
+        completion, error = _request_completion(
+            sender, api_url, headers, payload, timeout, retries, retry_delay
+        )
+        if completion is None:
+            reason = f"the endpoint did not answer ({error})"
+            if len(chunks) > 1:
+                reason = f"chunk {chunk_index} of {len(chunks)}: {reason}"
+            return (1 if fail_closed else 0), (render_failed(reason) if fail_closed else render_skipped(reason))
+        usages.append(completion.get("usage"))
+        content = completion.get("content")
+        findings, readable = extract_findings(content if isinstance(content, str) else "")
+        if not readable:
+            if completion.get("finish_reason") == "length":
+                limit = max_tokens if max_tokens > 0 else DEFAULT_MAX_TOKENS
+                reason = f"the model `{_inline(model)}` hit the output limit (max_tokens={limit}) before answering"
+            else:
+                reason = f"the model `{_inline(model)}` answered outside the JSON contract, so no finding was read"
+            if len(chunks) > 1:
+                reason = f"chunk {chunk_index} of {len(chunks)}: {reason}"
+            report = render_failed(reason) if fail_closed else render_skipped(reason)
+            usage_line = format_usage(_merge_usage(usages))
+            if usage_line:
+                report = report + "\n\n" + usage_line
+            return (1 if fail_closed else 0), report
+        grounded, dropped, downgraded_chunk = ground_findings(findings, diff_text)
+        collected.extend(grounded)
+        dropped_claims.extend(dropped)
+        downgraded += downgraded_chunk
+    findings = collected[:MAX_FINDINGS]
+    usage_line = format_usage(_merge_usage(usages))
     notes: list[str] = []
+    if len(chunks) > 1:
+        notes.append(
+            f"Reviewed {len(chunks)} diff chunks, each within the {MAX_DIFF_CHARS}-character budget."
+        )
     if not body.strip():
         notes.append(
             "No pull-request description: `spec_drift` and `removable_redundancy` cannot be "
@@ -816,6 +936,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="Overrides FRESH_REVIEW_MAX_TOKENS; caps reasoning plus output.")
     parser.add_argument("--reasoning-effort", default="",
                         help="Overrides FRESH_REVIEW_REASONING_EFFORT (OpenRouter endpoints only).")
+    parser.add_argument("--fail-closed", action="store_true",
+                        help="Exit 1 when the endpoint fails or the answer is unreadable.")
     args = parser.parse_args(argv)
     if args.skip_reason.strip():
         report = render_skipped(_inline(args.skip_reason))
@@ -840,6 +962,7 @@ def main(argv: list[str] | None = None) -> int:
         temperature=temperature,
         max_tokens=args.max_tokens if args.max_tokens > 0 else _env_max_tokens(),
         reasoning_effort=args.reasoning_effort or _env_reasoning_effort(),
+        fail_closed=args.fail_closed,
     )
     write_report(args.out, report)
     if args.append_to is not None:

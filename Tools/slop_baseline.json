@@ -47,7 +47,6 @@
     "Tools/DiffReviewParser.gd": 21,
     "Tools/FontProbe.gd": 36,
     "Tools/PlaytestActions.gd": 25,
-    "Tools/PlaytestRunner.gd": 17,
     "Tools/SnapshotRunner.gd": 27,
     "Tools/UiInteractionDriver.gd": 18,
     "Tools/check_navigation.gd": 18,
@@ -60,5 +59,11 @@
     "Tools/validate_gameData.gd": 18
   },
   "junk": {},
-  "comment_block": {}
+  "comment_block": {},
+  "tools_lines": {
+    "total": 47376
+  },
+  "legacy_clones": {
+    "pairs": 9
+  }
 }

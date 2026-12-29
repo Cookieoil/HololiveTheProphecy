@@ -3,27 +3,27 @@
 
 [back to the codebase map](CODEBASE_MAP.md)
 
-## Game scripts at a glance (196)
+## Game scripts at a glance (200)
 
 | Script | class_name | lines | role |
 | --- | --- | --- | --- |
 | [`Core/Accessibility/AccessibilityProfile.gd`](map/Core/Accessibility/AccessibilityProfile.md) | `AccessibilityProfile` | 83 | The accessibility preferences currently in force, published… |
-| [`Core/Accessibility/AccessibilitySettings.gd`](map/Core/Accessibility/AccessibilitySettings.md) | `AccessibilitySettings` | 242 | The player's accessibility preferences: colour-blind correct… |
+| [`Core/Accessibility/AccessibilitySettings.gd`](map/Core/Accessibility/AccessibilitySettings.md) | `AccessibilitySettings` | 233 | The player's accessibility preferences: colour-blind correct… |
 | [`Core/Audio/AudioCue.gd`](map/Core/Audio/AudioCue.md) | `AudioCue` | 53 | One playable sound: the stream variants, the bus it belongs… |
-| [`Core/Audio/AudioSettings.gd`](map/Core/Audio/AudioSettings.md) | `AudioSettings` | 250 | The player's mixer settings, plus the maths that turns them… |
+| [`Core/Audio/AudioSettings.gd`](map/Core/Audio/AudioSettings.md) | `AudioSettings` | 226 | The player's mixer settings, plus the maths that turns them… |
 | [`Core/Audio/SoundBank.gd`](map/Core/Audio/SoundBank.md) | `SoundBank` | 50 | Semantic catalogue of every sound the game can play, keyed b… |
 | [`Core/Card.gd`](map/Core/Card.md) | `Card` | 91 | One card in a deck. An instance is created and destroyed as… |
-| [`Core/DataLoader.gd`](map/Core/DataLoader.md) | `DataLoader` | 566 | Runtime loader for the game data JSON files in res://Data/js… |
+| [`Core/DataLoader.gd`](map/Core/DataLoader.md) | `DataLoader` | 551 | Runtime loader for the game data JSON files in res://Data/js… |
 | [`Core/DiceRoller.gd`](map/Core/DiceRoller.md) | `DiceRoller` | 16 | Static utility for dice rolls. Every roll takes the run's ge… |
 | [`Core/EnemyIntent.gd`](map/Core/EnemyIntent.md) | `EnemyIntent` | 58 | Pre-rolled intent for one enemy this turn. Created when the… |
-| [`Core/FeatureFlags.gd`](map/Core/FeatureFlags.md) | `FeatureFlags` | 334 | Registry and deterministic evaluator for staged feature flag… |
-| [`Core/GameState.gd`](map/Core/GameState.md) | `GameState` | 829 | Pure game state. No nodes, no signals, no rendering. All mut… |
+| [`Core/FeatureFlags.gd`](map/Core/FeatureFlags.md) | `FeatureFlags` | 321 | Registry and deterministic evaluator for staged feature flag… |
+| [`Core/GameState.gd`](map/Core/GameState.md) | `GameState` | 799 | Pure game state. No nodes, no signals, no rendering. All mut… |
 | [`Core/GameUI.gd`](map/Core/GameUI.md) | `GameUI` | 117 | Abstract UI interface the GameManager talks to. Implemented… |
 | [`Core/Gameplay/BattleSpeedProfile.gd`](map/Core/Gameplay/BattleSpeedProfile.md) | `BattleSpeedProfile` | 59 | How fast the battle plays, published as static state so a le… |
-| [`Core/Gameplay/GameplaySettings.gd`](map/Core/Gameplay/GameplaySettings.md) | `GameplaySettings` | 169 | The player's gameplay preferences, starting with Battle Spee… |
+| [`Core/Gameplay/GameplaySettings.gd`](map/Core/Gameplay/GameplaySettings.md) | `GameplaySettings` | 160 | The player's gameplay preferences, starting with Battle Spee… |
 | [`Core/Graphics/DisplayModePlan.gd`](map/Core/Graphics/DisplayModePlan.md) | `DisplayModePlan` | 180 | The window one display record asks for, worked out against t… |
 | [`Core/Graphics/FontOversampling.gd`](map/Core/Graphics/FontOversampling.md) | `FontOversampling` | 51 | How much denser than the window a glyph atlas is rasterised… |
-| [`Core/Graphics/GraphicsSettings.gd`](map/Core/Graphics/GraphicsSettings.md) | `GraphicsSettings` | 377 | The player's display preferences: fullscreen, monitor, resol… |
+| [`Core/Graphics/GraphicsSettings.gd`](map/Core/Graphics/GraphicsSettings.md) | `GraphicsSettings` | 368 | The player's display preferences: fullscreen, monitor, resol… |
 | [`Core/Hooks/CombatModifier.gd`](map/Core/Hooks/CombatModifier.md) | `CombatModifier` | 104 | Base class for anything that changes how a combat number res… |
 | [`Core/Hooks/HookEvent.gd`](map/Core/Hooks/HookEvent.md) | `HookEvent` | 138 | Something that just happened, on its way to every modifier t… |
 | [`Core/Hooks/HookPipeline.gd`](map/Core/Hooks/HookPipeline.md) | `HookPipeline` | 97 | The one place a combat number is modified and a combat event… |
@@ -33,9 +33,9 @@
 | [`Core/Hooks/ModifierQuery.gd`](map/Core/Hooks/ModifierQuery.md) | `ModifierQuery` | 121 | One combat number on its way through the modifier pipeline.… |
 | [`Core/Hooks/StatusModifierAdapter.gd`](map/Core/Hooks/StatusModifierAdapter.md) | `StatusModifierAdapter` | 110 | One unit's active statuses, presented as pipeline modifiers.… |
 | [`Core/Hooks/UnitValueModifier.gd`](map/Core/Hooks/UnitValueModifier.md) | `UnitValueModifier` | 36 | One unit's `value_modifier` field, presented as a pipeline m… |
-| [`Core/Input/ControllerSettings.gd`](map/Core/Input/ControllerSettings.md) | `ControllerSettings` | 418 | The player's gamepad bindings, plus the switch that turns ga… |
-| [`Core/Input/HotkeySettings.gd`](map/Core/Input/HotkeySettings.md) | `HotkeySettings` | 512 | The player's keyboard bindings, plus the quick-cast rules th… |
-| [`Core/Input/SteamInputDetector.gd`](map/Core/Input/SteamInputDetector.md) | `SteamInputDetector` | 319 | Answers one question: does Steam Input own this player's con… |
+| [`Core/Input/ControllerSettings.gd`](map/Core/Input/ControllerSettings.md) | `ControllerSettings` | 394 | The player's gamepad bindings, plus the switch that turns ga… |
+| [`Core/Input/HotkeySettings.gd`](map/Core/Input/HotkeySettings.md) | `HotkeySettings` | 488 | The player's keyboard bindings, plus the quick-cast rules th… |
+| [`Core/Input/SteamInputDetector.gd`](map/Core/Input/SteamInputDetector.md) | `SteamInputDetector` | 304 | Answers one question: does Steam Input own this player's con… |
 | [`Core/Inventory/CompiledItemEffect.gd`](map/Core/Inventory/CompiledItemEffect.md) | `CompiledItemEffect` | 72 | One bag item folded into what it actually does: the numbers… |
 | [`Core/Inventory/GridInventory.gd`](map/Core/Inventory/GridInventory.md) | `GridInventory` | 455 | The squad's shared bag: a fixed grid every placed item sits… |
 | [`Core/Inventory/InventorySockets.gd`](map/Core/Inventory/InventorySockets.md) | `InventorySockets` | 117 | The two calls the bag window needs to move a stone between t… |
@@ -45,14 +45,16 @@
 | [`Core/Inventory/StoneEffect.gd`](map/Core/Inventory/StoneEffect.md) | `StoneEffect` | 417 | The vocabulary a completed item and a stone share, and the c… |
 | [`Core/Inventory/StoneRunner.gd`](map/Core/Inventory/StoneRunner.md) | `StoneRunner` | 205 | Runs a compiled item effect when something happens on the bo… |
 | [`Core/Inventory/StoneText.gd`](map/Core/Inventory/StoneText.md) | `StoneText` | 308 | Turns a compiled item effect into the sentence the inventory… |
+| [`Core/JsonCoerce.gd`](map/Core/JsonCoerce.md) | `JsonCoerce` | 66 | Typed JSON coercion helpers shared by loaders, save serializ… |
 | [`Core/Localization/FontFallbackPlan.gd`](map/Core/Localization/FontFallbackPlan.md) | `FontFallbackPlan` | 241 | The scripts the interface has to draw, and the font layers t… |
-| [`Core/Localization/LanguageSettings.gd`](map/Core/Localization/LanguageSettings.md) | `LanguageSettings` | 215 | The player's interface language and the sample copy the Gene… |
+| [`Core/Localization/LanguageSettings.gd`](map/Core/Localization/LanguageSettings.md) | `LanguageSettings` | 206 | The player's interface language and the sample copy the Gene… |
 | [`Core/Localization/TranslationLoader.gd`](map/Core/Localization/TranslationLoader.md) | `TranslationLoader` | 180 | Registers the catalogs in `Data/Localization/` with Godot's… |
-| [`Core/PileSummary.gd`](map/Core/PileSummary.md) | `PileSummary` | 150 | Read-only views of the cards a battle is holding, for the pi… |
+| [`Core/PileSummary.gd`](map/Core/PileSummary.md) | `PileSummary` | 144 | Read-only views of the cards a battle is holding, for the pi… |
 | [`Core/RunRng.gd`](map/Core/RunRng.md) | `RunRng` | 71 | Named, deterministic random streams: one generator per purpo… |
 | [`Core/Save/RunCheckpoint.gd`](map/Core/Save/RunCheckpoint.md) | `RunCheckpoint` | 66 | Binds one run to the checkpoint file it is kept in: it captu… |
-| [`Core/Save/RunSaveSerializer.gd`](map/Core/Save/RunSaveSerializer.md) | `RunSaveSerializer` | 685 | Turns one run into a plain dictionary and a plain dictionary… |
+| [`Core/Save/RunSaveSerializer.gd`](map/Core/Save/RunSaveSerializer.md) | `RunSaveSerializer` | 661 | Turns one run into a plain dictionary and a plain dictionary… |
 | [`Core/Save/RunSaveStore.gd`](map/Core/Save/RunSaveStore.md) | `RunSaveStore` | 172 | Crash-safe storage for the run checkpoint: one JSON file und… |
+| [`Core/SettingsStorage.gd`](map/Core/SettingsStorage.md) | `SettingsStorage` | 20 | File IO shared by schema-versioned settings records. |
 | [`Core/Stage/BattleCameraRig.gd`](map/Core/Stage/BattleCameraRig.md) | `BattleCameraRig` | 612 | The camera behind the multi-plane battle stage: one resting… |
 | [`Core/Stage/CameraChoreography.gd`](map/Core/Stage/CameraChoreography.md) | `CameraChoreography` | 267 | The camera's script: which move each kind of skill earns, an… |
 | [`Core/Stage/CameraCue.gd`](map/Core/Stage/CameraCue.md) | `CameraCue` | 73 | One beat of a camera shot, written the way a director thinks… |
@@ -63,16 +65,16 @@
 | [`Core/StatusRegistry.gd`](map/Core/StatusRegistry.md) | `StatusRegistry` | 243 | The mechanical definition of every status, read from res://D… |
 | [`Core/Telemetry/HttpBatchSink.gd`](map/Core/Telemetry/HttpBatchSink.md) | `HttpBatchSink` | 49 | Stage 2 telemetry sink: the same crash-safe, per-event spool… |
 | [`Core/Telemetry/JsonlFileSink.gd`](map/Core/Telemetry/JsonlFileSink.md) | `JsonlFileSink` | 125 | Stage 1 telemetry sink: appends one JSON object per line to… |
-| [`Core/Telemetry/TelemetryConsent.gd`](map/Core/Telemetry/TelemetryConsent.md) | `TelemetryConsent` | 193 | Explicit opt-in gate for gameplay telemetry. The player is a… |
+| [`Core/Telemetry/TelemetryConsent.gd`](map/Core/Telemetry/TelemetryConsent.md) | `TelemetryConsent` | 183 | Explicit opt-in gate for gameplay telemetry. The player is a… |
 | [`Core/Telemetry/TelemetryDecision.gd`](map/Core/Telemetry/TelemetryDecision.md) | `TelemetryDecision` | 212 | Pure shapers for one recorded decision: what the player coul… |
-| [`Core/Telemetry/TelemetrySchema.gd`](map/Core/Telemetry/TelemetrySchema.md) | `TelemetrySchema` | 313 | Pure serialisers that turn live game objects into the plain… |
+| [`Core/Telemetry/TelemetrySchema.gd`](map/Core/Telemetry/TelemetrySchema.md) | `TelemetrySchema` | 298 | Pure serialisers that turn live game objects into the plain… |
 | [`Core/Telemetry/TelemetrySink.gd`](map/Core/Telemetry/TelemetrySink.md) | `TelemetrySink` | 30 | Abstract destination for telemetry events. The recorder neve… |
-| [`Core/Unit.gd`](map/Core/Unit.md) | `Unit` | 370 | Runtime instance of a unit on the board. Mutable HP/Shield s… |
+| [`Core/Unit.gd`](map/Core/Unit.md) | `Unit` | 355 | Runtime instance of a unit on the board. Mutable HP/Shield s… |
 | [`Core/UnitData.gd`](map/Core/UnitData.md) | `UnitData` | 20 | Template definition for a unit type. |
 | [`Data/gameDatabase.gd`](map/Data/gameDatabase.md) | `GameDatabase` | 43 | Skill definitions keyed by skill_id (effects embedded). |
 | [`Managers/AudioManager.gd`](map/Managers/AudioManager.md) | `AudioManager` | 414 | The one node that owns sound: it applies the player's mixer… |
 | [`Managers/ColorUtils.gd`](map/Managers/ColorUtils.md) | `ColorUtils` | 36 | Color definitions for BBCode |
-| [`Managers/DebugCommandRunner.gd`](map/Managers/DebugCommandRunner.md) | `DebugCommandRunner` | 385 | Tester-only mutations behind the in-game Debug menu (Scenes/… |
+| [`Managers/DebugCommandRunner.gd`](map/Managers/DebugCommandRunner.md) | `DebugCommandRunner` | 370 | Tester-only mutations behind the in-game Debug menu (Scenes/… |
 | [`Managers/EventBus.gd`](map/Managers/EventBus.md) | — | 30 | This is used as a global signal bus. Add as an Autoload. Use… |
 | [`Managers/GameManager.gd`](map/Managers/GameManager.md) | `GameManager` | 780 | Orchestrates the full game loop. Holds GameState + GameUI re… |
 | [`Managers/SkillContextFactory.gd`](map/Managers/SkillContextFactory.md) | `SkillContextFactory` | 115 | Builds the SkillContext a skill resolves against, with the a… |
@@ -131,6 +133,7 @@
 | [`Scenes/HUD/HotkeysTabView.gd`](map/Scenes/HUD/HotkeysTabView.md) | `HotkeysTabView` | 524 | The Hotkeys page of the options window: one keycap per actio… |
 | [`Scenes/HUD/HudTooltip.gd`](map/Scenes/HUD/HudTooltip.md) | `HudTooltip` | 136 | Marks a top-bar widget (or the Debug button) as one that des… |
 | [`Scenes/HUD/HudTooltipOverlay.gd`](map/Scenes/HUD/HudTooltipOverlay.md) | `HudTooltipOverlay` | 227 | Draws every hover tooltip in the game on the board's own can… |
+| [`Scenes/HUD/HudValues.gd`](map/Scenes/HUD/HudValues.md) | `HudValues` | 42 | Shared HUD helpers for percent conversion, loose booleans an… |
 | [`Scenes/HUD/InventoryBenchView.gd`](map/Scenes/HUD/InventoryBenchView.md) | `InventoryBenchView` | 260 | The crafting bench: one card per recipe, the ones the bag al… |
 | [`Scenes/HUD/InventoryBonusView.gd`](map/Scenes/HUD/InventoryBonusView.md) | `InventoryBonusView` | 81 | The squad bonus: what the items placed in the bag add to eve… |
 | [`Scenes/HUD/InventoryGridCanvas.gd`](map/Scenes/HUD/InventoryGridCanvas.md) | `InventoryGridCanvas` | 568 | The drawn half of the shared inventory: one cell per grid sq… |
@@ -148,12 +151,12 @@
 | [`Scenes/HUD/OutlineGlow.gd`](map/Scenes/HUD/OutlineGlow.md) | `OutlineGlow` | 261 | outer light border with scrolling sub-surface energy texture… |
 | [`Scenes/HUD/PauseMenuOverlay.gd`](map/Scenes/HUD/PauseMenuOverlay.md) | `PauseMenuOverlay` | 145 | The pause menu: the short stack of actions a player reaches… |
 | [`Scenes/HUD/PileViewerPopup.gd`](map/Scenes/HUD/PileViewerPopup.md) | `PileViewerPopup` | 607 | The Deck / Discard pile viewer, opened from the two top-bar… |
-| [`Scenes/HUD/ResumeRunPrompt.gd`](map/Scenes/HUD/ResumeRunPrompt.md) | `ResumeRunPrompt` | 217 | The launch-time offer to continue the run the player was in.… |
-| [`Scenes/HUD/SettingsPopup.gd`](map/Scenes/HUD/SettingsPopup.md) | `SettingsPopup` | 721 | The options window, opened from the top bar's Settings icon.… |
+| [`Scenes/HUD/ResumeRunPrompt.gd`](map/Scenes/HUD/ResumeRunPrompt.md) | `ResumeRunPrompt` | 208 | The launch-time offer to continue the run the player was in.… |
+| [`Scenes/HUD/SettingsPopup.gd`](map/Scenes/HUD/SettingsPopup.md) | `SettingsPopup` | 704 | The options window, opened from the top bar's Settings icon.… |
 | [`Scenes/HUD/SettingsRowChrome.gd`](map/Scenes/HUD/SettingsRowChrome.md) | `SettingsRowChrome` | 287 | Shared row layout for the record-backed options pages. Graph… |
 | [`Scenes/HUD/SkillTooltipPopup.gd`](map/Scenes/HUD/SkillTooltipPopup.md) | `SkillTooltipPopup` | 413 | A term the player pointed at inside the body, so its card ca… |
-| [`Scenes/HUD/SoundTabView.gd`](map/Scenes/HUD/SoundTabView.md) | `SoundTabView` | 311 | The Sound page of the options window: one row per audio bus,… |
-| [`Scenes/HUD/TelemetryConsentPopup.gd`](map/Scenes/HUD/TelemetryConsentPopup.md) | `TelemetryConsentPopup` | 336 | First-launch disclosure for gameplay telemetry: a full-scree… |
+| [`Scenes/HUD/SoundTabView.gd`](map/Scenes/HUD/SoundTabView.md) | `SoundTabView` | 294 | The Sound page of the options window: one row per audio bus,… |
+| [`Scenes/HUD/TelemetryConsentPopup.gd`](map/Scenes/HUD/TelemetryConsentPopup.md) | `TelemetryConsentPopup` | 327 | First-launch disclosure for gameplay telemetry: a full-scree… |
 | [`Scenes/HUD/TooltipIconCatalog.gd`](map/Scenes/HUD/TooltipIconCatalog.md) | `TooltipIconCatalog` | 362 | Inline icon registry for tooltip descriptions (SkillTooltipP… |
 | [`Scenes/HUD/TooltipIconEntry.gd`](map/Scenes/HUD/TooltipIconEntry.md) | `TooltipIconEntry` | 129 | One tooltip keyword/icon rule, consumed by TooltipIconCatalo… |
 | [`Scenes/HUD/TooltipInspectionState.gd`](map/Scenes/HUD/TooltipInspectionState.md) | `TooltipInspectionState` | 258 | What an open skill callout is doing, and when it belongs off… |
@@ -169,7 +172,7 @@
 | [`Skills/SkillData.gd`](map/Skills/SkillData.md) | `SkillData` | 72 | Defines one skill slot (Skill 1 or Skill 2) on a unit Holds… |
 | [`Skills/SkillEffect.gd`](map/Skills/SkillEffect.md) | `SkillEffect` | 17 | Abstract base for all skill effect components. Subclasses ov… |
 | [`Skills/SkillPreviewFormatter.gd`](map/Skills/SkillPreviewFormatter.md) | `SkillPreviewFormatter` | 573 | extends RefCounted, 27 function(s) |
-| [`Tools/BattleSimulator.gd`](map/Tools/BattleSimulator.md) | `BattleSimulator` | 373 | Drives a whole battle headlessly through the GameUI contract… |
+| [`Tools/BattleSimulator.gd`](map/Tools/BattleSimulator.md) | `BattleSimulator` | 404 | Drives a whole battle headlessly through the GameUI contract… |
 | [`Tools/CodeIndexParser.gd`](map/Tools/CodeIndexParser.md) | `CodeIndexParser` | 846 | Pure parsing layer behind Tools/gen_code_index.gd. Every fun… |
 | [`Tools/DiffReviewFormatter.gd`](map/Tools/DiffReviewFormatter.md) | `DiffReviewFormatter` | 379 | Rendering layer behind Tools/review_diff.gd. Turns the plain… |
 | [`Tools/DiffReviewParser.gd`](map/Tools/DiffReviewParser.md) | `DiffReviewParser` | 856 | Pure review layer behind Tools/review_diff.gd. Every functio… |
@@ -179,8 +182,9 @@
 | [`Tools/OneWayDoorClassifier.gd`](map/Tools/OneWayDoorClassifier.md) | `OneWayDoorClassifier` | 136 | Reversibility classification behind Tools/review_diff.gd: is… |
 | [`Tools/PlaytestActions.gd`](map/Tools/PlaytestActions.md) | `PlaytestActions` | 394 | Pure parser for a playtest action script: a list of things a… |
 | [`Tools/PlaytestFlags.gd`](map/Tools/PlaytestFlags.md) | `PlaytestFlags` | 95 | Merges a runner's `--flag name=true\|false` arguments into a… |
+| [`Tools/PlaytestMetrics.gd`](map/Tools/PlaytestMetrics.md) | `PlaytestMetrics` | 27 | Runtime budget sampling shared by the UI playtest runner. |
 | [`Tools/PlaytestRecorder.gd`](map/Tools/PlaytestRecorder.md) | `PlaytestRecorder` | 304 | Samples one `record` step: a trace row per frame per watched… |
-| [`Tools/PlaytestRunner.gd`](map/Tools/PlaytestRunner.md) | — | 893 | Opens the real battle scene and plays it with real mouse and… |
+| [`Tools/PlaytestRunner.gd`](map/Tools/PlaytestRunner.md) | — | 898 | Opens the real battle scene and plays it with real mouse and… |
 | [`Tools/PlaytestTooltips.gd`](map/Tools/PlaytestTooltips.md) | `PlaytestTooltips` | 51 | Reads the hover slab the board draws, for the playtest steps… |
 | [`Tools/ReportsDir.gd`](map/Tools/ReportsDir.md) | `ReportsDir` | 73 | Prepares the throwaway `reports/` directory a capturing tool… |
 | [`Tools/ShallowSliceRule.gd`](map/Tools/ShallowSliceRule.md) | `ShallowSliceRule` | 201 | Shallow-slicing rule behind Tools/review_diff.gd: a brand-ne… |
@@ -190,16 +194,16 @@
 | [`Tools/UiInteractionDriver.gd`](map/Tools/UiInteractionDriver.md) | `UiInteractionDriver` | 544 | Drives a live UI with real pointer and keyboard events and r… |
 | [`Tools/UiLayoutAudit.gd`](map/Tools/UiLayoutAudit.md) | `UiLayoutAudit` | 135 | Headless layout invariants for a screen at more than one vie… |
 | [`Tools/ValidationReporter.gd`](map/Tools/ValidationReporter.md) | `ValidationReporter` | 225 | GitHub Actions reporting for the game-data validator: workfl… |
-| [`Tools/WeakenedAssertionRule.gd`](map/Tools/WeakenedAssertionRule.md) | `WeakenedAssertionRule` | 180 | Assertion-strength rule behind Tools/review_diff.gd: a diff… |
+| [`Tools/WeakenedAssertionRule.gd`](map/Tools/WeakenedAssertionRule.md) | `WeakenedAssertionRule` | 182 | Assertion-strength rule behind Tools/review_diff.gd: a relax… |
 | [`Tools/check_navigation.gd`](map/Tools/check_navigation.md) | — | 762 | Test harness for the generated navigation set in Docs/. Two… |
 | [`Tools/check_scripts.gd`](map/Tools/check_scripts.md) | — | 100 | Headless compile gate: loads every project GDScript outside… |
 | [`Tools/check_spine_runtime.gd`](map/Tools/check_spine_runtime.md) | — | 137 | Headless link and compatibility gate for the spine-godot GDE… |
-| [`Tools/dataBuilder.gd`](map/Tools/dataBuilder.md) | `DataBuilder` | 809 | Converts the bulk-entry workbook (res://Data/xlsx/game_data.… |
+| [`Tools/dataBuilder.gd`](map/Tools/dataBuilder.md) | `DataBuilder` | 794 | Converts the bulk-entry workbook (res://Data/xlsx/game_data.… |
 | [`Tools/export_xlsx_to_json.gd`](map/Tools/export_xlsx_to_json.md) | — | 35 | Headless Excel -> JSON exporter for the game data pipeline.… |
 | [`Tools/gen_code_index.gd`](map/Tools/gen_code_index.md) | — | 874 | Headless symbol-index generator for this repository. Parses… |
 | [`Tools/gen_ui_theme.gd`](map/Tools/gen_ui_theme.md) | — | 140 | Writes `res://Scenes/HUD/UiTheme.tres`: the project theme, w… |
 | [`Tools/review_diff.gd`](map/Tools/review_diff.md) | — | 148 | Second-pass reviewer for a branch: summarises the diff and f… |
-| [`Tools/simulate_runs.gd`](map/Tools/simulate_runs.md) | — | 224 | Replays a run seed headlessly, or sweeps a range of seeds, a… |
+| [`Tools/simulate_runs.gd`](map/Tools/simulate_runs.md) | — | 239 | Replays a run seed headlessly, or sweeps a range of seeds, a… |
 | [`Tools/triage.gd`](map/Tools/triage.md) | — | 208 | Forward pressure: turns evidence into agent-ready task issue… |
 | [`Tools/validate_gameData.gd`](map/Tools/validate_gameData.md) | `GameDataValidatorRunner` | 366 | Headless, offline validator for the whole game-data pipeline… |
 | [`Tools/xlsx_reader.gd`](map/Tools/xlsx_reader.md) | `XlsxReader` | 172 | Reads an .xlsx workbook (a zip of XML parts) into { sheet_na… |
@@ -238,8 +242,8 @@
 | [`GDTest/DebugCommandRunnerTest.gd`](map/GDTest/DebugCommandRunnerTest.md) | `DebugCommandRunnerTest` | 148 | Locks the seams of Managers/DebugCommandRunner.gd that the t… |
 | [`GDTest/DebugFlagsTest.gd`](map/GDTest/DebugFlagsTest.md) | `DebugFlagsTest` | 82 | Locks the debug palette's Flags tab (Scenes/HUD/DebugMenuPop… |
 | [`GDTest/DebugMenuTest.gd`](map/GDTest/DebugMenuTest.md) | `DebugMenuTest` | 875 | Locks the tester debug tools (Debug button -> DebugMenuPopup… |
-| [`GDTest/DeterminismTest.gd`](map/GDTest/DeterminismTest.md) | `DeterminismTest` | 400 | Locks the property the whole telemetry story rests on: a bat… |
-| [`GDTest/DiffReviewAssertionTest.gd`](map/GDTest/DiffReviewAssertionTest.md) | `DiffReviewAssertionTest` | 235 | Fixture tests for the assertion-strength rule behind Tools/r… |
+| [`GDTest/DeterminismTest.gd`](map/GDTest/DeterminismTest.md) | `DeterminismTest` | 414 | Locks the property the whole telemetry story rests on: a bat… |
+| [`GDTest/DiffReviewAssertionTest.gd`](map/GDTest/DiffReviewAssertionTest.md) | `DiffReviewAssertionTest` | 242 | Fixture tests for the assertion-strength rule behind Tools/r… |
 | [`GDTest/DiffReviewCommentTest.gd`](map/GDTest/DiffReviewCommentTest.md) | `DiffReviewCommentTest` | 117 | Fixture tests for the comment-hygiene rule in Tools/DiffRevi… |
 | [`GDTest/DiffReviewOwnerSummaryTest.gd`](map/GDTest/DiffReviewOwnerSummaryTest.md) | `DiffReviewOwnerSummaryTest` | 221 | Fixture tests for the plain-English owner check Tools/DiffRe… |
 | [`GDTest/DiffReviewScopeTest.gd`](map/GDTest/DiffReviewScopeTest.md) | `DiffReviewScopeTest` | 32 | Fixture tests for which paths the review rules may read a de… |

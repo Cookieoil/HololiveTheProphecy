@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/PileSummary.gd` — `class_name PileSummary` extends `RefCounted`
 
-`150` lines · [back to the map](../../CODEBASE_MAP.md)
+`144` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Read-only views of the cards a battle is holding, for the pile viewer. Pure on purpose, like the rest of `Core/`: no nodes and no rendering, so the sort and the…
 
@@ -20,9 +20,9 @@ Public API:
 Private:
 - L113-130 `_reads_before`
 - L133-138 `_without_holes`
-- L141-148 `_to_int`
+- L141-142 `_to_int`
 
-Uses: Card
+Uses: Card, JsonCoerce
 Used by: GDTest/PileSummaryTest.gd, GDTest/PileViewerPlaytestTest.gd, Scenes/HUD/PileViewerPopup.gd
 Loads: —
 

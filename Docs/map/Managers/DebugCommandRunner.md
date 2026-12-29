@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Managers/DebugCommandRunner.gd` — `class_name DebugCommandRunner` extends `RefCounted`
 
-`385` lines · [back to the map](../../CODEBASE_MAP.md)
+`370` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Tester-only mutations behind the in-game Debug menu (Scenes/HUD/DebugMenuPopup.gd). Extracted from Managers/GameManager.gd, which had grown a 360-line tester to…
 
@@ -32,27 +32,27 @@ Private:
 - L109-141 `_apply_unit_command`
 - L144-164 `_apply_loop_command`
 - L175-182 `_grant_item`
-- L185-201 `_to_int`
-- L204-208 `_to_dict`
-- L211-226 `_targets`
-- L229-234 `_step_dice`
-- L237-241 `_hp_summary`
-- L244-253 `_spawn_random`
-- L256-264 `_spawn_custom`
-- L267-273 `_draw`
-- L276-284 `_buff_hand`
-- L287-296 `_discard_random`
-- L299-306 `_clear_hand`
-- L309-315 `_set_moxie`
-- L318-323 `_heal`
-- L326-335 `_damage`
-- L338-343 `_shield`
-- L346-351 `_clear_shield`
-- L354-366 `_kill`
-- L369-377 `_apply_status`
-- L380-383 `_clear_statuses`
+- L185-186 `_to_int`
+- L189-193 `_to_dict`
+- L196-211 `_targets`
+- L214-219 `_step_dice`
+- L222-226 `_hp_summary`
+- L229-238 `_spawn_random`
+- L241-249 `_spawn_custom`
+- L252-258 `_draw`
+- L261-269 `_buff_hand`
+- L272-281 `_discard_random`
+- L284-291 `_clear_hand`
+- L294-300 `_set_moxie`
+- L303-308 `_heal`
+- L311-320 `_damage`
+- L323-328 `_shield`
+- L331-336 `_clear_shield`
+- L339-351 `_kill`
+- L354-362 `_apply_status`
+- L365-368 `_clear_statuses`
 
-Uses: Card, ColorUtils, GameState, GameUI, PlacedItem, RunRng, Unit
+Uses: Card, ColorUtils, GameState, GameUI, JsonCoerce, PlacedItem, RunRng, Unit
 Used by: GDTest/DebugCommandRunnerTest.gd, GDTest/DebugMenuTest.gd, Managers/GameManager.gd
 Loads: —
 

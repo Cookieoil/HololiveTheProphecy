@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/DataLoader.gd` — `class_name DataLoader` extends `RefCounted`
 
-`566` lines · [back to the map](../../CODEBASE_MAP.md)
+`551` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Runtime loader for the game data JSON files in res://Data/json/. Those JSON files are the single source of truth; the workbook (res://Data/xlsx/game_data.xlsx)…
 
@@ -43,29 +43,29 @@ Private:
 - L176-181 `_compute_balance_hash`
 - L184-192 `_read_text`
 - L195-197 `_get_int`
-- L200-216 `_to_int`
-- L219-237 `_get_bool`
-- L240-247 `_get_string`
-- L250-260 `_get_string_array`
-- L263-268 `_get_array`
-- L269-293 `_build_skills`
-- L296-310 `_add_effects`
-- L313-335 `_sorted_effects`
-- L338-375 `_build_effect_block`
-- L378-382 `_resolve_enum`
-- L383-402 `_build_units`
-- L405-413 `_resolve_skill`
-- L416-449 `_build_waves`
-- L452-464 `_clone_unit`
-- L465-477 `_build_items`
-- L480-491 `_build_flags`
-- L495-501 `_build_statuses`
-- L504-521 `_build_config`
-- L524-540 `_build_decklist`
-- L543-549 `_build_dice_progression`
-- L552-564 `_build_config_allies`
+- L200-201 `_to_int`
+- L204-222 `_get_bool`
+- L225-232 `_get_string`
+- L235-245 `_get_string_array`
+- L248-253 `_get_array`
+- L254-278 `_build_skills`
+- L281-295 `_add_effects`
+- L298-320 `_sorted_effects`
+- L323-360 `_build_effect_block`
+- L363-367 `_resolve_enum`
+- L368-387 `_build_units`
+- L390-398 `_resolve_skill`
+- L401-434 `_build_waves`
+- L437-449 `_clone_unit`
+- L450-462 `_build_items`
+- L465-476 `_build_flags`
+- L480-486 `_build_statuses`
+- L489-506 `_build_config`
+- L509-525 `_build_decklist`
+- L528-534 `_build_dice_progression`
+- L537-549 `_build_config_allies`
 
-Uses: EffectBlock, FeatureFlags, GameDatabase, GameState, ItemDefinition, SkillData, StatusRegistry, UnitData
+Uses: EffectBlock, FeatureFlags, GameDatabase, GameState, ItemDefinition, JsonCoerce, SkillData, StatusRegistry, UnitData
 Used by: GDTest/AllyKitTest.gd, GDTest/BattleStagePlaytestTest.gd, GDTest/CameraChoreographyTest.gd, GDTest/DataLoaderTest.gd, GDTest/EffectBlockMessageTest.gd, GDTest/EnemySkillBalanceTest.gd, GDTest/ItemRulesTest.gd, GDTest/ItemSocketTest.gd, GDTest/KeywordGlossaryTest.gd, GDTest/KitProseFormatterTest.gd, GDTest/RunSaveCheckpointTest.gd, GDTest/RunSaveResumePlaytestTest.gd, GDTest/RunSaveSerializerTest.gd, GDTest/StatusRegistryTest.gd, GDTest/StoneTextTest.gd, GDTest/TelemetryFoundationTest.gd, GDTest/UnitHealthBarTest.gd, Managers/TelemetryManager.gd, Scenes/BattleScene/BattleScene.gd, Tools/BattleSimulator.gd, Tools/GameDataValidator.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd, Tools/validate_gameData.gd
 Loads: res://Data/json, res://Data/json/skills.json, res://Data/json/allies.json, res://Data/json/enemies.json, res://Data/json/waves.json, res://Data/json/config.json, res://Data/json/features.json, res://Data/json/items.json, res://Data/json/statuses.json
 

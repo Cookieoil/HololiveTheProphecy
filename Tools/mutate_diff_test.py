@@ -62,6 +62,8 @@ flip_checks = (
     ("an equality flip turns `==` into `!=`", '\tif state == "idle":', ('\tif state != "idle":', "== -> !=")),
     ("a boolean literal flips", "\tvar flag: bool = true", ("\tvar flag: bool = false", "true -> false")),
     ("a conjunction flips", "\tif a and b:", ("\tif a or b:", "and -> or")),
+    ("an addition flips to subtraction", "\tvar total: int = count + 1", ("\tvar total: int = count - 1", "+ -> -")),
+    ("a subtraction flips to addition", "\tvar total: int = count - 1", ("\tvar total: int = count + 1", "- -> +")),
 )
 for label, source_line, expected in flip_checks:
     check(label, mutate_diff._line_mutant(source_line) == expected, str(mutate_diff._line_mutant(source_line)))
@@ -72,6 +74,8 @@ quiet_checks = (
     ("a function signature is not a mutant", "func apply(count: int = 3) -> void:"),
     ("an arrow return type is not a comparison", "\tvar cb: Callable = func() -> void: pass"),
     ("a plain statement is not a mutant", "\treturn count"),
+    ("a compound assignment is not an arithmetic mutant", "\tcount += 1"),
+    ("a negative literal is not an arithmetic mutant", "\tvar offset: int = -1"),
 )
 for label, source_line in quiet_checks:
     check(label, mutate_diff._line_mutant(source_line) is None, str(mutate_diff._line_mutant(source_line)))

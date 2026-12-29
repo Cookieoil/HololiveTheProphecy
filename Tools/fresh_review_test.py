@@ -842,6 +842,75 @@ check(
 )
 
 
+fail_closed_transport = FakeTransport(
+    error=fresh_review.TransportError("HTTPError: HTTP Error 429: Too Many Requests")
+)
+fc_code, fc_report = fresh_review.run(
+    review_text="",
+    diff_text=DIFF,
+    api_key="k-test",
+    transport=fail_closed_transport,
+    fail_closed=True,
+    retries=1,
+)
+check(
+    "fail-closed turns a transport outage into a blocking check",
+    fc_code == 1 and "failed closed" in fc_report and "429" in fc_report,
+    fc_report,
+)
+fc_prose = FakeTransport("No findings, ship it.")
+fc_prose_code, fc_prose_report = fresh_review.run(
+    review_text="",
+    diff_text=DIFF,
+    api_key="k-test",
+    transport=fc_prose,
+    fail_closed=True,
+)
+check(
+    "fail-closed turns an unreadable answer into a blocking check",
+    fc_prose_code == 1 and "failed closed" in fc_prose_report and "JSON contract" in fc_prose_report,
+    fc_prose_report,
+)
+
+chunk_a = "diff --git a/Core/A.gd b/Core/A.gd\n@@ -1,1 +1,2 @@\n+" + ("a" * 35000) + "\n"
+chunk_b = "diff --git a/Core/B.gd b/Core/B.gd\n@@ -1,1 +1,2 @@\n+" + ("b" * 35000) + "\n"
+chunk_transport = FakeTransport(answer())
+chunk_code, chunk_report = fresh_review.run(
+    review_text="",
+    diff_text=chunk_a + chunk_b,
+    api_key="k-test",
+    transport=chunk_transport,
+)
+chunk_users = [call["payload"]["messages"][1]["content"] for call in chunk_transport.calls]
+check(
+    "a diff over MAX_DIFF_CHARS is split by file boundary and every chunk is reviewed",
+    chunk_code == 0
+    and len(chunk_transport.calls) == 2
+    and "Core/A.gd" in chunk_users[0]
+    and "Core/B.gd" in chunk_users[1]
+    and "Core/B.gd" not in chunk_users[0]
+    and "Reviewed 2 diff chunks" in chunk_report,
+    str([user[:80] for user in chunk_users]),
+)
+check(
+    "an explicit reasoning effort is not overridden by the one-way-door escalation",
+    fresh_review.effective_reasoning_effort("ONE-WAY DOOR", "low") == "low",
+)
+escalated = FakeTransport(answer())
+fresh_review.run(
+    review_text="Reversibility: ONE-WAY DOOR",
+    diff_text=DIFF,
+    api_key="k-test",
+    api_url="https://openrouter.ai/api/v1/chat/completions",
+    transport=escalated,
+)
+check(
+    "a one-way door escalates OpenRouter reasoning effort to high",
+    escalated.calls[0]["payload"]["reasoning"]["effort"] == "high",
+    str(escalated.calls[0]["payload"].get("reasoning")),
+)
+
+
 failures = [entry for entry in results if not entry[1]]
 for name, ok, detail in results:
     if not ok:

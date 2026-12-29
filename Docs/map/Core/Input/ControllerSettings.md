@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Input/ControllerSettings.gd` — `class_name ControllerSettings` extends `RefCounted`
 
-`418` lines · [back to the map](../../../CODEBASE_MAP.md)
+`394` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The player's gamepad bindings, plus the switch that turns gamepad play on. Pure logic, exactly like Core/Input/HotkeySettings.gd: nothing here touches a node, a…
 
@@ -56,29 +56,29 @@ Public API:
 - L238-243 `restore_defaults() -> void` — Puts every binding, the on/off switch and the deadzone back where they shipped.
 - L248-256 `to_dict() -> Dictionary` — A plain snapshot of every value, so the scene can hold it while the player experiments and put it back on Cancel.
 - L261-263 `apply_dict(data: Dictionary) -> void` — Restores a snapshot taken by `to_dict()`. Missing keys keep the current value, so a file written by an older build still loads everything it does carry.
-- L268-281 `load_from_path(path: String = "") -> void` — Re-reads the record from disk. A missing or corrupt file leaves the current bindings alone, so a bad write can never leave the board unplayable.
-- L285-294 `save_to_path(path: String = "") -> bool` — Writes the record to disk. Returns true when the file could be written.
-- L300-307 `static format_button(button: JoyButton) -> String` — The label a chip shows for `button`: A/B/X/Y, LB/RB, D-Up and friends, or the dash for an action with no button.
-- L311-312 `static is_bindable(button: JoyButton) -> bool` — True when `button` may be bound: a real button that is not the Steam overlay's.
-- L316-317 `static is_navigation(action_id: String) -> bool` — True when the action moves the board cursor rather than submitting something.
-- L322-323 `static clamp_deadzone(value: float) -> float` — A deadzone clamped into the range the page offers, so a hand-edited file can never make the cursor drift (0.0) or refuse to move at all (1.0).
-- L327-328 `static action_title(action_id: String) -> String` — The options-window title of one action.
-- L332-333 `static action_short_label(action_id: String) -> String` — The short caption drawn under one action's chip.
-- L337-338 `static action_hint(action_id: String) -> String` — The second line of one action's chip tooltip.
-- L342-344 `static action_tooltip(action_id: String, button: JoyButton) -> String` — The chip's full hover text: title, what it does, and the button it currently has.
+- L268-273 `load_from_path(path: String = "") -> void` — Re-reads the record from disk. A missing or corrupt file leaves the current bindings alone, so a bad write can never leave the board unplayable.
+- L277-279 `save_to_path(path: String = "") -> bool` — Writes the record to disk. Returns true when the file could be written.
+- L285-292 `static format_button(button: JoyButton) -> String` — The label a chip shows for `button`: A/B/X/Y, LB/RB, D-Up and friends, or the dash for an action with no button.
+- L296-297 `static is_bindable(button: JoyButton) -> bool` — True when `button` may be bound: a real button that is not the Steam overlay's.
+- L301-302 `static is_navigation(action_id: String) -> bool` — True when the action moves the board cursor rather than submitting something.
+- L307-308 `static clamp_deadzone(value: float) -> float` — A deadzone clamped into the range the page offers, so a hand-edited file can never make the cursor drift (0.0) or refuse to move at all (1.0).
+- L312-313 `static action_title(action_id: String) -> String` — The options-window title of one action.
+- L317-318 `static action_short_label(action_id: String) -> String` — The short caption drawn under one action's chip.
+- L322-323 `static action_hint(action_id: String) -> String` — The second line of one action's chip tooltip.
+- L327-329 `static action_tooltip(action_id: String, button: JoyButton) -> String` — The chip's full hover text: title, what it does, and the button it currently has.
 
 Private:
 - L160-163 `_init`
-- L348-355 `_apply_bindings`
-- L358-362 `_apply_options`
-- L365-370 `_text_of`
-- L373-379 `_action_for_button`
-- L382-383 `_default_button`
-- L386-393 `_to_button`
-- L396-403 `_to_float`
-- L406-416 `_to_bool`
+- L333-340 `_apply_bindings`
+- L343-347 `_apply_options`
+- L350-355 `_text_of`
+- L358-364 `_action_for_button`
+- L367-368 `_default_button`
+- L371-378 `_to_button`
+- L381-388 `_to_float`
+- L391-392 `_to_bool`
 
-Uses: —
+Uses: JsonCoerce, SettingsStorage
 Used by: GDTest/BattleControllerPlaytestTest.gd, GDTest/ControllerSettingsTest.gd, GDTest/HudTooltipTest.gd, GDTest/SettingsChromePlaytestTest.gd, GDTest/VendoredPluginsSmokeTest.gd, Scenes/BattleScene/BattleControllerInput.gd, Scenes/BattleScene/ControllerOptionBinding.gd, Scenes/HUD/ControllerTabView.gd, Scenes/HUD/SettingsPopup.gd
 Loads: —
 

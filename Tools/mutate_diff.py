@@ -30,8 +30,8 @@ from typing import Callable, NamedTuple
 
 TRUNK_PREFIXES = ("Core/", "Managers/", "Skills/")
 SCRIPT_SUFFIX = ".gd"
-DEFAULT_LIMIT = 4
-DEFAULT_MAX_SUITES = 8
+DEFAULT_LIMIT = 12
+DEFAULT_MAX_SUITES = 15
 DEFAULT_TIMEOUT = 180
 
 DIFF_FILE_HEADER = re.compile(r"^diff --git a/(.+?) b/(.+)$")
@@ -46,10 +46,15 @@ COMPARISONS = (
     re.compile(r"(?<![<>=!\-])>(?!=)"),
     re.compile(r"(?<![<>=!\-])<(?!=)"),
 )
+ARITHMETIC = (
+    re.compile(r"(?<=\s)\+(?=\s)"),
+    re.compile(r"(?<=\s)-(?=\s)"),
+)
 LOGIC = (re.compile(r"(?<![A-Za-z0-9_])(and|or)(?![A-Za-z0-9_])"),)
 BOOLEANS = (re.compile(r"(?<![A-Za-z0-9_])(true|false)(?![A-Za-z0-9_])"),)
 FLIP = {
     ">=": ">", "<=": "<", "==": "!=", "!=": "==", ">": ">=", "<": "<=",
+    "+": "-", "-": "+",
     "and": "or", "or": "and", "true": "false", "false": "true",
 }
 DECLARATION_PREFIXES = ("@", "func ", "static func ", "class_name ", "extends ", "signal ")
@@ -147,7 +152,7 @@ def _line_mutant(text: str) -> tuple[str, str] | None:
     stripped = mask.lstrip()
     if not stripped or stripped.startswith(DECLARATION_PREFIXES):
         return None
-    for group in (COMPARISONS, LOGIC, BOOLEANS):
+    for group in (COMPARISONS, ARITHMETIC, LOGIC, BOOLEANS):
         for pattern in group:
             found = pattern.search(mask)
             if found:

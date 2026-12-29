@@ -308,6 +308,21 @@ def check(root: pathlib.Path) -> tuple[list[str], list[str], dict[str, int]]: # 
     return findings, notes, counts
 
 
+def _tools_lines(root: pathlib.Path) -> int:
+    """Non-test lines under `Tools/`, the harness side of the ratio the grade prints."""
+    tools = root / "Tools"
+    if not tools.is_dir():
+        return 0
+    total = 0
+    for path in sorted(tools.rglob("*")):
+        if not path.is_file() or path.suffix not in (".py", ".ps1", ".gd"):
+            continue
+        if path.name.endswith("_test.py") or EXCLUDED_PARTS.intersection(path.parts):
+            continue
+        total += len(path.read_text(encoding="utf-8", errors="replace").splitlines())
+    return total
+
+
 def grade(root: pathlib.Path) -> str:
     """The bounded scorecard `--grade` prints: folders by size, oversized and unreached scripts.
 
@@ -336,6 +351,13 @@ def grade(root: pathlib.Path) -> str:
         folders.append((total, (f"{folder:<11} {len(items):>3} script(s) {total:>6} line(s), "
                                 f"largest {heaviest[0]} ({len(heaviest[1].splitlines())})")))
     sections = ["## Size by folder\n" + "\n".join(row for _, row in sorted(folders, reverse=True)[:GRADE_TOP])]
+    game_lines = sum(len(text.splitlines()) for _, text in scripts)
+    tools_lines = _tools_lines(root)
+    ratio = float(tools_lines) / float(max(game_lines, 1))
+    sections.append(
+        "## Harness vs game\n"
+        f"Tools/ non-test lines {tools_lines} vs game {game_lines} ({ratio:.2f}x)"
+    )
 
     sized = sorted(((len(text.splitlines()), name) for name, text in scripts), reverse=True)
     oversize = [f"{lines:>5} line(s)  {name}" for lines, name in sized if lines >= LARGE_SCRIPT_LINES]

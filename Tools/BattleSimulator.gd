@@ -37,6 +37,9 @@ class Recorder extends GameUI:
 	var starting_cards: int = -1
 	## The first card-conservation break, or "".
 	var card_leak: String = ""
+	## True when the policy chooses uniformly among legal decisions instead of greedy play.
+	var random_policy: bool = false
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 	func show_message(_msg: String) -> void:
 		pass
@@ -111,7 +114,15 @@ class Recorder extends GameUI:
 			]
 
 
+	func configure_policy(use_random: bool, seed_value: int = 0) -> void:
+		random_policy = use_random
+		if use_random:
+			rng.seed = seed_value
+
+
 	func _choose(state: GameState) -> Dictionary:
+		if random_policy:
+			return _choose_random(state)
 		for index: int in state.allies.size():
 			if state.allies[index].can_cast_ultimate:
 				return {"kind": "ultimate", "ally": index}
@@ -124,6 +135,26 @@ class Recorder extends GameUI:
 			if ally >= 0:
 				return {"kind": "play", "card": 0, "ally": ally}
 		return {"kind": "end_turn"}
+
+
+	func _choose_random(state: GameState) -> Dictionary:
+		var candidates: Array[Dictionary] = []
+		for index: int in state.allies.size():
+			if state.allies[index].can_cast_ultimate:
+				candidates.append({"kind": "ultimate", "ally": index})
+		if state.merges_left > 0:
+			for i: int in state.hand.size():
+				for j: int in range(i + 1, state.hand.size()):
+					if state.can_merge_pair(state.hand[i], state.hand[j]):
+						candidates.append({"kind": "merge", "a": i, "b": j})
+		if state.actions_left > 0:
+			for card_index: int in state.hand.size():
+				for ally_index: int in state.allies.size():
+					if not state.allies[ally_index].is_dead:
+						candidates.append({"kind": "play", "card": card_index, "ally": ally_index})
+		if candidates.is_empty():
+			return {"kind": "end_turn"}
+		return candidates[rng.randi_range(0, candidates.size() - 1)]
 
 
 	func _first_legal_merge(state: GameState) -> Array:

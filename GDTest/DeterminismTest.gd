@@ -229,6 +229,20 @@ func test_a_recorded_plan_replays_against_a_fresh_board() -> void:
 ## named streams instead of one, and each is still a function of the seed alone - which is
 ## what makes the flag safe to canary rather than a second source of nondeterminism.
 ## (That the split really decouples the draws is GDTest/RunRngTest.gd's job.)
+func test_the_random_policy_replays_from_the_same_seed() -> void:
+	var first: BattleSimulator = _simulator()
+	first.recorder.configure_policy(true, SEED)
+	await _run(SEED, first)
+	var second: BattleSimulator = _simulator()
+	second.recorder.configure_policy(true, SEED)
+	await _run(SEED, second)
+
+	assert_bool(first.manager.game_running).is_false()
+	assert_int(first.recorder.decisions.size()).is_greater(0)
+	assert_str("|".join(first.recorder.trace)).is_equal("|".join(second.recorder.trace))
+	assert_str(BattleSimulator.Recorder.invariant_break(first.manager.state)).is_equal("")
+
+
 func test_the_named_streams_flag_replays_the_shipped_battle() -> void:
 	var first: BattleSimulator = _simulator()
 	await first.run_shipped(SEED, {RunRng.FLAG: true})

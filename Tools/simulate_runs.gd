@@ -32,6 +32,8 @@ const TRACE_LIMIT: int = 40
 const WATCHDOG_FRAMES: int = 600
 ## The flag that forces a staged feature flag on for the run.
 const ARG_FLAG: String = "--flag"
+const ARG_POLICY: String = "--policy"
+const POLICY_RANDOM: String = "random"
 #endregion
 
 
@@ -39,11 +41,13 @@ const ARG_FLAG: String = "--flag"
 var _failures: PackedStringArray = PackedStringArray()
 var _watchdog: int = 0
 var _running_seed: int = 0
+var _random_policy: bool = false
 #endregion
 
 
 #region Lifecycle Methods
 func _ready() -> void:
+	_random_policy = _resolve_policy()
 	var seed_value: int = _arg_int("--seed", DEFAULT_SEED)
 	var sweep: int = _arg_int("--seeds", 0)
 	if sweep > 0:
@@ -142,10 +146,21 @@ func _run(seed_value: int) -> BattleSimulator:
 	_running_seed = seed_value
 	var sim: BattleSimulator = BattleSimulator.new()
 	add_child(sim)
+	sim.recorder.configure_policy(_random_policy, seed_value)
 	_watchdog = WATCHDOG_FRAMES
 	await sim.run_shipped(seed_value, _flags())
 	_watchdog = 0
 	return sim
+
+
+func _resolve_policy() -> bool:
+	var choice: String = _arg_value(ARG_POLICY, "")
+	if choice.is_empty() or choice == "greedy":
+		return false
+	if choice == POLICY_RANDOM:
+		return true
+	_fail("%s expects greedy or random, got '%s'" % [ARG_POLICY, choice])
+	return false
 
 
 func _report(seed_value: int, sim: BattleSimulator) -> void:

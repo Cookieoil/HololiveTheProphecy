@@ -17,10 +17,13 @@ on:
       - "Skills/**"
       - "Core/**"
       - ".github/workflows/balance_sim.yml"
+  schedule:
+    - cron: "0 4 * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
+  issues: write
 
 concurrency:
   group: balance-sim-${{ github.ref }}
@@ -76,6 +79,7 @@ jobs:
       # count up); the win rate and turn averages are printed, not asserted, because a
       # balance re-tune legitimately moves them and only a human decides where they belong.
       - name: Replay 50 seeds (soft-lock guard)
+        if: github.event_name != 'schedule'
         timeout-minutes: 10
         run: |
           set -euo pipefail
@@ -87,3 +91,32 @@ jobs:
             grep simulate /tmp/sim.txt || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Nightly fuzz and soak sweep
+        if: github.event_name == 'schedule'
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          godot --headless --path . res://Tools/simulate_runs.tscn -- --seeds 200 --max-turns 50 | tee /tmp/nightly.txt
+          godot --headless --path . res://Tools/simulate_runs.tscn -- --seeds 200 --max-turns 50 --policy random | tee /tmp/fuzz.txt
+          {
+            echo '### Nightly fuzz and soak sweep'
+            echo ''
+            echo '```'
+            grep simulate /tmp/nightly.txt /tmp/fuzz.txt || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Open or update failure issue
+        if: failure() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          EXISTING="$(gh issue list --state open --search 'Nightly balance fuzz failed in:title' --json number --jq '.[0].number // ""')"
+          BODY="Nightly balance or random fuzz failed on ${{ github.sha }}. Repro: godot --headless --path . res://Tools/simulate_runs.tscn -- --seeds 200 --max-turns 50 --policy random"
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --body "$BODY"
+          else
+            gh issue create --title "Nightly balance fuzz failed on ${{ github.sha }}" --body "$BODY"
+          fi

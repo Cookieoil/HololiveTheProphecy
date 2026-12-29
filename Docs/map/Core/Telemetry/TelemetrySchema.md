@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Telemetry/TelemetrySchema.gd` — `class_name TelemetrySchema` extends `RefCounted`
 
-`313` lines · [back to the map](../../../CODEBASE_MAP.md)
+`298` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Pure serialisers that turn live game objects into the plain Dictionaries the telemetry spool stores. Every function is static and side-effect free, so the shape…
 
@@ -35,9 +35,9 @@ Public API:
 - L248-251 `static ratio(numerator: int, denominator: int) -> float`
 - L254-259 `static living_count(units: Array[Unit]) -> int`
 - L266-290 `static run_started_snapshot(state: GameState, game_version: String, balance_hash: String, player_run_number: int, ally_lineup: Array) -> Dictionary` — The values a run opens with, stored on `run_started`. Built here for the same reason every other event is: the recorder routes, this file decides what an event…
-- L295-311 `static to_int(value: Variant, fallback: int = 0) -> int` — Coerces any Variant into an int (dictionaries read back from JSON are floats).
+- L295-296 `static to_int(value: Variant, fallback: int = 0) -> int` — Coerces any Variant into an int (dictionaries read back from JSON are floats).
 
-Uses: Card, EnemyIntent, GameState, SkillData, Unit
+Uses: Card, EnemyIntent, GameState, JsonCoerce, SkillData, Unit
 Used by: Core/Hooks/StatusModifierAdapter.gd, Core/Telemetry/TelemetryDecision.gd, GDTest/AccessibilitySettingsTest.gd, GDTest/AudioSystemTest.gd, GDTest/ControllerSettingsTest.gd, GDTest/GraphicsSettingsTest.gd, GDTest/HotkeySettingsTest.gd, GDTest/RunSaveCheckpointTest.gd, GDTest/RunSaveStoreTest.gd, GDTest/SkillContextFactoryTest.gd, GDTest/TelemetryConsentTest.gd, GDTest/TelemetryDecisionTest.gd, GDTest/TelemetryTest.gd, GDTest/TelemetryUploaderAuthTest.gd, GDTest/TelemetryUploaderTest.gd, GDTest/TurnLoopTest.gd, Managers/GameManager.gd, Managers/TelemetryManager.gd, Tools/BattleSimulator.gd
 Loads: —
 

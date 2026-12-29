@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Gameplay/GameplaySettings.gd` — `class_name GameplaySettings` extends `RefCounted`
 
-`169` lines · [back to the map](../../../CODEBASE_MAP.md)
+`160` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The player's gameplay preferences, starting with Battle Speed: the record behind the speed gauge on the General page. Pure on purpose, like LanguageSettings and…
 
@@ -30,15 +30,15 @@ Public API:
 - L98-102 `static index_of(speed: float) -> int` — The index of a stop in SPEEDS, or -1 when the number is not one of them.
 - L106-109 `static speed_at(index: int) -> float` — The stop at an index, and the shipped one for an index off either end.
 - L116-121 `static label_for(speed: float) -> String` — What the gauge writes on a stop: `1×`, `1.25×`, `1.5×`, `1.75×`, `2×`. Derived from the number rather than kept in a parallel list of strings, because two lists…
-- L125-132 `load_from_path(path: String = "") -> void` — Loads the record from disk. A missing or corrupt file leaves the defaults in place.
-- L136-145 `save_to_path(path: String = "") -> bool` — Saves the record. Returns false when the file cannot be written.
+- L125-130 `load_from_path(path: String = "") -> void` — Loads the record from disk. A missing or corrupt file leaves the defaults in place.
+- L134-136 `save_to_path(path: String = "") -> bool` — Saves the record. Returns false when the file cannot be written.
 
 Private:
 - L46-48 `_init`
-- L150-157 `_read_speed`
-- L161-167 `_legacy_speed`
+- L141-148 `_read_speed`
+- L152-158 `_legacy_speed`
 
-Uses: —
+Uses: SettingsStorage
 Used by: Core/Gameplay/BattleSpeedProfile.gd, GDTest/GameplaySettingsTest.gd, GDTest/GeneralTabPlaytestTest.gd, Scenes/BattleScene/GeneralOptionBinding.gd, Scenes/HUD/GeneralTabView.gd, Scenes/HUD/SettingsPopup.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
 Loads: —
 

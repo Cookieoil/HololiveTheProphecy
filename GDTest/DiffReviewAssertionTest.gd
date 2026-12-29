@@ -72,24 +72,48 @@ func test_deleting_an_assertion_with_no_production_change_is_flagged() -> void:
 	assert_str(_where(result, "weakened_assertion")).is_equal("GDTest/ThingTest.gd")
 
 
-func test_a_production_change_explains_an_assertion_update() -> void:
-	var fixture: String = "\n".join([
-		"diff --git a/Core/Thing.gd b/Core/Thing.gd",
-		"--- a/Core/Thing.gd",
-		"+++ b/Core/Thing.gd",
+func _changed_code_fixture(
+	path_value: String, declaration: String, before: String, after: String, test_body: Array[String]
+) -> String:
+	var lines: Array[String] = [
+		"diff --git a/%s b/%s" % [path_value, path_value],
+		"--- a/%s" % path_value,
+		"+++ b/%s" % path_value,
 		"@@ -1,2 +1,2 @@",
-		" func value() -> int:",
-		"-\treturn 3",
-		"+\treturn 6",
+		declaration,
+		"-\t%s" % before,
+		"+\t%s" % after,
 		"diff --git a/GDTest/ThingTest.gd b/GDTest/ThingTest.gd",
 		"--- a/GDTest/ThingTest.gd",
 		"+++ b/GDTest/ThingTest.gd",
+	]
+	lines.append_array(test_body)
+	lines.append("")
+	return "\n".join(lines)
+
+
+func _relaxed_fixture(path_value: String, declaration: String) -> String:
+	return _changed_code_fixture(path_value, declaration, "return 3", "return 6", [
 		"@@ -10,3 +10,3 @@",
 		" func test_thing() -> void:",
 		" \tvar value: int = 1",
 		"-\tassert_int(value).is_equal(3)",
 		"+\tassert_int(value).is_not_null()",
-		"",
+	])
+
+
+func test_a_production_change_does_not_hide_a_relaxed_matcher() -> void:
+	var fixture: String = _relaxed_fixture("Core/Thing.gd", " func value() -> int:")
+	assert_bool(_rules(_review(fixture)).has("weakened_assertion")).is_true()
+
+
+func test_a_production_change_explains_a_deleted_assertion() -> void:
+	var fixture: String = _changed_code_fixture("Core/Thing.gd", " func value() -> int:",
+		"return 3", "return 6", [
+		"@@ -10,3 +10,2 @@",
+		" func test_thing() -> void:",
+		" \tvar value: int = 1",
+		"-\tassert_int(value).is_equal(3)",
 	])
 	assert_bool(_rules(_review(fixture)).has("weakened_assertion")).is_false()
 
@@ -172,26 +196,9 @@ func test_a_new_test_above_a_relaxed_assertion_does_not_hide_it() -> void:
 	assert_str(_where(result, "weakened_assertion")).is_equal("GDTest/ThingTest.gd:6")
 
 
-func test_a_tools_change_explains_an_assertion_update() -> void:
-	var fixture: String = "\n".join([
-		"diff --git a/Tools/ThingRule.gd b/Tools/ThingRule.gd",
-		"--- a/Tools/ThingRule.gd",
-		"+++ b/Tools/ThingRule.gd",
-		"@@ -1,2 +1,2 @@",
-		" static func value() -> int:",
-		"-\treturn 3",
-		"+\treturn 6",
-		"diff --git a/GDTest/ThingTest.gd b/GDTest/ThingTest.gd",
-		"--- a/GDTest/ThingTest.gd",
-		"+++ b/GDTest/ThingTest.gd",
-		"@@ -10,3 +10,3 @@",
-		" func test_thing() -> void:",
-		" \tvar value: int = 1",
-		"-\tassert_int(value).is_equal(3)",
-		"+\tassert_int(value).is_not_null()",
-		"",
-	])
-	assert_bool(_rules(_review(fixture)).has("weakened_assertion")).is_false()
+func test_a_tools_change_does_not_hide_a_relaxed_matcher() -> void:
+	var fixture: String = _relaxed_fixture("Tools/ThingRule.gd", " static func value() -> int:")
+	assert_bool(_rules(_review(fixture)).has("weakened_assertion")).is_true()
 
 
 func test_helper_declarations_and_calls_named_assert_are_not_counted() -> void:

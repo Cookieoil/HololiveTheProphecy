@@ -1,8 +1,8 @@
 class_name WeakenedAssertionRule
 extends RefCounted
-## Assertion-strength rule behind Tools/review_diff.gd: a diff that only deletes or relaxes
-## a `GDTest/` assertion while no code under test changed is the RT-14 shape - the suite
-## goes green, the bug stays, and the diff looks like a tolerance change.
+## Assertion-strength rule behind Tools/review_diff.gd: a relaxed `GDTest/` matcher is the
+## RT-14 shape even when production code changed - a deletion is explained by a production
+## edit, but replacing a value check with `is_not_null` never is.
 ##
 ## Pure - parsed files in, findings out - so the rule is unit-testable against inline diff
 ## fixtures, and Tools/DiffReviewParser.gd stays inside the anti-slop file-size ceiling.
@@ -34,13 +34,12 @@ const IDENTIFIER_CHARS: String = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRST
 ## an assertion or relaxes it to a weaker matcher while no changed path is code under test.
 static func findings(files: Array[Dictionary]) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	if _changes_code_under_test(files):
-		return result
+	var code_changed: bool = _changes_code_under_test(files)
 	for file: Dictionary in files:
 		var path_value: String = CodeIndexParser.dict_string(file, "path")
 		if not path_value.begins_with(TEST_DIR) or not path_value.ends_with(SCRIPT_SUFFIX):
 			continue
-		result.append_array(_file_findings(path_value, CodeIndexParser.dict_array(file, "entries")))
+		result.append_array(_file_findings(path_value, CodeIndexParser.dict_array(file, "entries"), code_changed))
 	return result
 #endregion
 
@@ -64,28 +63,28 @@ static func _is_code_under_test(path_value: String) -> bool:
 	return false
 
 
-static func _file_findings(path_value: String, entries: Array) -> Array[Dictionary]:
+static func _file_findings(path_value: String, entries: Array, code_changed: bool) -> Array[Dictionary]:
 	var findings: Array[Dictionary] = []
 	var block: Array[Dictionary] = []
 	for raw: Variant in entries:
 		var entry: Dictionary = _dict(raw)
 		var kind: String = CodeIndexParser.dict_string(entry, "kind")
 		if kind != "added" and kind != "removed":
-			findings.append_array(_flush_block(path_value, block))
+			findings.append_array(_flush_block(path_value, block, code_changed))
 			block = []
 			continue
 		if kind == "added" and _starts_new_hunk(block, CodeIndexParser.dict_int(entry, "line")):
-			findings.append_array(_flush_block(path_value, block))
+			findings.append_array(_flush_block(path_value, block, code_changed))
 			block = []
 		block.append(entry)
-	findings.append_array(_flush_block(path_value, block))
+	findings.append_array(_flush_block(path_value, block, code_changed))
 	return findings
 
 
-static func _flush_block(path_value: String, block: Array[Dictionary]) -> Array[Dictionary]:
+static func _flush_block(path_value: String, block: Array[Dictionary], code_changed: bool) -> Array[Dictionary]:
 	if block.is_empty():
 		return []
-	return _block_findings(path_value, block)
+	return _block_findings(path_value, block, code_changed)
 
 
 static func _starts_new_hunk(block: Array[Dictionary], line: int) -> bool:
@@ -98,7 +97,7 @@ static func _starts_new_hunk(block: Array[Dictionary], line: int) -> bool:
 	return line != last_added + 1
 
 
-static func _block_findings(path_value: String, block: Array[Dictionary]) -> Array[Dictionary]:
+static func _block_findings(path_value: String, block: Array[Dictionary], code_changed: bool) -> Array[Dictionary]:
 	var removed: Array[String] = []
 	var added: Array[Dictionary] = []
 	for entry: Dictionary in block:
@@ -111,12 +110,15 @@ static func _block_findings(path_value: String, block: Array[Dictionary]) -> Arr
 			added.append({"text": text, "line": CodeIndexParser.dict_int(entry, "line")})
 	if removed.is_empty():
 		return []
-	if added.size() < removed.size():
+	var relaxed: Array[Dictionary] = _relaxed_findings(path_value, removed, added)
+	if not relaxed.is_empty():
+		return relaxed
+	if added.size() < removed.size() and not code_changed:
 		var lost: int = removed.size() - added.size()
 		var line: int = 0 if added.is_empty() else CodeIndexParser.dict_int(added[0], "line")
 		return [_finding(path_value, line,
 			"%d assertion line(s) removed with no code-under-test change; fix the code or keep the assertion" % lost)]
-	return _relaxed_findings(path_value, removed, added)
+	return []
 
 
 static func _relaxed_findings(path_value: String, removed: Array[String], added: Array[Dictionary]) -> Array[Dictionary]:
@@ -135,7 +137,7 @@ static func _relaxed_findings(path_value: String, removed: Array[String], added:
 		if not _is_weak(CodeIndexParser.dict_string(entry, "text")):
 			continue
 		findings.append(_finding(path_value, CodeIndexParser.dict_int(entry, "line"),
-			"assertion relaxed to a weaker matcher with no code-under-test change; fix the code or keep the value assertion"))
+			"assertion relaxed to a weaker matcher; fix the code or keep the value assertion"))
 	return findings
 
 

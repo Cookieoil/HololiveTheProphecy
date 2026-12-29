@@ -295,24 +295,9 @@ static func _flag_value(raw: Variant) -> bool:
 
 
 static func _to_bool(raw: Variant, fallback: bool) -> bool:
-	if raw is bool:
-		var bool_value: bool = raw
-		return bool_value
-	if raw is int:
-		var int_value: int = raw
-		return int_value != 0
-	if raw is float:
-		var float_value: float = raw
-		return not is_zero_approx(float_value)
-	return fallback
+	return JsonCoerce.to_bool(raw, fallback)
 
 
 static func _to_int(raw: Variant, fallback: int) -> int:
-	if raw is int:
-		var int_value: int = raw
-		return int_value
-	if raw is float:
-		var float_value: float = raw
-		return int(float_value)
-	return fallback
+	return JsonCoerce.to_int_number(raw, fallback)
 #endregion
