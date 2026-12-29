@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/SettingsRowChrome.gd` — `class_name SettingsRowChrome` extends `RefCounted`
 
-`352` lines · [back to the map](../../../CODEBASE_MAP.md)
+`361` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Shared row layout for the record-backed options pages. Graphics and Accessibility are two pages of one window, so a setting on either page has to be the same wi…
 
@@ -51,11 +51,12 @@ Public API:
 - L270-283 `static make_description_strip() -> Label` — The one-line strip the options window shows the hovered or focused setting's help in. Drawn once by the window and filled by the page's own controls, so a hover…
 - L287-294 `static show_description(strip: Label, payload: String) -> void` — Shows `payload`'s body - the line after its title - in the strip.
 - L298-301 `static clear_description(strip: Label) -> void` — Empties the strip.
-- L306-322 `static adopt_help(root: Node, strip: Label) -> void` — Routes every help-carrying control under `root` into the strip instead of a floating slab, so the pointer never opens a box over the row it is describing.
+- L307-319 `static adopt_help(root: Node, strip: Label, on_show: Callable = Callable()) -> void` — Routes every help-carrying control under `root` into the strip instead of a floating slab, so the pointer never opens a box over the row it is describing. A val…
 
 Private:
-- L327-341 `_make_segment_stop`
-- L344-350 `_make_value_label`
+- L324-333 `_help_for`
+- L336-350 `_make_segment_stop`
+- L353-359 `_make_value_label`
 
 Uses: CanvasDropdown, HotkeysTabView, HudTooltipOverlay, UiPalette
 Used by: GDTest/SettingsChromePlaytestTest.gd, Scenes/HUD/AccessibilityTabView.gd, Scenes/HUD/ControllerTabView.gd, Scenes/HUD/GeneralTabView.gd, Scenes/HUD/GraphicsTabView.gd, Scenes/HUD/HotkeysTabView.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SoundTabView.gd

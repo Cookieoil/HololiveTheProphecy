@@ -18,6 +18,9 @@ static var hover_delay_sec: float = TooltipSettings.DEFAULT_DELAY
 ## True when non-essential hover hints stay shut. The overlay still opens a tooltip that
 ## carries hidden state - a status definition, a recipe, a disabled reason.
 static var minimal: bool = TooltipSettings.DEFAULT_MINIMAL
+## True while the kill switch has turned description-strip routing off, so a settings row
+## opens the board's floating slab again as it shipped.
+static var strip_help_off: bool
 #endregion
 
 #region Public Methods
@@ -38,8 +41,19 @@ static func set_minimal(value: bool) -> void:
 	minimal = value
 
 
+## Sets the description-strip routing directly.
+static func set_strip_help(value: bool) -> void:
+	strip_help_off = not value
+
+
+## True while a settings row's help reads in the description strip instead of a slab.
+static func strip_help() -> bool:
+	return not strip_help_off
+
+
 ## Puts the comfort back to what shipped.
 static func reset() -> void:
 	hover_delay_sec = TooltipSettings.DEFAULT_DELAY
 	minimal = TooltipSettings.DEFAULT_MINIMAL
+	strip_help_off = false
 #endregion

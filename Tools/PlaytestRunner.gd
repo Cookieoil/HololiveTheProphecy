@@ -215,7 +215,7 @@ func _step_hover_stat() -> void:
 # QUIET: a settings row's help reads in the description strip, not a slab beside the row.
 func _step_settings_tooltip(slider: HSlider) -> void:
 	_driver.hover_control(slider)
-	await _frames(SETTLE_FRAMES)
+	await _frames(SETTLE_FRAMES + int(ceilf(TooltipSettings.DELAYS[TooltipSettings.DELAYS.size() - 1] * 60.0)))
 	var overlay: HudTooltipOverlay = PlaytestTooltips.overlay(get_tree().root)
 	if overlay == null:
 		_record("a Settings row gets a tooltip", false, "there is no HudTooltipOverlay")

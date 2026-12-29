@@ -107,7 +107,7 @@ Private:
 - L871-876 `_failed_step_count`
 - L879-890 `_finish`
 
-Uses: AccessibilityProfile, AccessibilityTabView, AudioSettings, BattleScene, Card, CardUI, DataLoader, DisplayRevertDialog, GameState, GameplaySettings, GeneralTabView, GraphicsTabView, HotkeySettings, HotkeysTabView, HudTooltipOverlay, MoxieOrbUI, PlaytestActions, PlaytestFlags, PlaytestMetrics, PlaytestRecorder, PlaytestTooltips, ReportsDir, RunSaveStore, SoundTabView, UiInteractionDriver, Unit
+Uses: AccessibilityProfile, AccessibilityTabView, AudioSettings, BattleScene, Card, CardUI, DataLoader, DisplayRevertDialog, GameState, GameplaySettings, GeneralTabView, GraphicsTabView, HotkeySettings, HotkeysTabView, HudTooltipOverlay, MoxieOrbUI, PlaytestActions, PlaytestFlags, PlaytestMetrics, PlaytestRecorder, PlaytestTooltips, ReportsDir, RunSaveStore, SoundTabView, TooltipSettings, UiInteractionDriver, Unit
 Used by: —
 Loads: res://Scenes/BattleScene/BattleScene.tscn, res://reports/ui-playtest, res://
 

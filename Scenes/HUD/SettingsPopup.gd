@@ -124,6 +124,7 @@ var description_label: Label
 var _dragging: bool = false
 var _dirty: bool = false
 var _tab_ring: bool = false
+var _tooltip_comfort: bool = true
 #endregion
 
 #region Onready Variables
@@ -244,9 +245,14 @@ func set_language_group_visible(shown: bool) -> void:
 ## Shows or hides the General page's Tooltips group. A staged flag that is off leaves the
 ## page's other groups where they were.
 func set_tooltips_group_visible(shown: bool) -> void:
+	_tooltip_comfort = shown
 	if general_view == null:
 		return
 	general_view.set_tooltips_visible(shown)
+	if shown:
+		_adopt_row_help()
+	else:
+		clear_description()
 
 
 ## Pushes a TooltipSettings into the General page's Tooltips group without emitting any
@@ -433,7 +439,7 @@ func _wire_layout() -> void:
 	_attach_dropdowns()
 	_connect_layout()
 	_tabs.mouse_exited.connect(clear_description)
-	_adopt_row_help()
+	_tabs.tab_changed.connect(_on_tab_changed)
 
 
 func _bind_scene_nodes() -> void:
@@ -589,6 +595,8 @@ static func _mount_page(page: ScrollContainer, view: Control) -> void:
 ## Shows `text` in the strip under the tabs. A hover over a settings row writes here instead
 ## of opening a slab beside the row it describes.
 func show_description(text: String) -> void:
+	if not _tooltip_comfort:
+		return
 	SettingsRowChrome.show_description(description_label, text)
 
 
@@ -599,7 +607,9 @@ func clear_description() -> void:
 
 # ADOPT: the page's help reads in the strip, not a slab over the row beside it.
 func _adopt_row_help() -> void:
-	SettingsRowChrome.adopt_help(_tabs, description_label)
+	if not _tooltip_comfort:
+		return
+	SettingsRowChrome.adopt_help(_tabs, description_label, show_description)
 
 
 func _set_page_hidden(title: String, hide_page: bool) -> void:
@@ -738,6 +748,10 @@ func _on_battle_speed_changed(speed: float) -> void:
 func _on_tooltip_delay_changed(delay: float) -> void:
 	_set_dirty(true)
 	tooltip_delay_changed.emit(delay)
+
+
+func _on_tab_changed(_tab: int) -> void:
+	clear_description()
 
 
 func _on_minimal_tooltips_toggled(enabled: bool) -> void:

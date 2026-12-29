@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleScene/GeneralOptionBinding.gd` — `class_name GeneralOptionBinding` extends `RefCounted`
 
-`286` lines · [back to the map](../../../CODEBASE_MAP.md)
+`288` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Owns the General page of the options window: the LanguageSettings and GameplaySettings records behind its two groups, the locale it hands the engine, and the pa…
 
@@ -29,27 +29,27 @@ Public API:
 - L119-127 `refresh_staged_flags() -> void` — Applies the staged flags and republishes the pacing, without repainting either page. The flag set resolves inside GameManager.setup_game(), after this window wa…
 - L138-141 `apply_locale() -> void` — Points the engine at the stored locale. Called after every preview and after a rollback, so the words on screen and the locale the engine would translate with a…
 - L147-148 `apply_speed() -> void` — Publishes the pace every animator reads. Called after every stop and after a rollback, and once more when the experiment's flag set resolves, so a run outside t…
-- L154-159 `apply_tooltip() -> void` — Publishes the tooltip comfort the overlay reads. Called after every stop and after a rollback, and once more when the experiment's flag set resolves: a run outs…
+- L154-161 `apply_tooltip() -> void` — Publishes the tooltip comfort the overlay reads. Called after every stop and after a rollback, and once more when the experiment's flag set resolves: a run outs…
 
 Private:
-- L163-166 `_active_speed`
-- L169-173 `_translation_active`
-- L176-180 `_feature_active`
-- L183-187 `_speed_active`
-- L190-194 `_tooltip_active`
-- L197-202 `_state`
-- L206-209 `_on_language_changed`
-- L212-217 `_on_battle_speed_changed`
-- L220-225 `_on_tooltip_delay_changed`
-- L228-233 `_on_minimal_tooltips_toggled`
-- L236-240 `_on_opened`
-- L243-249 `_on_accepted`
-- L252-265 `_on_cancelled`
-- L268-275 `_on_restore_defaults`
-- L278-279 `_on_wave_started`
-- L282-284 `_on_scene_exited`
+- L165-168 `_active_speed`
+- L171-175 `_translation_active`
+- L178-182 `_feature_active`
+- L185-189 `_speed_active`
+- L192-196 `_tooltip_active`
+- L199-204 `_state`
+- L208-211 `_on_language_changed`
+- L214-219 `_on_battle_speed_changed`
+- L222-227 `_on_tooltip_delay_changed`
+- L230-235 `_on_minimal_tooltips_toggled`
+- L238-242 `_on_opened`
+- L245-251 `_on_accepted`
+- L254-267 `_on_cancelled`
+- L270-277 `_on_restore_defaults`
+- L280-281 `_on_wave_started`
+- L284-286 `_on_scene_exited`
 
 Uses: BattleScene, BattleSpeedProfile, FeatureFlags, GameState, GameplaySettings, LanguageSettings, SettingsPopup, TooltipProfile, TooltipSettings, TranslationLoader
-Used by: GDTest/GeneralTabPlaytestTest.gd, Scenes/BattleScene/BattleScene.gd
+Used by: GDTest/GeneralTabPlaytestTest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, Scenes/BattleScene/BattleScene.gd
 Loads: —
 

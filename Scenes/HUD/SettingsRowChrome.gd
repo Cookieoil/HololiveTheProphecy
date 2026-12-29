@@ -302,8 +302,9 @@ static func clear_description(strip: Label) -> void:
 
 
 ## Routes every help-carrying control under `root` into the strip instead of a floating slab,
-## so the pointer never opens a box over the row it is describing.
-static func adopt_help(root: Node, strip: Label) -> void:
+## so the pointer never opens a box over the row it is describing. A valid `on_show` receives
+## the payload instead of writing `strip`, so the window keeps its own gate in one place.
+static func adopt_help(root: Node, strip: Label, on_show: Callable = Callable()) -> void:
 	if root == null or strip == null:
 		return
 	for node: Node in root.find_children("*", "Control", true, false):
@@ -314,16 +315,24 @@ static func adopt_help(root: Node, strip: Label) -> void:
 			continue
 		# ADOPT: every control, so a tooltip filled later (MSAA, Mute) still reads in the strip.
 		control.set_meta(HudTooltipOverlay.TOOLTIP_FOOTER_META, true)
-		control.mouse_entered.connect(
-			func() -> void: show_description(strip, control.tooltip_text)
-		)
-		control.focus_entered.connect(
-			func() -> void: show_description(strip, control.tooltip_text)
-		)
+		control.mouse_entered.connect(func() -> void: _help_for(control, strip, on_show))
+		control.focus_entered.connect(func() -> void: _help_for(control, strip, on_show))
 #endregion
 
 
 #region Private Methods
+static func _help_for(control: Control, strip: Label, on_show: Callable) -> void:
+	var anchor: Control = control
+	while anchor != null and anchor.tooltip_text.strip_edges().is_empty():
+		anchor = anchor.get_parent_control()
+	if anchor == null:
+		return
+	if on_show.is_valid():
+		on_show.call(anchor.tooltip_text)
+		return
+	show_description(strip, anchor.tooltip_text)
+
+
 static func _make_segment_stop(
 	tooltip: String, label: String, group: ButtonGroup, index: int, on_selected: Callable
 ) -> Button:

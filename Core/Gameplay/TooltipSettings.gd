@@ -91,11 +91,11 @@ func is_shipped() -> bool:
 
 ## The stop nearest `sec`; a tie half-way between two stops takes the shorter one.
 static func snap_delay(sec: float) -> float:
-	var best: float = DELAYS[0]
-	for stop: float in DELAYS:
-		if absf(stop - sec) < absf(best - sec):
-			best = stop
-	return best
+	if sec <= (DELAYS[0] + DELAYS[1]) * 0.5:
+		return DELAYS[0]
+	if sec <= (DELAYS[1] + DELAYS[2]) * 0.5:
+		return DELAYS[1]
+	return DELAYS[2]
 
 
 ## The index of a stop in DELAYS, or -1 when the number is not one of them.
@@ -117,10 +117,7 @@ static func delay_at(index: int) -> float:
 ## list of strings, because two lists that have to stay the same length drift the moment a
 ## stop is added to one of them.
 static func label_for(sec: float) -> String:
-	var index: int = index_of(snap_delay(sec))
-	if index < 0:
-		index = index_of(DEFAULT_DELAY)
-	return DELAY_LABELS[index]
+	return DELAY_LABELS[index_of(snap_delay(sec))]
 
 
 ## Loads the record from disk. A missing or corrupt file leaves the defaults in place.

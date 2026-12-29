@@ -53,7 +53,8 @@ func test_a_snapshot_round_trips_and_a_foreign_value_falls_back() -> void:
 
 func test_a_tie_takes_the_shorter_stop_and_delay_at_clamps_to_the_default() -> void:
 	assert_float(TooltipSettings.snap_delay(0.225)).is_equal(0.0)
-	assert_float(TooltipSettings.snap_delay(0.65)).is_equal(0.85)
+	assert_float(TooltipSettings.snap_delay(0.65)).is_equal(0.45)
+	assert_float(TooltipSettings.snap_delay(0.66)).is_equal(0.85)
 	assert_float(TooltipSettings.delay_at(-1)).is_equal(TooltipSettings.DEFAULT_DELAY)
 	assert_float(TooltipSettings.delay_at(TooltipSettings.DELAYS.size())).is_equal(
 		TooltipSettings.DEFAULT_DELAY
@@ -72,6 +73,15 @@ func test_save_and_load_round_trip_and_a_missing_folder_refuses_the_write() -> v
 	assert_float(restored.hover_delay_sec).is_equal(0.85)
 
 	assert_bool(settings.save_to_path(UNWRITABLE_PATH)).is_false()
+
+
+## The description-strip routing is a toggle the kill switch turns off and reset restores.
+func test_the_profile_strip_routing_toggles_and_resets() -> void:
+	assert_bool(TooltipProfile.strip_help()).is_true()
+	TooltipProfile.set_strip_help(false)
+	assert_bool(TooltipProfile.strip_help()).is_false()
+	TooltipProfile.reset()
+	assert_bool(TooltipProfile.strip_help()).is_true()
 
 
 func test_the_profile_mirrors_the_record_and_resets() -> void:

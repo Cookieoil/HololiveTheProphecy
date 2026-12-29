@@ -38,9 +38,9 @@ const TOOLTIP_BUILDER_META: StringName = &"tooltip_builder"
 ## The slab is kept this far inside the window's edge, so a tooltip on a corner widget is never
 ## half off the screen.
 const SCREEN_MARGIN: float = 8.0
-## How long a hand-off between two controls coasts for. The slab the pointer just left is
-## already open, so sweeping across a row of icons should change its text, not flash it shut
-## and make the pointer wait the full delay again.
+## The longest a hand-off between two controls waits. The slab the pointer just left is already
+## open, so sweeping across a row of icons changes its text after this short coast instead of
+## the full delay.
 const WARM_HANDOFF_SEC: float = 0.12
 ## How long an open slab survives the pointer crossing a gap between two widgets. Without it a
 ## one-pixel gutter resets the dwell and the slab flashes on every sweep along the bar.
@@ -127,11 +127,11 @@ func _process(delta: float) -> void:
 		_candidate = target
 		_dwell = 0.0
 		_warm_grace = WARM_GRACE_SEC if TooltipProfile.hover_delay_sec > 0.0 else 0.0
+		show_for(target)
 		return
 	if target != _candidate:
 		_candidate = target
-		# A slab already on screen makes the next one a hand-off, not a cold hover.
-		_dwell = WARM_HANDOFF_SEC if is_open() or _warm_grace > 0.0 else 0.0
+		_dwell = 0.0
 	_dwell += delta
 	var needed: float = delay_for(target)
 	if is_open() or _warm_grace > 0.0:
@@ -162,6 +162,7 @@ func show_for(anchor: Control) -> void:
 		hide_tooltip()
 		return
 	if is_open() and anchor == _anchor and payload == _payload:
+		_place_near(anchor.get_global_rect())
 		return
 	var content: Control = _build_custom(builder)
 	if builder.is_valid() and content == null:
@@ -172,13 +173,14 @@ func show_for(anchor: Control) -> void:
 	if content == null:
 		hide_tooltip()
 		return
+	var was_visible: bool = _slab.visible
 	_clear_content()
 	_slab.add_child(content)
 	_anchor = anchor
 	_payload = payload
 	_slab.visible = true
 	_place_near(anchor.get_global_rect())
-	_fade_in()
+	_fade_in(not was_visible)
 
 
 ## The custom content builder a control carries, or an invalid `Callable` when it has none.
@@ -290,11 +292,14 @@ func _build_custom(builder: Callable) -> Control:
 	return content
 
 
-func _fade_in() -> void:
+# REUSE: an open slab keeps its alpha, so a warm hand-off changes words without blinking.
+func _fade_in(animate: bool = true) -> void:
 	if _fade != null and _fade.is_valid():
 		_fade.kill()
 	_slab.modulate.a = 1.0
-	if AccessibilityProfile.reduced_motion:
+	if not animate or AccessibilityProfile.reduced_motion:
+		return
+	if TooltipProfile.hover_delay_sec <= 0.0:
 		return
 	_slab.modulate.a = 0.0
 	_fade = create_tween()
@@ -307,7 +312,7 @@ func _fade_in() -> void:
 func _resolve_hovered() -> Control:
 	var node: Control = get_viewport().gui_get_hovered_control()
 	while node != null and is_instance_valid(node):
-		if node.has_meta(TOOLTIP_FOOTER_META):
+		if TooltipProfile.strip_help() and node.has_meta(TOOLTIP_FOOTER_META):
 			return null
 		if node.is_visible_in_tree() and not node.tooltip_text.strip_edges().is_empty():
 			return node

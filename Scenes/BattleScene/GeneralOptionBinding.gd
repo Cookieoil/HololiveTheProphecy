@@ -155,7 +155,9 @@ func apply_tooltip() -> void:
 	if not _tooltip_active():
 		TooltipProfile.set_hover_delay(0.0)
 		TooltipProfile.set_minimal(false)
+		TooltipProfile.set_strip_help(false)
 		return
+	TooltipProfile.set_strip_help(true)
 	TooltipProfile.apply(tooltip)
 #endregion
 

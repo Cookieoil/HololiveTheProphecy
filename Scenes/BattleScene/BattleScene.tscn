@@ -357,6 +357,7 @@ offset_right = 122.0
 offset_bottom = -15.0
 grow_vertical = 0
 text = "Debug ▴"
+tooltip_text = "Debug - F1\nOpen the tester menu."
 script = ExtResource("8_hudtip")
 
 [node name="HudTooltipLayer" type="CanvasLayer" parent="."]

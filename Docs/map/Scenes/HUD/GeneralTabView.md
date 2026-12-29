@@ -87,6 +87,6 @@ Private:
 - L360-363 `_on_minimal_toggled`
 
 Uses: CanvasDropdown, FontFallbackPlan, GameplaySettings, LanguageSettings, SettingsRowChrome, TooltipSettings, UiPalette
-Used by: GDTest/GeneralTabPlaytestTest.gd, Scenes/HUD/SettingsPopup.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
+Used by: GDTest/GeneralTabPlaytestTest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, Scenes/HUD/SettingsPopup.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
 Loads: —
 
