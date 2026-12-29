@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/DiffReviewTest.gd` — `class_name DiffReviewTest` extends `GdUnitTestSuite`
 
-`887` lines · [back to the map](../../CODEBASE_MAP.md)
+`900` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Fixture tests for the review layer behind Tools/review_diff.gd: the rules in Tools/DiffReviewParser.gd and the rendering in Tools/DiffReviewFormatter.gd. Each f…
 
@@ -27,30 +27,31 @@ Public API:
 - L381-391 `test_test_suite_methods_are_not_treated_as_public_api() -> void` — GDScript has no private tests, so a suite's method names are not "new API surface".
 - L472-481 `test_review_tier_covers_folders_files_and_measured_fan_in() -> void`
 - L497-501 `test_oversize_counts_source_churn_but_not_regenerated_docs() -> void`
-- L504-535 `test_a_docs_mention_of_the_flag_registry_is_not_a_feature_gate() -> void`
-- L538-542 `test_fan_in_from_map_reads_the_used_by_line() -> void`
-- L545-548 `test_blast_radius_follows_the_trunk_rule() -> void`
-- L551-554 `test_markdown_report_leads_with_the_blast_radius() -> void`
-- L559-574 `test_a_blank_line_inside_a_new_test_does_not_hide_its_assertion() -> void` — A blank line between arrange and act must not be read as the end of the test: every suite here writes it that way, and the rule is blocking under --strict.
-- L580-596 `test_a_rewritten_test_keeps_the_assertion_its_new_body_adds() -> void` — A test rewritten in place keeps the assertion its new body adds, even though the body the diff shows mixes unchanged and removed lines: the rule walks the body'…
-- L601-615 `test_a_rewrite_that_drops_its_assertion_is_flagged() -> void` — The other half of the same walk: a test rewritten without an assertion is still flagged, even though the hunk above it still carries the assertion it deleted -…
-- L619-632 `test_a_wrapped_test_signature_still_finds_its_assertion() -> void` — A wrapped signature keeps the body open until the `:` closes it.
-- L636-647 `test_a_comment_mentioning_assert_does_not_count_as_an_assertion() -> void` — A test whose only mention of the word is a comment still cannot fail.
-- L652-670 `test_an_empty_test_does_not_borrow_the_next_tests_assertion() -> void` — Two tests added back to back: the first one's empty body must not borrow the second one's assertion.
-- L680-686 `test_adversarial_section_names_the_deep_context_and_the_invariants() -> void`
-- L692-700 `test_the_adversarial_brief_points_at_the_glossary_and_the_two_axes() -> void` — The brief hands a fresh reviewer the repo's rules and its vocabulary, not only the invariants, and names both axes: a scope-creep or vocabulary miss is a fit fa…
-- L704-707 `test_a_collapsible_adversarial_brief_is_wrapped_in_details() -> void` — The brief is collapsed in the pull-request comment so the report stays a screenful.
-- L712-717 `test_fan_in_counts_runtime_dependents_only() -> void` — Only what ships decides the fan-in: otherwise adding unit tests to an isolated leaf widget would promote it to trunk and demand a line-by-line read of a HUD too…
-- L722-727 `test_a_scene_or_shader_change_asks_for_visual_proof() -> void` — A flagged change that touches scenes or shaders needs the rendered snapshot: the headless gates rasterise nothing.
-- L732-747 `test_the_report_caps_its_finding_list() -> void` — A report longer than the cap is cut with a footer, not dumped: the reviewer exists to lower review cost.
-- L751-761 `test_a_comment_naming_the_flag_api_is_not_a_feature_gate() -> void` — A note-to-self that names a flag is prose: only a real read counts as a gate.
-- L765-775 `test_a_banned_pattern_in_a_comment_is_not_flagged() -> void` — Documenting a ban in a comment is not a call to the banned API.
-- L781-819 `test_a_staged_rollout_is_judged_on_its_own_entry() -> void` — Each flag is judged on its own entry, so a declared canary beside an undeclared one neither explains for it nor hides behind it - and a reason already sitting o…
-- L822-828 `test_a_feature_gated_change_is_reported_and_an_undeclared_rollout_is_flagged() -> void`
-- L831-839 `test_a_new_test_without_an_assertion_is_flagged_and_promoted_by_strict() -> void`
-- L867-871 `test_vendored_code_is_not_reviewed_as_project_code() -> void` — Third-party code is judged by its upstream tag: the compile, lint, index and architecture gates all skip `addons/`, so the review must not fail a pre-push run o…
-- L875-878 `test_a_project_edit_beside_a_vendored_tree_is_still_reviewed() -> void` — Skipping the vendor tree must not swallow the project's own line beside it.
-- L882-886 `test_vendored_files_have_their_own_area_and_no_oversize() -> void` — A vendored file is not game code, and a 500-line import is not a diff to split.
+- L504-514 `test_oversize_hard_ceiling_is_advisory_until_strict() -> void`
+- L517-548 `test_a_docs_mention_of_the_flag_registry_is_not_a_feature_gate() -> void`
+- L551-555 `test_fan_in_from_map_reads_the_used_by_line() -> void`
+- L558-561 `test_blast_radius_follows_the_trunk_rule() -> void`
+- L564-567 `test_markdown_report_leads_with_the_blast_radius() -> void`
+- L572-587 `test_a_blank_line_inside_a_new_test_does_not_hide_its_assertion() -> void` — A blank line between arrange and act must not be read as the end of the test: every suite here writes it that way, and the rule is blocking under --strict.
+- L593-609 `test_a_rewritten_test_keeps_the_assertion_its_new_body_adds() -> void` — A test rewritten in place keeps the assertion its new body adds, even though the body the diff shows mixes unchanged and removed lines: the rule walks the body'…
+- L614-628 `test_a_rewrite_that_drops_its_assertion_is_flagged() -> void` — The other half of the same walk: a test rewritten without an assertion is still flagged, even though the hunk above it still carries the assertion it deleted -…
+- L632-645 `test_a_wrapped_test_signature_still_finds_its_assertion() -> void` — A wrapped signature keeps the body open until the `:` closes it.
+- L649-660 `test_a_comment_mentioning_assert_does_not_count_as_an_assertion() -> void` — A test whose only mention of the word is a comment still cannot fail.
+- L665-683 `test_an_empty_test_does_not_borrow_the_next_tests_assertion() -> void` — Two tests added back to back: the first one's empty body must not borrow the second one's assertion.
+- L693-699 `test_adversarial_section_names_the_deep_context_and_the_invariants() -> void`
+- L705-713 `test_the_adversarial_brief_points_at_the_glossary_and_the_two_axes() -> void` — The brief hands a fresh reviewer the repo's rules and its vocabulary, not only the invariants, and names both axes: a scope-creep or vocabulary miss is a fit fa…
+- L717-720 `test_a_collapsible_adversarial_brief_is_wrapped_in_details() -> void` — The brief is collapsed in the pull-request comment so the report stays a screenful.
+- L725-730 `test_fan_in_counts_runtime_dependents_only() -> void` — Only what ships decides the fan-in: otherwise adding unit tests to an isolated leaf widget would promote it to trunk and demand a line-by-line read of a HUD too…
+- L735-740 `test_a_scene_or_shader_change_asks_for_visual_proof() -> void` — A flagged change that touches scenes or shaders needs the rendered snapshot: the headless gates rasterise nothing.
+- L745-760 `test_the_report_caps_its_finding_list() -> void` — A report longer than the cap is cut with a footer, not dumped: the reviewer exists to lower review cost.
+- L764-774 `test_a_comment_naming_the_flag_api_is_not_a_feature_gate() -> void` — A note-to-self that names a flag is prose: only a real read counts as a gate.
+- L778-788 `test_a_banned_pattern_in_a_comment_is_not_flagged() -> void` — Documenting a ban in a comment is not a call to the banned API.
+- L794-832 `test_a_staged_rollout_is_judged_on_its_own_entry() -> void` — Each flag is judged on its own entry, so a declared canary beside an undeclared one neither explains for it nor hides behind it - and a reason already sitting o…
+- L835-841 `test_a_feature_gated_change_is_reported_and_an_undeclared_rollout_is_flagged() -> void`
+- L844-852 `test_a_new_test_without_an_assertion_is_flagged_and_promoted_by_strict() -> void`
+- L880-884 `test_vendored_code_is_not_reviewed_as_project_code() -> void` — Third-party code is judged by its upstream tag: the compile, lint, index and architecture gates all skip `addons/`, so the review must not fail a pre-push run o…
+- L888-891 `test_a_project_edit_beside_a_vendored_tree_is_still_reviewed() -> void` — Skipping the vendor tree must not swallow the project's own line beside it.
+- L895-899 `test_vendored_files_have_their_own_area_and_no_oversize() -> void` — A vendored file is not game code, and a 500-line import is not a diff to split.
 
 Private:
 - L8-16 `_rules`
@@ -67,8 +68,8 @@ Private:
 - L437-456 `_feature_fixture`
 - L459-469 `_test_fixture`
 - L484-494 `_bulk_fixture`
-- L673-677 `_finding_of`
-- L842-861 `_vendored_fixture`
+- L686-690 `_finding_of`
+- L855-874 `_vendored_fixture`
 
 Uses: CodeIndexParser, DiffReviewFormatter, DiffReviewParser
 Used by: —

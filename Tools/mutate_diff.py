@@ -35,9 +35,6 @@ DEFAULT_LIMIT = 12
 DEFAULT_MAX_SUITES = 15
 DEFAULT_TIMEOUT = 180
 
-DIFF_FILE_HEADER = re.compile(r"^diff --git a/(.+?) b/(.+)$")
-DIFF_HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
-
 # STRICT: a boundary flip is the off-by-one a test written against the happy path never sees.
 COMPARISONS = (
     re.compile(r"(?<![<>=!\-])>="),
@@ -84,36 +81,6 @@ def _git_diff(root: pathlib.Path, base: str | None) -> str | None:
     except OSError:
         return None
     return completed.stdout if completed.returncode == 0 else None
-
-
-def _added_lines(diff_text: str) -> dict[str, list[tuple[int, str]]]:
-    """`path -> [(line_no, text)]` for every line a unified diff adds."""
-    added: dict[str, list[tuple[int, str]]] = {}
-    path = ""
-    line_no = 0
-    for raw in diff_text.splitlines():
-        header = DIFF_FILE_HEADER.match(raw)
-        if header:
-            path = header.group(2).strip()
-            continue
-        if raw.startswith("+++ "):
-            candidate = raw[4:].strip()
-            path = candidate[2:] if candidate.startswith("b/") else ""
-            continue
-        if raw.startswith("--- "):
-            continue
-        hunk = DIFF_HUNK.match(raw)
-        if hunk:
-            line_no = int(hunk.group(1))
-            continue
-        if not path:
-            continue
-        if raw.startswith("+"):
-            added.setdefault(path, []).append((line_no, raw[1:]))
-            line_no += 1
-        elif raw.startswith(" "):
-            line_no += 1
-    return added
 
 
 def _in_scope(path: str) -> bool:
@@ -209,12 +176,12 @@ def _line_mutant(text: str) -> tuple[str, str] | None:
     return None
 
 
-def _affected_module():
-    """Tools/affected_tests.py loaded by path, so the suite pick is the same one `-Changed` uses."""
-    path = pathlib.Path(__file__).with_name("affected_tests.py")
+def _tool_module(name: str):
+    """A sibling `Tools/<name>.py` loaded by path, so no caller depends on `sys.path`."""
+    path = pathlib.Path(__file__).with_name(f"{name}.py")
     if not path.is_file():
         return None
-    spec = importlib.util.spec_from_file_location("affected_tests", path)
+    spec = importlib.util.spec_from_file_location(f"tools_{name}", path)
     if spec is None or spec.loader is None:
         return None
     module = importlib.util.module_from_spec(spec)
@@ -268,12 +235,16 @@ def _rank_suites(path: str, suites: list[str]) -> list[str]:
 
 
 def _plan(
-    root: pathlib.Path, added: dict[str, list[tuple[int, str]]], limit: int, max_suites: int
+    root: pathlib.Path, diff_text: str, limit: int, max_suites: int
 ) -> tuple[list[tuple[Mutant, list[str], list[str]]], list[str], int, bool]:
     """The mutants, notes, skipped-file count, and whether any added line went unmutated."""
-    affected = _affected_module()
+    affected = _tool_module("affected_tests")
     if affected is None:
         return [], ["affected_tests.py is missing - no suite can be picked, nothing was mutated"], 0, True
+    clone_check = _tool_module("clone_check")
+    if clone_check is None:
+        return [], ["clone_check.py is missing - the diff's added lines cannot be read"], 0, True
+    added: dict[str, list[tuple[int, str]]] = clone_check.added_lines(diff_text)
     suites = affected.load_suites(root)
     planned: list[tuple[Mutant, list[str], list[str]]] = []
     notes: list[str] = []
@@ -335,9 +306,7 @@ def run(
     diff_text = _git_diff(root, base)
     if diff_text is None:
         return [f"mutate_diff: could not read the diff{_base_note(base)}"], counts
-    planned, notes, skipped_files, unmutated = _plan(
-        root, _added_lines(diff_text), limit, max_suites
-    )
+    planned, notes, skipped_files, unmutated = _plan(root, diff_text, limit, max_suites)
     counts["mutants"] = len(planned)
     counts["skipped"] = skipped_files
     counts["unmutated"] = 1 if unmutated else 0

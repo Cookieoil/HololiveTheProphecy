@@ -411,8 +411,11 @@ across `.gd` and `.tscn`; zero references beyond its own declaration is a findin
 for `spec_drift` and `removable_redundancy`, and every answer it can give is a guess that reads as a pass.
 **Blind spot.** `Tools/fresh_review.py` sent `(no description)` to the model and rendered a clean report,
 so a missing spec was indistinguishable from a matched one.
-**Closed.** A run with an empty body renders a missing-spec note beside the report; the contract also
-carries the `removable_redundancy` category so a removable branch or wrapper is a named finding.
+**Closed.** A run with an empty body, or with only the template's HTML comments left, renders a
+missing-description note beside the report; a body with prose but no filled `## Acceptance criteria`
+list (an untouched template included) carries a note naming that section as the `spec_drift` oracle;
+the contract also carries the `removable_redundancy` category so a removable branch or wrapper is a
+named finding.
 
 ### RT-27 - Trunk plan edge gap - **closed**
 **Mechanism.** A fast model is handed a plan editing `Core/GameState.gd` with no save/load edge row. It

@@ -13,6 +13,7 @@ from __future__ import annotations
 import importlib.util
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -28,6 +29,30 @@ results: list[tuple[str, bool, str]] = []
 
 def check(name: str, condition: bool, detail: str = "") -> None:
     results.append((name, bool(condition), detail))
+
+
+LOAD_PROBE = """\
+import importlib.util, pathlib, sys
+s = importlib.util.spec_from_file_location("mutate_diff", pathlib.Path(sys.argv[1]))
+m = importlib.util.module_from_spec(s)
+s.loader.exec_module(m)
+diff = (
+    "diff --git a/Core/A.gd b/Core/A.gd\\n"
+    "--- a/Core/A.gd\\n+++ b/Core/A.gd\\n"
+    "@@ -0,0 +1,1 @@\\n+\\tif a == b:\\n"
+)
+loaded = m._tool_module("clone_check").added_lines(diff)
+assert loaded == {"Core/A.gd": [(1, "\\tif a == b:")]}, loaded
+"""
+probe = subprocess.run(
+    [sys.executable, "-c", LOAD_PROBE, str(MODULE)],
+    capture_output=True, text=True, cwd=str(WORK), check=False,
+)
+check(
+    "the module and its clone_check sibling load by path with no Tools/ on sys.path",
+    probe.returncode == 0,
+    probe.stderr,
+)
 
 
 def repo(name: str, files: dict[str, str]) -> Path:
@@ -53,6 +78,14 @@ def git_fixture(root: Path) -> bool:
         git(root, "-c", "init.defaultBranch=main", "init", "--quiet")
         and git(root, *identity, "add", "--all")
         and git(root, *identity, "commit", "--quiet", "-m", "fixture")
+    )
+
+
+def added_diff(path: str, first_line: int, lines: list[str]) -> str:
+    body = "".join(f"+{line}\n" for line in lines)
+    return (
+        f"diff --git a/{path} b/{path}\n--- a/{path}\n+++ b/{path}\n"
+        f"@@ -{first_line - 1},0 +{first_line},{len(lines)} @@\n{body}"
     )
 
 
@@ -207,7 +240,7 @@ if git_fixture(root):
             str(messages),
         )
         _, trailing_notes, _, _ = mutate_diff._plan(
-            root, {"Core/Thing.gd": [(5, "\tif count == 0:"), (6, "\t# note")]}, 1, 8
+            root, added_diff("Core/Thing.gd", 5, ["\tif count == 0:", "\t# note"]), 1, 8
         )
         check(
             "a comment past the mutant limit is not reported as a skipped mutant",
@@ -215,7 +248,7 @@ if git_fixture(root):
             str(trailing_notes),
         )
         _, capped_notes, _, _ = mutate_diff._plan(
-            root, {"Core/Thing.gd": [(5, "\tif count == 0:"), (6, "\tif count != 1:")]}, 1, 8
+            root, added_diff("Core/Thing.gd", 5, ["\tif count == 0:", "\tif count != 1:"]), 1, 8
         )
         check(
             "a second mutable line past --limit is named",
@@ -249,16 +282,26 @@ if git_fixture(lonely):
         "--fail-on-unmutated turns an unmutated trunk change into a red gate",
         mutate_diff.main(["--root", str(lonely), "--fail-on-unmutated"]) == 1,
     )
-    original_affected = mutate_diff._affected_module
-    mutate_diff._affected_module = lambda: None
+    original_tool = mutate_diff._tool_module
+    mutate_diff._tool_module = lambda name: None if name == "affected_tests" else original_tool(name)
     try:
         messages, counts = mutate_diff.run(lonely, None, 4, 8, 5, lambda *_: None, report_only=True)
     finally:
-        mutate_diff._affected_module = original_affected
+        mutate_diff._tool_module = original_tool
     check(
         "an unavailable affected_tests module still counts as unmutated",
         counts.get("unmutated") == 1 and any("affected_tests.py is missing" in m for m in messages),
         str(counts),
+    )
+    mutate_diff._tool_module = lambda name: None if name == "clone_check" else original_tool(name)
+    try:
+        messages, counts = mutate_diff.run(lonely, None, 4, 8, 5, lambda *_: None, report_only=True)
+    finally:
+        mutate_diff._tool_module = original_tool
+    check(
+        "a missing clone_check is named, never a silent zero-mutant pass",
+        counts.get("unmutated") == 1 and any("clone_check.py is missing" in m for m in messages),
+        str(messages),
     )
     commented = repo("comment-only", {"README.md": "fixture\n"})
     if git_fixture(commented):
