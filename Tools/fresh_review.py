@@ -826,7 +826,7 @@ def run(
     dropped_claims: list[str] = []
     downgraded = 0
     usages: list[object] = []
-    failure_reason = ""
+    chunk_failures: list[str] = []
     for chunk_index, chunk in enumerate(chunks, start=1):
         payload = build_payload(
             model,
@@ -844,26 +844,25 @@ def run(
             sender, api_url, headers, payload, timeout, retries, retry_delay
         )
         if completion is None:
-            failure_reason = f"the endpoint did not answer ({error})"
-            if len(chunks) > 1:
-                failure_reason = f"chunk {chunk_index} of {len(chunks)}: {failure_reason}"
-            break
+            chunk_failures.append(f"chunk {chunk_index}: the endpoint did not answer ({error})"
+                                  if len(chunks) > 1 else f"the endpoint did not answer ({error})")
+            continue
         usages.append(completion.get("usage"))
         content = completion.get("content")
         findings, readable = extract_findings(content if isinstance(content, str) else "")
         if not readable:
             if completion.get("finish_reason") == "length":
                 limit = max_tokens if max_tokens > 0 else DEFAULT_MAX_TOKENS
-                failure_reason = f"the model `{_inline(model)}` hit the output limit (max_tokens={limit}) before answering"
+                reason = f"the model `{_inline(model)}` hit the output limit (max_tokens={limit}) before answering"
             else:
-                failure_reason = f"the model `{_inline(model)}` answered outside the JSON contract, so no finding was read"
-            if len(chunks) > 1:
-                failure_reason = f"chunk {chunk_index} of {len(chunks)}: {failure_reason}"
-            break
+                reason = f"the model `{_inline(model)}` answered outside the JSON contract, so no finding was read"
+            chunk_failures.append(f"chunk {chunk_index}: {reason}" if len(chunks) > 1 else reason)
+            continue
         grounded, dropped, downgraded_chunk = ground_findings(findings, diff_text)
         collected.extend(grounded)
         dropped_claims.extend(dropped)
         downgraded += downgraded_chunk
+    failure_reason = "; ".join(chunk_failures)
     usage_line = format_usage(_merge_usage(usages))
     if failure_reason and not collected:
         report = render_failed(failure_reason) if fail_closed else render_skipped(failure_reason)

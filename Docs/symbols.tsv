@@ -5381,20 +5381,20 @@ _offer	func	Scenes/BattleScene/RunSaveBinding.gd:132-152	(stored: Dictionary) ->
 _on_accepted	func	Scenes/BattleScene/DisplayOptionBinding.gd:589-590	() -> void
 _on_accepted	func	Scenes/BattleScene/GeneralOptionBinding.gd:190-194	() -> void
 _on_accessibility_changed	func	Scenes/BattleScene/DisplayOptionBinding.gd:583-586	(snapshot: Dictionary) -> void
-_on_accessibility_changed	func	Scenes/HUD/SettingsPopup.gd:677-679	(snapshot: Dictionary) -> void
+_on_accessibility_changed	func	Scenes/HUD/SettingsPopup.gd:673-675	(snapshot: Dictionary) -> void
 _on_action_pressed	func	Scenes/HUD/DebugMenuPopup.gd:779-780	(command: String, args: Dictionary) -> void
 _on_agree_pressed	func	Scenes/HUD/TelemetryConsentPopup.gd:320-321	() -> void
 _on_ally_ultimate_requested	func	Scenes/BattleScene/BattleScene.gd:459-460	(ally: Unit) -> void
-_on_apply_pressed	func	Scenes/HUD/SettingsPopup.gd:621-622	() -> void
+_on_apply_pressed	func	Scenes/HUD/SettingsPopup.gd:617-618	() -> void
 _on_aspect_selected	func	Scenes/HUD/GraphicsTabView.gd:364-369	(index: int) -> void
 _on_backdrop_gui_input	func	Scenes/HUD/PileViewerPopup.gd:579-582	(event: InputEvent) -> void
 _on_backdrop_input	func	Scenes/HUD/InventoryPopup.gd:763-767	(event: InputEvent) -> void
 _on_battle_speed_changed	func	Scenes/BattleScene/GeneralOptionBinding.gd:176-181	(speed: float) -> void
-_on_battle_speed_changed	func	Scenes/HUD/SettingsPopup.gd:687-689	(speed: float) -> void
+_on_battle_speed_changed	func	Scenes/HUD/SettingsPopup.gd:683-685	(speed: float) -> void
 _on_bound	func	Scenes/BattleScene/ControllerOptionBinding.gd:131-133	(action_id: String, button: JoyButton) -> void
 _on_button_hovered	func	Scenes/BattleScene/InventoryBinding.gd:212-217	(hovered: bool) -> void
 _on_button_pressed	func	Scenes/BattleScene/InventoryBinding.gd:206-209	() -> void
-_on_cancel_pressed	func	Scenes/HUD/SettingsPopup.gd:625-626	() -> void
+_on_cancel_pressed	func	Scenes/HUD/SettingsPopup.gd:621-622	() -> void
 _on_cancelled	func	Scenes/BattleScene/DisplayOptionBinding.gd:593-594	() -> void
 _on_cancelled	func	Scenes/BattleScene/GeneralOptionBinding.gd:197-206	() -> void
 _on_card_discarded	func	Managers/AudioManager.gd:375-376	(_card: Card) -> void
@@ -5419,11 +5419,11 @@ _on_chip_pressed	func	Scenes/HUD/ControllerTabView.gd:422-428	(action_id: String
 _on_clicked	func	GDTest/KeywordInspectionTest.gd:71-72	(keyword_id: String) -> void
 _on_close_pressed	func	Scenes/HUD/DebugMenuPopup.gd:775-776	() -> void
 _on_close_pressed	func	Scenes/HUD/InventoryPopup.gd:750-751	() -> void
-_on_close_pressed	func	Scenes/HUD/SettingsPopup.gd:629-630	() -> void
+_on_close_pressed	func	Scenes/HUD/SettingsPopup.gd:625-626	() -> void
 _on_colorblind_next	func	Scenes/HUD/AccessibilityTabView.gd:200-201	() -> void
 _on_colorblind_prev	func	Scenes/HUD/AccessibilityTabView.gd:196-197	() -> void
-_on_controller_bound	func	Scenes/HUD/SettingsPopup.gd:663-665	(action_id: String, button: JoyButton) -> void
-_on_controller_enabled_toggled	func	Scenes/HUD/SettingsPopup.gd:658-660	(enabled: bool) -> void
+_on_controller_bound	func	Scenes/HUD/SettingsPopup.gd:659-661	(action_id: String, button: JoyButton) -> void
+_on_controller_enabled_toggled	func	Scenes/HUD/SettingsPopup.gd:654-656	(enabled: bool) -> void
 _on_craft_pressed	func	Scenes/HUD/InventoryBenchView.gd:253-254	(recipe_id: String) -> void
 _on_craft_pressed	func	Scenes/HUD/InventoryPopup.gd:849-860	(recipe_id: String) -> void
 _on_damage_dealt	func	Managers/AudioManager.gd:379-380	(_source: Unit, _target: Unit, _amount: int, _hp_lost: int) -> void
@@ -5455,15 +5455,15 @@ _on_game_over	func	Scenes/BattleScene/ConsentGateBinding.gd:85-86	(_victory: boo
 _on_game_over	func	Scenes/HUD/BattleOverlayController.gd:767-777	(_victory: bool) -> void
 _on_give_up_confirmed	func	Scenes/BattleScene/PauseMenuBinding.gd:133-136	() -> void
 _on_graphics_changed	func	Scenes/BattleScene/DisplayOptionBinding.gd:570-580	(snapshot: Dictionary) -> void
-_on_graphics_changed	func	Scenes/HUD/SettingsPopup.gd:672-674	(snapshot: Dictionary) -> void
+_on_graphics_changed	func	Scenes/HUD/SettingsPopup.gd:668-670	(snapshot: Dictionary) -> void
 _on_header_gui_input	func	Scenes/HUD/DebugMenuPopup.gd:765-772	(event: InputEvent) -> void
-_on_header_gui_input	func	Scenes/HUD/SettingsPopup.gd:693-700	(event: InputEvent) -> void
+_on_header_gui_input	func	Scenes/HUD/SettingsPopup.gd:689-696	(event: InputEvent) -> void
 _on_high_contrast_toggled	func	Scenes/HUD/AccessibilityTabView.gd:212-217	(pressed: bool) -> void
-_on_hotkey_bound	func	Scenes/HUD/SettingsPopup.gd:633-635	(action_id: String, keycode: Key) -> void
-_on_hotkey_indicator_toggled	func	Scenes/HUD/SettingsPopup.gd:648-650	(enabled: bool) -> void
-_on_hotkey_quick_cast_all	func	Scenes/HUD/SettingsPopup.gd:643-645	(enabled: bool) -> void
-_on_hotkey_quick_cast_toggled	func	Scenes/HUD/SettingsPopup.gd:638-640	(action_id: String, enabled: bool) -> void
-_on_hotkey_switch_on_press_toggled	func	Scenes/HUD/SettingsPopup.gd:653-655	(enabled: bool) -> void
+_on_hotkey_bound	func	Scenes/HUD/SettingsPopup.gd:629-631	(action_id: String, keycode: Key) -> void
+_on_hotkey_indicator_toggled	func	Scenes/HUD/SettingsPopup.gd:644-646	(enabled: bool) -> void
+_on_hotkey_quick_cast_all	func	Scenes/HUD/SettingsPopup.gd:639-641	(enabled: bool) -> void
+_on_hotkey_quick_cast_toggled	func	Scenes/HUD/SettingsPopup.gd:634-636	(action_id: String, enabled: bool) -> void
+_on_hotkey_switch_on_press_toggled	func	Scenes/HUD/SettingsPopup.gd:649-651	(enabled: bool) -> void
 _on_indicator_toggled	func	Scenes/HUD/HotkeysTabView.gd:513-516	(pressed: bool) -> void
 _on_instance_hovered	func	Scenes/HUD/InventoryPopup.gd:815-825	(instance_id: int) -> void
 _on_intensity_changed	func	Scenes/HUD/AccessibilityTabView.gd:204-209	(value: float) -> void
@@ -5484,7 +5484,7 @@ _on_keyword_hover_ended	func	Scenes/HUD/BattleOverlayController.gd:817-818	(_key
 _on_keyword_hover_started	func	Scenes/BattleScene/UnitInspectorBinding.gd:370-373	(keyword_id: String, anchor: Rect2) -> void
 _on_keyword_hover_started	func	Scenes/HUD/BattleOverlayController.gd:812-814	(keyword_id: String, depth: int) -> void
 _on_language_changed	func	Scenes/BattleScene/GeneralOptionBinding.gd:170-173	(locale: String) -> void
-_on_language_changed	func	Scenes/HUD/SettingsPopup.gd:682-684	(locale: String) -> void
+_on_language_changed	func	Scenes/HUD/SettingsPopup.gd:678-680	(locale: String) -> void
 _on_language_selected	func	Scenes/HUD/GeneralTabView.gd:273-276	(index: int) -> void
 _on_lock_pressed	func	Scenes/HUD/InventoryInspector.gd:494-498	() -> void
 _on_merge_folded	func	Scenes/Cards/CardAnimator.gd:621-634	() -> void
@@ -5499,9 +5499,9 @@ _on_mouse_entered	func	Scenes/HUD/BattleResultPrompt.gd:151-153	() -> void
 _on_mouse_exited	func	Scenes/HUD/BattleResultPrompt.gd:156-159	() -> void
 _on_msaa_next	func	Scenes/HUD/GraphicsTabView.gd:400-401	() -> void
 _on_msaa_prev	func	Scenes/HUD/GraphicsTabView.gd:396-397	() -> void
-_on_mute_all_toggled	func	Scenes/HUD/SoundTabView.gd:281-284	(pressed: bool) -> void
-_on_mute_toggled	func	Scenes/HUD/SoundTabView.gd:274-278	(pressed: bool, bus: String) -> void
-_on_mute_unfocused_toggled	func	Scenes/HUD/SoundTabView.gd:287-290	(pressed: bool) -> void
+_on_mute_all_toggled	func	Scenes/HUD/SoundTabView.gd:277-280	(pressed: bool) -> void
+_on_mute_toggled	func	Scenes/HUD/SoundTabView.gd:270-274	(pressed: bool, bus: String) -> void
+_on_mute_unfocused_toggled	func	Scenes/HUD/SoundTabView.gd:283-286	(pressed: bool) -> void
 _on_new_run_pressed	func	Scenes/HUD/ResumeRunPrompt.gd:205-206	() -> void
 _on_opened	func	Scenes/BattleScene/DisplayOptionBinding.gd:566-567	() -> void
 _on_opened	func	Scenes/BattleScene/GeneralOptionBinding.gd:184-187	() -> void
@@ -5526,7 +5526,7 @@ _on_restart_pressed	func	Scenes/HUD/BattleResultOverlay.gd:346-350	() -> void
 _on_restart_requested	func	Scenes/BattleScene/BattleScene.gd:868-870	() -> void
 _on_restore_defaults	func	Scenes/BattleScene/DisplayOptionBinding.gd:597-598	() -> void
 _on_restore_defaults	func	Scenes/BattleScene/GeneralOptionBinding.gd:209-214	() -> void
-_on_restore_pressed	func	Scenes/HUD/SettingsPopup.gd:616-618	() -> void
+_on_restore_pressed	func	Scenes/HUD/SettingsPopup.gd:612-614	() -> void
 _on_resume_pressed	func	Scenes/HUD/ResumeRunPrompt.gd:201-202	() -> void
 _on_resume_requested	func	Scenes/BattleScene/PauseMenuBinding.gd:122-123	() -> void
 _on_return_finished	func	Scenes/Cards/CardUI.gd:618-628	(layer: CanvasLayer) -> void
@@ -5561,14 +5561,14 @@ _on_shield_reduced	func	Managers/AudioManager.gd:387-388	(_target: Unit, _amount
 _on_shield_reduced	func	Managers/TelemetryManager.gd:772-777	(target: Unit, amount: int) -> void
 _on_side	func	Core/Hooks/StatusModifierAdapter.gd:62-65	(side: String, query: ModifierQuery) -> bool
 _on_sidebar_section_changed	func	Scenes/HUD/InventoryPopup.gd:744-747	(_section: int) -> void
-_on_slider_changed	func	Scenes/HUD/SoundTabView.gd:266-271	(value: float, bus: String) -> void
+_on_slider_changed	func	Scenes/HUD/SoundTabView.gd:262-267	(value: float, bus: String) -> void
 _on_socket_pressed	func	Scenes/HUD/InventoryInspector.gd:490-491	(slot: int) -> void
 _on_socket_pressed	func	Scenes/HUD/InventoryPopup.gd:836-846	(slot: int) -> void
 _on_sort_pressed	func	Scenes/HUD/PileViewerPopup.gd:597-604	(tab: String, key: PileSummary.SortKey) -> void
-_on_sound_mute_all_toggled	func	Scenes/HUD/SettingsPopup.gd:606-608	(muted: bool) -> void
-_on_sound_mute_toggled	func	Scenes/HUD/SettingsPopup.gd:601-603	(bus: String, muted: bool) -> void
-_on_sound_mute_unfocused_toggled	func	Scenes/HUD/SettingsPopup.gd:611-613	(muted: bool) -> void
-_on_sound_volume_changed	func	Scenes/HUD/SettingsPopup.gd:596-598	(bus: String, linear: float) -> void
+_on_sound_mute_all_toggled	func	Scenes/HUD/SettingsPopup.gd:602-604	(muted: bool) -> void
+_on_sound_mute_toggled	func	Scenes/HUD/SettingsPopup.gd:597-599	(bus: String, muted: bool) -> void
+_on_sound_mute_unfocused_toggled	func	Scenes/HUD/SettingsPopup.gd:607-609	(muted: bool) -> void
+_on_sound_volume_changed	func	Scenes/HUD/SettingsPopup.gd:592-594	(bus: String, linear: float) -> void
 _on_spawn_custom_pressed	func	Scenes/HUD/DebugMenuPopup.gd:796-800	() -> void
 _on_speed_selected	func	Scenes/HUD/GeneralTabView.gd:279-282	(index: int) -> void
 _on_spine_animation_completed	func	Scenes/BattleUnit/SpinePortrait.gd:403-424	(_sprite: Object, _state: Object, track_entry: Object) -> void
@@ -5583,7 +5583,7 @@ _on_stat_gui_input	func	Scenes/BattleScene/PileViewerBinding.gd:159-173	(event: 
 _on_stat_mouse_entered	func	Scenes/BattleScene/PileViewerBinding.gd:260-267	(tab: String) -> void
 _on_stat_mouse_exited	func	Scenes/BattleScene/PileViewerBinding.gd:270-277	(tab: String) -> void
 _on_steam_configurator	func	Scenes/BattleScene/ControllerOptionBinding.gd:136-142	() -> void
-_on_steam_configurator_requested	func	Scenes/HUD/SettingsPopup.gd:668-669	() -> void
+_on_steam_configurator_requested	func	Scenes/HUD/SettingsPopup.gd:664-665	() -> void
 _on_steam_pressed	func	Scenes/HUD/ControllerTabView.gd:437-438	() -> void
 _on_switch_on_press_toggled	func	Scenes/HUD/HotkeysTabView.gd:519-522	(pressed: bool) -> void
 _on_tab_changed	func	Scenes/HUD/PileViewerPopup.gd:585-586	(_tab: int) -> void
@@ -5770,8 +5770,6 @@ _pending_revert	var	Scenes/BattleScene/DisplayOptionBinding.gd:62-62	: Dictionar
 _pending_timer	var	Scenes/BattleUnit/UnitStatusStrip.gd:45-45	: float = -1.0
 _pending_ultimate_slot	var	Scenes/BattleScene/BattleControllerInput.gd:35-35	: int = -1
 _pending_ultimate_slot	var	Scenes/BattleScene/BattleHotkeyController.gd:20-20	: int = -1
-_percent_of	func	Scenes/HUD/SettingsPopup.gd:588-589	(raw: Variant) -> int
-_percent_of	func	Scenes/HUD/SoundTabView.gd:258-259	(raw: Variant) -> int
 _phrase_value	func	Skills/KitProseFormatter.gd:130-133	static (text: String, num_ink: String) -> String
 _physical_key	func	Tools/UiInteractionDriver.gd:457-463	(physical: Key, shift_held: bool, pressed: bool) -> InputEventKey
 _pick	func	GDTest/GeneralTabPlaytestTest.gd:392-414	(scene: BattleScene, locale: String) -> bool

@@ -479,7 +479,9 @@ jobs:
 
       # A green suite proves the lines ran, not that its assertions would fail when the new
       # logic breaks. Flip each added trunk comparison, boolean and arithmetic operator in turn
-      # and fail the pull request when any mutant survives.
+      # and fail the pull request when any mutant survives or added trunk lines go unmutated.
+      # The run is bounded to 12 mutants and 15 suites per file; any cap that bites is reported
+      # in the job summary and fails the step through `--fail-on-unmutated`.
       - name: Diff mutation check (pull request)
         if: github.event_name == 'pull_request'
         timeout-minutes: 10
@@ -487,8 +489,8 @@ jobs:
           set -euo pipefail
           python3 Tools/mutate_diff.py \
             --base ${{ github.event.pull_request.base.sha }} \
-            --limit 12 --max-suites 15 | tee /tmp/mutation.txt
-          if grep -q 'skipped file' /tmp/mutation.txt; then
+            --limit 12 --max-suites 15 --fail-on-unmutated | tee /tmp/mutation.txt
+          if grep -Eq 'no suite names|over --max-suites|past --limit|mutating with the first' /tmp/mutation.txt; then
             { echo '### Mutation check'; echo '```'; cat /tmp/mutation.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           fi
 

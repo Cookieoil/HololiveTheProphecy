@@ -29,7 +29,7 @@ func test_to_bool_handles_numbers_and_only_strict_handles_bools() -> void:
 	assert_bool(JsonCoerce.to_bool(0, true)).is_false()
 	assert_bool(JsonCoerce.to_bool(0.0, true)).is_false()
 	assert_bool(JsonCoerce.to_bool(2, false)).is_true()
-	assert_bool(JsonCoerce.to_bool("true", true)).is_true()
+	assert_bool(JsonCoerce.to_bool("true", false)).is_false()
 	assert_bool(JsonCoerce.to_bool_strict(true, false)).is_true()
 	assert_bool(JsonCoerce.to_bool_strict(1, false)).is_false()
 #endregion

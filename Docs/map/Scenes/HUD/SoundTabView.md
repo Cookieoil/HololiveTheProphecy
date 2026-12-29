@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/SoundTabView.gd` — `class_name SoundTabView` extends `VBoxContainer`
 
-`292` lines · [back to the map](../../../CODEBASE_MAP.md)
+`288` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The Sound page of the options window: one row per audio bus, with the readout the reference options screen shows, a mute button beside each slider, and the two…
 
@@ -55,11 +55,10 @@ Private:
 - L220-235 `_apply_mutes`
 - L238-243 `_apply_readout`
 - L246-255 `_style_mute_button`
-- L258-259 `_percent_of`
-- L266-271 `_on_slider_changed`
-- L274-278 `_on_mute_toggled`
-- L281-284 `_on_mute_all_toggled`
-- L287-290 `_on_mute_unfocused_toggled`
+- L262-267 `_on_slider_changed`
+- L270-274 `_on_mute_toggled`
+- L277-280 `_on_mute_all_toggled`
+- L283-286 `_on_mute_unfocused_toggled`
 
 Uses: AudioSettings, HudValues, JsonCoerce, SettingsRowChrome, UiPalette
 Used by: GDTest/AudioSystemTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, Scenes/HUD/SettingsPopup.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd

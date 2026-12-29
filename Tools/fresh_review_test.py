@@ -961,6 +961,22 @@ check(
     partial_code == 1 and "BLOCKING" in partial_report and "Core/Deck.gd:42" in partial_report,
     partial_report,
 )
+first_fail_transport = SequenceTransport([fresh_review.TransportError("boom"), answer(high_finding())])
+first_fail_code, first_fail_report = fresh_review.run(
+    review_text="",
+    diff_text=chunk_a + chunk_deck,
+    api_key="k-test",
+    transport=first_fail_transport,
+    retries=1,
+)
+check(
+    "an earlier chunk failure still reviews the later chunks",
+    first_fail_code == 1
+    and len(first_fail_transport.calls) == 2
+    and "Core/Deck.gd:42" in first_fail_report
+    and "chunk 1" in first_fail_report,
+    first_fail_report,
+)
 check(
     "a one-way door escalates even an explicit reasoning effort",
     fresh_review.effective_reasoning_effort("ONE-WAY DOOR", "low") == "high",

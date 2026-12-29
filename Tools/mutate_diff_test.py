@@ -70,6 +70,8 @@ for label, source_line, expected in flip_checks:
 
 quiet_checks = (
     ("a literal inside quotes is data, not a mutant", '\tvar note: String = "a or b"'),
+    ("string concatenation is not an arithmetic mutant", '\tvar key: String = "card_" + card_id'),
+    ("array concatenation is not an arithmetic mutant", "\tvar rows: Array = left + right"),
     ("a comment is not a mutant", "\t# if count >= 3:"),
     ("a function signature is not a mutant", "func apply(count: int = 3) -> void:"),
     ("an arrow return type is not a comparison", "\tvar cb: Callable = func() -> void: pass"),
@@ -180,7 +182,7 @@ if git_fixture(root):
             counts["mutants"] == 1
             and any("first 1" in m for m in messages)
             and bool(capped_seen)
-            and all(len(suites) == 1 for suites in capped_seen),
+            and all(suites == ["ThingTest"] for suites in capped_seen),
             str((messages, capped_seen)),
         )
 
@@ -205,6 +207,10 @@ if git_fixture(lonely):
         "a script no suite names is skipped and named",
         any("Loose.gd" in m and "no suite names this script" in m for m in messages),
         str(messages),
+    )
+    check(
+        "--fail-on-unmutated turns an unmutated trunk change into a red gate",
+        mutate_diff.main(["--root", str(lonely), "--fail-on-unmutated"]) == 1,
     )
 else:
     check("git is available to build the lonely fixture", False, "git fixture failed")

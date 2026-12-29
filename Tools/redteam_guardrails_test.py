@@ -18,7 +18,9 @@ whole scorecard into a gate once the last gap is closed.
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import json
 import shutil
 import subprocess
@@ -293,6 +295,16 @@ code, _out, _err = run("--scenario", "RT-13", "--strict")
 check("--strict exits 0 when the selected case is CAUGHT", code == 0, str(code))
 code, _out, _err = run("--scenario", "RT-14", "--strict")
 check("...and 0 when the selected case is ANALYSED rather than EVADED", code == 0, str(code))
+caught_case = next(probe(1000) for name, probe in harness.CASES if name == "RT-13")
+evaded = caught_case._replace(verdict="EVADED")
+original_cases = harness.CASES
+harness.CASES = [("RT-13", lambda _budget: evaded)]
+try:
+    with contextlib.redirect_stdout(io.StringIO()):
+        strict_code = harness.main(["--scenario", "RT-13", "--strict"])
+finally:
+    harness.CASES = original_cases
+check("--strict exits 1 while a selected case is still EVADED", strict_code == 1, str(strict_code))
 code, out, err = run("--scenario", "RT-99")
 check(
     "an unknown scenario is a refused call, not an empty report",

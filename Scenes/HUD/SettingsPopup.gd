@@ -585,10 +585,6 @@ func _style_apply_button() -> void:
 		apply_button.add_theme_stylebox_override(state, box)
 
 
-func _percent_of(raw: Variant) -> int:
-	return HudValues.percent_of(raw)
-
-
 #endregion
 
 

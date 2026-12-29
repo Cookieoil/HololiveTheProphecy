@@ -12,6 +12,6 @@ Public API:
 - L20-31 `static fade_in(owner: CanvasItem, existing: Tween, duration: float, reduced_motion: bool) -> Tween` — Starts a fade-in tween, or snaps visible under reduced motion; returns the tween or null.
 
 Uses: AccessibilityProfile, AudioSettings
-Used by: Scenes/HUD/ResumeRunPrompt.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SoundTabView.gd, Scenes/HUD/TelemetryConsentPopup.gd
+Used by: Scenes/HUD/ResumeRunPrompt.gd, Scenes/HUD/SoundTabView.gd, Scenes/HUD/TelemetryConsentPopup.gd
 Loads: —
 

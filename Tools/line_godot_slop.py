@@ -1384,11 +1384,11 @@ def _tools_line_count(root: pathlib.Path) -> int:
     return total
 
 
-def _legacy_clone_count(root: pathlib.Path) -> int:
-    """Unique duplicate function pairs left in the game tree."""
+def _legacy_clone_count(root: pathlib.Path) -> int | None:
+    """Unique duplicate function pairs left in the game tree, or None when unmeasurable."""
     module = _clone_check()
     if module is None or not hasattr(module, "tree_duplicate_count"):
-        return 0
+        return None
     return int(module.tree_duplicate_count(root))
 
 
@@ -1410,15 +1410,22 @@ def _check_tree_ratchets(
         errors.append("`Tools/` non-test lines: ERROR: baseline section `tools_lines.total` is missing")
     clone_section = baseline.get("legacy_clones")
     if isinstance(clone_section, dict) and "pairs" in clone_section:
-        _check_ratchet(
-            "legacy duplicate function pairs",
-            _legacy_clone_count(root),
-            int(clone_section["pairs"]),
-            True,
-            "Reuse the existing owner instead of copying it.",
-            errors,
-            warnings,
-        )
+        clone_count = _legacy_clone_count(root)
+        if clone_count is None:
+            errors.append(
+                "legacy duplicate function pairs: ERROR: Tools/clone_check.tree_duplicate_count "
+                "is unavailable, so the ratchet cannot be measured"
+            )
+        else:
+            _check_ratchet(
+                "legacy duplicate function pairs",
+                clone_count,
+                int(clone_section["pairs"]),
+                True,
+                "Reuse the existing owner instead of copying it.",
+                errors,
+                warnings,
+            )
     else:
         errors.append("legacy duplicate function pairs: ERROR: baseline section `legacy_clones.pairs` is missing")
 

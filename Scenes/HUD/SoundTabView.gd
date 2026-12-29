@@ -210,7 +210,7 @@ func _apply_volumes(snapshot: Dictionary) -> void:
 	for bus: String in AudioSettings.ALL_BUSES:
 		if not volumes.has(bus):
 			continue
-		var percent: int = _percent_of(volumes.get(bus))
+		var percent: int = HudValues.percent_of(volumes.get(bus))
 		var slider: HSlider = _slider_for(bus)
 		if slider != null:
 			slider.value = float(percent)
@@ -253,10 +253,6 @@ func _style_mute_button(bus: String, muted: bool) -> void:
 	if raw is Label:
 		var readout: Label = raw
 		readout.add_theme_color_override("font_color", MUTED_COLOR if muted else READOUT_COLOR)
-
-
-func _percent_of(raw: Variant) -> int:
-	return HudValues.percent_of(raw)
 
 
 #endregion

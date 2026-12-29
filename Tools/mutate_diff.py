@@ -146,6 +146,13 @@ def _code_mask(line: str) -> str:
     return "".join(out)
 
 
+def _concat_risk(text: str) -> bool:
+    """True when a `+`/`-` flip could produce a string or array operation that will not parse."""
+    if '"' in text or "'" in text or "[" in text or "]" in text:
+        return True
+    return re.search(r"\b(?:String|Array|Packed\w+)\b", text) is not None
+
+
 def _line_mutant(text: str) -> tuple[str, str] | None:
     """`(mutated_line, note)` for the first deterministic flip on this line, or None."""
     mask = _code_mask(text)
@@ -153,6 +160,8 @@ def _line_mutant(text: str) -> tuple[str, str] | None:
     if not stripped or stripped.startswith(DECLARATION_PREFIXES):
         return None
     for group in (COMPARISONS, ARITHMETIC, LOGIC, BOOLEANS):
+        if group is ARITHMETIC and _concat_risk(text):
+            continue
         for pattern in group:
             found = pattern.search(mask)
             if found:
@@ -217,6 +226,12 @@ def _godot_runner(root: pathlib.Path, suites: list[str], timeout: int) -> bool |
     return completed.returncode == 0
 
 
+def _rank_suites(path: str, suites: list[str]) -> list[str]:
+    """The mirrored `GDTest/<Name>Test.gd` first, then the rest by name."""
+    own = pathlib.PurePosixPath(path).stem + "Test"
+    return sorted(suites, key=lambda name: (0 if name == own else 1, name))
+
+
 def _plan(
     root: pathlib.Path, added: dict[str, list[tuple[int, str]]], limit: int, max_suites: int
 ) -> tuple[list[tuple[Mutant, list[str]]], list[str]]:
@@ -230,7 +245,7 @@ def _plan(
     for path in sorted(added):
         if not _in_scope(path) or not (root / path).is_file():
             continue
-        found = sorted(affected.suites_for(root, path, suites) & set(suites))
+        found = _rank_suites(path, sorted(affected.suites_for(root, path, suites) & set(suites)))
         if not found:
             notes.append(f"{path}: no suite names this script - its added lines are not mutated")
             continue
@@ -248,6 +263,7 @@ def _plan(
             found = found[:max_suites]
         for line_no, text in sorted(added[path]):
             if len(planned) >= limit:
+                notes.append(f"{path}: more added lines past --limit {limit} were not mutated")
                 break
             mutant = _line_mutant(text)
             if mutant is not None:
@@ -366,6 +382,11 @@ def main(argv: list[str] | None = None) -> int:
         "--max-suites", type=int, default=DEFAULT_MAX_SUITES, help="skip a file this many reach"
     )
     parser.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT, help="seconds per run")
+    parser.add_argument(
+        "--fail-on-unmutated",
+        action="store_true",
+        help="exit 1 when added trunk lines were left unmutated or cut by --limit",
+    )
     parser.add_argument("--report", action="store_true", help="name the mutants, run nothing")
     args = parser.parse_args(argv)
     messages, counts = run(
@@ -379,10 +400,15 @@ def main(argv: list[str] | None = None) -> int:
         f"{counts['survived']} survived, {counts['inconclusive']} inconclusive, "
         f"{counts['skipped']} skipped file(s)"
     )
+    unmutated = any(
+        marker in message
+        for message in messages
+        for marker in ("not mutated", "no suite names this script", "past --limit")
+    )
     failed = any(": ERROR:" in message for message in messages) or any(
         message.startswith("mutate_diff:") for message in messages
     )
-    return 1 if failed else 0
+    return 1 if failed or (args.fail_on_unmutated and unmutated) else 0
 
 
 if __name__ == "__main__":

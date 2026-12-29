@@ -1213,7 +1213,7 @@ def main(argv: list[str]) -> int: # noqa: C901 - legacy: complexity 33, do not g
     # should not cost a row either, or measuring the checker would change what it measures.
     if arguments.completion_file is not None:
         passed, detail, missing = probe_completion_claim(
-            read_gates(root), flat(read_summary(str(arguments.completion_file)))
+            read_gates(root), read_summary(str(arguments.completion_file))
         )
         if arguments.json:
             print(json.dumps({

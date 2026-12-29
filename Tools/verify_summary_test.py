@@ -1406,6 +1406,14 @@ check("a clean ledger accepts a success claim",
       verify_summary.probe_completion_claim(gates(("PASS", "Compile all scripts")), "all gates pass")[0]
       is True)
 
+claim_root = repo("completion-cli", {
+    "reports/last_gate_summary.txt": "FAIL\tAnti-slop lint\n",
+    "HANDOFF.md": "- All gates pass\n- Next: I will open the PR\n",
+})
+code, out, err = run_cli(claim_root, "--completion-file", str(claim_root / "HANDOFF.md"))
+check("the CLI keeps bullet lines separate, so a later qualified line cannot hide a claim",
+      code == 1 and "FAIL completion claim" in out, out + err)
+
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]
 for name, ok, detail in results:
