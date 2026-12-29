@@ -54,12 +54,18 @@ MAX_FILE_BYTES = {
 MAX_TEXTURE_EDGE = 2048
 # Repo-relative paths allowed over MAX_TEXTURE_EDGE; empty, so a new entry needs a reason.
 TEXTURE_EDGE_ALLOWLIST: frozenset[str] = frozenset()
+# Raster textures whose edge is measured; an .svg is vector and bounded by MAX_FILE_BYTES.
+TEXTURE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
 # Authoring sources that belong in SpineSource/ or an art tool, never in a shipped directory.
 BANNED_SOURCE_SUFFIXES = (".psd", ".aseprite", ".ase", ".kra", ".xcf", ".blend", ".clip", ".sai")
 # Total shipped payload today is ~9 MB; 48 MB leaves real headroom without being a rubber stamp.
 MAX_TOTAL_BYTES = 48 * 1024 * 1024
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+JPEG_START = b"\xff\xd8"
+JPEG_SOF_MARKERS = (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF)
+# A JPEG SOF segment sits after the metadata segments; 64 KB reads past any EXIF block we ship.
+TEXTURE_HEADER_BYTES = 65536
 
 
 def png_dimensions(data: bytes) -> tuple[int, int] | None:
@@ -68,6 +74,64 @@ def png_dimensions(data: bytes) -> tuple[int, int] | None:
         return None
     width, height = struct.unpack(">II", data[16:24])
     return int(width), int(height)
+
+
+def jpeg_dimensions(data: bytes) -> tuple[int, int] | None:
+    """Width and height from a JPEG start-of-frame segment, or None when unreadable."""
+    if len(data) < 4 or data[:2] != JPEG_START:
+        return None
+    index = 2
+    while index + 9 <= len(data):
+        if data[index] != 0xFF:
+            index += 1
+            continue
+        marker = data[index + 1]
+        if marker in JPEG_SOF_MARKERS:
+            height, width = struct.unpack(">HH", data[index + 5:index + 9])
+            return int(width), int(height)
+        if marker == 0x01 or 0xD0 <= marker <= 0xD9:
+            index += 2
+            continue
+        if index + 4 > len(data):
+            return None
+        length = struct.unpack(">H", data[index + 2:index + 4])[0]
+        if length < 2:
+            return None
+        index += 2 + length
+    return None
+
+
+def webp_dimensions(data: bytes) -> tuple[int, int] | None:
+    """Width and height from a WebP RIFF chunk header, or None when unreadable."""
+    if len(data) < 30 or data[:4] != b"RIFF" or data[8:12] != b"WEBP":
+        return None
+    chunk = data[12:16]
+    if chunk == b"VP8X":
+        width = int.from_bytes(data[24:27], "little") + 1
+        height = int.from_bytes(data[27:30], "little") + 1
+        return width, height
+    if chunk == b"VP8 ":
+        width = int.from_bytes(data[26:28], "little") & 0x3FFF
+        height = int.from_bytes(data[28:30], "little") & 0x3FFF
+        return width, height
+    if chunk == b"VP8L":
+        bits = int.from_bytes(data[21:25], "little")
+        return (bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1
+    return None
+
+
+def image_dimensions(path: pathlib.Path) -> tuple[int, int] | None:
+    """Width and height of a raster texture, read from its header only; None when unreadable."""
+    with path.open("rb") as handle:
+        head = handle.read(TEXTURE_HEADER_BYTES)
+    suffix = path.suffix.lower()
+    if suffix == ".png":
+        return png_dimensions(head)
+    if suffix in (".jpg", ".jpeg"):
+        return jpeg_dimensions(head)
+    if suffix == ".webp":
+        return webp_dimensions(head)
+    return None
 
 
 
@@ -108,11 +172,10 @@ def _file_violations(root: pathlib.Path, path: pathlib.Path) -> list[str]:
         problems.append(
             f"{relative}: {size / 1048576:.2f} MB exceeds the {limit / 1048576:.2f} MB {suffix} budget"
         )
-    if suffix == ".png":
-        with path.open("rb") as handle:
-            dimensions = png_dimensions(handle.read(24))
+    if suffix in TEXTURE_SUFFIXES:
+        dimensions = image_dimensions(path)
         if dimensions is None:
-            problems.append(f"{relative}: PNG header is unreadable")
+            problems.append(f"{relative}: {suffix[1:].upper()} header is unreadable")
         elif max(dimensions) > MAX_TEXTURE_EDGE and relative not in TEXTURE_EDGE_ALLOWLIST:
             problems.append(
                 f"{relative}: {dimensions[0]}x{dimensions[1]} exceeds the {MAX_TEXTURE_EDGE}px texture edge budget"

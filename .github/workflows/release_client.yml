@@ -32,10 +32,6 @@ on:
         type: choice
         options: [dry_run, prerelease, release]
         default: dry_run
-      tag:
-        description: "Tag to publish (empty means v<config/version>)"
-        required: false
-        default: ""
 
 permissions:
   contents: read
@@ -79,7 +75,6 @@ jobs:
       - name: Resolve release tag and mode
         id: release
         env:
-          INPUT_TAG: ${{ inputs.tag }}
           INPUT_MODE: ${{ inputs.release_mode }}
         run: |
           set -euo pipefail
@@ -89,7 +84,7 @@ jobs:
             TAG="$GITHUB_REF_NAME"
           else
             MODE="${INPUT_MODE:-dry_run}"
-            TAG="${INPUT_TAG:-v${APP_VERSION}}"
+            TAG="v${APP_VERSION}"
           fi
           if [ "$MODE" != "dry_run" ] && [ "$TAG" != "v${APP_VERSION}" ]; then
             echo "::error::tag $TAG does not match project.godot config/version ${APP_VERSION}"
@@ -148,6 +143,7 @@ jobs:
           python3 Tools/sanitize_export.py --scrub reports/release/linux/HololiveTheProphecy.x86_64
           python3 Tools/sanitize_export.py --audit reports/release/linux/HololiveTheProphecy.x86_64
 
+      # sanitize_export.py resolves the sibling index.pck from the .html path (resolve_pack_targets).
       - name: Export and sanitize Web build
         timeout-minutes: 10
         run: |
@@ -201,8 +197,17 @@ jobs:
           set -euo pipefail
           ls -l dist
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            TARGET="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" \
+              --json targetCommitish --jq .targetCommitish)"
+            if [ "$TARGET" != "$GITHUB_SHA" ]; then
+              echo "::error::release $TAG already targets $TARGET; this run built $GITHUB_SHA, so its assets stay"
+              exit 1
+            fi
             gh release upload "$TAG" dist/HololiveTheProphecy-*.zip dist/SHA256SUMS.txt \
               --clobber --repo "$GITHUB_REPOSITORY"
+            if [ "$MODE" = "release" ]; then
+              gh release edit "$TAG" --prerelease=false --repo "$GITHUB_REPOSITORY"
+            fi
           elif [ "$MODE" = "prerelease" ]; then
             gh release create "$TAG" dist/HololiveTheProphecy-*.zip dist/SHA256SUMS.txt \
               --generate-notes --title "$TAG" --prerelease --target "$GITHUB_SHA" \

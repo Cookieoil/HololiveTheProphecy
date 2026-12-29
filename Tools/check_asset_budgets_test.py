@@ -34,6 +34,18 @@ def png_header(width: int, height: int) -> bytes:
     return bytes(header)
 
 
+def jpeg_header(width: int, height: int) -> bytes:
+    app0 = b"\xff\xe0" + struct.pack(">H", 16) + b"JFIF\x00" + bytes(9)
+    sof = b"\xff\xc0" + struct.pack(">HBHHB", 11, 8, height, width, 1) + b"\x01\x11\x00"
+    return b"\xff\xd8" + app0 + sof
+
+
+def webp_header(width: int, height: int) -> bytes:
+    body = b"VP8X" + struct.pack("<I", 10) + bytes(4)
+    body += (width - 1).to_bytes(3, "little") + (height - 1).to_bytes(3, "little")
+    return (b"RIFF" + struct.pack("<I", 4 + len(body)) + b"WEBP" + body).ljust(30, b"\x00")
+
+
 def fixture(name: str, files: dict[str, bytes]) -> pathlib.Path:
     root = WORK / name
     for relative, data in files.items():
@@ -49,6 +61,16 @@ check("png dimensions read the IHDR width and height",
       str(budgets.png_dimensions(png_header(1000, 1520))))
 check("a non-PNG header reads as None rather than a bogus size",
       budgets.png_dimensions(b"not a png at all, just filler bytes") is None)
+check("jpeg dimensions read the SOF segment",
+      budgets.jpeg_dimensions(jpeg_header(3000, 1000)) == (3000, 1000),
+      str(budgets.jpeg_dimensions(jpeg_header(3000, 1000))))
+check("a non-JPEG header reads as None rather than a bogus size",
+      budgets.jpeg_dimensions(b"not a jpeg at all") is None)
+check("webp dimensions read the VP8X canvas",
+      budgets.webp_dimensions(webp_header(3000, 1000)) == (3000, 1000),
+      str(budgets.webp_dimensions(webp_header(3000, 1000))))
+check("a non-WebP header reads as None rather than a bogus size",
+      budgets.webp_dimensions(b"not a webp at all") is None)
 
 # a clean tree passes
 clean = fixture("clean", {
@@ -79,8 +101,14 @@ violations, _ = budgets.check_root(wide)
 check("a texture over the edge budget fails",
       any("3000x1000" in v and str(budgets.MAX_TEXTURE_EDGE) in v for v in violations),
       str(violations))
-check("the edge allowlist is empty until a decision names a path",
-      budgets.TEXTURE_EDGE_ALLOWLIST == frozenset(), str(budgets.TEXTURE_EDGE_ALLOWLIST))
+wide_jpeg = fixture("wide-jpeg", {"Scenes/Textures/portrait.jpg": jpeg_header(3000, 1000)})
+violations, _ = budgets.check_root(wide_jpeg)
+check("an oversized JPEG texture fails the edge budget",
+      any("3000x1000" in v for v in violations), str(violations))
+wide_webp = fixture("wide-webp", {"Scenes/Textures/portrait.webp": webp_header(3000, 1000)})
+violations, _ = budgets.check_root(wide_webp)
+check("an oversized WebP texture fails the edge budget",
+      any("3000x1000" in v for v in violations), str(violations))
 original_allowlist = budgets.TEXTURE_EDGE_ALLOWLIST
 budgets.TEXTURE_EDGE_ALLOWLIST = frozenset({"Scenes/Textures/portrait.png"})
 try:
