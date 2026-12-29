@@ -217,6 +217,7 @@ class SearchAnswer(NamedTuple):
 
     results: list[SearchResult]
     via: str
+    note: str = ""
 
 
 class SourceOutcome(NamedTuple):
@@ -430,7 +431,13 @@ def fetch_url(url: str, timeout: int, headers: dict[str, str] | None = None) -> 
     request_headers = {"User-Agent": USER_AGENT, "Accept-Language": "en-US,en;q=0.9"}
     if headers:
         request_headers.update(headers)
-    request = urllib.request.Request(url, headers=request_headers)
+    request = urllib.request.Request(url)
+    for name, value in request_headers.items():
+        # REDIRECT: urllib copies headers onto a redirect, so the bearer token must not live there.
+        if name.lower() == "authorization":
+            request.add_unredirected_header(name, value)
+        else:
+            request.add_header(name, value)
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             raw = response.read(MAX_RAW_BYTES)
@@ -507,8 +514,11 @@ def dotenv_value(path: pathlib.Path, name: str) -> str:
         if key.strip() != name:
             continue
         cleaned = value.strip()
-        if len(cleaned) >= 2 and cleaned[0] == cleaned[-1] and cleaned[0] in ("'", '"'):
-            cleaned = cleaned[1:-1]
+        if cleaned[:1] in ("'", '"'):
+            closing = cleaned.find(cleaned[0], 1)
+            if closing > 0:
+                return cleaned[1:closing]
+        cleaned = re.split(r"\s+#", cleaned, maxsplit=1)[0]
         return cleaned.strip()
     return ""
 
@@ -882,10 +892,10 @@ def count_images(body: str) -> int:
     return len(IMAGE_MARKER.findall(body))
 
 
-def build_capture(
+def capture_prefix(
     source: str, kind: str, title: str, body: str, truncated: bool, via: str = "direct"
 ) -> str:
-    """The capture file: a citation header a reader can verify, then the body itself."""
+    """Everything a capture writes above its body: the citation header and the opening title."""
     digest = hashlib.sha256(body.encode("utf-8")).hexdigest()[:16]
     fetched = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     header = [
@@ -902,7 +912,14 @@ def build_capture(
         "",
     ]
     opening = "" if body.lstrip().startswith("# ") else f"# {title or 'capture'}\n\n"
-    return "\n".join(header) + opening + body
+    return "\n".join(header) + opening
+
+
+def build_capture(
+    source: str, kind: str, title: str, body: str, truncated: bool, via: str = "direct"
+) -> str:
+    """The capture file: a citation header a reader can verify, then the body itself."""
+    return capture_prefix(source, kind, title, body, truncated, via) + body
 
 
 def local_directory(root: pathlib.Path, out: str | None) -> pathlib.Path:
@@ -1151,7 +1168,11 @@ def collect(
             raise ResearchError(f"`{written}` carried no transcript text")
         return arguments.title or written.stem, body, "transcript", "local"
 
-    video_id = youtube_video_id(source)
+    try:
+        video_id = youtube_video_id(source)
+        parsed = urllib.parse.urlparse(source)
+    except ValueError as refusal:
+        raise ResearchError(f"`{source}` is not a valid URL: {refusal}") from refusal
     if video_id:
         page_title, body = embed_transcript(video_id, arguments.timeout)
         if not body.strip():
@@ -1161,7 +1182,6 @@ def collect(
             raise ResearchError(f"no transcript came back for that video - {CAPTION_RECOVERY}")
         return arguments.title or page_title or f"YouTube {video_id}", body, "transcript", "direct"
 
-    parsed = urllib.parse.urlparse(source)
     if parsed.scheme in ("http", "https"):
         allow = not arguments.no_fallback
         if parsed.path.lower().endswith((".json3", ".vtt", ".srt")):
@@ -1308,19 +1328,24 @@ def jina_search(query: str, top: int, timeout: int, key: str) -> list[SearchResu
 
 def search_web(query: str, top: int, timeout: int, key: str = "") -> SearchAnswer:
     """Ranked results: Jina Search when a key is set, Bing RSS when keyless or when Jina refuses."""
+    note = ""
     if key:
         try:
             return SearchAnswer(jina_search(query, top, timeout, key), JINA_SEARCH_VIA)
-        except ResearchError:
-            pass
+        except ResearchError as refusal:
+            note = f"Jina Search refused the key ({refusal}); answered by Bing RSS"
     parameters = urllib.parse.urlencode({"q": query, "format": SEARCH_FORMAT})
-    results = parse_search_rss(fetch_url(f"{SEARCH_URL}?{parameters}", timeout))
+    try:
+        results = parse_search_rss(fetch_url(f"{SEARCH_URL}?{parameters}", timeout))
+    except ResearchError as refusal:
+        raise ResearchError(f"{refusal} ({note})" if note else str(refusal)) from refusal
     if not results:
-        raise ResearchError(
+        message = (
             f"no search results for `{query}` - the endpoint answered a wall or nothing; "
             "rephrase the query, or pass a known URL instead"
         )
-    return SearchAnswer(results[: max(1, top)], BING_VIA)
+        raise ResearchError(f"{message} ({note})" if note else message)
+    return SearchAnswer(results[: max(1, top)], BING_VIA, note)
 
 
 def build_match_pattern(arguments: argparse.Namespace) -> re.Pattern[str] | None:
@@ -1334,6 +1359,21 @@ def build_match_pattern(arguments: argparse.Namespace) -> re.Pattern[str] | None
     return re.compile("|".join(terms), re.IGNORECASE) if terms else None
 
 
+def match_preview(line: str, found: re.Match[str], limit: int) -> str:
+    """A bounded body-line preview that keeps the match in view and never HTML-cleans the text."""
+    if len(line) <= limit:
+        return " ".join(line.split())
+    start, end = found.start(), found.end()
+    room = max(0, limit - (end - start))
+    left = max(0, start - room // 2)
+    right = min(len(line), max(end, left + limit))
+    left = max(0, right - limit)
+    piece = " ".join(line[left:right].split())
+    head = "..." if left > 0 else ""
+    tail = "..." if right < len(line) else ""
+    return f"{head}{piece}{tail}"
+
+
 def find_matches(
     body: str, pattern: re.Pattern[str], limit: int
 ) -> tuple[list[tuple[int, str]], int]:
@@ -1341,20 +1381,21 @@ def find_matches(
     hits: list[tuple[int, str]] = []
     total = 0
     for number, line in enumerate(body.splitlines(), start=1):
-        if not pattern.search(line):
+        found = pattern.search(line)
+        if found is None:
             continue
         total += 1
         if len(hits) < limit:
-            hits.append((number, preview_text(line, MATCH_PREVIEW_CHARS)))
+            hits.append((number, match_preview(line, found, MATCH_PREVIEW_CHARS)))
     return hits, total
 
 
-def print_matches(body: str, pattern: re.Pattern[str], limit: int) -> None:
+def print_matches(body: str, pattern: re.Pattern[str], limit: int, line_offset: int = 0) -> None:
     """The single-source digest's match block, in the same shape a batch prints."""
     hits, total = find_matches(body, pattern, limit)
     print(f"  matches    {len(hits)} of {total}")
     for line_number, text in hits:
-        print(f"    L{line_number}: {text}")
+        print(f"    L{line_number + line_offset}: {text}")
 
 
 def collect_safely(source: str, arguments: argparse.Namespace, root: pathlib.Path) -> SourceOutcome:
@@ -1363,6 +1404,8 @@ def collect_safely(source: str, arguments: argparse.Namespace, root: pathlib.Pat
         title, body, kind, via = collect(source, arguments, root)
     except ResearchError as refusal:
         return SourceOutcome(source=source, error=str(refusal))
+    except ValueError as refusal:
+        return SourceOutcome(source=source, error=f"could not read `{source}`: {refusal}")
     return SourceOutcome(source=source, title=title, body=body, kind=kind, via=via)
 
 
@@ -1381,11 +1424,14 @@ def collect_many(
         return list(pool.map(fetch_one, sources))
 
 
-def free_target(directory: pathlib.Path, slug: str) -> pathlib.Path:
+def free_target(
+    directory: pathlib.Path, slug: str, reserved: set[pathlib.Path] | None = None
+) -> pathlib.Path:
     """A batch capture path that cannot overwrite an earlier one: `slug.md`, `slug-2.md`, ..."""
+    taken = reserved or set()
     target = directory / f"{slug}.md"
     counter = 2
-    while target.exists():
+    while target.exists() or target in taken:
         target = directory / f"{slug}-{counter}.md"
         counter += 1
     return target
@@ -1393,7 +1439,7 @@ def free_target(directory: pathlib.Path, slug: str) -> pathlib.Path:
 
 def source_lines(
     index: int, total: int, outcome: SourceOutcome, body: str, saved: str | None,
-    pattern: re.Pattern[str] | None, limit: int,
+    pattern: re.Pattern[str] | None, limit: int, match_body: str, line_offset: int,
 ) -> list[str]:
     """One bounded block of a batch report: provenance, headings, and the lines a filter matched."""
     lines = [f"[{index}/{total}] {outcome.title or outcome.source}"]
@@ -1408,10 +1454,10 @@ def source_lines(
     for number, heading in enumerate(found, start=1):
         lines.append(f"    {number}. {heading}")
     if pattern is not None:
-        hits, matches = find_matches(body, pattern, limit)
+        hits, matches = find_matches(match_body, pattern, limit)
         lines.append(f"  matches    {len(hits)} of {matches}")
         for line_number, text in hits:
-            lines.append(f"    L{line_number}: {text}")
+            lines.append(f"    L{line_number + line_offset}: {text}")
     return lines
 
 
@@ -1547,6 +1593,8 @@ def run_search(arguments: argparse.Namespace, root: pathlib.Path) -> int:
         f"  results    {len(answer.results)}",
         f"  via        {answer.via}",
     ]
+    if answer.note:
+        lines.append(f"  note       {answer.note}")
     for index, result in enumerate(answer.results, start=1):
         lines.append(f"  {index}. {result.title}")
         lines.append(f"     {result.url}")
@@ -1563,9 +1611,10 @@ def run_search(arguments: argparse.Namespace, root: pathlib.Path) -> int:
 def run_single(source: str, arguments: argparse.Namespace, root: pathlib.Path) -> int:
     """One source: the capture/digest path, with the optional match block before `next:`."""
     pattern = build_match_pattern(arguments)
-    title, body, kind, via = collect(source, arguments, root)
-    body, truncated = truncate(body, max(1, arguments.max_chars))
+    title, full_body, kind, via = collect(source, arguments, root)
+    body, truncated = truncate(full_body, max(1, arguments.max_chars))
     saved: str | None = None
+    line_offset: int = 0
     if not arguments.digest_only:
         target = local_directory(root, arguments.out) / (
             (arguments.slug or slugify(title or source)) + ".md"
@@ -1577,11 +1626,13 @@ def run_single(source: str, arguments: argparse.Namespace, root: pathlib.Path) -
                 file=sys.stderr,
             )
             return 2
-        write_capture(root, target, build_capture(source, kind, title, body, truncated, via))
+        prefix = capture_prefix(source, kind, title, body, truncated, via)
+        write_capture(root, target, prefix + body)
+        line_offset = prefix.count("\n")
         saved = display_path(target, root)
     print(digest_report(source, kind, title, body, saved, len(body) // 4))
     if pattern is not None:
-        print_matches(body, pattern, arguments.max_matches)
+        print_matches(full_body, pattern, arguments.max_matches, line_offset)
     if arguments.show:
         print("")
         print(body)
@@ -1600,6 +1651,7 @@ def run_many(
     lines = list(header or [f"fetch_research: {len(sources)} sources"])
     ok = 0
     saved_any = False
+    written: set[pathlib.Path] = set()
     for index, outcome in enumerate(outcomes, start=1):
         if outcome.error:
             lines.append(f"[{index}/{len(outcomes)}] {outcome.source}")
@@ -1608,19 +1660,23 @@ def run_many(
         ok += 1
         body, truncated = truncate(outcome.body, max(1, arguments.max_chars))
         saved: str | None = None
+        line_offset: int = 0
         if not arguments.digest_only:
             slug = slugify(outcome.title or outcome.source)
             target = directory / f"{slug}.md"
-            if not arguments.force:
-                target = free_target(directory, slug)
-            write_capture(
-                root, target,
-                build_capture(outcome.source, outcome.kind, outcome.title, body, truncated, outcome.via),
+            if not arguments.force or target in written:
+                target = free_target(directory, slug, written)
+            prefix = capture_prefix(
+                outcome.source, outcome.kind, outcome.title, body, truncated, outcome.via
             )
+            write_capture(root, target, prefix + body)
+            written.add(target)
+            line_offset = prefix.count("\n")
             saved = display_path(target, root)
             saved_any = True
         lines.extend(source_lines(
-            index, len(outcomes), outcome, body, saved, pattern, arguments.max_matches
+            index, len(outcomes), outcome, body, saved, pattern, arguments.max_matches,
+            outcome.body, line_offset,
         ))
     lines.append(f"  sources    {ok} ok, {len(outcomes) - ok} failed")
     lines.append(batch_next_line(ok, saved_any))
@@ -1636,6 +1692,8 @@ def run_research(arguments: argparse.Namespace, root: pathlib.Path) -> int:
         f"  results    {len(answer.results)}",
         f"  via        {answer.via}",
     ]
+    if answer.note:
+        header.append(f"  note       {answer.note}")
     return run_many([result.url for result in answer.results], arguments, root, header)
 
 

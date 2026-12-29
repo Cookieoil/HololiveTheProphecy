@@ -516,6 +516,47 @@ finally:
 check("an image over the media budget is refused instead of written truncated", oversized)
 
 
+class _ResponseHeaders:
+    def get_content_charset(self) -> str:
+        return "utf-8"
+
+
+class _CapturedResponse:
+    def __init__(self, body: bytes) -> None:
+        self._body = body
+        self.headers = _ResponseHeaders()
+
+    def read(self, _size: int = -1) -> bytes:
+        return self._body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_exc) -> bool:
+        return False
+
+
+seen_requests: list[object] = []
+
+
+def _capture_urlopen(request, timeout: int = 0):
+    seen_requests.append(request)
+    return _CapturedResponse(b"ok")
+
+
+fetch_research.urllib.request.urlopen = _capture_urlopen
+try:
+    fetch_research.fetch_url("https://r.jina.ai/https://x", 5, headers={"Authorization": "Bearer k"})
+    captured = seen_requests[0] if seen_requests else None
+finally:
+    fetch_research.urllib.request.urlopen = _saved_urlopen
+check("the bearer token is an unredirected header so a redirect cannot carry it",
+      captured is not None
+      and "Authorization" not in captured.headers
+      and captured.unredirected_hdrs.get("Authorization") == "Bearer k",
+      str(getattr(captured, "headers", None)))
+
+
 def _html_binary(url: str, timeout: int) -> tuple[bytes, str]:
     return b"<!doctype html><html>", "text/html"
 
@@ -716,6 +757,26 @@ check("...letting two identical titles land as two files instead of one overwrit
       and (written_root / "reports" / "research" / "godot-tween-notes-2.md").is_file(),
       write_out)
 
+force_root = workspace("batch-force")
+fetch_research.fetch_url = _batch_fetch
+try:
+    force_code, force_out, force_err = run_cli(
+        force_root, "https://one.example/page", "https://two.example/page", "--force"
+    )
+    malformed_code, malformed_out, malformed_err = run_cli(
+        workspace("batch-malformed"), "https://one.example/page", "https://[oops", "--digest-only"
+    )
+finally:
+    fetch_research.fetch_url = _saved_fetch
+check("--force in a batch still keeps two same-titled sources apart",
+      force_code == 0
+      and {path.name for path in (force_root / "reports" / "research").glob("*.md")}
+      == {"godot-tween-notes.md", "godot-tween-notes-2.md"}, force_err or force_out)
+check("a malformed URL is one error line in the batch, not an aborted run",
+      malformed_code == 0 and malformed_err == ""
+      and "error      `https://[oops` is not a valid URL" in malformed_out
+      and "sources    1 ok, 1 failed" in malformed_out, malformed_err or malformed_out)
+
 
 def _all_refused_fetch(url: str, timeout: int) -> str:
     raise fetch_research.FetchError(f"could not fetch `{url}`: 404", 404)
@@ -748,6 +809,48 @@ invalid_code, _invalid_out, invalid_err = run_cli(
     grep_root, "page.html", "--digest-only", "--grep", "("
 )
 check("an invalid --grep regex is refused", invalid_code == 2 and "regex" in invalid_err, invalid_err)
+
+cap_root = workspace("grep-cap")
+(cap_root / "long.md").write_text(
+    ("filler line\n" * 40) + "the TRANS_CUBIC line\n", encoding="utf-8"
+)
+cap_code, cap_out, cap_err = run_cli(
+    cap_root, "long.md", "--digest-only", "--max-chars", "100", "--grep", "TRANS_CUBIC"
+)
+check("--grep still finds a line past the --max-chars cut",
+      cap_code == 0 and "matches    1 of 1" in cap_out and "TRANS_CUBIC" in cap_out,
+      cap_err or cap_out)
+
+line_root = workspace("grep-line")
+(line_root / "page.html").write_text(PAGE, encoding="utf-8")
+line_code, line_out, line_err = run_cli(line_root, "page.html", "--grep", "TRANS_CUBIC")
+saved_path = re.search(r"capture\s+(\S+)", line_out)
+hit_line = re.search(r"L(\d+): .*TRANS_CUBIC", line_out)
+saved_lines = (
+    (line_root / saved_path.group(1)).read_text(encoding="utf-8").splitlines()
+    if saved_path else []
+)
+reported_line = int(hit_line.group(1)) if hit_line else 0
+check("the --grep line number names the line in the capture file it printed",
+      line_code == 0 and 0 < reported_line <= len(saved_lines)
+      and "TRANS_CUBIC" in saved_lines[reported_line - 1], line_err or line_out)
+
+code_root = workspace("grep-code")
+(code_root / "notes.md").write_text(
+    "# Notes\n\nvar items: Array<int> = []\n\n" + ("x" * 400) + " NEEDLE end\n",
+    encoding="utf-8",
+)
+code_code, code_out, code_err = run_cli(
+    code_root, "notes.md", "--digest-only", "--grep", "Array"
+)
+check("a body match preview keeps the captured code untouched (no HTML cleaning)",
+      code_code == 0 and "Array<int>" in code_out, code_err or code_out)
+window_code, window_out, window_err = run_cli(
+    code_root, "notes.md", "--digest-only", "--grep", "NEEDLE"
+)
+check("a match further along a long line is windowed into view",
+      window_code == 0 and re.search(r"L\d+: .*NEEDLE", window_out) is not None,
+      window_err or window_out)
 
 
 def _research_fetch(url: str, timeout: int) -> str:
@@ -864,6 +967,17 @@ try:
 finally:
     os.environ.pop(fetch_research.JINA_ENV, None)
 
+comment_root = workspace("jina-comment")
+(comment_root / ".env").write_text(
+    'JINA_API_KEY=abc123 # search key\nQUOTED="abc # not a comment"\n', encoding="utf-8"
+)
+check("an unquoted .env value is cut at its inline comment",
+      fetch_research.jina_api_key(comment_root) == "abc123",
+      fetch_research.jina_api_key(comment_root))
+check("a quoted .env value keeps its # inside the quotes",
+      fetch_research.dotenv_value(comment_root / ".env", "QUOTED") == "abc # not a comment",
+      fetch_research.dotenv_value(comment_root / ".env", "QUOTED"))
+
 _saved_fetch = fetch_research.fetch_url
 _jina_calls: list[tuple[str, dict[str, str]]] = []
 
@@ -925,6 +1039,22 @@ check("...naming the engine that actually answered", "via        bing-rss" in fa
 check("...and the Bing request carries no Authorization header",
       all(not headers for url, headers in fallback_trace
           if not url.startswith(fetch_research.JINA_SEARCH)), str(fallback_trace))
+check("...saying in the header that Jina was refused and what it answered",
+      "note       Jina Search refused the key" in fallback_out and "402" in fallback_out,
+      fallback_out)
+
+
+def _both_refused_fetch(url: str, timeout: int, headers: dict[str, str] | None = None) -> str:
+    raise fetch_research.FetchError(f"could not fetch `{url}`: 402", 402)
+
+
+fetch_research.fetch_url = _both_refused_fetch
+try:
+    both_code, _both_out, both_err = run_cli(keyed_root, "--search", "godot tween")
+finally:
+    fetch_research.fetch_url = _saved_fetch
+check("when Bing also refuses, the error keeps the Jina refusal reason",
+      both_code == 2 and "Jina Search refused the key" in both_err, both_err)
 
 
 def _jina_garbage_fetch(url: str, timeout: int, headers: dict[str, str] | None = None) -> str:
