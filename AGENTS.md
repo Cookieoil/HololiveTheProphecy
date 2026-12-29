@@ -6,7 +6,7 @@ gate list, branch/PR flow; this file holds the engine conventions and architectu
 so a new rule states itself in one line and pushes its reasoning into `.agents/`.
 
 ## Engine & Environment
-- **Godot 4.7**, GDScript 2.0. Never Godot 3 syntax (`yield`, `KinematicBody2D`, `Spatial`, string
+- **Godot 4.8**, GDScript 2.0. Never Godot 3 syntax (`yield`, `KinematicBody2D`, `Spatial`, string
   `connect()`): use `await`, `CharacterBody2D/3D`, `signal_name.connect(_on_handler)`.
 - Global signals go through the **EventBus** autoload, not hard references between unrelated nodes.
 
