@@ -777,6 +777,18 @@ check("a malformed URL is one error line in the batch, not an aborted run",
       and "error      `https://[oops` is not a valid URL" in malformed_out
       and "sources    1 ok, 1 failed" in malformed_out, malformed_err or malformed_out)
 
+fetch_research.fetch_url = _batch_fetch
+try:
+    rerun_code, rerun_out, rerun_err = run_cli(
+        force_root, "https://one.example/page", "https://two.example/page", "--force"
+    )
+finally:
+    fetch_research.fetch_url = _saved_fetch
+check("--force re-run overwrites the same two captures instead of numbering a new one",
+      rerun_code == 0
+      and {path.name for path in (force_root / "reports" / "research").glob("*.md")}
+      == {"godot-tween-notes.md", "godot-tween-notes-2.md"}, rerun_err or rerun_out)
+
 
 def _all_refused_fetch(url: str, timeout: int) -> str:
     raise fetch_research.FetchError(f"could not fetch `{url}`: 404", 404)
@@ -851,6 +863,27 @@ window_code, window_out, window_err = run_cli(
 check("a match further along a long line is windowed into view",
       window_code == 0 and re.search(r"L\d+: .*NEEDLE", window_out) is not None,
       window_err or window_out)
+
+cut_root = workspace("grep-capture-cut")
+(cut_root / "long.md").write_text(
+    ("filler line\n" * 40) + "the TRANS_CUBIC line\n", encoding="utf-8"
+)
+cut_code, cut_out, cut_err = run_cli(
+    cut_root, "long.md", "--max-chars", "100", "--grep", "TRANS_CUBIC"
+)
+check("a capture cut by --max-chars reports the matches past the cut instead of a missing line",
+      cut_code == 0 and "matches    0 of 0" in cut_out
+      and "1 more match(es) lie past --max-chars" in cut_out, cut_err or cut_out)
+blank_grep_code, _blank_grep_out, blank_grep_err = run_cli(
+    grep_root, "page.html", "--digest-only", "--grep", "   "
+)
+check("a blank --grep is refused instead of reading as no filter",
+      blank_grep_code == 2 and "non-empty pattern" in blank_grep_err, blank_grep_err)
+blank_query_code, _blank_query_out, blank_query_err = run_cli(
+    grep_root, "page.html", "--digest-only", "--query", " "
+)
+check("a blank --query is refused instead of reading as no filter",
+      blank_query_code == 2 and "non-empty term" in blank_query_err, blank_query_err)
 
 
 def _research_fetch(url: str, timeout: int) -> str:
@@ -1105,6 +1138,31 @@ check("the keyed reader fallback sends the bearer token only to r.jina.ai",
 check("a keyless reader fallback sends no Authorization header at all",
       keyless_via == fetch_research.JINA_VIA
       and all(not headers for _url, headers in keyless_trace[2:]), str(keyless_trace))
+
+
+def _stale_key_reader_fetch(url: str, timeout: int, headers: dict[str, str] | None = None) -> str:
+    seen_headers = dict(headers or {})
+    _jina_calls.append((url, seen_headers))
+    if url.startswith(fetch_research.JINA_READER):
+        if seen_headers.get("Authorization"):
+            raise fetch_research.FetchError(f"could not fetch `{url}`: 401", 401)
+        return "Title: Keyless Reader\n\n# Body\n"
+    raise fetch_research.FetchError(f"could not fetch `{url}`: 403", 403)
+
+
+_jina_calls.clear()
+fetch_research.fetch_url = _stale_key_reader_fetch
+try:
+    stale_raw, stale_via = fetch_research.fetch_page(
+        "https://wiki.leagueoflegends.com/en-us/Health_bar", 5, api_key="stale_key"
+    )
+    stale_trace = list(_jina_calls)
+finally:
+    fetch_research.fetch_url = _saved_fetch
+check("a refused Jina key still gets the reader's answer keyless",
+      stale_via == fetch_research.JINA_VIA and "Keyless Reader" in stale_raw
+      and len(stale_trace) == 3 and "Authorization" not in stale_trace[-1][1],
+      str(stale_trace))
 
 if _saved_jina_env is not None:
     os.environ[fetch_research.JINA_ENV] = _saved_jina_env

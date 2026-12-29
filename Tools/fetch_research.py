@@ -536,9 +536,12 @@ def jina_auth(key: str) -> dict[str, str]:
 
 def fetch_reader(url: str, timeout: int, api_key: str = "") -> str:
     """The reader proxy's answer for a public URL, authenticated when a Jina key is set."""
-    if api_key:
+    if not api_key:
+        return fetch_url(JINA_READER + url, timeout)
+    try:
         return fetch_url(JINA_READER + url, timeout, headers=jina_auth(api_key))
-    return fetch_url(JINA_READER + url, timeout)
+    except ResearchError:
+        return fetch_url(JINA_READER + url, timeout)
 
 
 def fetch_page(
@@ -1390,12 +1393,28 @@ def find_matches(
     return hits, total
 
 
-def print_matches(body: str, pattern: re.Pattern[str], limit: int, line_offset: int = 0) -> None:
-    """The single-source digest's match block, in the same shape a batch prints."""
+def match_lines(
+    body: str, pattern: re.Pattern[str], limit: int, line_offset: int = 0,
+    full_body: str | None = None,
+) -> list[str]:
+    """The match block: numbered where the capture puts them, plus how many matches the cut hid."""
     hits, total = find_matches(body, pattern, limit)
-    print(f"  matches    {len(hits)} of {total}")
+    lines = [f"  matches    {len(hits)} of {total}"]
     for line_number, text in hits:
-        print(f"    L{line_number + line_offset}: {text}")
+        lines.append(f"    L{line_number + line_offset}: {text}")
+    hidden = 0 if full_body is None else find_matches(full_body, pattern, limit)[1] - total
+    if hidden > 0:
+        lines.append(f"  note       {hidden} more match(es) lie past --max-chars - raise it to capture them")
+    return lines
+
+
+def print_matches(
+    body: str, pattern: re.Pattern[str], limit: int, line_offset: int = 0,
+    full_body: str | None = None,
+) -> None:
+    """The single-source digest's match block, in the same shape a batch prints."""
+    for line in match_lines(body, pattern, limit, line_offset, full_body):
+        print(line)
 
 
 def collect_safely(source: str, arguments: argparse.Namespace, root: pathlib.Path) -> SourceOutcome:
@@ -1425,13 +1444,14 @@ def collect_many(
 
 
 def free_target(
-    directory: pathlib.Path, slug: str, reserved: set[pathlib.Path] | None = None
+    directory: pathlib.Path, slug: str, reserved: set[pathlib.Path] | None = None,
+    overwrite: bool = False,
 ) -> pathlib.Path:
     """A batch capture path that cannot overwrite an earlier one: `slug.md`, `slug-2.md`, ..."""
     taken = reserved or set()
     target = directory / f"{slug}.md"
     counter = 2
-    while target.exists() or target in taken:
+    while target in taken or (not overwrite and target.exists()):
         target = directory / f"{slug}-{counter}.md"
         counter += 1
     return target
@@ -1439,7 +1459,7 @@ def free_target(
 
 def source_lines(
     index: int, total: int, outcome: SourceOutcome, body: str, saved: str | None,
-    pattern: re.Pattern[str] | None, limit: int, match_body: str, line_offset: int,
+    match_block: list[str],
 ) -> list[str]:
     """One bounded block of a batch report: provenance, headings, and the lines a filter matched."""
     lines = [f"[{index}/{total}] {outcome.title or outcome.source}"]
@@ -1453,11 +1473,7 @@ def source_lines(
     lines.append(f"  headings   {headings}")
     for number, heading in enumerate(found, start=1):
         lines.append(f"    {number}. {heading}")
-    if pattern is not None:
-        hits, matches = find_matches(match_body, pattern, limit)
-        lines.append(f"  matches    {len(hits)} of {matches}")
-        for line_number, text in hits:
-            lines.append(f"    L{line_number + line_offset}: {text}")
+    lines.extend(match_block)
     return lines
 
 
@@ -1485,6 +1501,10 @@ def validate_arguments(arguments: argparse.Namespace) -> None:
         raise ResearchError("--search lists results only - use --research to filter fetched pages")
     if arguments.grep and arguments.query:
         raise ResearchError("pass --grep or --query, not both")
+    if arguments.grep is not None and not arguments.grep.strip():
+        raise ResearchError("--grep needs a non-empty pattern")
+    if arguments.query is not None and not arguments.query.strip():
+        raise ResearchError("--query needs at least one non-empty term")
     build_match_pattern(arguments)
     if len(sources) > 1 or query_mode:
         for attribute, flag in SINGLE_ONLY_FLAGS:
@@ -1615,6 +1635,7 @@ def run_single(source: str, arguments: argparse.Namespace, root: pathlib.Path) -
     body, truncated = truncate(full_body, max(1, arguments.max_chars))
     saved: str | None = None
     line_offset: int = 0
+    match_body: str = full_body
     if not arguments.digest_only:
         target = local_directory(root, arguments.out) / (
             (arguments.slug or slugify(title or source)) + ".md"
@@ -1629,10 +1650,11 @@ def run_single(source: str, arguments: argparse.Namespace, root: pathlib.Path) -
         prefix = capture_prefix(source, kind, title, body, truncated, via)
         write_capture(root, target, prefix + body)
         line_offset = prefix.count("\n")
+        match_body = body
         saved = display_path(target, root)
     print(digest_report(source, kind, title, body, saved, len(body) // 4))
     if pattern is not None:
-        print_matches(full_body, pattern, arguments.max_matches, line_offset)
+        print_matches(match_body, pattern, arguments.max_matches, line_offset, full_body)
     if arguments.show:
         print("")
         print(body)
@@ -1661,23 +1683,27 @@ def run_many(
         body, truncated = truncate(outcome.body, max(1, arguments.max_chars))
         saved: str | None = None
         line_offset: int = 0
+        match_body: str = outcome.body
         if not arguments.digest_only:
             slug = slugify(outcome.title or outcome.source)
             target = directory / f"{slug}.md"
             if not arguments.force or target in written:
-                target = free_target(directory, slug, written)
+                target = free_target(directory, slug, written, arguments.force)
             prefix = capture_prefix(
                 outcome.source, outcome.kind, outcome.title, body, truncated, outcome.via
             )
             write_capture(root, target, prefix + body)
             written.add(target)
             line_offset = prefix.count("\n")
+            match_body = body
             saved = display_path(target, root)
             saved_any = True
-        lines.extend(source_lines(
-            index, len(outcomes), outcome, body, saved, pattern, arguments.max_matches,
-            outcome.body, line_offset,
-        ))
+        match_block: list[str] = []
+        if pattern is not None:
+            match_block = match_lines(
+                match_body, pattern, arguments.max_matches, line_offset, outcome.body
+            )
+        lines.extend(source_lines(index, len(outcomes), outcome, body, saved, match_block))
     lines.append(f"  sources    {ok} ok, {len(outcomes) - ok} failed")
     lines.append(batch_next_line(ok, saved_any))
     print("\n".join(lines))
