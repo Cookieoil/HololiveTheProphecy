@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/ResumeRunPrompt.gd` — `class_name ResumeRunPrompt` extends `Control`
 
-`217` lines · [back to the map](../../../CODEBASE_MAP.md)
+`208` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The launch-time offer to continue the run the player was in. Built in code, for the same reason the consent gate and the tester palette are: the battle scene ca…
 
@@ -49,15 +49,15 @@ Public API:
 
 Private:
 - L63-70 `_ready`
-- L109-119 `_fade_in`
-- L122-177 `_build_ui`
-- L180-188 `_make_label`
-- L191-196 `_make_button`
-- L199-205 `_sync_to_viewport`
-- L210-211 `_on_resume_pressed`
-- L214-215 `_on_new_run_pressed`
+- L109-110 `_fade_in`
+- L113-168 `_build_ui`
+- L171-179 `_make_label`
+- L182-187 `_make_button`
+- L190-196 `_sync_to_viewport`
+- L201-202 `_on_resume_pressed`
+- L205-206 `_on_new_run_pressed`
 
-Uses: AccessibilityProfile, TranslationLoader
+Uses: AccessibilityProfile, HudValues, TranslationLoader
 Used by: GDTest/RunSaveResumePlaytestTest.gd, Scenes/BattleScene/RunSaveBinding.gd
 Loads: —
 

@@ -32,6 +32,8 @@ import sys
 from typing import NamedTuple
 
 GAME_DIRS = ("Core", "Managers", "Scenes", "Skills")
+TOOL_DIRS = ("GDTest", "Tools")
+DIFF_DIRS = GAME_DIRS + TOOL_DIRS
 EXCLUDED_PARTS = {"addons", ".godot", "Trash", "bin", "reports", "__pycache__", "Playground"}
 SCRIPT_SUFFIX = ".gd"
 
@@ -49,6 +51,8 @@ ANCHOR_MIN_CHARS = 14
 MIN_SHARED_ANCHORS = 3
 ## Contiguous added lines that form a duplicated block: the inline copy-paste shape.
 MIN_BLOCK_LINES = 10
+## Tests and tools may repeat a longer fixture shape before it is a copy-paste clone.
+TOOL_MIN_BLOCK_LINES = 14
 ## A duplicated window needs statement shape and distinct lines, so a declaration table
 ## of near-identical `const` rows never reads as a copy-paste.
 MIN_WINDOW_STATEMENTS = 4
@@ -138,9 +142,11 @@ def extract_functions(path: str, text: str) -> list[Func]:
     return found
 
 
-def _iter_scripts(root: pathlib.Path) -> list[pathlib.Path]:
+def _iter_scripts(
+    root: pathlib.Path, directories: tuple[str, ...] = DIFF_DIRS
+) -> list[pathlib.Path]:
     scripts: list[pathlib.Path] = []
-    for directory in GAME_DIRS:
+    for directory in directories:
         base = root / directory
         if not base.is_dir():
             continue
@@ -216,7 +222,11 @@ def _added_lines(diff_text: str) -> dict[str, list[tuple[int, str]]]:
 
 
 def _in_scope(path: str) -> bool:
-    return path.endswith(SCRIPT_SUFFIX) and path.startswith(tuple(section + "/" for section in GAME_DIRS))
+    return path.endswith(SCRIPT_SUFFIX) and path.startswith(tuple(section + "/" for section in DIFF_DIRS))
+
+
+def _min_block_lines(path: str) -> int:
+    return TOOL_MIN_BLOCK_LINES if path.startswith(tuple(section + "/" for section in TOOL_DIRS)) else MIN_BLOCK_LINES
 
 
 def _candidate_functions(
@@ -235,9 +245,11 @@ def _candidate_functions(
     return candidates
 
 
-def _corpus(root: pathlib.Path, staged: dict[str, str]) -> list[Func]:
+def _corpus(
+    root: pathlib.Path, staged: dict[str, str], directories: tuple[str, ...] = DIFF_DIRS
+) -> list[Func]:
     corpus: list[Func] = []
-    for script in _iter_scripts(root):
+    for script in _iter_scripts(root, directories):
         rel = _rel(script, root)
         corpus.extend(extract_functions(rel, _source(root, rel, staged)))
     return corpus
@@ -297,8 +309,9 @@ def _run_windows(
     path: str, run: list[tuple[int, str]]
 ) -> list[tuple[str, int, tuple[str, ...]]]:
     windows: list[tuple[str, int, tuple[str, ...]]] = []
-    for start in range(0, len(run) - MIN_BLOCK_LINES + 1):
-        window = tuple(norm for _, norm in run[start:start + MIN_BLOCK_LINES])
+    width = _min_block_lines(path)
+    for start in range(0, len(run) - width + 1):
+        window = tuple(norm for _, norm in run[start:start + width])
         statements = sum(1 for line in window if STATEMENT_HINT.search(line))
         if statements < MIN_WINDOW_STATEMENTS or len(set(window)) < MIN_WINDOW_DISTINCT:
             continue
@@ -353,9 +366,10 @@ def _tree_windows(
 def _index_run(
     index: dict[tuple[str, ...], tuple[str, int]], rel: str, run: list[tuple[int, str]]
 ) -> None:
-    for start in range(0, len(run) - MIN_BLOCK_LINES + 1):
-        window = tuple(norm for _, norm in run[start:start + MIN_BLOCK_LINES])
-        index.setdefault(window, (rel, run[start][0]))
+    for width in sorted({MIN_BLOCK_LINES, TOOL_MIN_BLOCK_LINES}):
+        for start in range(0, len(run) - width + 1):
+            window = tuple(norm for _, norm in run[start:start + width])
+            index.setdefault(window, (rel, run[start][0]))
 
 
 def _block_messages(
@@ -367,14 +381,15 @@ def _block_messages(
     seen: set[tuple[str, int]] = set()
     own: dict[tuple[str, ...], tuple[str, int]] = {}
     for path, start, window in windows:
-        if any(path == span[0] and start >= span[1] and start + MIN_BLOCK_LINES - 1 <= span[2] for span in covered):
+        width = len(window)
+        if any(path == span[0] and start >= span[1] and start + width - 1 <= span[2] for span in covered):
             continue
         match = tree.get(window) or own.get(window)
         if match is not None and match != (path, start):
             if (path, start) not in seen:
                 seen.add((path, start))
                 messages.append(
-                    f"{path}:{start}: ERROR: this change copies a {MIN_BLOCK_LINES}-line block that "
+                    f"{path}:{start}: ERROR: this change copies a {width}-line block that "
                     f"already exists at {match[0]}:{match[1]} - reuse it or extract the shared owner "
                     "instead of duplicating it."
                 )
@@ -435,7 +450,9 @@ def _drop_symmetric(
 
 def tree_duplicates(root: pathlib.Path, limit: int = 5) -> list[str]:
     """Duplicate function pairs in the game tree, as `ratio path:line name <-> path:line name`."""
-    corpus = [entry for entry in _corpus(root, {}) if len(entry.body) >= MIN_BODY_LINES]
+    corpus = [
+        entry for entry in _corpus(root, {}, GAME_DIRS) if len(entry.body) >= MIN_BODY_LINES
+    ]
     pairs = _clone_pairs(corpus, corpus, _anchor_index(corpus))
     rows = [
         f"{ratio:.0%}  {candidate.path}:{candidate.line} `{candidate.name}` <-> "
@@ -443,6 +460,19 @@ def tree_duplicates(root: pathlib.Path, limit: int = 5) -> list[str]:
         for candidate, match, ratio in sorted(pairs, key=lambda item: (-item[2], item[0].path, item[0].line))
     ]
     return rows[:limit]
+
+
+def tree_duplicate_count(root: pathlib.Path) -> int:
+    """Unique duplicate function pairs left in the game tree, for the legacy ratchet."""
+    corpus = [
+        entry for entry in _corpus(root, {}, GAME_DIRS) if len(entry.body) >= MIN_BODY_LINES
+    ]
+    pairs = _clone_pairs(corpus, corpus, _anchor_index(corpus))
+    unique = {
+        tuple(sorted(((candidate.path, candidate.line), (match.path, match.line))))
+        for candidate, match, _ratio in pairs
+    }
+    return len(unique)
 
 
 def _git_diff(root: pathlib.Path, staged: bool, base: str | None) -> str | None:

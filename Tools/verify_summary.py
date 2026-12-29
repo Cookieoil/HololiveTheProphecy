@@ -148,6 +148,42 @@ NOTHING_QUEUED = re.compile(
     r"\bnothing\b|\bnone\b|\bno next\b|\bblocked\b|\bwaiting\b",
     re.IGNORECASE,
 )
+CLAUSE_BREAK = re.compile(r"(?:\r?\n)+|(?<=[.!?;])\s+")
+SUBCLAUSE_BREAK = re.compile(r",|\s+[-–—]+\s+|\s+(?:and|so(?!\s+that))\s+", re.IGNORECASE)
+TRAILING_CONDITION = re.compile(
+    r"^\s*(?:only\s+)?(?:if|unless|provided|assuming|once|when|until)\b", re.IGNORECASE
+)
+GOAL_MARKER = re.compile(r"^\s*(?:[-*]\s*)?(?:\[ \]|(?:next|todo|to do|remaining|then)\b)", re.IGNORECASE)
+GOAL_IMPERATIVE = re.compile(
+    r"^\s*(?:[-*]\s*)?(?:make|get|fix|ensure|run|add|remove|update|check)\s+"
+    r"(?!(?:applied|finished|completed?|done|passed|succeeded)\b)\w",
+    re.IGNORECASE,
+)
+GATE_TALLY = re.compile(r"\b(\d+)\s+gates?\b[^.\n]{0,40}?\b(\d+)\s+PASS\b", re.IGNORECASE)
+QUALIFIER = re.compile(
+    r"\b(?:not|never|except|excluding|but|however|if|unless|until|once|when|only|almost|nearly|"
+    r"should|would|could|might|may|will|expect(?:ed|s)?|plan(?:ned|s)?|hope|supposed|assuming|"
+    r"provided|need(?:s|ed)?|must|going\s+to)\b|n['’]t\b",
+    re.IGNORECASE,
+)
+NEGATED_CLAIM = re.compile(
+    r"\bno\s+longer\b|\bno\s+(?:all|every|ready|pre[- ]?flight|\d)", re.IGNORECASE
+)
+SUCCESS_CLAIMS = (
+    re.compile(r"\bpre[- ]?flight\s+passed\b", re.IGNORECASE),
+    re.compile(
+        r"\b(?:all|every)\s+(?:\d+\s+)?(?:gates?|checks?)\s+(?:are\s+|is\s+)?"
+        r"(?:green|pass(?:ed|es|ing)?|clear)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(r"\beverything\s+(?:is\s+)?(?:green|pass(?:ed|es|ing)?)\b", re.IGNORECASE),
+    re.compile(r"\bverified\s+(?:complete|green|pass)\b", re.IGNORECASE),
+    re.compile(r"\bready\s+to\s+ship\b", re.IGNORECASE),
+)
+COUNTED_CLAIM = re.compile(
+    r"\b(\d+)\s*/\s*(\d+)\s+(?:gates?|checks?)\s+(?:pass|passed|passing|green|are\s+green)\b",
+    re.IGNORECASE,
+)
 WORD = re.compile(r"[a-z0-9]+")
 BULLET = re.compile(r"^\s*-\s+(?P<text>\S.*)$")
 # The two handoff sections a summary paraphrases away first: a decision loses "why" and a dead end
@@ -685,6 +721,62 @@ def probe_recall(
     return (not missing_lines, detail, missing_lines)
 
 
+def _subclauses(clause: str) -> list[str]:
+    """Clause pieces that keep a leading or trailing `if`/`once` condition attached to its claim."""
+    parts = [part.strip() for part in SUBCLAUSE_BREAK.split(clause) if part.strip()]
+    pieces: list[str] = []
+    index = 0
+    while index < len(parts):
+        leading_or_trailing = TRAILING_CONDITION.match(parts[index]) or (
+            index + 1 < len(parts) and TRAILING_CONDITION.match(parts[index + 1])
+        )
+        if leading_or_trailing:
+            pieces.append(" ".join(parts[index:]))
+            break
+        pieces.append(parts[index])
+        index += 1
+    return pieces
+
+
+def _success_claim(text: str) -> str:
+    """The first unqualified success claim in `text`, or '' when none is stated."""
+    for clause in CLAUSE_BREAK.split(text):
+        if GOAL_MARKER.match(clause) or GOAL_IMPERATIVE.match(clause):
+            continue
+        if not QUALIFIER.search(clause) and not NEGATED_CLAIM.search(clause):
+            tally = GATE_TALLY.search(clause)
+            if tally is not None and tally.group(1) == tally.group(2):
+                return tally.group(0)
+        for piece in _subclauses(clause):
+            if QUALIFIER.search(piece) or NEGATED_CLAIM.search(piece):
+                continue
+            for pattern in SUCCESS_CLAIMS:
+                hit = pattern.search(piece)
+                if hit is not None:
+                    return hit.group(0)
+            for hit in COUNTED_CLAIM.finditer(piece):
+                if hit.group(1) == hit.group(2):
+                    return hit.group(0)
+    return ""
+
+
+def probe_completion_claim(
+    gates: list[dict[str, str]], text: str
+) -> tuple[bool, str, list[str]]:
+    """Refuse a prose success claim while the last gate ledger records a FAIL."""
+    failing = [gate["gate"] for gate in gates if gate["status"] == "FAIL"]
+    if not failing:
+        return (True, f"no FAIL gate in the last sweep ({len(gates)} gate(s) read)", [])
+    claim = _success_claim(text)
+    if not claim:
+        return (True, f"no completion claim over {len(failing)} FAIL gate(s)", [])
+    detail = (
+        f"completion claim `{claim}` contradicts {len(failing)} FAIL gate(s): "
+        + ", ".join(failing)
+    )
+    return (False, detail, [detail])
+
+
 def names_token(text: str, token: str) -> bool:
     """True when `token` appears as a whole path, so `MyCard.gd` is not evidence of `Card.gd`."""
     # The lookarounds are the whole point: a plain `in` would let `Scenes/Card.gd` satisfy
@@ -1121,6 +1213,12 @@ def main(argv: list[str]) -> int: # noqa: C901 - legacy: complexity 33, do not g
         help="one task directory to read --latest-transcript from (default: this checkout's newest)",
     )
     parser.add_argument("--root", default="", help="repository root (default: this file's parent)")
+    parser.add_argument(
+        "--completion-file",
+        type=pathlib.Path,
+        default=None,
+        help="check one handoff or snapshot file for a success claim over a FAIL gate ledger",
+    )
     parser.add_argument("--json", action="store_true", help="machine-readable verdicts")
     parser.add_argument(
         "--patch",
@@ -1151,6 +1249,20 @@ def main(argv: list[str]) -> int: # noqa: C901 - legacy: complexity 33, do not g
     )
     # `--stats` answers from the history alone, so it needs no summary and judges none: running it
     # should not cost a row either, or measuring the checker would change what it measures.
+    if arguments.completion_file is not None:
+        passed, detail, missing = probe_completion_claim(
+            read_gates(root), read_summary(str(arguments.completion_file))
+        )
+        if arguments.json:
+            print(json.dumps({
+                "file": str(arguments.completion_file),
+                "passed": passed,
+                "detail": detail,
+                "missing": missing,
+            }, indent=2))
+        else:
+            print(f"{'PASS' if passed else 'FAIL'} completion claim: {detail}")
+        return 0 if passed else 1
     if arguments.stats:
         print_stats(read_history(root), as_json=arguments.json)
         return 0

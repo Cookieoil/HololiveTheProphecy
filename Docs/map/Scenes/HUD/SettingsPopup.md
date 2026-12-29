@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/SettingsPopup.gd` — `class_name SettingsPopup` extends `PanelContainer`
 
-`721` lines · [back to the map](../../../CODEBASE_MAP.md)
+`698` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The options window, opened from the top bar's Settings icon. Its shell - the panel, the header, the tab strip and the footer - is `Scenes/HUD/SettingsPopup.tscn…
 
@@ -112,31 +112,29 @@ Private:
 - L555-561 `_set_page_hidden`
 - L564-568 `_set_dirty`
 - L571-585 `_style_apply_button`
-- L588-597 `_percent_of`
-- L600-610 `_truthy`
-- L615-617 `_on_sound_volume_changed`
-- L620-622 `_on_sound_mute_toggled`
-- L625-627 `_on_sound_mute_all_toggled`
-- L630-632 `_on_sound_mute_unfocused_toggled`
-- L635-637 `_on_restore_pressed`
-- L640-641 `_on_apply_pressed`
-- L644-645 `_on_cancel_pressed`
-- L648-649 `_on_close_pressed`
-- L652-654 `_on_hotkey_bound`
-- L657-659 `_on_hotkey_quick_cast_toggled`
-- L662-664 `_on_hotkey_quick_cast_all`
-- L667-669 `_on_hotkey_indicator_toggled`
-- L672-674 `_on_hotkey_switch_on_press_toggled`
-- L677-679 `_on_controller_enabled_toggled`
-- L682-684 `_on_controller_bound`
-- L687-688 `_on_steam_configurator_requested`
-- L691-693 `_on_graphics_changed`
-- L696-698 `_on_accessibility_changed`
-- L701-703 `_on_language_changed`
-- L706-708 `_on_battle_speed_changed`
-- L712-719 `_on_header_gui_input`
+- L592-594 `_on_sound_volume_changed`
+- L597-599 `_on_sound_mute_toggled`
+- L602-604 `_on_sound_mute_all_toggled`
+- L607-609 `_on_sound_mute_unfocused_toggled`
+- L612-614 `_on_restore_pressed`
+- L617-618 `_on_apply_pressed`
+- L621-622 `_on_cancel_pressed`
+- L625-626 `_on_close_pressed`
+- L629-631 `_on_hotkey_bound`
+- L634-636 `_on_hotkey_quick_cast_toggled`
+- L639-641 `_on_hotkey_quick_cast_all`
+- L644-646 `_on_hotkey_indicator_toggled`
+- L649-651 `_on_hotkey_switch_on_press_toggled`
+- L654-656 `_on_controller_enabled_toggled`
+- L659-661 `_on_controller_bound`
+- L664-665 `_on_steam_configurator_requested`
+- L668-670 `_on_graphics_changed`
+- L673-675 `_on_accessibility_changed`
+- L678-680 `_on_language_changed`
+- L683-685 `_on_battle_speed_changed`
+- L689-696 `_on_header_gui_input`
 
-Uses: AccessibilitySettings, AccessibilityTabView, AudioSettings, CanvasDropdown, ControllerSettings, ControllerTabView, GameplaySettings, GeneralTabView, GraphicsSettings, GraphicsTabView, HotkeySettings, HotkeysTabView, LanguageSettings, SoundTabView
+Uses: AccessibilitySettings, AccessibilityTabView, CanvasDropdown, ControllerSettings, ControllerTabView, GameplaySettings, GeneralTabView, GraphicsSettings, GraphicsTabView, HotkeySettings, HotkeysTabView, LanguageSettings, SoundTabView
 Used by: GDTest/AccessibilityPlaytestTest.gd, GDTest/AudioSystemTest.gd, GDTest/BattleControllerPlaytestTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/DisplayRevertPlaytestTest.gd, GDTest/GeneralTabPlaytestTest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/HudTooltipTest.gd, GDTest/SettingsChromePlaytestTest.gd, GDTest/SettingsPopupStyleTest.gd, GDTest/SettingsRowStyleTest.gd, GDTest/SettingsViewportPlaytestTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/ControllerOptionBinding.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/BattleScene/GeneralOptionBinding.gd
 Loads: —
 

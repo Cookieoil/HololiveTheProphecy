@@ -210,7 +210,7 @@ func _apply_volumes(snapshot: Dictionary) -> void:
 	for bus: String in AudioSettings.ALL_BUSES:
 		if not volumes.has(bus):
 			continue
-		var percent: int = _percent_of(volumes.get(bus))
+		var percent: int = HudValues.percent_of(volumes.get(bus))
 		var slider: HSlider = _slider_for(bus)
 		if slider != null:
 			slider.value = float(percent)
@@ -224,15 +224,15 @@ func _apply_mutes(snapshot: Dictionary) -> void:
 		for bus: String in AudioSettings.ALL_BUSES:
 			if not mutes.has(bus):
 				continue
-			var muted: bool = _truthy(mutes.get(bus))
+			var muted: bool = JsonCoerce.to_bool(mutes.get(bus), false)
 			var button: Button = _mute_button_for(bus)
 			if button != null:
 				button.button_pressed = muted
 			_style_mute_button(bus, muted)
 	if mute_all_box != null:
-		mute_all_box.button_pressed = _truthy(snapshot.get("mute_all"))
+		mute_all_box.button_pressed = JsonCoerce.to_bool(snapshot.get("mute_all"), false)
 	if mute_unfocused_box != null:
-		mute_unfocused_box.button_pressed = _truthy(snapshot.get("mute_when_unfocused"))
+		mute_unfocused_box.button_pressed = JsonCoerce.to_bool(snapshot.get("mute_when_unfocused"), false)
 
 
 func _apply_readout(bus: String, percent: int) -> void:
@@ -255,29 +255,6 @@ func _style_mute_button(bus: String, muted: bool) -> void:
 		readout.add_theme_color_override("font_color", MUTED_COLOR if muted else READOUT_COLOR)
 
 
-func _percent_of(raw: Variant) -> int:
-	var linear: float = 0.0
-	if raw is float:
-		var float_value: float = raw
-		linear = float_value
-	elif raw is int:
-		var int_value: int = raw
-		linear = float(int_value)
-	var scaled: float = clampf(linear, 0.0, 1.0) * float(AudioSettings.PERCENT_MAX)
-	return clampi(int(roundf(scaled)), 0, AudioSettings.PERCENT_MAX)
-
-
-func _truthy(raw: Variant) -> bool:
-	if raw is bool:
-		var bool_value: bool = raw
-		return bool_value
-	if raw is int:
-		var int_value: int = raw
-		return int_value != 0
-	if raw is float:
-		var float_value: float = raw
-		return not is_zero_approx(float_value)
-	return false
 #endregion
 
 

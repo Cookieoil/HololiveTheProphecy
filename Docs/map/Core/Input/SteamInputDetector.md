@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Input/SteamInputDetector.gd` — `class_name SteamInputDetector` extends `RefCounted`
 
-`319` lines · [back to the map](../../../CODEBASE_MAP.md)
+`304` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Answers one question: does Steam Input own this player's controller layout? Steam Input hides the real pad behind a virtual gamepad and translates every button…
 
@@ -58,10 +58,10 @@ Private:
 - L272-282 `_strings_of`
 - L285-289 `_text_value`
 - L292-294 `_flag_value`
-- L297-307 `_to_bool`
-- L310-317 `_to_int`
+- L297-298 `_to_bool`
+- L301-302 `_to_int`
 
-Uses: —
+Uses: JsonCoerce
 Used by: GDTest/HudTooltipTest.gd, GDTest/SteamInputDetectorTest.gd, Scenes/BattleScene/ControllerOptionBinding.gd, Scenes/HUD/ControllerTabView.gd
 Loads: —
 

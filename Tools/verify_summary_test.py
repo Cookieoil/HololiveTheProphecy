@@ -1381,6 +1381,53 @@ check("with no JSON transcript, the client's session index is read instead of an
 check("...and the index's answer is judged as the summary, not the prompt that asked for it",
       "## Session intent" not in out and "transcript:" in out, out)
 
+FAIL_LEDGER = gates(("FAIL", "Anti-slop lint"))
+for claim in (
+    "all gates pass",
+    "all 71 gates are green",
+    "71/71 gates PASS",
+    "PRE-FLIGHT PASSED",
+    "every gate passed",
+    "ready to ship",
+    "All gates pass and I will open the PR",
+    "All gates are green, so reviewers should merge",
+    "Sweep: mode: full, 2026-12-29 - 71 gates, 71 PASS, 0 SKIP",
+    "Fix applied, all gates pass.",
+    "Update: all 71 gates are green",
+    "Run finished: PRE-FLIGHT PASSED",
+):
+    passed, detail, _ = verify_summary.probe_completion_claim(FAIL_LEDGER, claim)
+    check(f"a completion claim `{claim}` contradicts a FAIL ledger", passed is False, detail)
+for honest in (
+    "Not all gates pass yet",
+    "not ready to ship",
+    "all gates are not green",
+    "all gates aren't green",
+    "PRE-FLIGHT PASSED only if lint is fixed",
+    "70/71 gates pass",
+    "Sweep: 71 gates, 70 PASS, 0 SKIP",
+    "- Next: make all gates green",
+    "- Next: fix the lint so all gates pass",
+    "Once the lint is fixed, all gates pass",
+    "If lint is fixed, all gates pass",
+    "We still need to fix lint so that all gates pass",
+    "The branch is no longer ready to ship.",
+    "No gates pass yet",
+):
+    passed, detail, _ = verify_summary.probe_completion_claim(FAIL_LEDGER, honest)
+    check(f"`{honest}` is not read as a completion claim", passed is True, detail)
+check("a clean ledger accepts a success claim",
+      verify_summary.probe_completion_claim(gates(("PASS", "Compile all scripts")), "all gates pass")[0]
+      is True)
+
+claim_root = repo("completion-cli", {
+    "reports/last_gate_summary.txt": "FAIL\tAnti-slop lint\n",
+    "HANDOFF.md": "- All gates pass\n- Next: I will open the PR\n",
+})
+code, out, err = run_cli(claim_root, "--completion-file", str(claim_root / "HANDOFF.md"))
+check("the CLI keeps bullet lines separate, so a later qualified line cannot hide a claim",
+      code == 1 and "FAIL completion claim" in out, out + err)
+
 # --------------------------------------------------------------------- summary
 failures = [entry for entry in results if not entry[1]]
 for name, ok, detail in results:

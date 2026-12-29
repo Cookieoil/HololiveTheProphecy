@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Audio/AudioSettings.gd` — `class_name AudioSettings` extends `RefCounted`
 
-`250` lines · [back to the map](../../../CODEBASE_MAP.md)
+`226` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The player's mixer settings, plus the maths that turns them into decibels. Pure logic on purpose: nothing here touches AudioServer, so the volume curve, the mut…
 
@@ -42,16 +42,16 @@ Public API:
 - L141-148 `restore_defaults() -> void` — Puts every slider back where it shipped and clears both global switches.
 - L153-164 `to_dict() -> Dictionary` — A plain snapshot of every value, so a caller can hold it while the player experiments and put it back on Cancel.
 - L169-185 `apply_dict(data: Dictionary) -> void` — Restores a snapshot taken by `to_dict()`. Missing keys keep the current value, so a file written by an older build still loads.
-- L190-203 `load_from_path(path: String = "") -> void` — Re-reads the record from disk. A missing or corrupt file leaves the current values alone, so a bad write can never silence the game.
-- L207-216 `save_to_path(path: String = "") -> bool` — Writes the record to disk. Returns true when the file could be written.
+- L190-195 `load_from_path(path: String = "") -> void` — Re-reads the record from disk. A missing or corrupt file leaves the current values alone, so a bad write can never silence the game.
+- L199-201 `save_to_path(path: String = "") -> bool` — Writes the record to disk. Returns true when the file could be written.
 
 Private:
 - L67-70 `_init`
-- L221-222 `_default_volume`
-- L225-235 `_to_float`
-- L238-248 `_to_bool`
+- L206-207 `_default_volume`
+- L210-220 `_to_float`
+- L223-224 `_to_bool`
 
-Uses: —
-Used by: GDTest/AudioSystemTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/HudTooltipTest.gd, GDTest/SettingsChromePlaytestTest.gd, Managers/AudioManager.gd, Scenes/HUD/SettingsPopup.gd, Scenes/HUD/SoundTabView.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
+Uses: JsonCoerce, SettingsStorage
+Used by: GDTest/AudioSystemTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/HudTooltipTest.gd, GDTest/SettingsChromePlaytestTest.gd, Managers/AudioManager.gd, Scenes/HUD/HudValues.gd, Scenes/HUD/SoundTabView.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd
 Loads: —
 

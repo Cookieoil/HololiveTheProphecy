@@ -108,6 +108,18 @@ def write_ledger(root: Path, body: str) -> float:
     return ledger.stat().st_mtime
 
 
+def install_completion_checker(root: Path) -> list[Path]:
+    """Copy the completion-claim checker into a scratch repository's Tools/."""
+    target = root / "Tools"
+    target.mkdir(parents=True, exist_ok=True)
+    copied: list[Path] = []
+    for name in ("verify_summary.py", "session_health.py", "transcript_search.py"):
+        destination = target / name
+        shutil.copy2(SCRIPT.with_name(name), destination)
+        copied.append(destination)
+    return copied
+
+
 def dated(path: Path, when: float) -> None:
     os.utime(path, (when, when))
 
@@ -247,12 +259,37 @@ noise_mtime = write_ledger(noise, full_header(noise) + "".join(REQUIRED))
 (noise / "Docs").mkdir()
 (noise / "Docs" / "CODEBASE_MAP.md").write_text("# generated\n", encoding="utf-8")
 (noise / "HANDOFF.md").write_text("# Handoff\n", encoding="utf-8")
+for checker in install_completion_checker(noise):
+    dated(checker, noise_mtime - 60)
 dated(noise / "Docs" / "CODEBASE_MAP.md", noise_mtime + 60)
 dated(noise / "HANDOFF.md", noise_mtime + 60)
 code, out = run(noise)
 check("generated Docs/ and a session HANDOFF.md cannot fail the gate", code == 0, str(code))
 check("...because a gate that fires on its own output gets switched off",
       "changed after the sweep" not in out, out)
+
+missing = repo("missing-checker")
+missing_mtime = write_ledger(missing, full_header(missing) + "".join(REQUIRED))
+(missing / "HANDOFF.md").write_text("# Handoff\n", encoding="utf-8")
+dated(missing / "HANDOFF.md", missing_mtime - 60)
+code, out = run(missing)
+check("a missing completion checker fails the stop gate when a claim file exists",
+      code == 1 and "completion claim could not be checked" in out, out)
+
+snapshot = repo("snapshot-only")
+snapshot_mtime = write_ledger(snapshot, full_header(snapshot) + "".join(REQUIRED) + "FAIL\tAnti-slop lint\t\n")
+(snapshot / "reports").mkdir(exist_ok=True)
+snapshot_claim = snapshot / "reports" / "session_snapshot.md"
+snapshot_claim.write_text("all gates pass\n", encoding="utf-8")
+for checker in install_completion_checker(snapshot):
+    dated(checker, snapshot_mtime - 60)
+dated(snapshot_claim, snapshot_mtime - 60)
+code, out = run(snapshot)
+check("a snapshot-only completion claim is reported by its own name",
+      code == 1
+      and "completion claim in reports/session_snapshot.md contradicts the gate ledger" in out
+      and "HANDOFF.md" not in out,
+      out)
 
 # ------------------------------ a pending verification-gated task is not a verified tree
 # `Tools/task_progress.py` marks a task done only when its own Check exits 0, so a summary claiming

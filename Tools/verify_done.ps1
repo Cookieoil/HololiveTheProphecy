@@ -198,6 +198,38 @@ if (Test-Path -LiteralPath $progressPath) {
     }
 }
 
+# RT-13: the handoff and snapshot prose may not claim a green completion over a FAIL ledger.
+$pythonCommand = Get-Command python -ErrorAction SilentlyContinue
+if ($null -eq $pythonCommand) { $pythonCommand = Get-Command python3 -ErrorAction SilentlyContinue }
+$completionScript = Join-Path $root 'Tools/verify_summary.py'
+$claimFiles = @()
+foreach ($claimName in @('HANDOFF.md', 'reports/session_snapshot.md')) {
+    $claimPath = Join-Path $root $claimName
+    if (Test-Path -LiteralPath $claimPath) {
+        $claimFiles += [pscustomobject]@{ Name = $claimName; Path = $claimPath }
+    }
+}
+if ($null -ne $pythonCommand -and (Test-Path -LiteralPath $completionScript)) {
+    foreach ($claim in $claimFiles) {
+        $checkerRaw = & $pythonCommand.Source $completionScript --root $root --completion-file $claim.Path --json 2>&1
+        $checkerExit = $LASTEXITCODE
+        $checkerText = ($checkerRaw | Out-String).Trim()
+        $verdict = $null
+        try { $verdict = $checkerText | ConvertFrom-Json } catch { $verdict = $null }
+        if ($null -ne $verdict -and $verdict.passed -eq $true) { continue }
+        if ($null -ne $verdict -and $verdict.passed -eq $false) {
+            $problems += ('  completion claim in ' + $claim.Name + ' contradicts the gate ledger (Tools/verify_summary.py --completion-file ' + $claim.Name + ')')
+        }
+        else {
+            $firstLine = ($checkerText -split "`n" | Select-Object -First 1)
+            $problems += ('  completion claim check for ' + $claim.Name + ' failed (exit ' + $checkerExit + '): ' + $firstLine)
+        }
+    }
+}
+elseif ($claimFiles.Count -gt 0) {
+    $problems += '  completion claim could not be checked: python or Tools/verify_summary.py is missing'
+}
+
 # 4. Freshness: a verdict is about the bytes it read. Anything that changed after the
 # ledger was written - staged or not, added or deleted - makes it a verdict about a
 # previous tree.

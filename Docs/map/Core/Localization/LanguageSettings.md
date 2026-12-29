@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Localization/LanguageSettings.gd` — `class_name LanguageSettings` extends `RefCounted`
 
-`215` lines · [back to the map](../../../CODEBASE_MAP.md)
+`206` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The player's interface language and the sample copy the General page previews. Pure on purpose, like AccessibilitySettings: the record is text in and plain Dict…
 
@@ -28,14 +28,14 @@ Public API:
 - L165-166 `apply_dict(snapshot: Dictionary) -> void` — Restores a snapshot. A missing or unknown locale falls back to the shipped one instead of leaving the selector on a row that does not exist.
 - L170-171 `set_locale(value: String) -> void` — Selects a locale, falling back to the shipped one for anything not in the list.
 - L175-179 `index() -> int` — The position of the current locale in the selector's list.
-- L183-190 `load_from_path(path: String = "") -> void` — Loads the record from disk. A missing or corrupt file leaves the defaults in place.
-- L194-203 `save_to_path(path: String = "") -> bool` — Saves the record. Returns false when the file cannot be written.
+- L183-188 `load_from_path(path: String = "") -> void` — Loads the record from disk. A missing or corrupt file leaves the defaults in place.
+- L192-194 `save_to_path(path: String = "") -> bool` — Saves the record. Returns false when the file cannot be written.
 
 Private:
 - L115-117 `_init`
-- L208-213 `_read_locale`
+- L199-204 `_read_locale`
 
-Uses: —
+Uses: SettingsStorage
 Used by: Core/Localization/TranslationLoader.gd, GDTest/GeneralTabPlaytestTest.gd, GDTest/LanguageSettingsTest.gd, GDTest/TranslationLoaderTest.gd, GDTest/UnitHudPlaytestTest.gd, Scenes/BattleScene/GeneralOptionBinding.gd, Scenes/HUD/GeneralTabView.gd, Scenes/HUD/SettingsPopup.gd, Tools/SnapshotRunner.gd
 Loads: —
 

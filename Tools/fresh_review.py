@@ -40,11 +40,11 @@ finding naming a file absent from the diff is dropped, and a `high` finding with
 evidence or no named file is downgraded to advisory (`medium`), because an unsupported
 claim must never block a merge. Every answer prints its token and dollar usage.
 
-Exit codes: 0 no high-confidence finding (or the review could not run), 1 at least
-one `high` finding: the merge should wait for it to be fixed or shown false. A
-transport failure or an answer outside the JSON contract exits 0 and says so in the
-report, because a third-party outage must not red the required check and a silent
-pass is worse than a named skip. The API key is never printed or written.
+Exit codes: 0 no high-confidence finding (or the review could not run in the default
+fail-open mode), 1 at least one `high` finding or a failure under `--fail-closed`.
+A transport failure or an answer outside the JSON contract exits 0 and says so in the
+report unless `--fail-closed` turns it into exit 1, and a silent pass is worse than a
+named skip. The API key is never printed or written.
 """
 
 from __future__ import annotations
@@ -55,6 +55,7 @@ import os
 import pathlib
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 from typing import Callable
@@ -70,7 +71,11 @@ MAX_TOKENS_ENV = "FRESH_REVIEW_MAX_TOKENS"
 REASONING_EFFORT_ENV = "FRESH_REVIEW_REASONING_EFFORT"
 DEFAULT_TIMEOUT = 120.0
 DEFAULT_MAX_TOKENS = 8192
+HIGH_EFFORT_MAX_TOKENS = 16384
 DEFAULT_REASONING_EFFORT = "medium"
+DEFAULT_RETRIES = 3
+RETRY_DELAY = 0.25
+ONE_WAY_MARKERS = ("ONE-WAY DOOR", "Safety gates changed: yes")
 OPENROUTER_HOST = "openrouter.ai"
 OPENAI_HOST = "api.openai.com"
 OPENROUTER_TITLE = "HololiveTheProphecy-fresh-review"
@@ -147,6 +152,86 @@ def truncate(text: str, limit: int, label: str) -> str:
     return f"{text[:limit]}\n... [{label} truncated: {limit} of {len(text)} characters shown]"
 
 
+def _hard_split(text: str, limit: int) -> list[str]:
+    """Split arbitrary text into pieces no longer than `limit`, keeping line boundaries where possible."""
+    pieces: list[str] = []
+    current = ""
+    for line in text.splitlines(keepends=True):
+        remaining = line
+        while len(remaining) > limit:
+            if current:
+                pieces.append(current)
+                current = ""
+            pieces.append(remaining[:limit])
+            remaining = remaining[limit:]
+        if len(current) + len(remaining) > limit:
+            pieces.append(current)
+            current = ""
+        current += remaining
+    if current:
+        pieces.append(current)
+    return pieces or [text[:limit]]
+
+
+def _split_oversized_section(section: str, limit: int) -> list[str]:
+    """Split one oversized file section on hunk boundaries, repeating its file header per piece."""
+    if len(section) <= limit:
+        return [section]
+    hunk_start = re.search(r"(?m)^@@ ", section)
+    if hunk_start is None:
+        return _hard_split(section, limit)
+    header = section[:hunk_start.start()]
+    if len(header) >= limit:
+        return _hard_split(section, limit)
+    budget = limit - len(header)
+    pieces: list[str] = []
+    current = header
+    for hunk in re.split(r"(?m)(?=^@@ )", section[hunk_start.start():]):
+        if not hunk:
+            continue
+        if len(hunk) > budget:
+            if len(current) > len(header):
+                pieces.append(current)
+                current = header
+            pieces.extend(header + part for part in _hard_split(hunk, budget))
+            continue
+        if len(current) > len(header) and len(current) + len(hunk) > limit:
+            pieces.append(current)
+            current = header
+        current += hunk
+    if len(current) > len(header) or not pieces:
+        pieces.append(current)
+    return pieces
+
+
+def split_diff(diff_text: str, limit: int) -> list[str]:
+    """Split a unified diff into chunks no longer than `limit`, by file then hunk boundary."""
+    if len(diff_text) <= limit:
+        return [diff_text]
+    sections: list[str] = []
+    for part in re.split(r"(?m)(?=^diff --git )", diff_text):
+        if part:
+            sections.extend(_split_oversized_section(part, limit))
+    chunks: list[str] = []
+    current = ""
+    for piece in sections:
+        if current and len(current) + len(piece) > limit:
+            chunks.append(current)
+            current = piece
+            continue
+        current += piece
+    if current:
+        chunks.append(current)
+    return chunks or [diff_text[:limit]]
+
+
+def effective_reasoning_effort(review_text: str, configured: str) -> str:
+    """The configured effort, escalated to high for a one-way door or a safety-gate change."""
+    if any(marker in review_text for marker in ONE_WAY_MARKERS):
+        return "high"
+    return configured.strip()
+
+
 def truncate_keep_tail(text: str, limit: int, label: str) -> str:
     """`text` cut to `limit` keeping both ends, because the adversarial brief is appended last."""
     if len(text) <= limit:
@@ -200,22 +285,29 @@ def system_prompt() -> str:
     return "\n".join(lines)
 
 
-def user_prompt(title: str, body: str, review_text: str, diff_text: str) -> str:
+def user_prompt(
+    title: str, body: str, review_text: str, diff_text: str, chunk_note: str = ""
+) -> str:
     """The spec, the second-pass review and the diff as one message."""
-    return "\n".join(
+    lines = [
+        "## Pull request",
+        f"Title: {title.strip() or '(no title)'}",
+        "Body:",
+        body.strip() or "(no description)",
+        "",
+        "## Second-pass review (generated by Tools/review_diff.gd)",
+        review_text.strip() or "(no review report)",
+        "",
+    ]
+    if chunk_note.strip():
+        lines.extend(["## Chunk context", chunk_note.strip(), ""])
+    lines.extend(
         [
-            "## Pull request",
-            f"Title: {title.strip() or '(no title)'}",
-            "Body:",
-            body.strip() or "(no description)",
-            "",
-            "## Second-pass review (generated by Tools/review_diff.gd)",
-            review_text.strip() or "(no review report)",
-            "",
             "## Diff (base...HEAD, unified)",
             diff_text.strip() or "(empty diff)",
         ]
     )
+    return "\n".join(lines)
 
 
 def is_openrouter(api_url: str) -> bool:
@@ -239,6 +331,7 @@ def build_payload(
     openrouter: bool = False,
     reasoning_effort: str = "",
     openai: bool = False,
+    chunk_note: str = "",
 ) -> dict[str, object]:
     """The chat-completions request: inputs cut to budget, output capped, OpenRouter guarded."""
     token_field = "max_completion_tokens" if openai else "max_tokens"
@@ -254,6 +347,7 @@ def build_payload(
                     truncate(body, MAX_BODY_CHARS, "PR body"),
                     truncate_keep_tail(review_text, MAX_REVIEW_CHARS, "review report"),
                     truncate(diff_text, MAX_DIFF_CHARS, "diff"),
+                    chunk_note,
                 ),
             },
         ],
@@ -520,6 +614,7 @@ def render(
     findings: list[dict[str, object]],
     notes: list[str] | None = None,
     usage: str = "",
+    failed_closed: str = "",
 ) -> str:
     """The markdown section: blocking line first, then one table row per finding and its evidence."""
     blockers = blocking(findings)
@@ -529,6 +624,8 @@ def render(
             f"**Fresh review: BLOCKING** - {len(blockers)} high-confidence finding(s). "
             "Fix them, or show them false on the pull request, then push again."
         )
+    elif failed_closed:
+        lines.append(f"**Fresh review failed closed:** {failed_closed}")
     elif findings:
         lines.append(f"Fresh review: advisory only - {len(findings)} finding(s), none high-confidence.")
     else:
@@ -567,6 +664,66 @@ def render(
 def render_skipped(reason: str) -> str:
     """The section written when no second model answered, so the report never lies by omission."""
     return f"{REPORT_HEADING}: none)\n\n_Fresh review did not run: {reason}._"
+
+
+def render_failed(reason: str) -> str:
+    """The section written when fail-closed mode blocks a merge over a review failure."""
+    return f"{REPORT_HEADING}: BLOCKING)\n\n_Fresh review failed closed: {reason}._"
+
+
+def _merge_usage(usages: list[object]) -> dict[str, object]:
+    """Token and cost totals across chunk calls, shaped for `format_usage`."""
+    prompt = 0
+    completion = 0
+    reasoning = 0
+    cost = 0.0
+    has_cost = False
+    seen = False
+    for raw in usages:
+        if not isinstance(raw, dict):
+            continue
+        seen = True
+        prompt += _usage_int(raw.get("prompt_tokens"))
+        completion += _usage_int(raw.get("completion_tokens"))
+        details = raw.get("completion_tokens_details")
+        if isinstance(details, dict):
+            reasoning += _usage_int(details.get("reasoning_tokens"))
+        cost_value = raw.get("cost")
+        if isinstance(cost_value, (int, float)) and not isinstance(cost_value, bool):
+            cost += float(cost_value)
+            has_cost = True
+    if not seen:
+        return {}
+    merged: dict[str, object] = {
+        "prompt_tokens": prompt,
+        "completion_tokens": completion,
+        "completion_tokens_details": {"reasoning_tokens": reasoning},
+    }
+    if has_cost:
+        merged["cost"] = cost
+    return merged
+
+
+def _request_completion(
+    sender: Transport,
+    api_url: str,
+    headers: dict[str, str],
+    payload: dict[str, object],
+    timeout: float,
+    retries: int,
+    retry_delay: float,
+) -> tuple[dict[str, object] | None, str]:
+    """One completion with bounded retries; returns `(completion, error)`."""
+    attempts = max(1, retries)
+    error_text = ""
+    for attempt in range(attempts):
+        try:
+            return extract_completion(sender(api_url, headers, payload, timeout)), ""
+        except TransportError as error:
+            error_text = str(error)
+            if attempt + 1 < attempts and retry_delay > 0:
+                time.sleep(retry_delay * (2 ** attempt))
+    return None, error_text
 
 
 def _where(finding: dict[str, object]) -> str:
@@ -651,10 +808,14 @@ def run(
     max_tokens: int = 0,
     reasoning_effort: str = "",
     transport: Transport | None = None,
+    fail_closed: bool = False,
+    retries: int = DEFAULT_RETRIES,
+    retry_delay: float = RETRY_DELAY,
 ) -> tuple[int, str]:
     """(exit code, markdown report) for one fresh review; never raises on a model failure."""
     if not api_key.strip():
-        return 0, render_skipped(f"no API key configured (`{API_KEY_ENV}` is unset)")
+        reason = f"no API key configured (`{API_KEY_ENV}` is unset)"
+        return (1 if fail_closed else 0), (render_failed(reason) if fail_closed else render_skipped(reason))
     if not diff_text.strip():
         return 0, render_skipped("there is no diff to review")
     sender = transport or TRANSPORT
@@ -667,37 +828,85 @@ def run(
     }
     if openrouter:
         headers["X-Title"] = OPENROUTER_TITLE
-    payload = build_payload(
-        model,
-        title,
-        body,
-        review_text,
-        diff_text,
-        temperature=temperature,
-        max_tokens=max_tokens,
-        openrouter=openrouter,
-        reasoning_effort=reasoning_effort,
-        openai=is_openai(api_url),
-    )
-    try:
-        completion = extract_completion(sender(api_url, headers, payload, timeout))
-    except TransportError as error:
-        return 0, render_skipped(f"the endpoint did not answer ({error})")
-    usage_line = format_usage(completion.get("usage"))
-    content = completion.get("content")
-    findings, readable = extract_findings(content if isinstance(content, str) else "")
-    if not readable:
-        if completion.get("finish_reason") == "length":
-            limit = max_tokens if max_tokens > 0 else DEFAULT_MAX_TOKENS
-            reason = f"the model `{_inline(model)}` hit the output limit (max_tokens={limit}) before answering"
-        else:
-            reason = f"the model `{_inline(model)}` answered outside the JSON contract, so no finding was read"
-        report = render_skipped(reason)
+    effort = effective_reasoning_effort(review_text, reasoning_effort)
+    max_tokens = max(max_tokens, HIGH_EFFORT_MAX_TOKENS) if effort == "high" else max_tokens
+    chunks = split_diff(diff_text, MAX_DIFF_CHARS)
+    changed_paths = sorted(set(re.findall(r"(?m)^diff --git a/\S+ b/(\S+)$", diff_text)))
+    collected: list[dict[str, object]] = []
+    dropped_claims: list[str] = []
+    downgraded = 0
+    usages: list[object] = []
+    chunk_failures: list[str] = []
+    answered = 0
+    for chunk_index, chunk in enumerate(chunks, start=1):
+        chunk_note = ""
+        if len(chunks) > 1:
+            chunk_note = (
+                f"This is diff chunk {chunk_index} of {len(chunks)}. Files outside this chunk "
+                "are reviewed separately: do not report their changes as missing. Full "
+                f"changed-file list: {', '.join(changed_paths)}"
+            )
+        payload = build_payload(
+            model,
+            title,
+            body,
+            review_text,
+            chunk,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            openrouter=openrouter,
+            reasoning_effort=effort,
+            openai=is_openai(api_url),
+            chunk_note=chunk_note,
+        )
+        completion, error = _request_completion(
+            sender, api_url, headers, payload, timeout, retries, retry_delay
+        )
+        if completion is None:
+            chunk_failures.append(f"chunk {chunk_index}: the endpoint did not answer ({error})"
+                                  if len(chunks) > 1 else f"the endpoint did not answer ({error})")
+            continue
+        usages.append(completion.get("usage"))
+        content = completion.get("content")
+        findings, readable = extract_findings(content if isinstance(content, str) else "")
+        if not readable:
+            if completion.get("finish_reason") == "length":
+                limit = max_tokens if max_tokens > 0 else DEFAULT_MAX_TOKENS
+                reason = f"the model `{_inline(model)}` hit the output limit (max_tokens={limit}) before answering"
+            else:
+                reason = f"the model `{_inline(model)}` answered outside the JSON contract, so no finding was read"
+            chunk_failures.append(f"chunk {chunk_index}: {reason}" if len(chunks) > 1 else reason)
+            continue
+        grounded, dropped, downgraded_chunk = ground_findings(findings, diff_text)
+        collected.extend(grounded)
+        dropped_claims.extend(dropped)
+        downgraded += downgraded_chunk
+        answered += 1
+    failure_reason = "; ".join(chunk_failures)
+    usage_line = format_usage(_merge_usage(usages))
+    if failure_reason and not collected and answered == 0:
+        report = render_failed(failure_reason) if fail_closed else render_skipped(failure_reason)
         if usage_line:
             report = report + "\n\n" + usage_line
-        return 0, report
-    findings, dropped_claims, downgraded = ground_findings(findings, diff_text)
+        return (1 if fail_closed else 0), report
+    findings = sorted(
+        collected, key=lambda finding: 0 if finding.get("confidence") == BLOCKING_CONFIDENCE else 1
+    )[:MAX_FINDINGS]
     notes: list[str] = []
+    omitted = len(collected) - len(findings)
+    if omitted > 0:
+        notes.append(
+            f"{omitted} finding(s) beyond the {MAX_FINDINGS}-finding cap were omitted from the report."
+        )
+    if failure_reason:
+        if fail_closed:
+            notes.append(f"Fresh review failed closed on an incomplete chunk: {failure_reason}.")
+        else:
+            notes.append(f"Review incomplete: {failure_reason}.")
+    elif len(chunks) > 1:
+        notes.append(
+            f"Reviewed {len(chunks)} diff chunks, each within the {MAX_DIFF_CHARS}-character budget."
+        )
     if not body.strip():
         notes.append(
             "No pull-request description: `spec_drift` and `removable_redundancy` cannot be "
@@ -710,7 +919,10 @@ def run(
         notes.append(
             f"Downgraded {downgraded} high finding(s) with no evidence or named file to advisory."
         )
-    return (1 if blocking(findings) else 0), render(model, findings, notes, usage_line)
+    blocked = bool(blocking(findings)) or (fail_closed and bool(failure_reason))
+    return (1 if blocked else 0), render(
+        model, findings, notes, usage_line, failure_reason if fail_closed else ""
+    )
 
 
 def write_report(path: pathlib.Path, report: str) -> None:
@@ -816,6 +1028,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="Overrides FRESH_REVIEW_MAX_TOKENS; caps reasoning plus output.")
     parser.add_argument("--reasoning-effort", default="",
                         help="Overrides FRESH_REVIEW_REASONING_EFFORT (OpenRouter endpoints only).")
+    parser.add_argument("--fail-closed", action="store_true",
+                        help="Exit 1 when the endpoint fails or the answer is unreadable.")
     args = parser.parse_args(argv)
     if args.skip_reason.strip():
         report = render_skipped(_inline(args.skip_reason))
@@ -840,6 +1054,7 @@ def main(argv: list[str] | None = None) -> int:
         temperature=temperature,
         max_tokens=args.max_tokens if args.max_tokens > 0 else _env_max_tokens(),
         reasoning_effort=args.reasoning_effort or _env_reasoning_effort(),
+        fail_closed=args.fail_closed,
     )
     write_report(args.out, report)
     if args.append_to is not None:

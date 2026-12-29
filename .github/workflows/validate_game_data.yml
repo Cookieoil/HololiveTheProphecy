@@ -317,6 +317,10 @@ jobs:
           python3 -m pip install --quiet --disable-pip-version-check ruff==0.17.6
           ruff check Tools/ --config Tools/ruff.toml
 
+      - name: Guardrail red team (strict)
+        timeout-minutes: 5
+        run: python3 Tools/redteam_guardrails.py --strict
+
       # The telemetry-ingest Edge Function and the edge gateway (Server/gateway/) are both
       # TypeScript, and their row shapes, HTTP rules, the single ingest RPC call and the
       # edge rate-limit/secret logic are unit tested on the Node the runner already has -
@@ -420,7 +424,7 @@ jobs:
     name: Scripts and tests
     needs: version
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       contents: read
       checks: write
@@ -428,6 +432,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Setup Godot
@@ -471,6 +476,25 @@ jobs:
         run: |
           godot --headless --path . -s res://addons/gdUnit4/bin/GdUnitCmdTool.gd \
             -a res://GDTest -c --ignoreHeadlessMode
+
+      # A green suite proves the lines ran, not that its assertions would fail when the new
+      # logic breaks. Flip each added trunk comparison, boolean and arithmetic operator in turn
+      # and fail the pull request when any mutant survives or added trunk lines go unmutated.
+      # The run is bounded to 12 mutants and 15 suites per file; any cap that bites is reported
+      # in the job summary and fails the step through `--fail-on-unmutated`.
+      - name: Diff mutation check (pull request)
+        if: github.event_name == 'pull_request'
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          STATUS=0
+          python3 Tools/mutate_diff.py \
+            --base ${{ github.event.pull_request.base.sha }} \
+            --limit 12 --max-suites 15 --fail-on-unmutated | tee /tmp/mutation.txt || STATUS=$?
+          if [ "$STATUS" -ne 0 ] || grep -Eq 'no suite names|over --max-suites|past --limit|mutating with the first' /tmp/mutation.txt; then
+            { echo '### Mutation check'; echo '```'; cat /tmp/mutation.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$STATUS"
 
       # The headless gates cannot see pixels. This renders the canonical UI screens
       # with the real OpenGL renderer on a virtual framebuffer and sanity-checks
@@ -690,7 +714,7 @@ jobs:
           fi
           git -c core.quotepath=false diff -U3 ${{ github.event.pull_request.base.sha }}...HEAD -- . ':!Docs/' ':!*.po' ':!*.lock' ':!*.import' > pr.diff
           python3 Tools/fresh_review.py --review review.md --diff pr.diff \
-            --event "$GITHUB_EVENT_PATH" --out fresh_review.md --append-to review.md
+            --event "$GITHUB_EVENT_PATH" --fail-closed --out fresh_review.md --append-to review.md
 
       - name: Upload the review
         if: always()

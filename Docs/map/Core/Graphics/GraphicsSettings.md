@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Graphics/GraphicsSettings.gd` — `class_name GraphicsSettings` extends `RefCounted`
 
-`377` lines · [back to the map](../../../CODEBASE_MAP.md)
+`368` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The player's display preferences: fullscreen, monitor, resolution, aspect ratio, window resizing, VSync, frame cap and MSAA. Pure on purpose, like AudioSettings…
 
@@ -70,25 +70,25 @@ Public API:
 - L231-234 `fps_title() -> String` — The frame-cap label the stepper shows.
 - L238-239 `msaa_title() -> String` — The MSAA label the stepper shows.
 - L243-244 `resolution_title() -> String` — The resolution label the dropdown shows.
-- L249-256 `load_from_path(path: String = "") -> void` — Loads the record from disk. A missing or corrupt file leaves the defaults in place, so a first launch or a damaged save never blocks the game.
-- L260-269 `save_to_path(path: String = "") -> bool` — Saves the record. Returns false when the file cannot be written.
+- L249-254 `load_from_path(path: String = "") -> void` — Loads the record from disk. A missing or corrupt file leaves the defaults in place, so a first launch or a damaged save never blocks the game.
+- L258-260 `save_to_path(path: String = "") -> bool` — Saves the record. Returns false when the file cannot be written.
 
 Private:
 - L91-93 `_init`
-- L274-282 `_nearest_resolution`
-- L285-289 `_cycle_string`
-- L292-296 `_cycle_int`
-- L299-304 `_title_for`
-- L307-311 `_read_bool`
-- L314-321 `_read_int`
-- L324-333 `_mode_value`
-- L336-344 `_read_resolution`
-- L347-352 `_read_aspect`
-- L355-360 `_read_vsync`
-- L363-367 `_read_fps`
-- L370-375 `_read_msaa`
+- L265-273 `_nearest_resolution`
+- L276-280 `_cycle_string`
+- L283-287 `_cycle_int`
+- L290-295 `_title_for`
+- L298-302 `_read_bool`
+- L305-312 `_read_int`
+- L315-324 `_mode_value`
+- L327-335 `_read_resolution`
+- L338-343 `_read_aspect`
+- L346-351 `_read_vsync`
+- L354-358 `_read_fps`
+- L361-366 `_read_msaa`
 
-Uses: —
+Uses: SettingsStorage
 Used by: Core/Graphics/DisplayModePlan.gd, GDTest/CanvasDropdownPlaytestTest.gd, GDTest/DisplayModePlanTest.gd, GDTest/DisplayOptionBindingTest.gd, GDTest/GraphicsSettingsTest.gd, GDTest/HudTooltipTest.gd, GDTest/SettingsChromePlaytestTest.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/BattleScene/DisplayWindowBackend.gd, Scenes/HUD/GraphicsTabView.gd, Scenes/HUD/SettingsPopup.gd
 Loads: —
 

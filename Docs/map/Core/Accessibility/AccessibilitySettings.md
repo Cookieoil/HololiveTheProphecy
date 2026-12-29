@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Accessibility/AccessibilitySettings.gd` — `class_name AccessibilitySettings` extends `RefCounted`
 
-`242` lines · [back to the map](../../../CODEBASE_MAP.md)
+`233` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The player's accessibility preferences: colour-blind correction, UI scale, reduced motion and reduced screen flashes. Pure on purpose, like GraphicsSettings: no…
 
@@ -51,18 +51,18 @@ Public API:
 - L154-155 `scale_factor() -> float` — The scale multiplier the window applies, e.g. 1.15 for 115%.
 - L160-164 `cycle_colorblind(direction: int) -> void` — The colour-blind stepper's left/right move. Wraps, so the player can never walk off the end of the list.
 - L168-172 `cycle_scale(direction: int) -> void` — The UI-scale stepper's left/right move.
-- L176-183 `load_from_path(path: String = "") -> void` — Loads the record from disk. A missing or corrupt file leaves the defaults in place.
-- L187-196 `save_to_path(path: String = "") -> bool` — Saves the record. Returns false when the file cannot be written.
+- L176-181 `load_from_path(path: String = "") -> void` — Loads the record from disk. A missing or corrupt file leaves the defaults in place.
+- L185-187 `save_to_path(path: String = "") -> bool` — Saves the record. Returns false when the file cannot be written.
 
 Private:
 - L69-71 `_init`
-- L201-206 `_read_mode`
-- L209-213 `_read_scale`
-- L216-220 `_read_bool`
-- L223-230 `_read_int`
-- L233-240 `_read_float`
+- L192-197 `_read_mode`
+- L200-204 `_read_scale`
+- L207-211 `_read_bool`
+- L214-221 `_read_int`
+- L224-231 `_read_float`
 
-Uses: —
+Uses: SettingsStorage
 Used by: Core/Accessibility/AccessibilityProfile.gd, GDTest/AccessibilitySettingsTest.gd, GDTest/ColorblindOverlayTest.gd, GDTest/DisplayOptionBindingTest.gd, GDTest/HudTooltipTest.gd, GDTest/SettingsChromePlaytestTest.gd, Scenes/BattleScene/DisplayOptionBinding.gd, Scenes/HUD/AccessibilityTabView.gd, Scenes/HUD/SettingsPopup.gd
 Loads: —
 

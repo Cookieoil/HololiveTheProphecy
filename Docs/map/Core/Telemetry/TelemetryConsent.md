@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Core/Telemetry/TelemetryConsent.gd` — `class_name TelemetryConsent` extends `RefCounted`
 
-`193` lines · [back to the map](../../../CODEBASE_MAP.md)
+`183` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Explicit opt-in gate for gameplay telemetry. The player is asked on every launch, before the first battle starts: nothing is collected until they press "Allow",…
 
@@ -37,10 +37,10 @@ Public API:
 Private:
 - L52-54 `_init`
 - L162-167 `_status_key`
-- L170-181 `_to_int`
-- L184-191 `_to_float`
+- L170-171 `_to_int`
+- L174-181 `_to_float`
 
-Uses: —
+Uses: JsonCoerce
 Used by: GDTest/AccessibilityPlaytestTest.gd, GDTest/BattleControllerPlaytestTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/BattleStagePlaytestTest.gd, GDTest/CanvasDropdownPlaytestTest.gd, GDTest/ConvertButtonTest.gd, GDTest/DisplayDebugPlaytestTest.gd, GDTest/DisplayRevertPlaytestTest.gd, GDTest/EndTurnButtonTest.gd, GDTest/GeneralTabPlaytestTest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/InventoryDragPlaytestTest.gd, GDTest/InventoryGuardPlaytestTest.gd, GDTest/InventoryInspectorPlaytestTest.gd, GDTest/InventoryModalPlaytestTest.gd, GDTest/InventoryPlaytestTest.gd, GDTest/InventoryViewportPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, GDTest/MergeDuringSkillPlaytestTest.gd, GDTest/PauseMenuPlaytestTest.gd, GDTest/PileViewerPlaytestTest.gd, GDTest/RunSaveResumePlaytestTest.gd, GDTest/SettingsViewportPlaytestTest.gd, GDTest/SkillContextFactoryTest.gd, GDTest/TelemetryConsentTest.gd, GDTest/TelemetryTest.gd, GDTest/TelemetryUploaderTest.gd, GDTest/TooltipInspectionPlaytestTest.gd, GDTest/TurnLoopTest.gd, GDTest/UnitHudPlaytestTest.gd, GDTest/UnitInspectorPlaytestTest.gd, Managers/TelemetryManager.gd, Managers/TelemetryUploader.gd, Scenes/BattleScene/ConsentGateBinding.gd, Scenes/HUD/TelemetryConsentPopup.gd
 Loads: —
 

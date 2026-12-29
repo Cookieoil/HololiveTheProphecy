@@ -72,6 +72,21 @@ class FakeTransport:
         return json.dumps(body)
 
 
+class SequenceTransport:
+    """Returns one canned answer or exception per call, so multi-chunk behavior can be scripted."""
+
+    def __init__(self, replies: list[object]) -> None:
+        self.replies = replies
+        self.calls: list[dict[str, object]] = []
+
+    def __call__(self, url: str, headers: dict[str, str], payload: dict[str, object], timeout: float) -> str:
+        self.calls.append({"url": url, "headers": headers, "payload": payload, "timeout": timeout})
+        reply = self.replies[len(self.calls) - 1]
+        if isinstance(reply, Exception):
+            raise reply
+        return json.dumps({"choices": [{"message": {"content": reply}}]})
+
+
 def answer(*findings: dict[str, object]) -> str:
     """A chat-completions `content` string carrying the given findings as the contract JSON."""
     return json.dumps({"findings": list(findings)})
@@ -839,6 +854,235 @@ check(
     "...and a described change gets no such note",
     "No pull-request description" not in described_report,
     described_report,
+)
+
+
+fail_closed_transport = FakeTransport(
+    error=fresh_review.TransportError("HTTPError: HTTP Error 429: Too Many Requests")
+)
+fc_code, fc_report = fresh_review.run(
+    review_text="",
+    diff_text=DIFF,
+    api_key="k-test",
+    transport=fail_closed_transport,
+    fail_closed=True,
+    retries=1,
+)
+check(
+    "fail-closed turns a transport outage into a blocking check",
+    fc_code == 1 and "failed closed" in fc_report and "429" in fc_report,
+    fc_report,
+)
+fc_prose = FakeTransport("No findings, ship it.")
+fc_prose_code, fc_prose_report = fresh_review.run(
+    review_text="",
+    diff_text=DIFF,
+    api_key="k-test",
+    transport=fc_prose,
+    fail_closed=True,
+)
+check(
+    "fail-closed turns an unreadable answer into a blocking check",
+    fc_prose_code == 1 and "failed closed" in fc_prose_report and "JSON contract" in fc_prose_report,
+    fc_prose_report,
+)
+
+chunk_a = "diff --git a/Core/A.gd b/Core/A.gd\n@@ -1,1 +1,2 @@\n+" + ("a" * 35000) + "\n"
+chunk_b = "diff --git a/Core/B.gd b/Core/B.gd\n@@ -1,1 +1,2 @@\n+" + ("b" * 35000) + "\n"
+chunk_transport = FakeTransport(answer())
+chunk_code, chunk_report = fresh_review.run(
+    review_text="",
+    diff_text=chunk_a + chunk_b,
+    api_key="k-test",
+    transport=chunk_transport,
+)
+chunk_users = [call["payload"]["messages"][1]["content"] for call in chunk_transport.calls]
+check(
+    "a diff over MAX_DIFF_CHARS is split by file boundary and every chunk is reviewed",
+    chunk_code == 0
+    and len(chunk_transport.calls) == 2
+    and "Core/A.gd" in chunk_users[0]
+    and "Core/B.gd" in chunk_users[1]
+    and "chunk 1 of 2" in chunk_users[0]
+    and "chunk 2 of 2" in chunk_users[1]
+    and "Full changed-file list: Core/A.gd, Core/B.gd" in chunk_users[0]
+    and "Reviewed 2 diff chunks" in chunk_report,
+    str([user[:80] for user in chunk_users]),
+)
+big_hunk_a = "@@ -1,1 +1,2 @@\n+" + ("a" * 35000) + "\n"
+big_hunk_b = "@@ -2,1 +2,2 @@\n+" + ("b" * 35000) + "\n"
+big_section = (
+    "diff --git a/Core/Big.gd b/Core/Big.gd\n--- a/Core/Big.gd\n+++ b/Core/Big.gd\n"
+    + big_hunk_a
+    + big_hunk_b
+)
+big_chunks = fresh_review.split_diff(big_section, fresh_review.MAX_DIFF_CHARS)
+check(
+    "a single oversized file section is split on hunk boundaries with its header repeated",
+    len(big_chunks) >= 2
+    and all(len(piece) <= fresh_review.MAX_DIFF_CHARS for piece in big_chunks)
+    and all("Core/Big.gd" in piece for piece in big_chunks)
+    and any("a" * 100 in piece for piece in big_chunks)
+    and any("b" * 100 in piece for piece in big_chunks),
+    str([len(piece) for piece in big_chunks]),
+)
+medium_finding = {
+    "category": "semantic_bug",
+    "confidence": "medium",
+    "file": "Core/A.gd",
+    "line": 1,
+    "claim": "A medium claim",
+    "evidence": "A medium evidence trail",
+    "fix": "A medium fix",
+}
+chunk_deck = "diff --git a/Core/Deck.gd b/Core/Deck.gd\n@@ -1,1 +1,2 @@\n+" + ("d" * 35000) + "\n"
+priority_transport = SequenceTransport(
+    [answer(*([medium_finding] * fresh_review.MAX_FINDINGS)), answer(high_finding())]
+)
+priority_code, priority_report = fresh_review.run(
+    review_text="",
+    diff_text=chunk_a + chunk_deck,
+    api_key="k-test",
+    transport=priority_transport,
+)
+check(
+    "a high finding in a later chunk is not dropped by the MAX_FINDINGS cap",
+    priority_code == 1 and "BLOCKING" in priority_report and "Core/Deck.gd:42" in priority_report,
+    priority_report,
+)
+partial_transport = SequenceTransport([answer(high_finding()), fresh_review.TransportError("boom")])
+partial_code, partial_report = fresh_review.run(
+    review_text="",
+    diff_text=chunk_deck + chunk_b,
+    api_key="k-test",
+    transport=partial_transport,
+    retries=1,
+)
+check(
+    "a later chunk failure keeps the high finding already collected from an earlier chunk",
+    partial_code == 1 and "BLOCKING" in partial_report and "Core/Deck.gd:42" in partial_report,
+    partial_report,
+)
+first_fail_transport = SequenceTransport([fresh_review.TransportError("boom"), answer(high_finding())])
+first_fail_code, first_fail_report = fresh_review.run(
+    review_text="",
+    diff_text=chunk_a + chunk_deck,
+    api_key="k-test",
+    transport=first_fail_transport,
+    retries=1,
+)
+check(
+    "an earlier chunk failure still reviews the later chunks",
+    first_fail_code == 1
+    and len(first_fail_transport.calls) == 2
+    and "Core/Deck.gd:42" in first_fail_report
+    and "chunk 1" in first_fail_report,
+    first_fail_report,
+)
+empty_first_transport = SequenceTransport([answer(), fresh_review.TransportError("boom")])
+empty_first_code, empty_first_report = fresh_review.run(
+    review_text="",
+    diff_text=chunk_deck + chunk_b,
+    api_key="k-test",
+    transport=empty_first_transport,
+    retries=1,
+)
+check(
+    "a partial fail-open review with no findings still reports the chunks it reviewed",
+    empty_first_code == 0
+    and "Review incomplete" in empty_first_report
+    and "Fresh review did not run" not in empty_first_report,
+    empty_first_report,
+)
+fc_partial_transport = SequenceTransport([answer(), fresh_review.TransportError("boom")])
+fc_partial_code, fc_partial_report = fresh_review.run(
+    review_text="",
+    diff_text=chunk_deck + chunk_b,
+    api_key="k-test",
+    transport=fc_partial_transport,
+    fail_closed=True,
+    retries=1,
+)
+check(
+    "fail-closed blocks a multi-chunk diff when any chunk fails",
+    fc_partial_code == 1 and "failed closed" in fc_partial_report,
+    fc_partial_report,
+)
+omitted_transport = SequenceTransport(
+    [answer(*([medium_finding] * 10)), answer(*([medium_finding] * 10))]
+)
+omitted_code, omitted_report = fresh_review.run(
+    review_text="",
+    diff_text=chunk_a + chunk_deck,
+    api_key="k-test",
+    transport=omitted_transport,
+)
+omitted_count = 20 - fresh_review.MAX_FINDINGS
+check(
+    "findings cut by the MAX_FINDINGS cap are counted in the report",
+    omitted_code == 0
+    and f"{omitted_count} finding(s) beyond the {fresh_review.MAX_FINDINGS}-finding cap" in omitted_report,
+    omitted_report,
+)
+retry_transport = SequenceTransport([fresh_review.TransportError("429"), answer()])
+retry_code, retry_report = fresh_review.run(
+    review_text="",
+    diff_text=DIFF,
+    api_key="k-test",
+    transport=retry_transport,
+    retries=2,
+    retry_delay=0,
+)
+check(
+    "a transient transport error is retried and the retry answers",
+    retry_code == 0 and len(retry_transport.calls) == 2,
+    retry_report,
+)
+persistent_transport = SequenceTransport([fresh_review.TransportError("429")] * 4)
+persistent_code, persistent_report = fresh_review.run(
+    review_text="",
+    diff_text=DIFF,
+    api_key="k-test",
+    transport=persistent_transport,
+    retries=3,
+    retry_delay=0,
+)
+check(
+    "a persistent transport error stops after the configured retry count",
+    persistent_code == 0
+    and len(persistent_transport.calls) == 3
+    and "did not answer" in persistent_report,
+    persistent_report,
+)
+check(
+    "a one-way door escalates even an explicit reasoning effort",
+    fresh_review.effective_reasoning_effort("ONE-WAY DOOR", "low") == "high",
+)
+check(
+    "a safety-gate change escalates an explicit effort to high",
+    fresh_review.effective_reasoning_effort("Safety gates changed: yes", "medium") == "high",
+)
+check(
+    "a two-way leaf change keeps the configured reasoning effort",
+    fresh_review.effective_reasoning_effort("Reversibility: two-way door", "low") == "low",
+)
+escalated = FakeTransport(answer())
+fresh_review.run(
+    review_text="Reversibility: ONE-WAY DOOR",
+    diff_text=DIFF,
+    api_key="k-test",
+    api_url="https://openrouter.ai/api/v1/chat/completions",
+    transport=escalated,
+)
+check(
+    "a one-way door escalates OpenRouter reasoning effort to high",
+    escalated.calls[0]["payload"]["reasoning"]["effort"] == "high",
+    str(escalated.calls[0]["payload"].get("reasoning")),
+)
+check(
+    "...and raises the output cap so high reasoning has room to answer",
+    escalated.calls[0]["payload"]["max_tokens"] == fresh_review.HIGH_EFFORT_MAX_TOKENS,
+    str(escalated.calls[0]["payload"].get("max_tokens")),
 )
 
 

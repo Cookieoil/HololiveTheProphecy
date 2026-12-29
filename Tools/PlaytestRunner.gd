@@ -1,21 +1,8 @@
 extends Node
-## Opens the real battle scene and plays it with real mouse and keyboard input, reporting every step.
-##
+## Opens the real battle scene and drives it with real mouse/keyboard input; exit 0 = every step passed.
 ##   godot --audio-driver Dummy --position -4000,-4000 --fixed-fps 60 --path . res://Tools/playtest_runner.tscn
 ##   ... -- --dump-ui | -- --scenario Tools/playtest_scenario.txt | -- --output-dir reports/ui-playtest | -- --screenshot shot.png | -- --flag name=true
-##
-## With no arguments it plays a canonical smoke pass: the consent gate blocks the top bar and
-## releases it, hovering a stat opens a tooltip slab, the pause menu's Settings path opens the
-## options window and a slider is dragged with a real pointer, F1 opens the tester palette, a
-## card dragged into empty space is handed back, and one dragged onto its partner merges.
-## `--dump-ui` audits every control's reachability; `--scenario <file>` runs an action script.
-##
-## Every step goes through Tools/UiInteractionDriver.gd: real events at real coordinates, read
-## back with the engine's own hit test - the layer the headless gates and the pixel snapshots
-## cannot see. A scene on purpose, not a `--script`: a main-loop script compiles its dependencies
-## before the autoload singletons exist, and BattleScene needs EventBus and ColorUtils.
-##
-## Exit code 0 = every step passed. The step list and the control audit are written to manifest.json.
+## Steps and control audit land in manifest.json; every step uses Tools/UiInteractionDriver.gd.
 
 #region Constants
 const SCENE_PATH: String = "res://Scenes/BattleScene/BattleScene.tscn"
@@ -62,6 +49,8 @@ var _driver: UiInteractionDriver
 var _shots: PackedStringArray = PackedStringArray()
 var _recorder: PlaytestRecorder
 var _record_follows: bool = false
+var _metrics: Dictionary[String, float] = {}
+var _breached_budgets: Array[String] = []
 #endregion
 
 #region Lifecycle Methods
@@ -861,6 +850,8 @@ func _write_manifest() -> void:
 		"forced_flags": _scene.flag_overrides if _scene != null else {},
 		"records": _recorder.records() if _recorder != null else [],
 		"interactables": _dump_rows(),
+		"metrics": _metrics,
+		"breached_budgets": _breached_budgets,
 	}
 	var file: FileAccess = FileAccess.open(_output_abs.path_join(MANIFEST_NAME), FileAccess.WRITE)
 	if file == null:
@@ -868,6 +859,13 @@ func _write_manifest() -> void:
 		return
 	file.store_string(JSON.stringify(manifest, "  "))
 	file.close()
+
+
+func _sample_metrics() -> void:
+	_metrics = PlaytestMetrics.sample()
+	_breached_budgets = PlaytestMetrics.breaches(_metrics)
+	for key: String in _breached_budgets:
+		_fail("runtime budget breached for %s" % key)
 
 
 func _failed_step_count() -> int:
@@ -879,6 +877,7 @@ func _failed_step_count() -> int:
 
 
 func _finish() -> void:
+	_sample_metrics()
 	_write_manifest()
 	var failed: int = _failed_step_count()
 	if _failures.is_empty() and failed == 0:

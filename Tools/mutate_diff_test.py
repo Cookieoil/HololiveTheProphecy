@@ -62,16 +62,28 @@ flip_checks = (
     ("an equality flip turns `==` into `!=`", '\tif state == "idle":', ('\tif state != "idle":', "== -> !=")),
     ("a boolean literal flips", "\tvar flag: bool = true", ("\tvar flag: bool = false", "true -> false")),
     ("a conjunction flips", "\tif a and b:", ("\tif a or b:", "and -> or")),
+    ("an addition flips to subtraction", "\tvar total: int = count + 1", ("\tvar total: int = count - 1", "+ -> -")),
+    ("a subtraction flips to addition", "\tvar total: int = count - 1", ("\tvar total: int = count + 1", "- -> +")),
+    ("an apostrophe in a comment does not hide an arithmetic flip",
+     "\tvar total: int = count + 1 # don't overflow",
+     ("\tvar total: int = count - 1 # don't overflow", "+ -> -")),
 )
 for label, source_line, expected in flip_checks:
     check(label, mutate_diff._line_mutant(source_line) == expected, str(mutate_diff._line_mutant(source_line)))
 
 quiet_checks = (
     ("a literal inside quotes is data, not a mutant", '\tvar note: String = "a or b"'),
+    ("string concatenation is not an arithmetic mutant", '\tvar key: String = "card_" + card_id'),
+    ("array concatenation is not an arithmetic mutant", "\tvar rows: Array = left + right"),
+    ("unproven variable operands are not an arithmetic mutant", "\t_label = _prefix + _suffix"),
+    ("string conversion is not an arithmetic mutant", "\t_title = prefix + str(index + 1)"),
+    ("StringName is not an arithmetic mutant", "\t_name = prefix + StringName(index)"),
     ("a comment is not a mutant", "\t# if count >= 3:"),
     ("a function signature is not a mutant", "func apply(count: int = 3) -> void:"),
     ("an arrow return type is not a comparison", "\tvar cb: Callable = func() -> void: pass"),
     ("a plain statement is not a mutant", "\treturn count"),
+    ("a compound assignment is not an arithmetic mutant", "\tcount += 1"),
+    ("a negative literal is not an arithmetic mutant", "\tvar offset: int = -1"),
 )
 for label, source_line in quiet_checks:
     check(label, mutate_diff._line_mutant(source_line) is None, str(mutate_diff._line_mutant(source_line)))
@@ -157,6 +169,59 @@ if git_fixture(root):
         counts["skipped"] == 1 and any("--max-suites" in m for m in messages),
         str(messages),
     )
+    capped = repo("capped", {
+        "Core/Thing.gd": BASE,
+        "GDTest/ThingTest.gd": "extends GdUnitTestSuite\n",
+        "GDTest/ExtraTest.gd": "extends GdUnitTestSuite\n# Core/Thing.gd\n",
+    })
+    if git_fixture(capped):
+        (capped / "Core" / "Thing.gd").write_text(CHANGED, encoding="utf-8")
+        capped_seen: list[list[str]] = []
+
+        def capped_runner(_root: Path, suites: list[str], _timeout: int) -> bool:
+            capped_seen.append(list(suites))
+            return True
+
+        messages, counts = mutate_diff.run(capped, None, 4, 1, 5, capped_runner)
+        check(
+            "a file over --max-suites still mutates with its mirrored suite first",
+            counts["mutants"] == 1
+            and counts["skipped"] == 0
+            and any("first 1" in m for m in messages)
+            and capped_seen[0] == ["ExtraTest", "ThingTest"]
+            and ["ThingTest"] in capped_seen
+            and ["ExtraTest"] in capped_seen,
+            str((messages, capped_seen)),
+        )
+
+        spare_calls = {"count": 0}
+
+        def spare_killer(_root: Path, _suites: list[str], _timeout: int) -> bool:
+            spare_calls["count"] += 1
+            return spare_calls["count"] < 3
+
+        messages, counts = mutate_diff.run(capped, None, 4, 1, 5, spare_killer)
+        check(
+            "a suite dropped by --max-suites still kills a capped survivor",
+            counts["killed"] == 1 and counts["survived"] == 0,
+            str(messages),
+        )
+        _, trailing_notes, _, _ = mutate_diff._plan(
+            root, {"Core/Thing.gd": [(5, "\tif count == 0:"), (6, "\t# note")]}, 1, 8
+        )
+        check(
+            "a comment past the mutant limit is not reported as a skipped mutant",
+            not any("past --limit" in note for note in trailing_notes),
+            str(trailing_notes),
+        )
+        _, capped_notes, _, _ = mutate_diff._plan(
+            root, {"Core/Thing.gd": [(5, "\tif count == 0:"), (6, "\tif count != 1:")]}, 1, 8
+        )
+        check(
+            "a second mutable line past --limit is named",
+            any("past --limit" in note for note in capped_notes),
+            str(capped_notes),
+        )
 
     messages, counts = mutate_diff.run(root, None, 4, 8, 5, lambda *_: None, report_only=True)
     check(
@@ -180,6 +245,36 @@ if git_fixture(lonely):
         any("Loose.gd" in m and "no suite names this script" in m for m in messages),
         str(messages),
     )
+    check(
+        "--fail-on-unmutated turns an unmutated trunk change into a red gate",
+        mutate_diff.main(["--root", str(lonely), "--fail-on-unmutated"]) == 1,
+    )
+    original_affected = mutate_diff._affected_module
+    mutate_diff._affected_module = lambda: None
+    try:
+        messages, counts = mutate_diff.run(lonely, None, 4, 8, 5, lambda *_: None, report_only=True)
+    finally:
+        mutate_diff._affected_module = original_affected
+    check(
+        "an unavailable affected_tests module still counts as unmutated",
+        counts.get("unmutated") == 1 and any("affected_tests.py is missing" in m for m in messages),
+        str(counts),
+    )
+    commented = repo("comment-only", {"README.md": "fixture\n"})
+    if git_fixture(commented):
+        (commented / "Core").mkdir()
+        (commented / "Core" / "Comment.gd").write_text(
+            "extends RefCounted\n\n## A documented file with no mutable line.\n", encoding="utf-8"
+        )
+        git(commented, "add", "Core/Comment.gd")
+        messages, counts = mutate_diff.run(
+            commented, None, 4, 8, 5, lambda *_: None, report_only=True
+        )
+        check(
+            "a comment-only trunk file with no suite is not counted as unmutated",
+            counts["unmutated"] == 0 and not any("Comment.gd" in m for m in messages),
+            str((messages, counts)),
+        )
 else:
     check("git is available to build the lonely fixture", False, "git fixture failed")
 

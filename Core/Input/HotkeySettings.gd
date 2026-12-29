@@ -302,31 +302,16 @@ func apply_dict(data: Dictionary) -> void:
 ## bindings alone, so a bad write can never leave the board unplayable.
 func load_from_path(path: String = "") -> void:
 	var target: String = path if not path.is_empty() else storage_path
-	if not FileAccess.file_exists(target):
-		return
-	var file: FileAccess = FileAccess.open(target, FileAccess.READ)
-	if file == null:
-		return
-	var text: String = file.get_as_text()
-	file.close()
-	var parsed: Variant = JSON.parse_string(text)
-	if not parsed is Dictionary:
-		return
-	var data: Dictionary = parsed
-	apply_dict(data)
+	var raw: Variant = SettingsStorage.read_json(target)
+	if raw is Dictionary:
+		var snapshot: Dictionary = raw
+		apply_dict(snapshot)
 
 
 ## Writes the record to disk. Returns true when the file could be written.
 func save_to_path(path: String = "") -> bool:
 	var target: String = path if not path.is_empty() else storage_path
-	var data: Dictionary = to_dict()
-	data["schema_version"] = SCHEMA_VERSION
-	var file: FileAccess = FileAccess.open(target, FileAccess.WRITE)
-	if file == null:
-		return false
-	file.store_string(JSON.stringify(data, "\t"))
-	file.close()
-	return true
+	return SettingsStorage.write_schema_json(target, to_dict(), SCHEMA_VERSION)
 #endregion
 
 #region Static Methods
@@ -467,16 +452,7 @@ static func _to_keycode(raw: Variant) -> Key:
 
 
 static func _to_bool(raw: Variant, fallback: bool) -> bool:
-	if raw is bool:
-		var bool_value: bool = raw
-		return bool_value
-	if raw is int:
-		var int_value: int = raw
-		return int_value != 0
-	if raw is float:
-		var float_value: float = raw
-		return not is_zero_approx(float_value)
-	return fallback
+	return JsonCoerce.to_bool(raw, fallback)
 
 
 static func _special_key_label(code: int) -> String:

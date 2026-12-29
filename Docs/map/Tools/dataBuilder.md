@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Tools/dataBuilder.gd` — `class_name DataBuilder` extends `RefCounted`
 
-`809` lines · [back to the map](../../CODEBASE_MAP.md)
+`794` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Converts the bulk-entry workbook (res://Data/xlsx/game_data.xlsx) into the JSON files stored in res://Data/json/. Those JSON files are the single source of trut…
 
@@ -43,40 +43,40 @@ Private:
 - L259-268 `_find_header_row`
 - L271-287 `_parse_spec`
 - L290-297 `_row_at`
-- L300-316 `_to_int`
-- L319-336 `_to_bool`
-- L337-357 `_parse_table`
-- L360-372 `_parse_column_specs`
-- L375-380 `_primary_key_of`
-- L383-409 `_parse_table_row`
-- L412-427 `_warn_duplicate_id`
-- L430-446 `_coerce`
-- L449-454 `_cell_text`
-- L457-464 `_coerce_int`
-- L467-472 `_coerce_float`
-- L475-482 `_coerce_bool`
-- L485-498 `_coerce_list`
-- L501-507 `_coerce_enum_or_unknown`
-- L510-511 `_has_enum`
-- L514-521 `_enum_contains`
-- L524-534 `_ordered_record`
-- L537-538 `_row_number`
-- L539-549 `_read_skills`
-- L552-585 `_read_effects`
-- L588-610 `_attach_effects`
-- L613-636 `_read_units`
-- L637-673 `_read_waves`
-- L676-693 `_read_config`
-- L696-701 `_find_config_header`
-- L704-725 `_normalise_config_allies`
-- L726-743 `_parse_config_value`
-- L746-757 `_scalar`
-- L760-767 `_format_json_value`
-- L770-779 `_format_json_object`
-- L782-795 `_format_json_array`
-- L798-807 `_is_inline_array`
+- L300-301 `_to_int`
+- L304-321 `_to_bool`
+- L322-342 `_parse_table`
+- L345-357 `_parse_column_specs`
+- L360-365 `_primary_key_of`
+- L368-394 `_parse_table_row`
+- L397-412 `_warn_duplicate_id`
+- L415-431 `_coerce`
+- L434-439 `_cell_text`
+- L442-449 `_coerce_int`
+- L452-457 `_coerce_float`
+- L460-467 `_coerce_bool`
+- L470-483 `_coerce_list`
+- L486-492 `_coerce_enum_or_unknown`
+- L495-496 `_has_enum`
+- L499-506 `_enum_contains`
+- L509-519 `_ordered_record`
+- L522-523 `_row_number`
+- L524-534 `_read_skills`
+- L537-570 `_read_effects`
+- L573-595 `_attach_effects`
+- L598-621 `_read_units`
+- L622-658 `_read_waves`
+- L661-678 `_read_config`
+- L681-686 `_find_config_header`
+- L689-710 `_normalise_config_allies`
+- L711-728 `_parse_config_value`
+- L731-742 `_scalar`
+- L745-752 `_format_json_value`
+- L755-764 `_format_json_object`
+- L767-780 `_format_json_array`
+- L783-792 `_is_inline_array`
 
-Uses: XlsxReader
+Uses: JsonCoerce, XlsxReader
 Used by: Tools/GameDataValidator.gd, Tools/export_xlsx_to_json.gd, Tools/validate_gameData.gd
 Loads: res://Data/xlsx/game_data.xlsx, res://Data/json
 

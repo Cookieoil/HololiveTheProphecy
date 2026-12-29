@@ -139,11 +139,5 @@ static func _without_holes(cards: Array[Card]) -> Array[Card]:
 
 
 static func _to_int(raw: Variant) -> int:
-	if raw is int:
-		var value: int = raw
-		return value
-	if raw is float:
-		var float_value: float = raw
-		return int(float_value)
-	return 0
+	return JsonCoerce.to_int_number(raw, 0)
 #endregion

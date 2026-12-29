@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/TelemetryConsentPopup.gd` — `class_name TelemetryConsentPopup` extends `Control`
 
-`336` lines · [back to the map](../../../CODEBASE_MAP.md)
+`327` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > First-launch disclosure for gameplay telemetry: a full-screen modal that asks the player whether their decisions may be collected to improve game design. Built…
 
@@ -65,22 +65,22 @@ Public API:
 
 Private:
 - L107-114 `_ready`
-- L142-152 `_fade_in`
-- L156-160 `_sync_to_viewport`
-- L163-189 `_build_ui`
-- L192-217 `_build_header`
-- L220-228 `_sync_header_lift`
-- L231-249 `_build_body`
-- L252-267 `_build_buttons`
-- L270-278 `_make_wrapped_label`
-- L281-294 `_make_button`
-- L297-303 `_make_button_style`
-- L306-312 `_make_frame_style`
-- L315-325 `_make_header_style`
-- L329-330 `_on_agree_pressed`
-- L333-334 `_on_decline_pressed`
+- L142-143 `_fade_in`
+- L147-151 `_sync_to_viewport`
+- L154-180 `_build_ui`
+- L183-208 `_build_header`
+- L211-219 `_sync_header_lift`
+- L222-240 `_build_body`
+- L243-258 `_build_buttons`
+- L261-269 `_make_wrapped_label`
+- L272-285 `_make_button`
+- L288-294 `_make_button_style`
+- L297-303 `_make_frame_style`
+- L306-316 `_make_header_style`
+- L320-321 `_on_agree_pressed`
+- L324-325 `_on_decline_pressed`
 
-Uses: AccessibilityProfile, TelemetryConsent
+Uses: AccessibilityProfile, HudValues, TelemetryConsent
 Used by: GDTest/BattleStagePlaytestTest.gd, GDTest/ConvertButtonTest.gd, GDTest/EndTurnButtonTest.gd, GDTest/PauseMenuPlaytestTest.gd, GDTest/RunSaveResumePlaytestTest.gd, GDTest/SkillContextFactoryTest.gd, GDTest/TelemetryConsentTest.gd, GDTest/TelemetryTest.gd, GDTest/TurnLoopTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/ConsentGateBinding.gd
 Loads: —
 

@@ -585,29 +585,6 @@ func _style_apply_button() -> void:
 		apply_button.add_theme_stylebox_override(state, box)
 
 
-func _percent_of(raw: Variant) -> int:
-	var linear: float = 0.0
-	if raw is float:
-		var float_value: float = raw
-		linear = float_value
-	elif raw is int:
-		var int_value: int = raw
-		linear = float(int_value)
-	var scaled: float = clampf(linear, 0.0, 1.0) * float(AudioSettings.PERCENT_MAX)
-	return clampi(int(roundf(scaled)), 0, AudioSettings.PERCENT_MAX)
-
-
-func _truthy(raw: Variant) -> bool:
-	if raw is bool:
-		var bool_value: bool = raw
-		return bool_value
-	if raw is int:
-		var int_value: int = raw
-		return int_value != 0
-	if raw is float:
-		var float_value: float = raw
-		return not is_zero_approx(float_value)
-	return false
 #endregion
 
 

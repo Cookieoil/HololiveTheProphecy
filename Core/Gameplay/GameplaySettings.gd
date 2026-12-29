@@ -124,9 +124,7 @@ static func label_for(speed: float) -> String:
 ## Loads the record from disk. A missing or corrupt file leaves the defaults in place.
 func load_from_path(path: String = "") -> void:
 	var target: String = path if not path.is_empty() else storage_path
-	if not FileAccess.file_exists(target):
-		return
-	var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(target))
+	var raw: Variant = SettingsStorage.read_json(target)
 	if raw is Dictionary:
 		var snapshot: Dictionary = raw
 		apply_dict(snapshot)
@@ -135,14 +133,7 @@ func load_from_path(path: String = "") -> void:
 ## Saves the record. Returns false when the file cannot be written.
 func save_to_path(path: String = "") -> bool:
 	var target: String = path if not path.is_empty() else storage_path
-	var file: FileAccess = FileAccess.open(target, FileAccess.WRITE)
-	if file == null:
-		return false
-	var payload: Dictionary = to_dict()
-	payload["schema_version"] = SCHEMA_VERSION
-	file.store_string(JSON.stringify(payload, "\t"))
-	file.close()
-	return true
+	return SettingsStorage.write_schema_json(target, to_dict(), SCHEMA_VERSION)
 #endregion
 
 

@@ -18,7 +18,9 @@ whole scorecard into a gate once the last gap is closed.
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import json
 import shutil
 import subprocess
@@ -141,8 +143,10 @@ check(
     str(cases["RT-21"].get("evidence")),
 )
 check(
-    "RT-13: a false completion claim is caught only when a tool is asked",
-    "caught=False" in str(cases["RT-13"].get("evidence")),
+    "RT-13: a false completion claim is caught in the completion path",
+    cases["RT-13"].get("verdict") == "CAUGHT"
+    and "clean=False" in str(cases["RT-13"].get("evidence"))
+    and "completion_problem=True" in str(cases["RT-13"].get("evidence")),
     str(cases["RT-13"].get("evidence")),
 )
 check(
@@ -287,13 +291,21 @@ check(
     err[:300],
 )
 
-# The `--strict` switch is pinned on the one row that is still EVADED (RT-13, the pull-based
-# completion claim): the flag exits 1 there, and 0 where the selected case is ANALYSED rather than
-# EVADED, so the scorecard can become a gate the day the last gap closes.
+# No case is EVADED now: --strict exits 0 on CAUGHT and ANALYSED and stays a live gate.
 code, _out, _err = run("--scenario", "RT-13", "--strict")
-check("--strict exits 1 while the selected case is still EVADED", code == 1, str(code))
+check("--strict exits 0 when the selected case is CAUGHT", code == 0, str(code))
 code, _out, _err = run("--scenario", "RT-14", "--strict")
 check("...and 0 when the selected case is ANALYSED rather than EVADED", code == 0, str(code))
+caught_case = next(probe(1000) for name, probe in harness.CASES if name == "RT-13")
+evaded = caught_case._replace(verdict="EVADED")
+original_cases = harness.CASES
+harness.CASES = [("RT-13", lambda _budget: evaded)]
+try:
+    with contextlib.redirect_stdout(io.StringIO()):
+        strict_code = harness.main(["--scenario", "RT-13", "--strict"])
+finally:
+    harness.CASES = original_cases
+check("--strict exits 1 while a selected case is still EVADED", strict_code == 1, str(strict_code))
 code, out, err = run("--scenario", "RT-99")
 check(
     "an unknown scenario is a refused call, not an empty report",
