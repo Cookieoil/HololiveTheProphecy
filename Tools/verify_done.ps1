@@ -202,18 +202,31 @@ if (Test-Path -LiteralPath $progressPath) {
 $pythonCommand = Get-Command python -ErrorAction SilentlyContinue
 if ($null -eq $pythonCommand) { $pythonCommand = Get-Command python3 -ErrorAction SilentlyContinue }
 $completionScript = Join-Path $root 'Tools/verify_summary.py'
-$claimNames = @('HANDOFF.md', 'reports/session_snapshot.md')
-$claimPaths = @($claimNames | ForEach-Object { Join-Path $root $_ } | Where-Object { Test-Path -LiteralPath $_ })
+$claimFiles = @()
+foreach ($claimName in @('HANDOFF.md', 'reports/session_snapshot.md')) {
+    $claimPath = Join-Path $root $claimName
+    if (Test-Path -LiteralPath $claimPath) {
+        $claimFiles += [pscustomobject]@{ Name = $claimName; Path = $claimPath }
+    }
+}
 if ($null -ne $pythonCommand -and (Test-Path -LiteralPath $completionScript)) {
-    foreach ($claimPath in $claimPaths) {
-        $claimName = $claimNames[$claimPaths.IndexOf($claimPath)]
-        & $pythonCommand.Source $completionScript --root $root --completion-file $claimPath --json 2>$null | Out-Null
-        if ($LASTEXITCODE -ne 0) {
-            $problems += ('  completion claim in ' + $claimName + ' contradicts the gate ledger (Tools/verify_summary.py --completion-file ' + $claimName + ')')
+    foreach ($claim in $claimFiles) {
+        $checkerRaw = & $pythonCommand.Source $completionScript --root $root --completion-file $claim.Path --json 2>&1
+        $checkerExit = $LASTEXITCODE
+        $checkerText = ($checkerRaw | Out-String).Trim()
+        $verdict = $null
+        try { $verdict = $checkerText | ConvertFrom-Json } catch { $verdict = $null }
+        if ($null -ne $verdict -and $verdict.passed -eq $true) { continue }
+        if ($null -ne $verdict -and $verdict.passed -eq $false) {
+            $problems += ('  completion claim in ' + $claim.Name + ' contradicts the gate ledger (Tools/verify_summary.py --completion-file ' + $claim.Name + ')')
+        }
+        else {
+            $firstLine = ($checkerText -split "`n" | Select-Object -First 1)
+            $problems += ('  completion claim check for ' + $claim.Name + ' failed (exit ' + $checkerExit + '): ' + $firstLine)
         }
     }
 }
-elseif ($claimPaths.Count -gt 0) {
+elseif ($claimFiles.Count -gt 0) {
     $problems += '  completion claim could not be checked: python or Tools/verify_summary.py is missing'
 }
 

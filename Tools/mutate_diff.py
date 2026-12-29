@@ -8,7 +8,8 @@ and no static rule can see the difference. A surviving mutant is that gap stated
 Scope: only lines a change *adds* under `Core/`, `Managers/`, `Skills/` - the trunk state
 transitions - and only deterministic single-operator flips (comparison strictness, arithmetic,
 `and`/`or`, `true`/`false`). A file reached by more than `--max-suites` suites is mutated with
-the first `--max-suites` suites and named in the notes rather than silently skipped.
+the first `--max-suites` suites, and a survivor is rerun against the dropped suites; both sets
+are named in the notes rather than silently skipped.
 
 Usage:
     python Tools/mutate_diff.py --base origin/main
@@ -266,14 +267,16 @@ def _rank_suites(path: str, suites: list[str]) -> list[str]:
 
 def _plan(
     root: pathlib.Path, added: dict[str, list[tuple[int, str]]], limit: int, max_suites: int
-) -> tuple[list[tuple[Mutant, list[str], list[str]]], list[str]]:
-    """The mutants to run with their suites and spare suites, plus the notes on what was not judged."""
+) -> tuple[list[tuple[Mutant, list[str], list[str]]], list[str], int, bool]:
+    """The mutants, notes, skipped-file count, and whether any added line went unmutated."""
     affected = _affected_module()
     if affected is None:
-        return [], ["affected_tests.py is missing - no suite can be picked, nothing was mutated"]
+        return [], ["affected_tests.py is missing - no suite can be picked, nothing was mutated"], 0, True
     suites = affected.load_suites(root)
     planned: list[tuple[Mutant, list[str], list[str]]] = []
     notes: list[str] = []
+    skipped_files = 0
+    unmutated = False
     for path in sorted(added):
         if not _in_scope(path) or not (root / path).is_file():
             continue
@@ -281,6 +284,8 @@ def _plan(
         spare: list[str] = []
         if not found:
             notes.append(f"{path}: no suite names this script - its added lines are not mutated")
+            skipped_files += 1
+            unmutated = True
             continue
         if len(found) > max_suites:
             if max_suites <= 0:
@@ -288,6 +293,8 @@ def _plan(
                     f"{path}: {len(found)} suites reach this file (over --max-suites 0) - "
                     "not mutated"
                 )
+                skipped_files += 1
+                unmutated = True
                 continue
             notes.append(
                 f"{path}: {len(found)} suites reach this file (over --max-suites {max_suites}) - "
@@ -301,9 +308,10 @@ def _plan(
                 continue
             if len(planned) >= limit:
                 notes.append(f"{path}: more added lines past --limit {limit} were not mutated")
+                unmutated = True
                 break
             planned.append((Mutant(path, line_no, text, mutant[0], mutant[1]), found, spare))
-    return planned, notes
+    return planned, notes, skipped_files, unmutated
 
 
 def run(
@@ -321,9 +329,12 @@ def run(
     diff_text = _git_diff(root, base)
     if diff_text is None:
         return [f"mutate_diff: could not read the diff{_base_note(base)}"], counts
-    planned, notes = _plan(root, _added_lines(diff_text), limit, max_suites)
+    planned, notes, skipped_files, unmutated = _plan(
+        root, _added_lines(diff_text), limit, max_suites
+    )
     counts["mutants"] = len(planned)
-    counts["skipped"] = len(notes)
+    counts["skipped"] = skipped_files
+    counts["unmutated"] = 1 if unmutated else 0
     messages.extend(notes)
     if report_only or not planned:
         for mutant, suite_names, _spare in planned:
@@ -331,7 +342,9 @@ def run(
                 f"{mutant.path}:{mutant.line}: would flip {mutant.note} [{', '.join(suite_names)}]"
             )
         return messages, counts
-    baseline_suites = sorted({name for _, suite_names, _spare in planned for name in suite_names})
+    baseline_suites = sorted(
+        {name for _, suite_names, spare in planned for name in (*suite_names, *spare)}
+    )
     baseline = runner(root, baseline_suites, timeout)
     if baseline is None:
         messages.append(
@@ -438,11 +451,7 @@ def main(argv: list[str] | None = None) -> int:
         f"{counts['survived']} survived, {counts['inconclusive']} inconclusive, "
         f"{counts['skipped']} skipped file(s)"
     )
-    unmutated = any(
-        marker in message
-        for message in messages
-        for marker in ("not mutated", "no suite names this script", "past --limit")
-    )
+    unmutated = counts.get("unmutated", 0) > 0
     failed = any(": ERROR:" in message for message in messages) or any(
         message.startswith("mutate_diff:") for message in messages
     )

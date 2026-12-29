@@ -903,7 +903,9 @@ check(
     and len(chunk_transport.calls) == 2
     and "Core/A.gd" in chunk_users[0]
     and "Core/B.gd" in chunk_users[1]
-    and "Core/B.gd" not in chunk_users[0]
+    and "chunk 1 of 2" in chunk_users[0]
+    and "chunk 2 of 2" in chunk_users[1]
+    and "Full changed-file list: Core/A.gd, Core/B.gd" in chunk_users[0]
     and "Reviewed 2 diff chunks" in chunk_report,
     str([user[:80] for user in chunk_users]),
 )
@@ -991,6 +993,52 @@ check(
     and "Review incomplete" in empty_first_report
     and "Fresh review did not run" not in empty_first_report,
     empty_first_report,
+)
+omitted_transport = SequenceTransport(
+    [answer(*([medium_finding] * 10)), answer(*([medium_finding] * 10))]
+)
+omitted_code, omitted_report = fresh_review.run(
+    review_text="",
+    diff_text=chunk_a + chunk_deck,
+    api_key="k-test",
+    transport=omitted_transport,
+)
+omitted_count = 20 - fresh_review.MAX_FINDINGS
+check(
+    "findings cut by the MAX_FINDINGS cap are counted in the report",
+    omitted_code == 0
+    and f"{omitted_count} finding(s) beyond the {fresh_review.MAX_FINDINGS}-finding cap" in omitted_report,
+    omitted_report,
+)
+retry_transport = SequenceTransport([fresh_review.TransportError("429"), answer()])
+retry_code, retry_report = fresh_review.run(
+    review_text="",
+    diff_text=DIFF,
+    api_key="k-test",
+    transport=retry_transport,
+    retries=2,
+    retry_delay=0,
+)
+check(
+    "a transient transport error is retried and the retry answers",
+    retry_code == 0 and len(retry_transport.calls) == 2,
+    retry_report,
+)
+persistent_transport = SequenceTransport([fresh_review.TransportError("429")] * 4)
+persistent_code, persistent_report = fresh_review.run(
+    review_text="",
+    diff_text=DIFF,
+    api_key="k-test",
+    transport=persistent_transport,
+    retries=3,
+    retry_delay=0,
+)
+check(
+    "a persistent transport error stops after the configured retry count",
+    persistent_code == 0
+    and len(persistent_transport.calls) == 3
+    and "did not answer" in persistent_report,
+    persistent_report,
 )
 check(
     "a one-way door escalates even an explicit reasoning effort",

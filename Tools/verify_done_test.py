@@ -276,6 +276,21 @@ code, out = run(missing)
 check("a missing completion checker fails the stop gate when a claim file exists",
       code == 1 and "completion claim could not be checked" in out, out)
 
+snapshot = repo("snapshot-only")
+snapshot_mtime = write_ledger(snapshot, full_header(snapshot) + "".join(REQUIRED) + "FAIL\tAnti-slop lint\t\n")
+(snapshot / "reports").mkdir(exist_ok=True)
+snapshot_claim = snapshot / "reports" / "session_snapshot.md"
+snapshot_claim.write_text("all gates pass\n", encoding="utf-8")
+for checker in install_completion_checker(snapshot):
+    dated(checker, snapshot_mtime - 60)
+dated(snapshot_claim, snapshot_mtime - 60)
+code, out = run(snapshot)
+check("a snapshot-only completion claim is reported by its own name",
+      code == 1
+      and "completion claim in reports/session_snapshot.md contradicts the gate ledger" in out
+      and "HANDOFF.md" not in out,
+      out)
+
 # ------------------------------ a pending verification-gated task is not a verified tree
 # `Tools/task_progress.py` marks a task done only when its own Check exits 0, so a summary claiming
 # completion over a pending task is the false-completion failure RT-13 names. The stop gate is the

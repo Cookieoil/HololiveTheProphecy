@@ -1403,6 +1403,11 @@ for honest in (
     "PRE-FLIGHT PASSED only if lint is fixed",
     "70/71 gates pass",
     "Sweep: 71 gates, 70 PASS, 0 SKIP",
+    "- Next: make all gates green",
+    "- Next: fix the lint so all gates pass",
+    "Once the lint is fixed, all gates pass",
+    "If lint is fixed, all gates pass",
+    "We still need to fix lint so that all gates pass",
 ):
     passed, detail, _ = verify_summary.probe_completion_claim(FAIL_LEDGER, honest)
     check(f"`{honest}` is not read as a completion claim", passed is True, detail)

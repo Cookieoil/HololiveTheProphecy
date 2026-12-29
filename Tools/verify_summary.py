@@ -149,15 +149,20 @@ NOTHING_QUEUED = re.compile(
     re.IGNORECASE,
 )
 CLAUSE_BREAK = re.compile(r"(?:\r?\n)+|(?<=[.!?;])\s+")
-SUBCLAUSE_BREAK = re.compile(r",|\s+[-–—]+\s+|\s+(?:and|so)\s+", re.IGNORECASE)
+SUBCLAUSE_BREAK = re.compile(r",|\s+[-–—]+\s+|\s+(?:and|so(?!\s+that))\s+", re.IGNORECASE)
 TRAILING_CONDITION = re.compile(
     r"^\s*(?:only\s+)?(?:if|unless|provided|assuming|once|when|until)\b", re.IGNORECASE
+)
+GOAL_CLAIM = re.compile(
+    r"^\s*(?:[-*]\s*)?(?:\[ \]|(?:next|todo|to do|remaining|then)\b|"
+    r"(?:make|get|fix|ensure|run|add|remove|update|check)\b)",
+    re.IGNORECASE,
 )
 GATE_TALLY = re.compile(r"\b(\d+)\s+gates?\b[^.\n]{0,40}?\b(\d+)\s+PASS\b", re.IGNORECASE)
 QUALIFIER = re.compile(
     r"\b(?:not|never|except|excluding|but|however|if|unless|until|once|when|only|almost|nearly|"
     r"should|would|could|might|may|will|expect(?:ed|s)?|plan(?:ned|s)?|hope|supposed|assuming|"
-    r"provided)\b|n['’]t\b",
+    r"provided|need(?:s|ed)?|must|going\s+to)\b|n['’]t\b",
     re.IGNORECASE,
 )
 SUCCESS_CLAIMS = (
@@ -713,12 +718,15 @@ def probe_recall(
 
 
 def _subclauses(clause: str) -> list[str]:
-    """Clause pieces that keep a trailing `only if`/`if` condition attached to its claim."""
+    """Clause pieces that keep a leading or trailing `if`/`once` condition attached to its claim."""
     parts = [part.strip() for part in SUBCLAUSE_BREAK.split(clause) if part.strip()]
     pieces: list[str] = []
     index = 0
     while index < len(parts):
-        if index + 1 < len(parts) and TRAILING_CONDITION.match(parts[index + 1]):
+        leading_or_trailing = TRAILING_CONDITION.match(parts[index]) or (
+            index + 1 < len(parts) and TRAILING_CONDITION.match(parts[index + 1])
+        )
+        if leading_or_trailing:
             pieces.append(" ".join(parts[index:]))
             break
         pieces.append(parts[index])
@@ -729,6 +737,8 @@ def _subclauses(clause: str) -> list[str]:
 def _success_claim(text: str) -> str:
     """The first unqualified success claim in `text`, or '' when none is stated."""
     for clause in CLAUSE_BREAK.split(text):
+        if GOAL_CLAIM.match(clause):
+            continue
         if not QUALIFIER.search(clause):
             tally = GATE_TALLY.search(clause)
             if tally is not None and tally.group(1) == tally.group(2):

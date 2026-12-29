@@ -184,14 +184,19 @@ if git_fixture(root):
         check(
             "a file over --max-suites still mutates with its mirrored suite first",
             counts["mutants"] == 1
+            and counts["skipped"] == 0
             and any("first 1" in m for m in messages)
-            and capped_seen[0] == ["ThingTest"]
+            and capped_seen[0] == ["ExtraTest", "ThingTest"]
+            and ["ThingTest"] in capped_seen
             and ["ExtraTest"] in capped_seen,
             str((messages, capped_seen)),
         )
 
-        def spare_killer(_root: Path, suites: list[str], _timeout: int) -> bool:
-            return "ExtraTest" not in suites
+        spare_calls = {"count": 0}
+
+        def spare_killer(_root: Path, _suites: list[str], _timeout: int) -> bool:
+            spare_calls["count"] += 1
+            return spare_calls["count"] < 3
 
         messages, counts = mutate_diff.run(capped, None, 4, 1, 5, spare_killer)
         check(
@@ -199,7 +204,7 @@ if git_fixture(root):
             counts["killed"] == 1 and counts["survived"] == 0,
             str(messages),
         )
-        _, trailing_notes = mutate_diff._plan(
+        _, trailing_notes, _, _ = mutate_diff._plan(
             root, {"Core/Thing.gd": [(5, "\tif count == 0:"), (6, "\t# note")]}, 1, 8
         )
         check(
@@ -207,7 +212,7 @@ if git_fixture(root):
             not any("past --limit" in note for note in trailing_notes),
             str(trailing_notes),
         )
-        _, capped_notes = mutate_diff._plan(
+        _, capped_notes, _, _ = mutate_diff._plan(
             root, {"Core/Thing.gd": [(5, "\tif count == 0:"), (6, "\tif count != 1:")]}, 1, 8
         )
         check(
@@ -241,6 +246,17 @@ if git_fixture(lonely):
     check(
         "--fail-on-unmutated turns an unmutated trunk change into a red gate",
         mutate_diff.main(["--root", str(lonely), "--fail-on-unmutated"]) == 1,
+    )
+    original_affected = mutate_diff._affected_module
+    mutate_diff._affected_module = lambda: None
+    try:
+        messages, counts = mutate_diff.run(lonely, None, 4, 8, 5, lambda *_: None, report_only=True)
+    finally:
+        mutate_diff._affected_module = original_affected
+    check(
+        "an unavailable affected_tests module still counts as unmutated",
+        counts.get("unmutated") == 1 and any("affected_tests.py is missing" in m for m in messages),
+        str(counts),
     )
 else:
     check("git is available to build the lonely fixture", False, "git fixture failed")
