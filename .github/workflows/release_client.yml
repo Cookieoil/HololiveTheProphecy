@@ -208,14 +208,27 @@ jobs:
             if [ "$MODE" = "release" ]; then
               gh release edit "$TAG" --prerelease=false --repo "$GITHUB_REPOSITORY"
             fi
-          elif [ "$MODE" = "prerelease" ]; then
-            gh release create "$TAG" dist/HololiveTheProphecy-*.zip dist/SHA256SUMS.txt \
-              --generate-notes --title "$TAG" --prerelease --target "$GITHUB_SHA" \
-              --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$TAG" dist/HololiveTheProphecy-*.zip dist/SHA256SUMS.txt \
-              --generate-notes --title "$TAG" --target "$GITHUB_SHA" \
-              --repo "$GITHUB_REPOSITORY"
+            TAG_REF="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" 2>/dev/null || true)"
+            if [ -n "$TAG_REF" ]; then
+              TAG_COMMIT="$(printf '%s' "$TAG_REF" | jq -r '.object.sha')"
+              if [ "$(printf '%s' "$TAG_REF" | jq -r '.object.type')" = "tag" ]; then
+                TAG_COMMIT="$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$TAG_COMMIT" --jq .object.sha)"
+              fi
+              if [ "$TAG_COMMIT" != "$GITHUB_SHA" ]; then
+                echo "::error::tag $TAG points at $TAG_COMMIT; this run built $GITHUB_SHA, so no release is attached to it"
+                exit 1
+              fi
+            fi
+            if [ "$MODE" = "prerelease" ]; then
+              gh release create "$TAG" dist/HololiveTheProphecy-*.zip dist/SHA256SUMS.txt \
+                --generate-notes --title "$TAG" --prerelease --target "$GITHUB_SHA" \
+                --repo "$GITHUB_REPOSITORY"
+            else
+              gh release create "$TAG" dist/HololiveTheProphecy-*.zip dist/SHA256SUMS.txt \
+                --generate-notes --title "$TAG" --target "$GITHUB_SHA" \
+                --repo "$GITHUB_REPOSITORY"
+            fi
           fi
 
       - name: Push to itch.io (optional)
@@ -223,8 +236,13 @@ jobs:
           BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
           ITCH_TARGET: ${{ vars.ITCH_TARGET }}
           TAG: ${{ needs.version.outputs.tag }}
+          MODE: ${{ needs.version.outputs.mode }}
         run: |
           set -euo pipefail
+          if [ "$MODE" != "release" ]; then
+            echo "::notice::release_mode=$MODE; itch.io channels take full releases only."
+            exit 0
+          fi
           if [ -z "${BUTLER_API_KEY:-}" ] || [ -z "${ITCH_TARGET:-}" ]; then
             echo "::notice::BUTLER_API_KEY or ITCH_TARGET unset; skipping itch.io upload."
             exit 0

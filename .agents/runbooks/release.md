@@ -18,7 +18,7 @@ turns a green commit into the file a player downloads. Local entry point for the
 
 `gh workflow run release_client.yml -f release_mode=dry_run` builds all three targets and uploads
 them as the `release-client` artifact; nothing is published. `-f release_mode=prerelease` creates a
-GitHub prerelease for `v<config/version>` (or `-f tag=vX.Y.Z` after bumping).
+GitHub prerelease for `v<config/version>`; `-f release_mode=release` publishes a full release.
 
 ## Optional itch.io delivery
 

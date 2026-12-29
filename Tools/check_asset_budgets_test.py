@@ -140,6 +140,11 @@ check("an unreadable PNG header fails instead of skipping the edge check",
       str(violations))
 
 # total payload ceiling: a per-file-legal .ogg over a temporary 1 KB total ceiling
+empty = fixture("empty", {"README.md": b"no shipped directories here\n"})
+violations, _ = budgets.check_root(empty)
+check("a tree with no shipped directory fails instead of passing on nothing",
+      any("no shipped directory" in v for v in violations), str(violations))
+
 root = WORK / "payload"
 (root / "Data").mkdir(parents=True)
 (root / "Data" / "big.ogg").write_bytes(b"\x00" * 2048)

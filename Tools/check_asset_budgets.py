@@ -206,6 +206,10 @@ def check_root(root: pathlib.Path) -> tuple[list[str], dict[str, object]]:
             f"shipped assets total {total_bytes / 1048576:.2f} MB exceeds the "
             f"{MAX_TOTAL_BYTES / 1048576:.1f} MB budget"
         )
+    if not any((root / directory).is_dir() for directory in SHIPPED_DIRS):
+        violations.append(
+            "no shipped directory exists under the root - the gate would pass on nothing"
+        )
     summary: dict[str, object] = {
         "total_bytes": total_bytes,
         "total_mb": round(total_bytes / 1048576, 2),
