@@ -92,7 +92,7 @@ MAX_REVIEW_CHARS = 20_000
 MAX_BODY_CHARS = 6_000
 CATEGORIES: tuple[tuple[str, str], ...] = (
     ("semantic_bug", "the code does not do what its own name, doc comment or the stated intent says"),
-    ("spec_drift", "the diff implements something other than what the pull request asks, or silently drops part of it"),
+    ("spec_drift", "the diff implements something other than the pull request's `## Acceptance criteria` (or its stated ask), or silently drops part of it"),
     ("tautological_test", "a test asserts what the implementation happens to do, or a constant, instead of the behaviour the spec names"),
     ("hidden_fallback", "a missing value or an error is swallowed into a default or empty result instead of surfacing"),
     ("invariant_missing", "a stated invariant or adversarial question is broken and no test would catch the regression"),
@@ -105,6 +105,10 @@ DIFF_HEADER = re.compile(
     re.MULTILINE,
 )
 LINE_SUFFIX = re.compile(r"(?:#L\d+(?:-L?\d+)?|:\d+(?::\d+|-L?\d+)?)$")
+HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
+ACCEPTANCE_HEADING = re.compile(r"(?im)^\s{0,3}#{1,6}\s*acceptance\s+criteria\b.*$")
+SECTION_HEADING = re.compile(r"(?m)^\s{0,3}#{1,6}\s")
+PLACEHOLDER_ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s*(?:\[[ xX]\]\s*)?(?:…|\.\.\.|<[^>]*>|`[^`]*`)?\s*$")
 ESCAPED_BYTES: dict[str, int] = {
     "a": 7,
     "b": 8,
@@ -243,6 +247,26 @@ def truncate_keep_tail(text: str, limit: int, label: str) -> str:
         f"{text[:head]}\n... [{label} truncated: {hidden} of {len(text)} characters hidden in the middle]...\n"
         f"{text[-tail:]}"
     )
+
+
+def _body_text(body: str) -> str:
+    """The body with HTML comments removed, so a comment-only body reads as empty."""
+    return HTML_COMMENT.sub("", body)
+
+
+def has_spec(body: str) -> bool:
+    """True when the comment-stripped body has a line that is neither a heading nor a placeholder."""
+    lines = (raw.strip() for raw in _body_text(body).splitlines())
+    return any(line and not line.startswith("#") and not PLACEHOLDER_ITEM.match(line) for line in lines)
+
+
+def has_acceptance_criteria(body: str) -> bool:
+    """True when the `## Acceptance criteria` section holds at least one concrete line."""
+    text = _body_text(body)
+    heading = ACCEPTANCE_HEADING.search(text)
+    rest = text[heading.end():] if heading else ""
+    following = SECTION_HEADING.search(rest)
+    return bool(heading) and has_spec(rest[: following.start()] if following else rest)
 
 
 def system_prompt() -> str:
@@ -907,11 +931,12 @@ def run(
         notes.append(
             f"Reviewed {len(chunks)} diff chunks, each within the {MAX_DIFF_CHARS}-character budget."
         )
-    if not body.strip():
-        notes.append(
-            "No pull-request description: `spec_drift` and `removable_redundancy` cannot be "
-            "judged against a spec - fill the PR body."
-        )
+    if not has_spec(body):
+        notes.append("No pull-request description: `spec_drift` and `removable_redundancy` cannot "
+                     "be judged against a spec - fill the `## Acceptance criteria` section.")
+    elif not has_acceptance_criteria(body):
+        notes.append("No acceptance criteria: fill the `## Acceptance criteria` section so "
+                     "`spec_drift` compares the diff against checkable statements.")
     if dropped_claims:
         hidden = ", ".join(f'"{_inline(claim)[:MAX_NOTE_CLAIM_CHARS]}"' for claim in dropped_claims)
         notes.append(f"Filtered {len(dropped_claims)} finding(s) naming a file outside the diff: {hidden}.")

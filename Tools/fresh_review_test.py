@@ -855,6 +855,60 @@ check(
     "No pull-request description" not in described_report,
     described_report,
 )
+template_body = (
+    "## What & why\n<!-- One or two sentences: the behaviour change, not the file list. -->\n\n"
+    "## Acceptance criteria\n<!-- Checkable statements the change must satisfy. -->\n-\n\n"
+    "## Blast radius\n- [ ] **Trunk** — `Core/`\n\nTouched: `…`\n"
+)
+template_transport = FakeTransport(answer())
+template_code, template_report = fresh_review.run(
+    review_text="",
+    diff_text=DIFF,
+    title="feat: x",
+    body=template_body,
+    api_key="k-test",
+    transport=template_transport,
+)
+check(
+    "an untouched pull-request template gets the missing acceptance-criteria note",
+    template_code == 0
+    and "No acceptance criteria" in template_report
+    and "No pull-request description" not in template_report,
+    template_report,
+)
+commented_transport = FakeTransport(answer())
+commented_code, commented_report = fresh_review.run(
+    review_text="",
+    diff_text=DIFF,
+    title="feat: x",
+    body="<!-- template guidance only -->\n",
+    api_key="k-test",
+    transport=commented_transport,
+)
+check(
+    "...and a body holding only template comments is still a missing description",
+    commented_code == 0 and "No pull-request description" in commented_report,
+    commented_report,
+)
+criteria_transport = FakeTransport(answer())
+criteria_code, criteria_report = fresh_review.run(
+    review_text="",
+    diff_text=DIFF,
+    title="feat: x",
+    body=(
+        "## What & why\nThe deck draws one card per turn.\n\n"
+        "## Acceptance criteria\n- A two-card deck draws two cards on seed 1.\n"
+    ),
+    api_key="k-test",
+    transport=criteria_transport,
+)
+check(
+    "...and a filled acceptance-criteria list carries neither note",
+    criteria_code == 0
+    and "No acceptance criteria" not in criteria_report
+    and "No pull-request description" not in criteria_report,
+    criteria_report,
+)
 
 
 fail_closed_transport = FakeTransport(

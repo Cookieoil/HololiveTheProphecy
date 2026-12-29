@@ -8,6 +8,13 @@ it truly does not apply.
 ## What & why
 <!-- One or two sentences: the behaviour change, not the file list. -->
 
+## Acceptance criteria
+<!-- Checkable statements the change must satisfy, one per line. `Tools/fresh_review.py` reads
+     this list as the spec its `spec_drift` category compares the diff against. Example:
+     `- Starting a run with seed 1 draws the same opening hand twice`. -->
+
+-
+
 ## Blast radius
 <!-- `godot --headless --path . --script res://Tools/review_diff.gd -- --base origin/main`
      prints the tier; the fan-in comes from `Docs/map/<path>.md` -> `Used by`. -->

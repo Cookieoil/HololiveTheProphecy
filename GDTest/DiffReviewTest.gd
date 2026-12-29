@@ -501,6 +501,20 @@ func test_oversize_counts_source_churn_but_not_regenerated_docs() -> void:
 	assert_bool(_rules(source).has("oversize_diff")).is_true()
 
 
+func test_oversize_hard_ceiling_is_advisory_until_strict() -> void:
+	var advisory: Dictionary = _review(_bulk_fixture("Scenes/HUD/HudTooltip.gd", 500))
+	assert_bool(_rules(advisory).has("oversize_diff_hard")).is_false()
+	assert_int(DiffReviewParser.exit_code(advisory)).is_equal(0)
+	var under: Dictionary = _review(
+		_bulk_fixture("Scenes/HUD/HudTooltip.gd", DiffReviewParser.MAX_CHANGED_LINES_HARD), true)
+	assert_bool(_rules(under).has("oversize_diff_hard")).is_false()
+	var over: Dictionary = _review(
+		_bulk_fixture("Scenes/HUD/HudTooltip.gd", DiffReviewParser.MAX_CHANGED_LINES_HARD + 1), true)
+	assert_bool(_rules(over).has("oversize_diff_hard")).is_true()
+	assert_int(DiffReviewParser.blocking_count(over)).is_equal(1)
+	assert_int(DiffReviewParser.exit_code(over)).is_equal(1)
+
+
 func test_a_docs_mention_of_the_flag_registry_is_not_a_feature_gate() -> void:
 	var docs: String = "\n".join([
 		"diff --git a/Docs/map/Tools/Thing.md b/Docs/map/Tools/Thing.md",

@@ -31,6 +31,8 @@ const SCRIPT_SUFFIX: String = ".gd"
 const SCENE_SUFFIX: String = ".tscn"
 ## A diff this large cannot be reviewed properly in one pass; split it.
 const MAX_CHANGED_LINES: int = 400
+## A diff past this many changed lines is refused under `--strict`; split the change instead.
+const MAX_CHANGED_LINES_HARD: int = 5000
 ## Rules that `--strict` turns into failures. `untested_change` is deliberately not
 ## here: this repo names suites by behaviour (GDTest/TelemetryTest.gd covers
 ## GameManager, GDTest/UiSnapshotTest.gd covers BattleScene), so a filename match
@@ -44,6 +46,7 @@ const STRICT_RULES: Array[String] = [
 	"weakened_assertion",
 	"junk_comment",
 	"synthetic_ui_bypass",
+	"oversize_diff_hard",
 ]
 ## Comment shapes that always rot, mirrored from Tools/line_godot_slop.py (the gate)
 ## but reported on the exact added line: a divider banner, a file-path header, a doc
@@ -756,7 +759,10 @@ static func _change_findings(changed: PackedStringArray, files: Array[Dictionary
 			findings.append(_finding("untested_change", path_value, 0,
 				"script changed with no GDTest/<Name>Test.gd in this diff"))
 	var changed_lines: int = _reviewable_lines(files)
-	if changed_lines > MAX_CHANGED_LINES:
+	if changed_lines > MAX_CHANGED_LINES_HARD:
+		findings.append(_finding("oversize_diff_hard", "", 0,
+			"%d changed lines, past the %d-line ceiling: split it" % [changed_lines, MAX_CHANGED_LINES_HARD]))
+	elif changed_lines > MAX_CHANGED_LINES:
 		findings.append(_finding("oversize_diff", "", 0,
 			"%d changed lines; split the change so it can actually be reviewed" % changed_lines))
 	return findings

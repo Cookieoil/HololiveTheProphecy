@@ -191,7 +191,7 @@ def _source(root: pathlib.Path, rel: str, staged: dict[str, str]) -> str:
     return _read(root / rel)
 
 
-def _added_lines(diff_text: str) -> dict[str, list[tuple[int, str]]]:
+def added_lines(diff_text: str) -> dict[str, list[tuple[int, str]]]:
     """`path -> [(line_no, text)]` for every line a unified diff adds."""
     added: dict[str, list[tuple[int, str]]] = {}
     path = ""
@@ -405,7 +405,7 @@ def diff_duplicates(
     staged: bool = False,
 ) -> list[str]:
     """Every clone a change introduces: new functions and new blocks, judged against the tree."""
-    added = _added_lines(diff_text)
+    added = added_lines(diff_text)
     for path, line_no, text in extra or []:
         added.setdefault(path, []).append((line_no, text))
     sources = _staged_sources(root, list(added)) if staged else {}
