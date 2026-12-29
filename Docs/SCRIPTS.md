@@ -184,7 +184,7 @@
 | [`Tools/PlaytestFlags.gd`](map/Tools/PlaytestFlags.md) | `PlaytestFlags` | 95 | Merges a runner's `--flag name=true\|false` arguments into a… |
 | [`Tools/PlaytestMetrics.gd`](map/Tools/PlaytestMetrics.md) | `PlaytestMetrics` | 33 | Runtime budget sampling shared by the UI playtest runner. |
 | [`Tools/PlaytestRecorder.gd`](map/Tools/PlaytestRecorder.md) | `PlaytestRecorder` | 304 | Samples one `record` step: a trace row per frame per watched… |
-| [`Tools/PlaytestRunner.gd`](map/Tools/PlaytestRunner.md) | — | 894 | Opens the real battle scene and drives it with real mouse an… |
+| [`Tools/PlaytestRunner.gd`](map/Tools/PlaytestRunner.md) | — | 892 | Opens the real battle scene and drives it with real mouse/ke… |
 | [`Tools/PlaytestTooltips.gd`](map/Tools/PlaytestTooltips.md) | `PlaytestTooltips` | 51 | Reads the hover slab the board draws, for the playtest steps… |
 | [`Tools/ReportsDir.gd`](map/Tools/ReportsDir.md) | `ReportsDir` | 73 | Prepares the throwaway `reports/` directory a capturing tool… |
 | [`Tools/ShallowSliceRule.gd`](map/Tools/ShallowSliceRule.md) | `ShallowSliceRule` | 201 | Shallow-slicing rule behind Tools/review_diff.gd: a brand-ne… |

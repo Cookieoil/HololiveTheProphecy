@@ -917,6 +917,11 @@ check(
     escalated.calls[0]["payload"]["reasoning"]["effort"] == "high",
     str(escalated.calls[0]["payload"].get("reasoning")),
 )
+check(
+    "...and raises the output cap so high reasoning has room to answer",
+    escalated.calls[0]["payload"]["max_tokens"] == fresh_review.HIGH_EFFORT_MAX_TOKENS,
+    str(escalated.calls[0]["payload"].get("max_tokens")),
+)
 
 
 failures = [entry for entry in results if not entry[1]]

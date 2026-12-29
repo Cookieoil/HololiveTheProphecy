@@ -71,6 +71,7 @@ MAX_TOKENS_ENV = "FRESH_REVIEW_MAX_TOKENS"
 REASONING_EFFORT_ENV = "FRESH_REVIEW_REASONING_EFFORT"
 DEFAULT_TIMEOUT = 120.0
 DEFAULT_MAX_TOKENS = 8192
+HIGH_EFFORT_MAX_TOKENS = 16384
 DEFAULT_REASONING_EFFORT = "medium"
 DEFAULT_RETRIES = 3
 RETRY_DELAY = 0.25
@@ -763,6 +764,7 @@ def run(
     if openrouter:
         headers["X-Title"] = OPENROUTER_TITLE
     effort = effective_reasoning_effort(review_text, reasoning_effort)
+    max_tokens = max(max_tokens, HIGH_EFFORT_MAX_TOKENS) if effort == "high" else max_tokens
     chunks = split_diff(diff_text, MAX_DIFF_CHARS)
     collected: list[dict[str, object]] = []
     dropped_claims: list[str] = []
