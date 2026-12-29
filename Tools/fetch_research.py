@@ -518,7 +518,7 @@ def dotenv_value(path: pathlib.Path, name: str) -> str:
             closing = cleaned.find(cleaned[0], 1)
             if closing > 0:
                 return cleaned[1:closing]
-        cleaned = re.split(r"\s+#", cleaned, maxsplit=1)[0]
+        cleaned = re.split(r"(?:^|\s+)#", cleaned, maxsplit=1)[0]
         return cleaned.strip()
     return ""
 
@@ -917,13 +917,6 @@ def capture_prefix(
     ]
     opening = "" if body.lstrip().startswith("# ") else f"# {title or 'capture'}\n\n"
     return "\n".join(header) + opening
-
-
-def build_capture(
-    source: str, kind: str, title: str, body: str, truncated: bool, via: str = "direct"
-) -> str:
-    """The capture file: a citation header a reader can verify, then the body itself."""
-    return capture_prefix(source, kind, title, body, truncated, via) + body
 
 
 def local_directory(root: pathlib.Path, out: str | None) -> pathlib.Path:
@@ -1434,14 +1427,8 @@ def collect_many(
 ) -> list[SourceOutcome]:
     """Fetch every source concurrently, keeping input order; one refusal never aborts the batch."""
     workers = max(1, min(arguments.workers, len(sources), MAX_WORKERS))
-    if workers <= 1:
-        return [collect_safely(source, arguments, root) for source in sources]
-
-    def fetch_one(source: str) -> SourceOutcome:
-        return collect_safely(source, arguments, root)
-
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
-        return list(pool.map(fetch_one, sources))
+        return list(pool.map(lambda source: collect_safely(source, arguments, root), sources))
 
 
 def free_target(

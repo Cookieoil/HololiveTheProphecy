@@ -1026,7 +1026,8 @@ finally:
 
 comment_root = workspace("jina-comment")
 (comment_root / ".env").write_text(
-    'JINA_API_KEY=abc123 # search key\nQUOTED="abc # not a comment"\n', encoding="utf-8"
+    'JINA_API_KEY=abc123 # search key\nQUOTED="abc # not a comment"\nEMPTY= # optional\n',
+    encoding="utf-8",
 )
 check("an unquoted .env value is cut at its inline comment",
       fetch_research.jina_api_key(comment_root) == "abc123",
@@ -1034,6 +1035,9 @@ check("an unquoted .env value is cut at its inline comment",
 check("a quoted .env value keeps its # inside the quotes",
       fetch_research.dotenv_value(comment_root / ".env", "QUOTED") == "abc # not a comment",
       fetch_research.dotenv_value(comment_root / ".env", "QUOTED"))
+check("an empty .env value followed by a comment reads as unset",
+      fetch_research.dotenv_value(comment_root / ".env", "EMPTY") == "",
+      fetch_research.dotenv_value(comment_root / ".env", "EMPTY"))
 bom_root = workspace("jina-bom")
 (bom_root / ".env").write_bytes(b"\xef\xbb\xbfJINA_API_KEY=bom_key\n")
 check("a .env saved with a UTF-8 BOM still yields its key",
