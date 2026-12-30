@@ -68,7 +68,7 @@ jobs:
               else bad=1;
               next;
             }
-            /^Bumps .* group with [0-9]+ updates?:?$/ { next; }
+            /^Bumps .* group .*with [0-9]+ updates?/ && !/ from .* to / { next; }
             /^Updates / || /^Bumps / {
               line=$0; sub(/^.* from /, "", line); sub(/\.$/, "", line);
               if (split(line, a, " to ") == 2 && a[1] ~ /^v?[0-9]+(\.[0-9]+)*$/ && a[2] ~ /^v?[0-9]+(\.[0-9]+)*$/) print a[1], a[2];
