@@ -47,12 +47,15 @@ def non_comment_lines(text: str) -> list[str]:
 
 
 def step_blocks(job_text: str) -> list[tuple[str, str]]:
-    """Each step in a job as (name, block text until the next step)."""
-    starts = list(re.finditer(r"(?m)^      - name: (.+)$", job_text))
+    """Each step in a job as (name, block text until the next '- ' item)."""
+    starts = list(re.finditer(r"(?m)^      - ", job_text))
     blocks: list[tuple[str, str]] = []
     for index, match in enumerate(starts):
         end = starts[index + 1].start() if index + 1 < len(starts) else len(job_text)
-        blocks.append((match.group(1).strip(), job_text[match.start():end]))
+        block = job_text[match.start():end]
+        name_match = re.match(r"      - name: (.+)", block)
+        name = name_match.group(1).strip() if name_match else block.splitlines()[0].strip()
+        blocks.append((name, block))
     return blocks
 
 
@@ -82,13 +85,15 @@ check(
     len(review_steps) >= 8,
     str([name for name, _ in review_steps]),
 )
-unguarded = [
-    name
-    for name, block in review_steps
-    if name != "Merge queue pass" and "github.event_name != 'merge_group'" not in block
-]
+unguarded = []
+for name, block in review_steps:
+    if name == "Merge queue pass":
+        continue
+    if_line = next((line for line in block.splitlines() if line.strip().startswith("if:")), "")
+    if "github.event_name != 'merge_group'" not in if_line:
+        unguarded.append(name)
 check(
-    "every review step except Merge queue pass is guarded against merge_group",
+    "every review step except Merge queue pass has its own merge_group guard",
     not unguarded,
     ", ".join(unguarded),
 )
@@ -146,10 +151,11 @@ check("the gateway deploy step carries id: deploy", "- name: Deploy the Worker\n
 check("the gateway rollback step exists", rollback_at >= 0)
 check("the rollback step sits after the post-deploy checks", 0 <= assert_at < rollback_at)
 rollback = gateway[rollback_at:rollback_at + 1200] if rollback_at >= 0 else ""
-check("the rollback only runs after a failed step", "failure()" in rollback)
-check("the rollback excludes staging dispatches", "inputs.target_environment != 'staging'" in rollback)
-check("the rollback requires a successful deploy", "steps.deploy.outcome == 'success'" in rollback)
-check("the rollback requires a configured deployment", "steps.config.outputs.configured == 'true'" in rollback)
+check(
+    "the rollback condition requires failure, production, configuration and a successful deploy",
+    "        if: ${{ failure() && inputs.target_environment != 'staging' && steps.config.outputs.configured == 'true' && steps.deploy.outcome == 'success' }}"
+    in rollback,
+)
 check(
     "the rollback runs the pinned wrangler rollback non-interactively",
     'wrangler@${WRANGLER_VERSION}" rollback --message' in rollback,
@@ -179,7 +185,8 @@ check(
 check(
     "windows-smoke scans boot errors and ignores only exit-cleanup leak notices",
     "'^(SCRIPT ERROR|ERROR|Parse Error)'" in windows_smoke
-    and "resources still in use at exit|were leaked at exit|Texture with GL ID of \\d+: leaked" in windows_smoke
+    and "-notmatch 'resources still in use at exit|were leaked at exit|Texture with GL ID of \\d+: leaked' }"
+    in windows_smoke
     and "if ($bad) { $bad | ForEach-Object { $_.Line }; throw 'the exported Windows binary logged errors while booting' }"
     in windows_smoke,
 )
@@ -208,10 +215,11 @@ check(
     "!document.getElementById('status')" in web_script and "canvas.width > 0" in web_script,
 )
 check(
-    "web_smoke.cjs fails the run when the engine never reaches its main loop",
+    "web_smoke.cjs fails the run when the engine never reaches its main loop or a problem was recorded",
     "problems.push(`boot: engine did not reach its main loop" in web_script
-    and "if (verdict.length > 0)" in web_script
-    and "process.exit(1);" in web_script,
+    and "if (problems.length > 0)" in web_script
+    and "process.exit(1);" in web_script
+    and "verdict" not in web_script,
 )
 preflight_text = (ROOT / "Tools" / "preflight.ps1").read_text(encoding="utf-8")
 check(

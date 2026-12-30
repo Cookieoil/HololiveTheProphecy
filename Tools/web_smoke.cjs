@@ -55,7 +55,6 @@ async function main() {
     args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader'],
   });
   const problems = [];
-  let verdict = [];
   try {
     const page = await browser.newPage();
     page.on('pageerror', (err) => problems.push(`pageerror: ${err.message}`));
@@ -93,7 +92,6 @@ async function main() {
       problems.push(`boot: engine did not reach its main loop${notice ? `; status notice: ${notice}` : ''}`);
     }
     await page.waitForTimeout(1000);
-    verdict = problems.slice();
     page.removeAllListeners('pageerror');
     page.removeAllListeners('console');
     page.removeAllListeners('requestfailed');
@@ -103,8 +101,8 @@ async function main() {
     server.closeAllConnections();
     server.close();
   }
-  if (verdict.length > 0) {
-    verdict.forEach((line) => console.error(line));
+  if (problems.length > 0) {
+    problems.forEach((line) => console.error(line));
     process.exit(1);
   }
   console.log('web smoke ok: the engine reached its main loop with no page, console or request error');
