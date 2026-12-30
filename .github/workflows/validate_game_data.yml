@@ -541,7 +541,8 @@ jobs:
           rm -rf "$baseline"
           mkdir -p "$baseline"
           run_id="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow validate_game_data.yml \
-            --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId // ""')"
+            --branch main --status success --limit 20 --json databaseId,event \
+            --jq '[.[] | select(.event == "push" or .event == "workflow_dispatch")] | .[0].databaseId // ""')"
           if [ -z "$run_id" ]; then
             echo "::notice::no successful main run to take a UI baseline from; skipping the pixel diff."
             exit 0
@@ -781,7 +782,13 @@ jobs:
               exit 1
             fi
             base="$(gh pr view "$PR_NUMBER" --json baseRefOid --jq .baseRefOid)"
-            if [ -n "$(git diff --name-only "$base"...HEAD -- . ':!Data/Localization/')" ]; then
+            if [ -z "$base" ]; then
+              echo "::error::could not read the base commit of pull request ${PR_NUMBER}; refusing the catalog-only review skip"
+              exit 1
+            fi
+            outside="$(git diff --name-only "$base"...HEAD -- . ':!Data/Localization/')" \
+              || { echo "::error::git diff against ${base} failed; refusing the catalog-only review skip"; exit 1; }
+            if [ -n "$outside" ]; then
               echo "::error::the sync pull request changes files outside Data/Localization; the catalog-only review skip does not apply"
               exit 1
             fi

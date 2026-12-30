@@ -3,8 +3,10 @@ name: Dependabot Auto-Merge
 
 # Every Dependabot pull request here bumps a SHA-pinned GitHub Action, and the required checks on
 # main (`validate`, `Scripts and tests`, `Second-pass review`) still run on it: the only thing
-# missing was someone clicking Merge. This arms auto-merge for a Dependabot pull request once its
-# `Validate Game Data` run is green, and GitHub lands it when the remaining required checks pass.
+# missing was someone clicking Merge. This arms auto-merge for a patch or minor Dependabot pull
+# request once its `Validate Game Data` run is green, and GitHub lands it when the remaining
+# required checks pass; a major bump, an unknown author or an unreadable version pair is left for
+# a human (fail closed).
 #
 # `workflow_run`, not `pull_request_target`: GitHub restricts `pull_request_target` on public
 # repositories by default (the run fails at startup without an Actions policy change), and a
@@ -30,7 +32,7 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      - name: Arm auto-merge for the Dependabot pull request
+      - name: Arm auto-merge for a patch or minor Dependabot pull request
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
@@ -45,4 +47,31 @@ jobs:
             echo "::notice::no open pull request for ${HEAD_BRANCH}; nothing to arm."
             exit 0
           fi
+          gh pr view "$pr" --repo "$GITHUB_REPOSITORY" --json author,body > "$RUNNER_TEMP/dependabot-pr.json"
+          author="$(jq -r .author.login "$RUNNER_TEMP/dependabot-pr.json")"
+          if [ "$author" != "dependabot[bot]" ]; then
+            echo "::notice::PR #$pr author is ${author}, not dependabot[bot]; not arming auto-merge."
+            exit 0
+          fi
+          # Dependabot writes version pairs as a 3-column table for grouped updates and as
+          # "from X to Y" prose for single ones; a major change (or no readable pair) is left
+          # for a human, never armed.
+          pairs="$( {
+            jq -r .body "$RUNNER_TEMP/dependabot-pr.json" | tr -d '\140' \
+              | awk -F'|' 'substr($0, 1, 1) == "|" { print $3, $4 }' \
+              | awk '{ gsub(/^ +| +$/, "", $1); gsub(/^ +| +$/, "", $2); if ($1 ~ /^[0-9]/) print $1, $2 }' || true
+            jq -r .body "$RUNNER_TEMP/dependabot-pr.json" | grep -oE ' from [0-9][^ ]+ to [0-9][^ .]+' \
+              | sed -E 's/^ from ([^ ]+) to ([^ .]+)$/\1 \2/' || true
+          } | sort -u )"
+          if [ -z "$pairs" ]; then
+            echo "::notice::no version change could be read from PR #$pr; leaving it for a human."
+            exit 0
+          fi
+          while read -r from to; do
+            from="${from#v}"; to="${to#v}"
+            if [ "${from%%.*}" != "${to%%.*}" ]; then
+              echo "::notice::PR #$pr bumps ${from} to ${to} across a major version; leaving it for a human."
+              exit 0
+            fi
+          done <<< "$pairs"
           gh pr merge "$pr" --repo "$GITHUB_REPOSITORY" --auto --merge --delete-branch
