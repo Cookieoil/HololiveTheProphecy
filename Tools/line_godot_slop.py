@@ -1276,36 +1276,54 @@ def _new_file_paths(diff_text: str) -> set[str]:
 TEST_DIR = "GDTest/"
 TEST_ASSERT_MARKERS = ("assert_", "assert(")
 PRESENCE_MATCHERS = (".is_not_null(", ".is_not_empty(")
+CHAIN_MODIFIERS = (".override_failure_message(", ".append_failure_message(")
 MATCHER_CALL = re.compile(r"\.[A-Za-z_]\w*\(")
 IDENTIFIER_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")
 
 
-def _without_literals(text: str) -> str:
-    """The line with every quoted segment dropped, so a fixture string is data and not a call."""
-    kept: list[str] = []
+def _mask(text: str) -> str:
+    """`text` with string-literal bodies blanked and any `#` comment cut, length kept.
+
+    Masking rather than deleting keeps every index of the original line, so the marker and bracket
+    scan reads the masked copy while a subject is sliced from the real text with its strings intact.
+    """
+    masked: list[str] = []
     quote = ""
+    escaped = False
     for symbol in text:
         if quote:
-            if symbol == quote:
+            if escaped:
+                escaped = False
+                masked.append(" ")
+            elif symbol == "\\":
+                escaped = True
+                masked.append(" ")
+            elif symbol == quote:
                 quote = ""
+                masked.append(symbol)
+            else:
+                masked.append(" ")
             continue
         if symbol in ("'", '"'):
             quote = symbol
+            masked.append(symbol)
             continue
-        kept.append(symbol)
-    return "".join(kept)
+        if symbol == "#":
+            break
+        masked.append(symbol)
+    return "".join(masked)
 
 
 def _calls_assertion(text: str) -> bool:
     """True when a line calls an assertion helper and is not a `func` declaration."""
-    code = _without_literals(text).strip()
+    code = _mask(text).strip()
     if code.startswith(("func ", "static func ")):
         return False
     return _marker_start(code) >= 0
 
 
 def _marker_start(code: str) -> int:
-    """Where an assertion call starts in literal-free `code`, or -1."""
+    """Where an assertion call starts in masked `code`, or -1."""
     for marker in TEST_ASSERT_MARKERS:
         start = code.find(marker)
         while start >= 0:
@@ -1315,39 +1333,45 @@ def _marker_start(code: str) -> int:
     return -1
 
 
+def _closing_paren(masked: str, open_paren: int) -> int:
+    """The index of the `)` that closes the `(` at `open_paren`, or -1."""
+    depth = 0
+    for index in range(open_paren, len(masked)):
+        if masked[index] == "(":
+            depth += 1
+        elif masked[index] == ")":
+            depth -= 1
+            if depth == 0:
+                return index
+    return -1
+
+
 def _assertion_parts(text: str) -> tuple[str, str]:
     """An assertion call as `(subject, chain)`: its argument expression and the matchers after it.
 
-    The subject is the expression inside the call, not the helper name, so `assert_int(value)` and
-    `assert_that(value)` still pair on `value`; the chain is everything past the closing paren.
+    The subject is the expression inside the call, cut from the real line so two string-keyed
+    subjects (`data["name"]`, `data["id"]`) stay distinct; the chain is the masked tail.
     """
-    code = " ".join(_without_literals(text).split())
-    start = _marker_start(code)
-    open_paren = code.find("(", start) if start >= 0 else -1
-    if open_paren < 0:
+    masked = _mask(text)
+    start = _marker_start(masked)
+    open_paren = masked.find("(", start) if start >= 0 else -1
+    close = _closing_paren(masked, open_paren) if open_paren >= 0 else -1
+    if close < 0:
         return "", ""
-    depth = 0
-    for index in range(open_paren, len(code)):
-        if code[index] == "(":
-            depth += 1
-        elif code[index] == ")":
-            depth -= 1
-            if depth == 0:
-                return code[open_paren + 1:index].strip(), code[index + 1:]
-    return "", ""
+    return " ".join(text[open_paren + 1:close].split()), masked[close + 1:]
 
 
 def _is_weak_assertion(text: str) -> bool:
     """True when an assertion's chain asks for presence and holds no value matcher.
 
-    A chain that keeps a value matcher beside `.is_not_null(` is not weak: it asks for more than
-    either half alone, so reading the whole chain as weak refused real tightening.
+    A chain that keeps a value matcher beside `.is_not_null(` is not weak, and a failure-message
+    modifier is not a matcher: it names the message, it does not test anything.
     """
     _subject, chain = _assertion_parts(text)
     if not any(matcher in chain for matcher in PRESENCE_MATCHERS):
         return False
     remaining = chain
-    for matcher in PRESENCE_MATCHERS:
+    for matcher in PRESENCE_MATCHERS + CHAIN_MODIFIERS:
         remaining = remaining.replace(matcher, "")
     return MATCHER_CALL.search(remaining) is None
 
@@ -1370,7 +1394,7 @@ def _assemble_statements(side: list[tuple[int, str, bool]]) -> list[tuple[str, b
             changed = True
             if not line_no:
                 line_no = part_line
-        core = _without_literals(stripped)
+        core = _mask(stripped)
         depth += core.count("(") + core.count("[") + core.count("{")
         depth -= core.count(")") + core.count("]") + core.count("}")
         if depth > 0 or stripped.endswith("\\"):

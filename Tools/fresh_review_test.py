@@ -1010,6 +1010,12 @@ check(
     and "observable_proof" in fresh_review.system_prompt(),
     "",
 )
+check(
+    "...and maps each of them onto a category the parser accepts",
+    "report it as removable_redundancy" in fresh_review.system_prompt()
+    and "report it as `invariant_missing`" in fresh_review.system_prompt(),
+    "",
+)
 
 
 fail_closed_transport = FakeTransport(

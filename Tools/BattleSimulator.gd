@@ -301,16 +301,23 @@ class Recorder extends GameUI:
 
 
 	## The first save/load round-trip break as text, or "": captures the board through the shipped
-	## serializer and asserts the restored run reproduces the fingerprint and the card count.
+	## serializer and reports what the restored run lost against the saved one.
 	static func save_round_trip_break(state: GameState) -> String:
 		var payload: Dictionary = RunSaveSerializer.serialize(state, [], "", false)
 		var restored: RunSaveSerializer.RestoredRun = RunSaveSerializer.deserialize(payload, DataLoader.db())
 		if not restored.ok or restored.state == null:
 			return "save round trip refused the board: %s" % restored.error
-		if fingerprint(restored.state) != fingerprint(state):
-			return "save round trip changed the board"
-		if base_card_count(restored.state) != base_card_count(state):
+		return round_trip_drift(state, restored.state)
+
+
+	## What a restored board lost against the saved one, or "" when the two agree. The card count
+	## goes first because a merged card's recorded sources are what it counts, and the fingerprint
+	## records only the hand's value and rank.
+	static func round_trip_drift(saved: GameState, restored: GameState) -> String:
+		if base_card_count(restored) != base_card_count(saved):
 			return "save round trip changed the card count"
+		if fingerprint(restored) != fingerprint(saved):
+			return "save round trip changed the board"
 		return ""
 
 

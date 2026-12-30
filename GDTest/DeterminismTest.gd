@@ -385,6 +385,25 @@ func test_a_board_that_does_not_round_trip_is_reported() -> void:
 	)
 
 
+## A board that restores but comes back different is the drift the saved state alone never shows.
+func test_a_restored_board_that_changed_is_reported() -> void:
+	var saved: GameState = _fixture_state()
+	var weakened: GameState = _fixture_state()
+	weakened.allies[0].current_hp -= 5
+
+	assert_str(BattleSimulator.Recorder.round_trip_drift(saved, weakened)).contains("changed the board")
+	assert_str(BattleSimulator.Recorder.round_trip_drift(saved, _fixture_state())).is_equal("")
+
+
+## A restored board missing a card keeps every unit it had, so only the card count sees it.
+func test_a_restored_board_that_lost_a_card_is_reported() -> void:
+	var saved: GameState = _fixture_state()
+	saved.deck.append(Card.new(3))
+	var restored: GameState = _fixture_state()
+
+	assert_str(BattleSimulator.Recorder.round_trip_drift(saved, restored)).contains("changed the card count")
+
+
 ## The static helper above proves the check refuses the board; this proves the recorder's own
 ## per-step observation runs it, which is the wiring a shipped run depends on.
 func test_a_recorder_observing_a_broken_board_reports_the_round_trip() -> void:

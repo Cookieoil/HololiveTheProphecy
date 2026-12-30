@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/DeterminismTest.gd` — `class_name DeterminismTest` extends `GdUnitTestSuite`
 
-`454` lines · [back to the map](../../CODEBASE_MAP.md)
+`473` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the property the whole telemetry story rests on: a battle is reproducible from its run seed. If it is not, "replay this seed to see the bug" is a lie, and…
 
@@ -33,10 +33,12 @@ Public API:
 - L367-371 `test_a_unit_without_statuses_reads_as_healthy() -> void` — The two checks above are only meaningful if the healthy case is quiet, and if a statusless unit says so rather than being assumed healthy.
 - L374-379 `test_a_unit_with_no_max_hp_is_a_broken_invariant() -> void`
 - L382-385 `test_a_board_that_does_not_round_trip_is_reported() -> void`
-- L390-398 `test_a_recorder_observing_a_broken_board_reports_the_round_trip() -> void` — The static helper above proves the check refuses the board; this proves the recorder's own per-step observation runs it, which is the wiring a shipped run depen…
-- L403-417 `test_a_roll_is_reproducible_from_its_generator() -> void`
-- L425-435 `test_no_shipped_script_reaches_for_the_global_rng() -> void` — The check that keeps this file honest over time: a new global-RNG call in shipped code would break replays without failing any other test, so it fails this one…
-- L441-451 `test_every_rng_allowlist_entry_is_still_needed() -> void` — The allowlist is a decision, so it is checked rather than trusted: every entry must name a script that exists and really does use the global RNG. A stale entry…
+- L389-395 `test_a_restored_board_that_changed_is_reported() -> void` — A board that restores but comes back different is the drift the saved state alone never shows.
+- L399-404 `test_a_restored_board_that_lost_a_card_is_reported() -> void` — A restored board missing a card keeps every unit it had, so only the card count sees it.
+- L409-417 `test_a_recorder_observing_a_broken_board_reports_the_round_trip() -> void` — The static helper above proves the check refuses the board; this proves the recorder's own per-step observation runs it, which is the wiring a shipped run depen…
+- L422-436 `test_a_roll_is_reproducible_from_its_generator() -> void`
+- L444-454 `test_no_shipped_script_reaches_for_the_global_rng() -> void` — The check that keeps this file honest over time: a new global-RNG call in shipped code would break replays without failing any other test, so it fails this one…
+- L460-470 `test_every_rng_allowlist_entry_is_still_needed() -> void` — The allowlist is a decision, so it is checked rather than trusted: every entry must name a script that exists and really does use the global RNG. A stale entry…
 
 Private:
 - L45-57 `_damage_skill`
@@ -52,7 +54,7 @@ Private:
 - L151-162 `_collect_scripts`
 - L165-175 `_rng_calls`
 
-Uses: BattleSimulator, DiceRoller, EffectBlock, FeatureFlags, GameState, RunRng, SkillData, SkillEffect, Unit, UnitData
+Uses: BattleSimulator, Card, DiceRoller, EffectBlock, FeatureFlags, GameState, RunRng, SkillData, SkillEffect, Unit, UnitData
 Used by: —
 Loads: res://GDTest, res://Tools, res://addons, res://reports, res://Trash, res://bin, res://.godot, res://
 

@@ -416,6 +416,76 @@ SPLIT_ASSERTION_DIFF = (
 check("a subject that keeps a value assertion on the new side is not read as relaxed",
       not any("weaker" in m for m in slop._check_added(SPLIT_ASSERTION_DIFF)),
       str(slop._check_added(SPLIT_ASSERTION_DIFF)))
+check("a subject that keeps a value assertion on the new side is not read as relaxed",
+      not any("weaker" in m for m in slop._check_added(SPLIT_ASSERTION_DIFF)),
+      str(slop._check_added(SPLIT_ASSERTION_DIFF)))
+TRAILING_COMMENT_DIFF = (
+    "--- a/GDTest/ThingTest.gd\n+++ b/GDTest/ThingTest.gd\n@@ -10,3 +10,3 @@\n"
+    " func test_thing() -> void:\n"
+    " \tvar value: int = 1\n"
+    "-\tassert_int(value).is_equal(3)\n"
+    "+\tassert_int(value).is_not_null() # was .is_equal(3)\n"
+)
+check("a trailing comment naming the old matcher does not hide the relaxation",
+      any("GDTest/ThingTest.gd:12" in m and "weaker" in m
+          for m in slop._check_added(TRAILING_COMMENT_DIFF)),
+      str(slop._check_added(TRAILING_COMMENT_DIFF)))
+COMMENTED_OUT_ASSERTION_DIFF = (
+    "--- a/GDTest/ThingTest.gd\n+++ b/GDTest/ThingTest.gd\n@@ -10,3 +10,4 @@\n"
+    " func test_thing() -> void:\n"
+    " \tvar value: int = 1\n"
+    "-\tassert_int(value).is_equal(3)\n"
+    "+\t# assert_int(value).is_equal(3)\n"
+    "+\tassert_int(value).is_not_null()\n"
+)
+check("a commented-out value assertion is not a surviving value assertion",
+      any("GDTest/ThingTest.gd:13" in m and "weaker" in m
+          for m in slop._check_added(COMMENTED_OUT_ASSERTION_DIFF)),
+      str(slop._check_added(COMMENTED_OUT_ASSERTION_DIFF)))
+APOSTROPHE_COMMENT_DIFF = (
+    "--- a/GDTest/ThingTest.gd\n+++ b/GDTest/ThingTest.gd\n@@ -10,4 +10,4 @@\n"
+    " func test_thing() -> void:\n"
+    " \t# the hero (ally's) HP\n"
+    " \tvar value: int = 1\n"
+    "-\tassert_int(value).is_equal(3)\n"
+    "+\tassert_int(value).is_not_null()\n"
+)
+check("an apostrophe in a comment does not swallow the assertion below it",
+      any("GDTest/ThingTest.gd:13" in m and "weaker" in m
+          for m in slop._check_added(APOSTROPHE_COMMENT_DIFF)),
+      str(slop._check_added(APOSTROPHE_COMMENT_DIFF)))
+STR_KEYED_DIFF = (
+    "--- a/GDTest/ThingTest.gd\n+++ b/GDTest/ThingTest.gd\n@@ -10,3 +10,3 @@\n"
+    " func test_thing() -> void:\n"
+    " \tassert_str(data[\"id\"]).is_equal(\"y\")\n"
+    "-\tassert_str(data[\"name\"]).is_equal(\"x\")\n"
+    "+\tassert_str(data[\"name\"]).is_not_empty()\n"
+)
+check("two string-keyed subjects do not collide into one another",
+      any("GDTest/ThingTest.gd:12" in m and "weaker" in m
+          for m in slop._check_added(STR_KEYED_DIFF)),
+      str(slop._check_added(STR_KEYED_DIFF)))
+STR_KEYED_OTHER_DIFF = (
+    "--- a/GDTest/ThingTest.gd\n+++ b/GDTest/ThingTest.gd\n@@ -10,3 +10,3 @@\n"
+    " func test_thing() -> void:\n"
+    " \tvar data: Dictionary = {}\n"
+    "-\tassert_str(data[\"name\"]).is_equal(\"x\")\n"
+    "+\tassert_str(data[\"other\"]).is_not_empty()\n"
+)
+check("a weak assertion on another string-keyed subject is not read as the relaxed one",
+      not any("weaker" in m for m in slop._check_added(STR_KEYED_OTHER_DIFF)),
+      str(slop._check_added(STR_KEYED_OTHER_DIFF)))
+FAILURE_MESSAGE_DIFF = (
+    "--- a/GDTest/ThingTest.gd\n+++ b/GDTest/ThingTest.gd\n@@ -10,3 +10,3 @@\n"
+    " func test_thing() -> void:\n"
+    " \tvar value: int = 1\n"
+    "-\tassert_int(value).is_equal(3)\n"
+    "+\tassert_int(value).override_failure_message(\"missing\").is_not_null()\n"
+)
+check("a failure-message modifier is not mistaken for a value matcher",
+      any("GDTest/ThingTest.gd:12" in m and "weaker" in m
+          for m in slop._check_added(FAILURE_MESSAGE_DIFF)),
+      str(slop._check_added(FAILURE_MESSAGE_DIFF)))
 check("any assert_-prefixed helper counts as an assertion call",
       slop._calls_assertion("assert_value(value).is_not_null()"))
 check("...while a function that only ends in an assertion word is not one",
