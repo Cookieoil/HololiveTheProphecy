@@ -366,7 +366,10 @@ func _vsync_mode() -> DisplayServer.VSyncMode:
 ## `2D MSAA is not yet supported for GLES3.` is the only thing the call produces there - so the
 ## option is reported as unavailable instead of being one more switch that does nothing.
 func supports_msaa() -> bool:
-	return RenderingServer.get_rendering_device() != null
+	# WEB: the Web build compiles RenderingDevice out, so the static method is a parse error there.
+	if not RenderingServer.has_method("get_rendering_device"):
+		return false
+	return RenderingServer.call("get_rendering_device") != null
 
 
 func _apply_msaa() -> void:

@@ -55,11 +55,18 @@ async function main() {
     args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader'],
   });
   const problems = [];
+  let verdict = [];
   try {
     const page = await browser.newPage();
     page.on('pageerror', (err) => problems.push(`pageerror: ${err.message}`));
     page.on('console', (msg) => {
-      if (msg.type() === 'error') problems.push(`console: ${msg.text()}`);
+      if (msg.type() !== 'error') return;
+      const text = msg.text().replace(/\u001b\[[0-9;]*m/g, '');
+      // Mirror the Linux smoke: only engine ERROR/SCRIPT ERROR/Parse Error lines count, and the
+      // desktop-only godotsteam extension's missing Web library is expected noise.
+      if (!/^(SCRIPT ERROR|ERROR|Parse Error)/.test(text)) return;
+      if (/godotsteam\.gdextension/.test(text)) return;
+      problems.push(`console: ${text}`);
     });
     page.on('requestfailed', (req) => {
       problems.push(`request failed: ${req.url()} (${req.failure() ? req.failure().errorText : 'unknown'})`);
@@ -82,20 +89,24 @@ async function main() {
       problems.push(`boot: engine did not reach its main loop${notice ? `; status notice: ${notice}` : ''}`);
     }
     await page.waitForTimeout(1000);
-    if (problems.length === 0) {
-      console.log('web smoke ok: the engine reached its main loop with no page, console or request error');
-    }
+    verdict = problems.slice();
+    page.removeAllListeners('pageerror');
+    page.removeAllListeners('console');
+    page.removeAllListeners('requestfailed');
   } finally {
-    await browser.close();
+    await browser.close().catch(() => {});
+    server.closeAllConnections();
     server.close();
   }
-  if (problems.length > 0) {
-    problems.forEach((line) => console.error(line));
-    process.exitCode = 1;
+  if (verdict.length > 0) {
+    verdict.forEach((line) => console.error(line));
+    process.exit(1);
   }
+  console.log('web smoke ok: the engine reached its main loop with no page, console or request error');
+  process.exit(0);
 }
 
 main().catch((err) => {
   console.error(err.stack || String(err));
-  process.exitCode = 1;
+  process.exit(1);
 });

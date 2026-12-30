@@ -628,6 +628,14 @@ func test_a_renderer_that_cannot_antialias_says_so_instead_of_offering_it() -> v
 	assert_str(view.msaa_label.text).is_equal(settings.msaa_title())
 
 
+## The probe itself: a headless runner has no RenderingDevice, so MSAA reports unavailable. The
+## lookup is dynamic because the Web engine build compiles RenderingDevice out, where a static
+## call is a parse error that stops the battle scene compiling at all.
+func test_the_msaa_probe_returns_false_without_a_rendering_device() -> void:
+	var binding: DisplayOptionBinding = _binding()
+	assert_bool(binding.supports_msaa()).is_false()
+
+
 ## The row a player reads: "Monitor (1)" said nothing about which panel that was, so each row now
 ## names its own size and the one the OS calls primary says so. The marked row is the row the
 ## record follows, even though the record stores "primary" rather than a number.
