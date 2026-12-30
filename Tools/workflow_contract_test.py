@@ -177,11 +177,19 @@ check(
 web_script = (ROOT / "Tools" / "web_smoke.cjs").read_text(encoding="utf-8")
 check(
     "web_smoke.cjs records HTTP error responses as failures",
-    "page.on('response'" in web_script and "res.status() < 400" in web_script,
+    "page.on('response'" in web_script
+    and "res.status() < 400" in web_script
+    and "problems.push(`response: HTTP" in web_script,
 )
 check(
     "web_smoke.cjs waits for the engine main loop (the #status overlay removed, canvas sized)",
     "!document.getElementById('status')" in web_script and "canvas.width > 0" in web_script,
+)
+preflight_text = (ROOT / "Tools" / "preflight.ps1").read_text(encoding="utf-8")
+check(
+    "workflow_contract_test.py is registered in the CI test list and the preflight gate table",
+    "Tools/workflow_contract_test.py" in validate
+    and "Tools/workflow_contract_test.py" in preflight_text,
 )
 
 failures = [entry for entry in results if not entry[1]]
