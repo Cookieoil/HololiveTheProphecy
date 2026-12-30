@@ -964,6 +964,46 @@ check(
     span_code == 0 and "No acceptance criteria" not in span_report,
     span_report,
 )
+fail_closed_template_transport = FakeTransport(answer())
+fail_closed_template_code, fail_closed_template_report = fresh_review.run(
+    review_text="",
+    diff_text=DIFF,
+    title="feat: x",
+    body=template_body,
+    api_key="k-test",
+    transport=fail_closed_template_transport,
+    fail_closed=True,
+)
+check(
+    "a fail-closed review with no acceptance criteria exits 1",
+    fail_closed_template_code == 1 and "Failing closed" in fail_closed_template_report,
+    fail_closed_template_report,
+)
+fail_closed_criteria_body = (
+    "## What & why\nThe deck draws one card per turn.\n\n"
+    "## Acceptance criteria\n- A two-card deck draws two cards on seed 1.\n"
+)
+fail_closed_criteria_transport = FakeTransport(answer())
+fail_closed_criteria_code, fail_closed_criteria_report = fresh_review.run(
+    review_text="",
+    diff_text=DIFF,
+    title="feat: x",
+    body=fail_closed_criteria_body,
+    api_key="k-test",
+    transport=fail_closed_criteria_transport,
+    fail_closed=True,
+)
+check(
+    "...and a filled acceptance-criteria list passes under fail-closed",
+    fail_closed_criteria_code == 0 and "Failing closed" not in fail_closed_criteria_report,
+    fail_closed_criteria_report,
+)
+check(
+    "the reviewer prompt asks for semantic duplication and observable proof",
+    "semantic_duplication" in fresh_review.system_prompt()
+    and "observable_proof" in fresh_review.system_prompt(),
+    "",
+)
 
 
 fail_closed_transport = FakeTransport(

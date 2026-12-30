@@ -44,6 +44,7 @@ const STRICT_RULES: Array[String] = [
 	"core_purity",
 	"assertionless_test",
 	"weakened_assertion",
+	"shallow_slice_layer",
 	"junk_comment",
 	"synthetic_ui_bypass",
 	"oversize_diff_hard",

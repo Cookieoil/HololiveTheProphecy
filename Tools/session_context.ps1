@@ -1,139 +1,46 @@
 #!/usr/bin/env pwsh
-# Print everything a fresh AI session needs to orient itself, in one call: the
-# current branch, the working-tree state, the tracked files the tree has changed,
-# the last five commits, the verdicts of the last gate sweep (reports/last_gate_summary.txt,
-# written by Tools/preflight.ps1) and - when one exists - the structured handoff the
-# previous session left behind (HANDOFF.md at the repo root, written by the `handoff`
-# skill and gitignored on purpose, because it is ephemeral state rather than source),
-# plus the feature-checklist progress parsed out of that handoff: an open `- [ ]` line
-# is work the next turn still owes, and a summary must not promote it to done.
+# Print everything a fresh AI session needs to orient itself in one call: branch, tree state, changed
+# files, last commits, the gate ledger (`reports/last_gate_summary.txt`) and the structured handoff
+# (`HANDOFF.md`, gitignored, written by the `handoff` skill) with its open `- [ ]` checklist boxes.
+# Every line goes to the success stream (never Write-Host), so a redirect or a pipe stays intact.
 #
-# The point is to replace five ad-hoc calls (git branch, git status, git log,
-# read notes, grep for where I was) with one bounded read, so a new session boots
-# from the last one's conclusions instead of re-deriving them.
+# Modes:
+#   (default)        the full ledger
+#   -Resume          the boot card: branch, failing gates, next open box, next step, dead ends - plus
+#                    a repeat line when a dead end or a summary probe has already failed twice
+#   -Reanchor        the continuation card to paste after `/smol`; adds the do-not-re-read trail
+#   -ForCompaction   the facts `/smol` must keep, anchored to recorded evidence
+#   -SmolPrompt      the text to paste into `/smol`: facts inlined plus a `##` skeleton to answer in
+#                    (`## Session intent` first); it records `reports/smol_keep.txt` - the paths and
+#                    bullets it handed over - which `Tools/verify_summary.py` probes instead of asking
+#                    for every changed path and every bullet in the note
+#   -Snapshot        write the derived half of HANDOFF.md before an automatic compaction can drop it:
+#                    only the block between the two markers is rewritten, hand-written lines survive.
+#                    It records a baseline (`reports/snapshot_state.txt`) for the delta, and holds the
+#                    note to `$handoffCap` by archiving older Dead ends/Decisions to
+#                    `reports/session_lessons.jsonl`. It stands in for the PreCompact hook ADR 0007
+#                    keeps out of this Windows checkout.
+#   -ResetSession    archive Decisions/Dead ends, clear the per-task trails, rewrite the note
+#                    skeleton; refuses while a box is open or the archive failed (`-Force` overrides)
+#   -TrimHandoff     drop the oldest Dead ends/Decisions bullets past `$handoffCap` (`-Keep N`)
+#   -Quiet           drop the success line of a write mode, for a caller refreshing the note
 #
-# Every line goes to the success stream (never Write-Host), so `> file` or a pipe
-# - including the AI agent reading stdout - keeps every section intact; colour
-# would be noise to a machine reader, so none is emitted.
-#
-# -Snapshot writes the derived half of HANDOFF.md instead of printing it: the five
-# facts an automatic compaction destroys (the branch, the gate verdicts, the symbols
-# the working tree changed, the artifact trail of every file it created, modified or
-# deleted, and the open checklist boxes) land on disk before the summary
-# replaces the transcript, so the note is current even when nobody ran /checkpoint in
-# time. It is the deterministic stand-in for a Cline PreCompact hook, which ADR 0007 keeps
-# out of this Windows checkout (`.agents/adr/0007-session-state-is-a-tool-not-a-hook.md`).
-# Only the block between the two snapshot markers is rewritten; every hand-written
-# line is carried through untouched, because that is the half no tool can reconstruct.
-# It also records a baseline (`reports/snapshot_state.txt`: commit, tree fingerprint,
-# gate verdicts), which is what lets the second and third compaction in one long
-# session be told only the delta instead of re-summarising settled work. And it
-# enforces the note's one-screen budget: past `$handoffCap` (the same 6,000 B
-# `Tools/context_budget.py` holds HANDOFF.md to) the older Dead ends and Decisions
-# bullets are archived into `reports/session_lessons.jsonl` and dropped from the note,
-# because the checkpoint is refreshed by commands nobody aimed at it and an automatic
-# compaction fires without asking.
-#
-# -ForCompaction prints the same facts cut down to what a summary must keep and
-# nothing else: the branch at its commit, whether the tree is dirty, the gate
-# verdicts as counts plus only the failing and skipped lines, the first open
-# checklist item, the symbols the working tree has changed (read from the diff, so
-# it survives a session that never wrote a note), the artifact trail of the files
-# the diff and the untracked set name, what moved since the last -Snapshot, and the
-# six handoff sections a compaction destroys first (Verified, Decisions, In progress,
-# Next step, Dead ends, Open questions). It is what
-# `.cline/workflows/compress.md` hands to `/smol`, so the summary that replaces a
-# long transcript is anchored to recorded evidence instead of narrated into being.
-#
-# -SmolPrompt prints the instruction to paste into Cline's /smol when it asks what to keep: the
-# deterministic facts inlined (branch, gate counts plus only the failing lines, the working set,
-# the artifact trail, the open box, the note sections already carrying bullets) and a fixed section
-# skeleton to answer in (`## Session intent`, `## State`, `## Next step`, `## Verified`, `## Dead
-# ends`, `## Decisions`, `## Open questions`), so a summary cannot promote a FAIL, drop a file it
-# was never asked about, or narrate instead of naming the next edit. `## Session intent` leads the
-# skeleton because Factory's compression research puts intent first among the things a summary must
-# preserve: a note that keeps every path but forgets what the session was for is a note the next
-# turn resumes in the wrong direction. -ForCompaction is the anchor to *read*; this is the text
-# to *send*, which is why it is a separate mode rather than one more line in that report.
-#
-# It also writes `reports/smol_keep.txt`: the paths and the decision/dead-end bullets it handed
-# over, one tab-separated row each. `Tools/verify_summary.py` probes that record instead of asking
-# for every file in `git status` and every bullet in the note - a summary cannot keep evidence it
-# was never shown, and a note that outgrew a screen is the normal state after a long task. Each
-# section is capped at the newest bullets for the same reason: the ones this task can still retry
-# are the recent ones, and the rest stay in HANDOFF.md for the next turn to read.
-#
-# -DeadEnd "<approach> - <why it failed>", -Decision "<choice> - <why>", -Verify
-# "<command> - <what it proved>" and -Finding "<path> - <what the file answered>" append one
-# bullet each instead of rewriting the note. They exist for the facts a compaction destroys first -
-# the exact failing command, the approach already ruled out, the reason a design went the way it
-# did - recorded in the turn that learned them rather than remembered until a checkpoint, and all
-# four are idempotent: a retried command is not a second proof, so re-running the same append adds
-# nothing. A section is found by its short name, so a hand-written `## Verified` and the seeded
-# `## Verified (ran and passed)` are one section. `-Finding` is the one of the four that does not
-# touch the note: it annotates the read trail (`reports/session_findings.txt`, read beside
-# `reports/session_reads.txt`), because a summary keeps the files the tree changed and drops the
-# ones the turn read - and a path without its takeaway sends the next turn back to the file to
-# remember one sentence.
-#
-# -Intent "<the one-line goal>" records what the session exists to reach, once, in
-# `reports/session_intent.txt` (gitignored, tool-owned, rewritten rather than appended so a second
-# goal replaces the first). Every later -Resume, -ForCompaction, -SmolPrompt and -Snapshot states
-# it, because the goal is the first thing a compaction drops and the one field a note full of
-# correct paths cannot recover: Factory's compression benchmark ranks intent above the rest.
-#
-# -Resume prints a boot card instead of the full ledger: the branch at its commit, the gate
-# verdicts with only the failing lines, the next open checklist box with the Check command that
-# closes it, the note's Next step, and how many dead ends are recorded - about six lines, plus a
-# line only when something has already repeated (a dead end archived twice in
-# `reports/session_lessons.jsonl`, or a summary probe that keeps failing in
-# `reports/summary_history.jsonl`), so the rule gets built instead of the lesson re-learned. It is
-# what a resumed (or just-compacted) session reads first, so re-orienting costs a screen rather
-# than a file sweep, and the full ledger stays one command away when the card raises a question.
-#
-# -Reanchor prints the continuation card to paste immediately *after* `/smol` has replaced the
-# transcript: the recorded goal, the branch at its commit, the gate verdicts, the next open box with
-# the Check that closes it, the note's Next step, the dead ends still on the list, and the
-# do-not-re-read trail. It is deliberately not `-Resume`: that card is the six-line first screen of a
-# fresh turn, while this one is pasted into a conversation that has already read the note - and the
-# read trail exists only here, because a summary keeps the files the tree *changed* and drops the ones
-# the turn *read*. `-SmolPrompt` is what the summary is asked to keep; this is what the turn resuming
-# from it acts on, which is why the two are separate modes.
-#
-# -ResetSession starts the next task from a clean note instead of a used one. The handoff skill says
-# to overwrite HANDOFF.md, and that overwrite is what deletes the two sections a retro needs - so this
-# mode archives them into `reports/session_lessons.jsonl` first (the store `Tools/session_lessons.py`
-# ranks), clears the per-task trails under `reports/` (intent, read trail, findings, context pressure
-# and the snapshot baseline) and rewrites the note as the seeded skeleton. It refuses while the note
-# still owes an unchecked `- [ ]` box or the archive itself failed, because that rewrite would delete
-# the work or the record; `-Force` is for the session that has decided the boxes are stale, and a
-# durable plan belongs in PLAN.md, which this mode never touches. A fresh goal is then one `-Intent`
-# away.
-#
-# -Quiet drops the success line of a write mode, so Tools/preflight.ps1, Tools/quick_check.ps1
-# and Tools/run_test.ps1 can refresh the note as a side effect of a run without adding a line
-# to the output a gate is judged on.
+# Append-only writers, idempotent, one bullet each; PowerShell eats backticks, so write commands
+# plainly. A section is found by its short name, so a hand-written `## Verified` and the seeded
+# `## Verified (ran and passed)` are one section. `-Finding` annotates the read trail
+# (`reports/session_findings.txt`, read beside `reports/session_reads.txt`) rather than the note.
+#   -DeadEnd "<approach> - <why it failed>"   -Decision "<choice> - <why>"
+#   -Verify "<command> - <what it proved>"    -Finding "<path> - <what the file answered>"
+#   -Intent "<the one-line goal>"             (rewritten, not appended; stated by every later mode)
 #
 # Usage:
-#   pwsh -File Tools/session_context.ps1
 #   pwsh -File Tools/session_context.ps1 -Resume
-#   pwsh -File Tools/session_context.ps1 -Reanchor
-#   pwsh -File Tools/session_context.ps1 -ForCompaction
 #   pwsh -File Tools/session_context.ps1 -SmolPrompt
-#   pwsh -File Tools/session_context.ps1 -Snapshot
-#   pwsh -File Tools/session_context.ps1 -Verify "pwsh -File Tools/preflight.ps1 - all gates green"
-#   pwsh -File Tools/session_context.ps1 -DeadEnd "guessing the ledger format - it is tab separated"
-#   pwsh -File Tools/session_context.ps1 -Decision "a tool, not a hook - the hook path is unproven on Windows"
-#   pwsh -File Tools/session_context.ps1 -Finding "Tools/repo_mcp.py - the cap spills to reports/mcp/<tool>.log"
 #   pwsh -File Tools/session_context.ps1 -Intent "ship the suffix rename - done when preflight is green"
 #   pwsh -File Tools/session_context.ps1 -Snapshot -Quiet
-#   pwsh -File Tools/session_context.ps1 -ResetSession
+#   pwsh -File Tools/session_context.ps1 -DeadEnd "guessing the ledger format - it is tab separated"
 #   pwsh -File Tools/session_context.ps1 -ResetSession -Force
-#   pwsh -File Tools/session_context.ps1 -TrimHandoff
 #   pwsh -File Tools/session_context.ps1 -TrimHandoff -Keep 4
-#
-# An entry is taken literally. Backticks cannot be used to mark a command, because PowerShell
-# consumes them as escapes before the value reaches the script; write the command plainly.
 #
 # Exit codes: 0 when a repository is found and the mode succeeded, 1 outside a repository or
 # when the call is refused (two modes in one call, or an entry that is empty once trimmed).
@@ -510,6 +417,8 @@ function Read-JsonLines([string]$Path) {
 # reported on every resume for the rest of the task - the 6 pre-fix preservation FAILs this line
 # printed on 2026-12-14 were three days old and no new check had judged them.
 $frictionWindow = 10
+# SCHEMA: only rows written under the current checker contract count (`verify_summary.RECORD_SCHEMA`).
+$frictionSchema = 2
 
 # The one or two lines a resumed session should see: an approach that has already failed twice, and a
 # summary probe that keeps failing. Empty when nothing repeats, because a card that always prints an
@@ -538,7 +447,7 @@ function Get-FrictionLines([string]$Root) {
     }
 
     $probeFails = @{}
-    $rows = @(Read-JsonLines (Join-Path $Root 'reports/summary_history.jsonl'))
+    $rows = @(Read-JsonLines (Join-Path $Root 'reports/summary_history.jsonl') | Where-Object { $_.schema -eq $frictionSchema })
     if ($rows.Count -gt $frictionWindow) { $rows = @($rows | Select-Object -Last $frictionWindow) }
     foreach ($row in $rows) {
         $probes = $row.probes

@@ -301,6 +301,57 @@ GROW_DIFF = (
 check("a prose-growing change is still refused",
       any("commentary lines against" in m for m in slop._check_added(GROW_DIFF)))
 
+# RT-14: a value assertion relaxed to a weaker matcher
+RELAX_DIFF = (
+    "--- a/GDTest/ThingTest.gd\n+++ b/GDTest/ThingTest.gd\n@@ -10,3 +10,3 @@\n"
+    " func test_thing() -> void:\n"
+    " \tvar value: int = 1\n"
+    "-\tassert_int(value).is_equal(3)\n"
+    "+\tassert_int(value).is_not_null()\n"
+)
+relax_errors = slop._check_added(RELAX_DIFF)
+check("relaxing a value assertion to a weaker matcher is refused",
+      any("GDTest/ThingTest.gd:12" in m and "weaker" in m for m in relax_errors), str(relax_errors))
+TIGHTEN_DIFF = RELAX_DIFF.replace(
+    "-\tassert_int(value).is_equal(3)\n+\tassert_int(value).is_not_null()\n",
+    "-\tassert_int(value).is_not_null()\n+\tassert_int(value).is_equal(3)\n",
+)
+check("tightening an assertion is not refused",
+      not any("weaker" in m for m in slop._check_added(TIGHTEN_DIFF)),
+      str(slop._check_added(TIGHTEN_DIFF)))
+QUOTED_ASSERT_DIFF = (
+    "--- a/GDTest/ThingTest.gd\n+++ b/GDTest/ThingTest.gd\n@@ -10,2 +10,2 @@\n"
+    " func test_thing() -> void:\n"
+    "-\tvar message: String = \"assert_int(value).is_equal(3)\"\n"
+    "+\tvar message: String = \"assert_int(value).is_not_null()\"\n"
+)
+check("a quoted assertion string is data, not a relaxation",
+      not any("weaker" in m for m in slop._check_added(QUOTED_ASSERT_DIFF)),
+      str(slop._check_added(QUOTED_ASSERT_DIFF)))
+NEW_TEST_ABOVE_RELAX_DIFF = (
+    "--- a/GDTest/ThingTest.gd\n+++ b/GDTest/ThingTest.gd\n@@ -1,2 +1,4 @@\n"
+    " pass\n"
+    "+\tfunc test_added() -> void:\n"
+    "+\t\tassert_int(0).is_equal(0)\n"
+    "@@ -10,3 +12,3 @@\n"
+    " func test_thing() -> void:\n"
+    " \tvar value: int = 1\n"
+    "-\tassert_int(value).is_equal(3)\n"
+    "+\tassert_int(value).is_not_null()\n"
+)
+check("a new test added elsewhere in the file does not excuse a relaxed hunk",
+      any("weaker" in m for m in slop._check_added(NEW_TEST_ABOVE_RELAX_DIFF)),
+      str(slop._check_added(NEW_TEST_ABOVE_RELAX_DIFF)))
+HELPER_ASSERT_DIFF = (
+    "--- a/GDTest/ThingTest.gd\n+++ b/GDTest/ThingTest.gd\n@@ -10,3 +10,2 @@\n"
+    " func test_thing() -> void:\n"
+    "-\tassert_value(value).is_not_null()\n"
+    " \tpass\n"
+)
+check("a helper named assert_value is not an assertion call",
+      not any("weaker" in m for m in slop._check_added(HELPER_ASSERT_DIFF)),
+      str(slop._check_added(HELPER_ASSERT_DIFF)))
+
 check("an inflected label is the same restatement",
       len(slop._junk_run_findings(["# updates health", "update_health(unit)"])) == 1)
 check("a plural label is the same restatement",

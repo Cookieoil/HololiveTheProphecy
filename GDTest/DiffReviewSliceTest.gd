@@ -80,8 +80,36 @@ func test_a_new_binding_file_is_flagged_as_a_shallow_slice() -> void:
 func test_a_new_script_of_passthrough_methods_is_flagged() -> void:
 	var fixture: String = _new_file_fixture("Core/Deck.gd", _passthrough_body(4))
 	var result: Dictionary = _review(fixture)
+	assert_bool(_rules(result).has("shallow_slice_layer")).is_true()
+	assert_str(_where(result, "shallow_slice_layer")).is_equal("Core/Deck.gd")
+
+
+func _blocking_rules(result: Dictionary) -> PackedStringArray:
+	var names: PackedStringArray = PackedStringArray()
+	for raw: Variant in CodeIndexParser.dict_array(result, "blocking"):
+		if not (raw is Dictionary):
+			continue
+		var finding: Dictionary = raw
+		names.append(CodeIndexParser.dict_string(finding, "rule"))
+	return names
+
+
+func test_a_passthrough_script_blocks_under_strict() -> void:
+	var fixture: String = _new_file_fixture("Core/Deck.gd", _passthrough_body(4))
+	var result: Dictionary = DiffReviewParser.review(fixture, {"strict": true})
+	assert_bool(_blocking_rules(result).has("shallow_slice_layer")).is_true()
+
+
+func test_a_helper_name_is_not_blocking_under_strict() -> void:
+	var fixture: String = _new_file_fixture("Core/DeckHelper.gd", [
+		"extends RefCounted",
+		"",
+		"func clamp_draw(count: int) -> int:",
+		"\treturn count",
+	])
+	var result: Dictionary = DiffReviewParser.review(fixture, {"strict": true})
+	assert_bool(_blocking_rules(result).has("shallow_slice")).is_false()
 	assert_bool(_rules(result).has("shallow_slice")).is_true()
-	assert_str(_where(result, "shallow_slice")).is_equal("Core/Deck.gd")
 
 
 func test_a_new_script_with_real_bodies_is_not_flagged() -> void:
@@ -159,7 +187,7 @@ func test_a_wrapped_signature_passthrough_still_counts() -> void:
 		") -> int:",
 		"\treturn _deck.peek()",
 	])
-	assert_bool(_rules(_review(fixture)).has("shallow_slice")).is_true()
+	assert_bool(_rules(_review(fixture)).has("shallow_slice_layer")).is_true()
 
 
 func test_editing_an_existing_helper_is_not_a_new_slice() -> void:
@@ -188,5 +216,5 @@ func test_inline_body_passthroughs_are_counted() -> void:
 		"func peek() -> int: return _deck.peek()",
 	])
 	var result: Dictionary = _review(fixture)
-	assert_bool(_rules(result).has("shallow_slice")).is_true()
-	assert_str(_where(result, "shallow_slice")).is_equal("Core/Deck.gd")
+	assert_bool(_rules(result).has("shallow_slice_layer")).is_true()
+	assert_str(_where(result, "shallow_slice_layer")).is_equal("Core/Deck.gd")

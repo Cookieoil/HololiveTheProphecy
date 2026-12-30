@@ -846,6 +846,10 @@ check("...carrying each probe's verdict, so a rate can be computed later",
       verify_summary.probe_status(rows[0], "artifact") == "FAIL", str(rows))
 check("...and the count of what went missing under the probe that lost it",
       verify_summary._missing(rows[0]) == {"artifact": 1}, str(rows))
+check("...stamped with the checker contract that judged it",
+      verify_summary.row_schema(rows[0]) == verify_summary.RECORD_SCHEMA, str(rows))
+check("a row from before the stamp reads as schema 0, not the current one",
+      verify_summary.row_schema({"passed": True}) == 0, "")
 check("the record writes the .gdignore guard, so the editor never imports the report dir",
       (history_root / "reports" / ".gdignore").is_file(), "")
 

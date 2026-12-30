@@ -530,8 +530,8 @@ friction = repo("friction", "# Handoff\n")
     encoding="utf-8",
 )
 (friction / "reports" / "summary_history.jsonl").write_text(
-    '{"when": "2026-01-01T00:00:00", "passed": false, "probes": {"artifact": "FAIL"}}\n'
-    '{"when": "2026-01-02T00:00:00", "passed": false, "probes": {"artifact": "FAIL", "recall": "PASS"}}\n',
+    '{"schema": 2, "when": "2026-01-01T00:00:00", "passed": false, "probes": {"artifact": "FAIL"}}\n'
+    '{"schema": 2, "when": "2026-01-02T00:00:00", "passed": false, "probes": {"artifact": "FAIL", "recall": "PASS"}}\n',
     encoding="utf-8",
 )
 code, out = run(friction, arguments=("-Resume",))
@@ -552,11 +552,11 @@ check("...while a one-off failure stays off the card",
 aged = repo("friction-aged", "# Handoff\n")
 (aged / "reports").mkdir(parents=True)
 aged_rows = [
-    '{"when": "2026-01-01T00:00:00", "passed": false, "probes": {"preservation": "FAIL"}}',
-    '{"when": "2026-01-02T00:00:00", "passed": false, "probes": {"preservation": "FAIL"}}',
+    '{"schema": 2, "when": "2026-01-01T00:00:00", "passed": false, "probes": {"preservation": "FAIL"}}',
+    '{"schema": 2, "when": "2026-01-02T00:00:00", "passed": false, "probes": {"preservation": "FAIL"}}',
 ]
 aged_rows += [
-    '{"when": "2026-02-%02dT00:00:00", "passed": true, "probes": {"preservation": "PASS"}}' % day
+    '{"schema": 2, "when": "2026-02-%02dT00:00:00", "passed": true, "probes": {"preservation": "PASS"}}' % day
     for day in range(1, 11)
 ]
 (aged / "reports" / "summary_history.jsonl").write_text("\n".join(aged_rows) + "\n", encoding="utf-8")
@@ -568,9 +568,9 @@ check("a failure the keep-list has since fixed ages out of the card's window",
 failed_date = repo("friction-failed-date", "# Handoff\n")
 (failed_date / "reports").mkdir(parents=True)
 (failed_date / "reports" / "summary_history.jsonl").write_text(
-    '{"when": "2026-01-01T00:00:00", "passed": false, "probes": {"preservation": "FAIL"}}\n'
-    '{"when": "2026-01-02T00:00:00", "passed": false, "probes": {"preservation": "FAIL"}}\n'
-    '{"when": "2026-01-09T00:00:00", "passed": true, "probes": {"preservation": "NOTE"}}\n',
+    '{"schema": 2, "when": "2026-01-01T00:00:00", "passed": false, "probes": {"preservation": "FAIL"}}\n'
+    '{"schema": 2, "when": "2026-01-02T00:00:00", "passed": false, "probes": {"preservation": "FAIL"}}\n'
+    '{"schema": 2, "when": "2026-01-09T00:00:00", "passed": true, "probes": {"preservation": "NOTE"}}\n',
     encoding="utf-8",
 )
 code, out = run(failed_date, arguments=("-Resume",))
@@ -580,8 +580,8 @@ check("the date on the friction line is the newest failing check, not the newest
 intent_friction = repo("friction-intent", "# Handoff\n")
 (intent_friction / "reports").mkdir(parents=True)
 (intent_friction / "reports" / "summary_history.jsonl").write_text(
-    '{"when": "2026-01-01T00:00:00", "passed": false, "probes": {"intent": "FAIL"}}\n'
-    '{"when": "2026-01-02T00:00:00", "passed": false, "probes": {"intent": "FAIL"}}\n',
+    '{"schema": 2, "when": "2026-01-01T00:00:00", "passed": false, "probes": {"intent": "FAIL"}}\n'
+    '{"schema": 2, "when": "2026-01-02T00:00:00", "passed": false, "probes": {"intent": "FAIL"}}\n',
     encoding="utf-8",
 )
 code, out = run(intent_friction, arguments=("-Resume",))

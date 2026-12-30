@@ -178,6 +178,7 @@ def write_summaries(root: Path, rows: list[dict]) -> None:
 
 def summary_row(when: str, artifact: str, preservation: str) -> dict:
     return {
+        "schema": 2,
         "when": when,
         "source": "test",
         "passed": artifact == "PASS" and preservation == "PASS",
@@ -228,6 +229,23 @@ code, payload = run_json(repo_few)
 compaction = by_name(payload).get("compaction", {})
 check("one recorded run skips, because a rate needs a denominator",
       compaction.get("status") == "SKIP", str(compaction))
+
+# SCHEMA: a row recorded under a superseded checker contract is history, not a live rate.
+repo_legacy = make_repo("legacy")
+write_summaries(repo_legacy, [
+    {"when": "2999-01-01T00:00:01", "source": "old", "passed": False,
+     "probes": {"preservation": "FAIL"}, "missing": {"preservation": 4}},
+    {"when": "2999-01-01T00:00:02", "source": "old", "passed": False,
+     "probes": {"preservation": "FAIL"}, "missing": {"preservation": 4}},
+    {"when": "2999-01-01T00:00:03", "source": "old", "passed": False,
+     "probes": {"preservation": "FAIL"}, "missing": {"preservation": 4}},
+])
+code, payload = run_json(repo_legacy)
+compaction = by_name(payload).get("compaction", {})
+check("a pre-schema record is not scored against the current contract",
+      compaction.get("status") == "SKIP", str(compaction))
+check("...and the legacy rows it skipped are counted rather than hidden",
+      "legacy" in str(compaction.get("detail", "")), str(compaction))
 
 
 # --- gates: a flaky gate in the recent window fails; an ancient one does not ----------------

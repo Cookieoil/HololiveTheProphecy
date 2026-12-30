@@ -1,34 +1,21 @@
 #!/usr/bin/env pwsh
 # Detached job runner for commands that outlive an agent's per-command budget.
 #
-# The Cline CLI and the Kanban board hard-code a 30-second timeout on every shell call
-# (`bashTimeoutMs ?? 30000` in @cline/core and in kanban/dist/cli.js), and no setting exposes it.
-# A gate sweep (`Tools/preflight.ps1`, 2-4 min) therefore cannot be awaited in one call: it dies at
-# 30 s and the agent pays for it by polling Start-Sleep by hand. This launches the command in its
-# own process (returning in under a second with a job id), streams stdout/stderr into
+# The Cline CLI and the Kanban board hard-code a 30-second timeout on every shell call, so a gate
+# sweep (`Tools/preflight.ps1`, 2-4 min) cannot be awaited in one call. This launches the command
+# in its own process (returning in under a second with a job id), streams stdout/stderr into
 # `reports/bg/`, and lets a later call read a bounded verdict instead of the whole log.
 #
 #   pwsh -File Tools/bg_run.ps1 -Run 'Tools/preflight.ps1 -Summary'
-#   pwsh -File Tools/bg_run.ps1 -Command 'pwsh -File Tools/preflight.ps1 -Review'
 #   pwsh -File Tools/bg_run.ps1 -Wait 20                  # newest running job, at most 20 s
 #   pwsh -File Tools/bg_run.ps1 -Wait 20 -Poll            # an agent's poll: RUNNING exits 0
-#   pwsh -File Tools/bg_run.ps1 -Job <id> -Wait 20 -Poll -PollSeq 2   # the numbered poll it hands back
-#   pwsh -File Tools/bg_run.ps1 -Status [-Job <job-id>]    # unfinished jobs, or one named job
-#   pwsh -File Tools/bg_run.ps1 -Tail 25 [-Job <job-id>]   # last lines of that job's log
-#   pwsh -File Tools/bg_run.ps1 -List                      # newest first, finished included
-#   pwsh -File Tools/bg_run.ps1 -Cleanup -OlderThanHours 24
+#   pwsh -File Tools/bg_run.ps1 -Status | -Tail 25 | -List | -Cleanup -OlderThanHours 24
 #
-# Exit codes: 0 every selected job exited 0, 1 a job exited non-zero, 2 invalid arguments
-# (`-Wait` beside `-Run`/`-Command` is one), 3 a selected job is still running (poll again with
-# -Wait/-Status). `-Poll` answers that same RUNNING state with 0: a coding agent's harness reads any
-# non-zero code as a failed tool call, and a poll that read a live job is a read that succeeded - so a
-# 277 s sweep polled without it is fourteen consecutive "failed" calls that stop the turn.
-#
-# A poll that repeats itself is the same turn-stopper from the other side: a harness stops a turn on the
-# same call five times in a row, and a sweep longer than a few polls leaves an agent with nothing to do
-# between them. So every poll line this launcher prints carries `-PollSeq <n>`, the number of the poll
-# after the one that printed it (`-PollSeq 2` where the caller said 1). Following the line it hands back
-# therefore never reproduces the call that produced it, whether or not the caller has other work to do.
+# Exit codes: 0 every selected job exited 0, 1 a job exited non-zero, 2 invalid arguments, 3 a
+# selected job is still running. `-Poll` answers that RUNNING state with 0: a harness reads any
+# non-zero code as a failed call, so a poll that read a live job is a read that succeeded. Every
+# poll line carries `-PollSeq <n>` so following it never repeats the same call (a harness stops a
+# turn on the same call five times in a row).
 param(
     [string]$Command = '',
     [string]$Run = '',

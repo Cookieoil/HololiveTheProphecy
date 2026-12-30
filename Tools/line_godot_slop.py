@@ -1271,6 +1271,100 @@ def _new_file_paths(diff_text: str) -> set[str]:
     return paths
 
 
+## A `GDTest/` hunk that swaps a value assertion for a presence-only matcher is the RT-14 shape,
+## mirrored from `Tools/WeakenedAssertionRule.gd` so the pre-commit hook refuses it too.
+TEST_DIR = "GDTest/"
+TEST_ASSERT_MARKERS = ("assert_", "assert(")
+WEAK_ASSERTION_MATCHERS = (".is_not_null(", ".is_not_empty(")
+IDENTIFIER_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")
+
+
+def _without_literals(text: str) -> str:
+    """The line with every quoted segment dropped, so a fixture string is data and not a call."""
+    kept: list[str] = []
+    quote = ""
+    for symbol in text:
+        if quote:
+            if symbol == quote:
+                quote = ""
+            continue
+        if symbol in ("'", '"'):
+            quote = symbol
+            continue
+        kept.append(symbol)
+    return "".join(kept)
+
+
+def _calls_assertion(text: str) -> bool:
+    """True when a line calls an assertion helper and is not a `func` declaration."""
+    code = _without_literals(text).strip()
+    if code.startswith(("func ", "static func ")):
+        return False
+    for marker in TEST_ASSERT_MARKERS:
+        start = code.find(marker)
+        while start >= 0:
+            if start == 0 or code[start - 1] not in IDENTIFIER_CHARS:
+                return True
+            start = code.find(marker, start + 1)
+    return False
+
+
+def _is_weak_assertion(text: str) -> bool:
+    return any(matcher in text for matcher in WEAK_ASSERTION_MATCHERS)
+
+
+def _assertion_weakening_findings(diff_text: str) -> list[str]:
+    """`GDTest/` hunks that drop a value assertion and add a weaker matcher in its place.
+
+    Hunk-scoped like `Tools/WeakenedAssertionRule.gd`: a new strong test added elsewhere in the
+    same file does not excuse relaxing an existing assertion.
+    """
+    blocks: dict[tuple[str, int], list[tuple[str, int, str]]] = {}
+    path = ""
+    line_no = 0
+    hunk = -1
+    for raw in diff_text.splitlines():
+        header = DIFF_FILE_HEADER.match(raw)
+        if header:
+            path = header.group(1).strip()
+            continue
+        if raw.startswith(("---", "+++")):
+            continue
+        if raw.startswith("@@"):
+            hunk += 1
+            match = DIFF_HUNK.match(raw)
+            line_no = int(match.group(1)) if match else 0
+            continue
+        if not (path.startswith(TEST_DIR) and path.endswith(".gd")):
+            continue
+        if raw.startswith("-"):
+            if _calls_assertion(raw[1:]):
+                blocks.setdefault((path, hunk), []).append(("removed", 0, raw[1:]))
+        elif raw.startswith("+"):
+            if _calls_assertion(raw[1:]):
+                blocks.setdefault((path, hunk), []).append(("added", line_no, raw[1:]))
+            line_no += 1
+        elif raw.startswith(" "):
+            line_no += 1
+    messages: list[str] = []
+    for (path_value, _hunk), rows in sorted(blocks.items()):
+        removed_strong = sum(
+            1 for kind, _, text in rows if kind == "removed" and not _is_weak_assertion(text)
+        )
+        added_strong = sum(
+            1 for kind, _, text in rows if kind == "added" and not _is_weak_assertion(text)
+        )
+        if added_strong >= removed_strong:
+            continue
+        for kind, line_no, text in rows:
+            if kind == "added" and _is_weak_assertion(text):
+                messages.append(
+                    f"{path_value}:{line_no}: ERROR: this change relaxes an assertion to a weaker "
+                    "matcher. Fix the code or keep the value assertion."
+                )
+    return messages
+
+
 def _check_added(
     diff_text: str,
     extra: list[tuple[str, int, str]] | None = None,
@@ -1350,6 +1444,7 @@ def _check_added(
                 f"{NEW_FILE_TOOL_MAX_LINES}-line ceiling for a new tool or test script. "
                 "Split it by responsibility."
             )
+    messages.extend(_assertion_weakening_findings(diff_text))
     return messages
 
 

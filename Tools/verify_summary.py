@@ -11,84 +11,45 @@
     python Tools/verify_summary.py --stats
 
 Why this exists: `.cline/workflows/compress.md` step 5 tells the agent to read five answers back
-out of the summary `/smol` wrote - Intent (does it say what the session was for, or only what the
-files are), Recall (does the exact failing gate or error survive), Artifact (is every file the
-working tree touched named, or did the summary keep only the `.gd` half), Continuation (is the next
-action a file plus an edit), and Preservation (does every **Decisions** and **Dead ends** bullet in
-`HANDOFF.md` survive). Those probes are done by eye in the turn *after* the transcript is gone, which
-is the one moment nothing is left to check against. Five of them compare to facts already on disk -
-`reports/last_gate_summary.txt`, `git status`, `HANDOFF.md`, and (once `-Intent` recorded one) the
-session's own goal in `reports/session_intent.txt` - so the comparison is mechanical and belongs in a
-tool. Without a recorded goal the intent probe stays structural, because the goal then lives only in
-the transcript and there is nothing on disk to compare it with.
-Two of those probes compare against what the prompt *handed over* rather than against everything
-that exists: `-SmolPrompt` writes the paths and bullets it printed to `reports/smol_keep.txt`, and
-`artifact`/`preservation` read that record first. Demanding every changed path and every bullet in a
-note that outgrew a screen is a REDO over evidence no summarizer ever saw - the failure `--stats`
-reported as 100% on both probes. The record is written by the one tool that knows the answer, so
-the checker and the keep-list cannot drift; when it is absent (a summary from an older flow, or a
-hand-written one) both probes fall back to `git status` and the note.
-The artifact probe is the one that matters most: a summary that keeps only the prose half of a
-change reads as complete, and the next session re-derives the half it lost. So a changed path
-counts as named only when its full repository path appears, or its bare file name appears and no
-other changed file shares that name (an ambiguous name is not evidence). Both matches are whole
-tokens, so a summary that mentions `MyCard.gd` has not named `Card.gd`.
+out of the summary `/smol` wrote - Intent (what the session was for), Recall (does the exact
+failing gate survive), Artifact (is every changed path named), Continuation (is the next action a
+file plus an edit), and Preservation (does every **Decisions** and **Dead ends** bullet survive).
+Five compare against facts already on disk (`reports/last_gate_summary.txt`, `git status`,
+`HANDOFF.md`, `reports/session_intent.txt`), so the check is mechanical. `artifact`/`preservation`
+compare against what the prompt *handed over* (`-SmolPrompt` writes `reports/smol_keep.txt`), so a
+note that outgrew a screen is never a REDO over evidence no summarizer saw; absent that record
+both fall back to `git status` and the note. A changed path counts as named only as a whole token:
+its full path, or its bare name when no other changed file shares it.
 
-The preservation probe is Factory's fourth compression concern (a recorded decision and a ruled-out
-approach are the two facts a summary paraphrases away first, and the next turn then retries the
-dead end). It is deliberately lenient - a bullet counts as kept when any three-word window of its
+Preservation is deliberately lenient - a bullet counts as kept when any three-word window of its
 choice survives, so a summary may compress the wording but not drop the choice.
 
-`--patch` prints the missing lines as one addendum block to paste into the summary, so a REDO is
-one edit rather than a second `/smol` run over a transcript that is already gone. The block is
-complete by construction - the pasted lines are the evidence the probe then looks for, so a
-truncated block would re-report the same miss forever. Past 40 missing lines it says the summary
-lost too much to patch instead, because a block that long is the transcript again.
+`--patch` prints the missing lines as one addendum block to paste back into the summary, complete
+by construction, so a REDO is one edit rather than a second `/smol` over a transcript already gone.
+Past 40 missing lines it says the summary lost too much to patch.
 
-`--clipboard` / `--copy` close the same loop without a file, because `/smol` writes its summary
-into the conversation and not onto disk: `--clipboard` reads the summary back out of the OS
-clipboard, and `--copy` puts the addendum there so the paste into the summary is one keystroke
-rather than a drag over a block that a stray heading can truncate. PowerShell 7 is the Windows
-path this checkout runs; `pbpaste`/`pbcopy` cover macOS and wl-clipboard/xclip cover Linux, so the
-same command works in CI. The transport is always bytes, never console text: `pwsh`'s stdout and
-stdin are decoded and encoded with the machine's ANSI page (`cp1252` on an English Windows), which
-turns an em-dash into `-`, CJK into `?`, and raises outright on the write, so the Windows row moves
-the clipboard as base64 while the POSIX programs hand over raw UTF-8 bytes. When no program
-answers, `--copy` says so and leaves the printed block as the by-hand fallback - the check never
-passes because a copy silently did nothing.
+`--clipboard` / `--copy` close the same loop without a file: `/smol` writes its summary into the
+conversation and not onto disk. `--copy` moves the addendum as base64 on Windows (`pwsh` pipes text
+through the ANSI page, which mangles an em-dash and CJK); POSIX uses pbpaste/pbcopy or wl-clipboard
+/ xclip with raw UTF-8. When no program answers, `--copy` says so rather than passing silently.
 
-`--latest-transcript` removes the clipboard half of that loop. A single session is the one caller
-that cannot hand this check its input as an argument: `/smol` writes its summary into the
-conversation and nowhere else, so the text exists only as something a person copies. But the client
-persists the conversation it wrote that summary into, so the summary is read straight back out of
-it - the JSON history beside the task when the build writes one, and otherwise the full-text session
-index the build keeps instead (`Tools/transcript_search.py` owns that lookup, so this tool and the
-post-compaction grep cannot disagree about where history lives). Two shapes count as a summary: the
-keep-list's seven sections, marked by the `## Session intent` heading every answer opens with (a
-`HANDOFF.md` dump answers five of the seven and never that one, so it is a tool result rather than
-the answer), and the five the client writes itself when an automatic compaction fires -
-the second is the note a session actually resumes from after a compaction nobody asked for, so a
-checker that only knew `/smol`'s headings refused the one summary in the transcript. The row
-judged is the newest one that answers in either skeleton and carries none of the
-prompt's own instruction lines, which is what separates the answer from the question it was asked:
-the keep-list quotes the same seven headings back at the summarizer, so a heading alone proves
-nothing. Two absences are reported differently because only one is repairable - a client that
-persists no history lost nothing, while a transcript whose newest reply does not answer in that
-shape is repaired by asking `/smol` again.
+`--latest-transcript` reads the summary straight out of the client's persisted conversation
+(`Tools/transcript_search.py` owns that lookup), so no clipboard round trip is needed. Two shapes
+count as a summary: the keep-list's seven sections, opened by `## Session intent`, and the five
+headings an automatic compaction writes. The row judged is the newest one that answers in either
+skeleton and carries none of the prompt's own instruction lines - the keep-list quotes the same
+headings back, so a heading alone proves nothing. A client that persists no history lost nothing;
+a transcript whose newest reply is not in either shape is repaired by asking `/smol` again.
 
-Exit codes: 0 all five probes passed, 1 a probe failed, 2 no summary or no git answer.
-`--json` answers with one document on every one of those paths, including 2 - where it carries
-`passed: false` plus an `error`/`next` pair - because a caller parsing stdout must never read an
-honest refusal as a tool that printed nothing.
+Exit codes: 0 all five probes passed, 1 a probe failed, 2 no summary or no git answer. `--json`
+answers with one document on every path, including 2 (with `passed: false` plus an `error`/`next`
+pair), because a caller parsing stdout must never read a refusal as a tool that printed nothing.
 
-`--stats` answers the next question the check raises: *which* probe is this checkout's summary
-losing, and how often. Every verdict run appends one line to `reports/summary_history.jsonl`
-(gitignored state, like every other `reports/` capture), and `--stats` reduces that history to a
-failure rate per probe plus the recent streak - so the `/smol` keep-list is tightened where the
-evidence actually goes missing instead of everywhere at once. A probe failing more than half the
-runs is named as the one to tune, because that is a keep-list problem and not a re-run problem.
-`--no-record` leaves a re-check of the same summary out of the history, and `--stats` never records:
-measuring the checker must not change what it measures.
+`--stats` reduces `reports/summary_history.jsonl` to a failure rate per probe plus the recent
+streak, so the keep-list is tightened where evidence actually goes missing; a probe failing more
+than half the runs is named as the one to tune. Every row carries the `RECORD_SCHEMA` that judged
+it, and the rates read only the current one. `--no-record` keeps a re-check out of the history,
+and `--stats` never records: measuring the checker must not change what it measures.
 """
 
 from __future__ import annotations
@@ -111,6 +72,8 @@ GATE_SUMMARY = pathlib.Path("reports") / "last_gate_summary.txt"
 # Every check appends one line here, so a probe that keeps failing is a count instead of a memory.
 # `reports/` is gitignored state: the history is about this checkout's summaries, not about the code.
 HISTORY = pathlib.Path("reports") / "summary_history.jsonl"
+# SCHEMA: the checker contract a row was written under; a rate scores only the current one.
+RECORD_SCHEMA = 2
 # How many recent runs `--stats` shows beside the rates: enough to see a streak, not a transcript.
 RECENT = 5
 HANDOFF = pathlib.Path("HANDOFF.md")
@@ -1020,6 +983,7 @@ def record(root: pathlib.Path, source: str, verdicts: list[dict[str, object]], p
                 encoding="utf-8",
             )
         row = {
+            "schema": RECORD_SCHEMA,
             "when": datetime.now().isoformat(timespec="seconds"),
             "source": source[:80],
             "passed": passed,
@@ -1076,6 +1040,12 @@ def probe_status(row: dict[str, object], probe: str) -> str:
     if not isinstance(probes, dict):
         return "?"
     return str(probes.get(probe, "?"))
+
+
+def row_schema(row: dict[str, object]) -> int:
+    """The checker contract a recorded row was written under; 0 when the row predates the stamp."""
+    value = row.get("schema")
+    return value if isinstance(value, int) and not isinstance(value, bool) else 0
 
 
 def print_stats(rows: list[dict[str, object]], as_json: bool = False) -> None:

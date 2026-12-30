@@ -39,6 +39,8 @@ class Recorder extends GameUI:
 	var card_leak: String = ""
 	## True when the policy chooses uniformly among legal decisions instead of greedy play.
 	var random_policy: bool = false
+	## True when the run plays the shipped data, so the save round trip is checkable against it.
+	var check_save_round_trip: bool = false
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 	func show_message(_msg: String) -> void:
@@ -108,6 +110,8 @@ class Recorder extends GameUI:
 		var held: int = base_card_count(state)
 		if starting_cards < 0:
 			starting_cards = held
+			if check_save_round_trip and violation.is_empty():
+				violation = save_round_trip_break(state)
 		elif card_leak.is_empty() and held != starting_cards:
 			card_leak = "turn %d holds %d base card(s), started with %d" % [
 				state.turn_number, held, starting_cards
@@ -296,10 +300,26 @@ class Recorder extends GameUI:
 		return ""
 
 
+	## The first save/load round-trip break as text, or "": captures the board through the shipped
+	## serializer and asserts the restored run reproduces the fingerprint and the card count.
+	static func save_round_trip_break(state: GameState) -> String:
+		var payload: Dictionary = RunSaveSerializer.serialize(state, [], "", false)
+		var restored: RunSaveSerializer.RestoredRun = RunSaveSerializer.deserialize(payload, DataLoader.db())
+		if not restored.ok or restored.state == null:
+			return "save round trip refused the board: %s" % restored.error
+		if fingerprint(restored.state) != fingerprint(state):
+			return "save round trip changed the board"
+		if base_card_count(restored.state) != base_card_count(state):
+			return "save round trip changed the card count"
+		return ""
+
+
 	## The invariants one unit must hold at every moment.
 	static func unit_break(unit: Unit) -> String:
 		if unit.current_hp < 0:
 			return "%s has %d HP" % [unit.data.unit_id, unit.current_hp]
+		if unit.max_hp < 1:
+			return "%s has max HP %d" % [unit.data.unit_id, unit.max_hp]
 		if unit.current_hp > unit.max_hp:
 			return "%s has %d HP over its max %d" % [unit.data.unit_id, unit.current_hp, unit.max_hp]
 		if unit.shield < 0:
@@ -396,6 +416,7 @@ func run_shipped(seed_value: int, flag_overrides: Dictionary = {}) -> void:
 	config["seed"] = seed_value
 	config["flag_definitions"] = db.flags
 	config["flag_overrides"] = flag_overrides
+	recorder.check_save_round_trip = true
 	await run(allies, db.waves, config)
 #endregion
 

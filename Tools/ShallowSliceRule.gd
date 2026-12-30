@@ -10,6 +10,8 @@ extends RefCounted
 
 #region Constants
 const RULE: String = "shallow_slice"
+## The pass-through shape, which `--strict` promotes to blocking: it is a measured ratio, not a name.
+const RULE_LAYER: String = "shallow_slice_layer"
 const SCRIPT_SUFFIX: String = ".gd"
 const GAME_PREFIXES: Array[String] = ["Core/", "Managers/", "Scenes/", "Skills/"]
 ## Basename suffixes that name a file for what it does to another file, not what it owns.
@@ -46,7 +48,7 @@ static func _file_findings(path_value: String, entries: Array) -> Array[Dictiona
 	var stem: String = path_value.get_file().get_basename()
 	for suffix: String in SLICE_SUFFIXES:
 		if stem.ends_with(suffix):
-			return [_finding(path_value,
+			return [_finding(path_value, RULE,
 				"new `%s` file: a file born as a helper is usually a shallow slice - extract a domain owner or reuse the existing one" % suffix)]
 	var counts: Dictionary = _passthrough_counts(entries)
 	var public_count: int = CodeIndexParser.dict_int(counts, "public")
@@ -55,7 +57,7 @@ static func _file_findings(path_value: String, entries: Array) -> Array[Dictiona
 	var ratio: float = float(CodeIndexParser.dict_int(counts, "passthrough")) / float(public_count)
 	if ratio < PASSTHROUGH_RATIO:
 		return []
-	return [_finding(path_value,
+	return [_finding(path_value, RULE_LAYER,
 		"new script's public methods are %d%% one-line pass-throughs - an indirection layer that owns no behaviour" % roundi(ratio * 100.0))]
 
 
@@ -181,10 +183,10 @@ static func _declared_name(text: String) -> String:
 	return rest.substr(0, open_index).strip_edges()
 
 
-static func _finding(path_value: String, detail: String) -> Dictionary:
+static func _finding(path_value: String, rule: String, detail: String) -> Dictionary:
 	return {
 		"severity": "advisory",
-		"rule": RULE,
+		"rule": rule,
 		"path": path_value,
 		"line": 0,
 		"where": path_value,

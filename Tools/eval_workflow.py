@@ -21,8 +21,10 @@ Four checks, each scored against evidence that already exists on disk:
                  `Managers/`, `Scenes/`, `Shaders/` or `Skills/` must not get a scoped answer
                  that covers nothing. This is the only way to catch the picker's dangerous
                  direction - a scoped run that silently omits everything the change broke.
-  * `compaction` per-probe pass rate from `reports/summary_history.jsonl`, so a keep-list
-                 that keeps losing the same evidence is a number rather than a hunch.
+  * `compaction` per-probe pass rate from the rows of `reports/summary_history.jsonl` written
+                 under `verify_summary.RECORD_SCHEMA`, so a keep-list that keeps losing the
+                 same evidence is a number rather than a hunch, and a failure a later contract
+                 retired is history instead of a permanent red.
   * `budget`     the always-loaded steering docs against the caps the anti-slop lint owns.
   * `gates`      gates failing more than a quarter of the sweeps that actually judged them,
                  which separates a real break from a gate that only ever skips.
@@ -203,12 +205,15 @@ def score_compaction(root: pathlib.Path) -> dict[str, object]:
     history = verify.read_history(root)
     if not history:
         return {"check": "compaction", "status": SKIP, "detail": "no summary check recorded yet"}
-    rows = history[-WINDOW_RUNS:]
+    current = [row for row in history if verify.row_schema(row) == verify.RECORD_SCHEMA]
+    legacy = len(history) - len(current)
+    rows = current[-WINDOW_RUNS:]
     if len(rows) < PROBE_MIN_RUNS:
+        tail = f" ({legacy} legacy row(s) not scored)" if legacy else ""
         return {
             "check": "compaction",
             "status": SKIP,
-            "detail": f"{len(rows)} run(s) recorded; a rate needs {PROBE_MIN_RUNS}",
+            "detail": f"{len(rows)} run(s) under the current contract; a rate needs {PROBE_MIN_RUNS}{tail}",
         }
     rates: dict[str, float] = {}
     worst: list[str] = []
@@ -223,6 +228,8 @@ def score_compaction(root: pathlib.Path) -> dict[str, object]:
             worst.append(f"{probe} fails {failed}/{len(judged)} ({rate:.0%})")
     status = FAIL if worst else PASS
     detail = "; ".join(worst) if worst else f"{len(rows)} run(s), every probe under {PROBE_FAIL_CEILING:.0%}"
+    if legacy:
+        detail += f" ({legacy} legacy row(s) not scored)"
     # A rate measured before the current HEAD describes a tree nobody can check out any more,
     # so a stale record says so rather than reading as a live verdict on this commit.
     newest = str(rows[-1].get("when", ""))
