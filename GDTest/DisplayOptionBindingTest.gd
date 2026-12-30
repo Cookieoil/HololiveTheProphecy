@@ -93,6 +93,15 @@ class RecordingWindowBackend extends DisplayWindowBackend:
 	func set_resizable(resizable: bool) -> void:
 		calls.append("resizable:%s" % resizable)
 
+## Test double whose rendering device a headless runner can control, so both answers of the
+## MSAA support probe are reachable without a GPU.
+class FakeDeviceBinding extends DisplayOptionBinding:
+	var device: Variant = null
+
+	func _rendering_device() -> Variant:
+		return device
+
+
 const TEMP_DIR: String = "user://display_binding_test"
 
 
@@ -628,12 +637,20 @@ func test_a_renderer_that_cannot_antialias_says_so_instead_of_offering_it() -> v
 	assert_str(view.msaa_label.text).is_equal(settings.msaa_title())
 
 
-## The probe itself: a headless runner has no RenderingDevice, so MSAA reports unavailable. The
-## lookup is dynamic because the Web engine build compiles RenderingDevice out, where a static
-## call is a parse error that stops the battle scene compiling at all.
-func test_the_msaa_probe_returns_false_without_a_rendering_device() -> void:
+## The probe itself: a headless runner has no RenderingDevice, so MSAA reports unavailable; the
+## method exists on the desktop engine under the same constant production looks up (a typo would
+## otherwise pass here and fail on desktop), and an injected device makes the positive path
+## reachable. The lookup is dynamic because the Web engine build compiles RenderingDevice out,
+## where a static call is a parse error that stops the battle scene compiling at all.
+func test_the_msaa_probe_reads_the_renderer_device() -> void:
+	assert_bool(RenderingServer.has_method(DisplayOptionBinding.RENDERING_DEVICE_METHOD)).is_true()
 	var binding: DisplayOptionBinding = _binding()
 	assert_bool(binding.supports_msaa()).is_false()
+	var fake: FakeDeviceBinding = FakeDeviceBinding.new()
+	fake.device = null
+	assert_bool(fake.supports_msaa()).is_false()
+	fake.device = RefCounted.new()
+	assert_bool(fake.supports_msaa()).is_true()
 
 
 ## The row a player reads: "Monitor (1)" said nothing about which panel that was, so each row now

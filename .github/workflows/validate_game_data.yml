@@ -328,6 +328,7 @@ jobs:
             Tools/devloop_test.py \
             Tools/sprint_tracker_test.py \
             Tools/fresh_review_test.py \
+            Tools/workflow_contract_test.py \
             Tools/clone_check_test.py \
             Tools/mutate_diff_test.py \
             | xargs -P "$(nproc)" -I{} sh -c 'python3 "{}" || { echo "FAILED: {}"; exit 1; }'

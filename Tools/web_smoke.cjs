@@ -71,6 +71,10 @@ async function main() {
     page.on('requestfailed', (req) => {
       problems.push(`request failed: ${req.url()} (${req.failure() ? req.failure().errorText : 'unknown'})`);
     });
+    page.on('response', (res) => {
+      if (res.status() < 400 || res.url().endsWith('/favicon.ico')) return;
+      problems.push(`response: HTTP ${res.status()} ${res.url()}`);
+    });
     await page.goto(url, { waitUntil: 'load', timeout: 60000 });
     try {
       await page.waitForFunction(
@@ -93,6 +97,7 @@ async function main() {
     page.removeAllListeners('pageerror');
     page.removeAllListeners('console');
     page.removeAllListeners('requestfailed');
+    page.removeAllListeners('response');
   } finally {
     await browser.close().catch(() => {});
     server.closeAllConnections();

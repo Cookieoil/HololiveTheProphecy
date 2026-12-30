@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+"""Regression suite for the CI/CD contract in `.github/workflows/`.
+
+    python Tools/workflow_contract_test.py
+
+Why this exists: the merge queue, the bot-token auto-merge, the Windows/Web release smoke jobs
+and the production gateway rollback are promises made in YAML that no compiler checks. Losing
+the `merge_group` trigger stalls every queued merge, dropping `--delete-branch` from the wrong
+place (or adding it back) stops auto-merge from arming, and deleting the rollback step leaves a
+broken Worker live - each fails silently until a release or a merge is stuck. Each invariant is
+pinned against the committed workflow text, and a case that cannot find its marker fails rather
+than passing on absence.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+WORKFLOWS = ROOT / ".github" / "workflows"
+
+results: list[tuple[str, bool, str]] = []
+
+
+def check(name: str, condition: bool, detail: str = "") -> None:
+    results.append((name, bool(condition), detail))
+
+
+def read_workflow(name: str) -> str:
+    return (WORKFLOWS / name).read_text(encoding="utf-8")
+
+
+def job_block(text: str, job: str) -> str:
+    """The text of one top-level job, from its header to the next job header or EOF."""
+    marker = f"\n  {job}:\n"
+    start = text.find(marker)
+    if start < 0:
+        return ""
+    rest = text[start + len(marker):]
+    match = re.search(r"(?m)^  [A-Za-z0-9_-]+:\s*$", rest)
+    return marker + (rest[:match.start()] if match else rest)
+
+
+def non_comment_lines(text: str) -> list[str]:
+    return [line for line in text.splitlines() if not line.lstrip().startswith("#")]
+
+
+# merge-queue validation path
+validate = read_workflow("validate_game_data.yml")
+review = job_block(validate, "review")
+check(
+    "validate_game_data.yml triggers on merge_group",
+    re.search(r"(?m)^  merge_group:\s*$", validate) is not None,
+)
+job_if = next(
+    (line for line in review.splitlines() if line.startswith("    if: ") and "merge_group" in line),
+    "",
+)
+check(
+    "the review job admits merge_group runs",
+    "github.event_name == 'merge_group'" in job_if,
+    job_if,
+)
+check(
+    "the review job has a merge_group pass step",
+    "- name: Merge queue pass\n        if: github.event_name == 'merge_group'" in review,
+)
+for step in (
+    "Checkout",
+    "Cache Godot imports",
+    "Setup Godot",
+    "Import project",
+    "Review the diff",
+    "Fresh review (second model)",
+):
+    check(
+        f"review step {step} is skipped on merge_group",
+        f"- name: {step}\n        if: github.event_name != 'merge_group'" in review,
+    )
+for step in ("Upload the review", "Comment on the pull request"):
+    check(
+        f"review step {step} is skipped on merge_group",
+        f"- name: {step}\n        if: always() && github.event_name != 'merge_group'" in review,
+    )
+
+# Dependabot auto-merge contract
+dependabot = read_workflow("dependabot_auto_merge.yml")
+dependabot_code = non_comment_lines(dependabot)
+check(
+    "Dependabot reads its merge token from the PR_BRANCH_BOT_TOKEN secret",
+    "BOT_TOKEN: ${{ secrets.PR_BRANCH_BOT_TOKEN }}" in dependabot,
+)
+check(
+    "Dependabot merges with that token",
+    'merge_token="${BOT_TOKEN:-$GH_TOKEN}"' in dependabot
+    and 'GH_TOKEN="$merge_token" gh pr merge' in dependabot,
+)
+check(
+    "Dependabot arms auto-merge with --auto --merge",
+    'gh pr merge "$pr" --repo "$GITHUB_REPOSITORY" --auto --merge' in dependabot,
+)
+check(
+    "Dependabot never passes --delete-branch on a command line",
+    all("--delete-branch" not in line for line in dependabot_code),
+)
+
+# localization auto-merge contract
+sync = read_workflow("sync_localization.yml")
+sync_code = non_comment_lines(sync)
+check(
+    "Sync Localization reads the bot token secret",
+    "BOT_TOKEN: ${{ secrets.PR_BRANCH_BOT_TOKEN }}" in sync,
+)
+check(
+    "Sync Localization arms auto-merge with the bot token before falling back",
+    'if [ -n "${BOT_TOKEN:-}" ] && GH_TOKEN="$BOT_TOKEN" gh pr merge' in sync
+    and 'elif gh pr merge "$pr" --auto --merge; then' in sync,
+)
+check(
+    "Sync Localization never passes --delete-branch on a command line",
+    all("--delete-branch" not in line for line in sync_code),
+)
+
+# gateway rollback contract
+gateway = read_workflow("deploy_gateway.yml")
+rollback_name = "- name: Roll back a failed production deploy"
+rollback_at = gateway.find(rollback_name)
+assert_at = gateway.find("- name: Assert a direct hit is refused")
+check("the gateway deploy step carries id: deploy", "- name: Deploy the Worker\n        id: deploy" in gateway)
+check("the gateway rollback step exists", rollback_at >= 0)
+check("the rollback step sits after the post-deploy checks", 0 <= assert_at < rollback_at)
+rollback = gateway[rollback_at:rollback_at + 1200] if rollback_at >= 0 else ""
+check("the rollback only runs after a failed step", "failure()" in rollback)
+check("the rollback excludes staging dispatches", "inputs.target_environment != 'staging'" in rollback)
+check("the rollback requires a successful deploy", "steps.deploy.outcome == 'success'" in rollback)
+check("the rollback requires a configured deployment", "steps.config.outputs.configured == 'true'" in rollback)
+check(
+    "the rollback runs the pinned wrangler rollback non-interactively",
+    'wrangler@${WRANGLER_VERSION}" rollback --message' in rollback,
+)
+
+# release smoke-test contract
+release = read_workflow("release_client.yml")
+windows_smoke = job_block(release, "windows-smoke")
+web_smoke = job_block(release, "web-smoke")
+publish = job_block(release, "publish")
+check(
+    "windows-smoke requires the console wrapper instead of falling back to the GUI exe",
+    "HololiveTheProphecy.console.exe" in windows_smoke
+    and "Join-Path $dir 'HololiveTheProphecy.exe'" not in windows_smoke,
+)
+check(
+    "windows-smoke fails on a missing or empty captured log",
+    "(Get-Item $out).Length -eq 0" in windows_smoke,
+)
+check(
+    "web-smoke boots the exported build through Tools/web_smoke.cjs",
+    "cp Tools/web_smoke.cjs reports/web-smoke/smoke.cjs" in web_smoke
+    and "node reports/web-smoke/smoke.cjs" in web_smoke,
+)
+check(
+    "web-smoke installs the pinned Playwright Chromium",
+    "npx playwright install --with-deps chromium" in web_smoke,
+)
+check(
+    "publish waits for both smoke jobs",
+    "needs: [version, build, windows-smoke, web-smoke]" in publish,
+)
+web_script = (ROOT / "Tools" / "web_smoke.cjs").read_text(encoding="utf-8")
+check(
+    "web_smoke.cjs records HTTP error responses as failures",
+    "page.on('response'" in web_script and "res.status() < 400" in web_script,
+)
+check(
+    "web_smoke.cjs waits for the engine main loop (the #status overlay removed, canvas sized)",
+    "!document.getElementById('status')" in web_script and "canvas.width > 0" in web_script,
+)
+
+failures = [entry for entry in results if not entry[1]]
+for name, ok, detail in results:
+    if not ok:
+        print(f"FAIL {name}" + (f"  -> {detail}" if detail else ""))
+print(f"\n{len(results) - len(failures)}/{len(results)} checks passed")
+raise SystemExit(1 if failures else 0)

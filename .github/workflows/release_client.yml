@@ -305,12 +305,13 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $dir = 'reports/release/windows'
           $exe = Join-Path $dir 'HololiveTheProphecy.console.exe'
-          if (-not (Test-Path $exe)) { $exe = Join-Path $dir 'HololiveTheProphecy.exe' }
+          if (-not (Test-Path $exe)) { throw 'the Windows archive is missing HololiveTheProphecy.console.exe (preset debug/export_console_wrapper=1); a headless boot could not capture output' }
           $out = Join-Path $PWD 'reports/release/windows-smoke.log'
           $err = Join-Path $PWD 'reports/release/windows-smoke.err'
           $proc = Start-Process -FilePath $exe -ArgumentList '--headless','--audio-driver','Dummy','--fixed-fps','60','--quit-after','180' -PassThru -RedirectStandardOutput $out -RedirectStandardError $err -NoNewWindow
           if (-not $proc.WaitForExit(120000)) { $proc.Kill(); throw 'the exported Windows binary did not exit within 120 s (--quit-after never reached)' }
           if ($proc.ExitCode -ne 0) { Get-Content $out, $err -ErrorAction SilentlyContinue; throw "the exported Windows binary exited $($proc.ExitCode)" }
+          if (-not (Test-Path $out) -or (Get-Item $out).Length -eq 0) { throw 'the exported Windows binary wrote no output; the smoke cannot judge a silent binary' }
           $bad = Select-String -Path $out, $err -ErrorAction SilentlyContinue -Pattern '^(SCRIPT ERROR|ERROR|Parse Error)' |
             Where-Object { $_.Line -notmatch 'resources still in use at exit|were leaked at exit|Texture with GL ID of \d+: leaked' }
           if ($bad) { $bad | ForEach-Object { $_.Line }; throw 'the exported Windows binary logged errors while booting' }

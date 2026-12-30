@@ -26,6 +26,8 @@ const HIGH_CONTRAST_COLOR: Color = Color(1.0, 0.98, 0.86)
 ## Staged flag that bounds both pages (Data/json/features.json). Off hides the two
 ## pages and stops the stored records from being applied, so rollback is one JSON edit.
 const FLAG_NAME: String = "display_accessibility_settings"
+## The renderer probe a RenderingDevice answers, absent from the Web engine build.
+const RENDERING_DEVICE_METHOD: StringName = &"get_rendering_device"
 #endregion
 
 #region Public Variables
@@ -364,12 +366,18 @@ func _vsync_mode() -> DisplayServer.VSyncMode:
 
 ## Whether the renderer can anti-alias 2D at all. The GL Compatibility renderer cannot -
 ## `2D MSAA is not yet supported for GLES3.` is the only thing the call produces there - so the
-## option is reported as unavailable instead of being one more switch that does nothing.
+## option is reported as unavailable instead of being one more switch that does nothing. The
+## lookup is dynamic because the Web engine build compiles RenderingDevice out; a test subclass
+## overrides `_rendering_device()` so both answers are reachable headlessly.
 func supports_msaa() -> bool:
-	# WEB: the Web build compiles RenderingDevice out, so the static method is a parse error there.
-	if not RenderingServer.has_method("get_rendering_device"):
-		return false
-	return RenderingServer.call("get_rendering_device") != null
+	return _rendering_device() != null
+
+
+# WEB: RenderingDevice is absent from the Web build, so the probe is a dynamic call.
+func _rendering_device() -> Variant:
+	if not RenderingServer.has_method(RENDERING_DEVICE_METHOD):
+		return null
+	return RenderingServer.call(RENDERING_DEVICE_METHOD)
 
 
 func _apply_msaa() -> void:
