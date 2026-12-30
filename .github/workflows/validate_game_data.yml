@@ -24,15 +24,12 @@ on:
     branches: [main]
   # Manual and bot dispatches. `pr_number` non-empty makes the review job stand in for a
   # pull_request event (the sync workflow dispatches this on its branch, since a PR opened
-  # with GITHUB_TOKEN never triggers pull_request workflows); `base_sha` is its diff base.
+  # with GITHUB_TOKEN never triggers pull_request workflows); the review diff base is read
+  # from the pull request itself through the API, never from a caller-supplied input.
   workflow_dispatch:
     inputs:
       pr_number:
         description: "Pull request whose head commit this run stands in for (empty: no PR review)"
-        type: string
-        default: ""
-      base_sha:
-        description: "Base commit for the review diff when pr_number is set"
         type: string
         default: ""
 
@@ -558,11 +555,12 @@ jobs:
             --rendering-driver opengl3 --fixed-fps 60 --path . res://Tools/snapshot_runner.tscn
 
       # compare_snapshots.py was written for a local before/after pair; this makes the pair
-      # automatic. On a pull request the latest successful main push run supplies the baseline,
-      # diff images land in reports/ui-snapshots-diff/ and the changed-pixel table goes on the
-      # job summary. Advisory on purpose: exit 0 or 1 with a completed report is a pixel answer
-      # and never fails the check, a missing baseline skips with a notice, and any other status
-      # (a crash, a usage error, a failed download) fails the step instead of reading as clean.
+      # automatic. On a pull request the latest successful main run (push or dispatched) supplies
+      # the baseline, diff images land in reports/ui-snapshots-diff/ and the changed-pixel table
+      # goes on the job summary. Advisory on purpose: exit 0 or 1 with a completed report is a
+      # pixel answer and never fails the check, a missing baseline skips with a notice, and any
+      # other status (a crash, a usage error, a failed download) fails the step instead of
+      # reading as clean.
       - name: UI pixel diff against main
         if: github.event_name == 'pull_request'
         env:
@@ -574,9 +572,10 @@ jobs:
           rm -rf "$baseline"
           mkdir -p "$baseline"
           run_id="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow validate_game_data.yml \
-            --branch main --event push --status success --limit 1 --json databaseId --jq '.[0].databaseId // ""')"
+            --branch main --status success --limit 20 --json databaseId,event \
+            --jq '[.[] | select(.event == "push" or .event == "workflow_dispatch")] | .[0].databaseId // ""')"
           if [ -z "$run_id" ]; then
-            echo "::notice::no successful main push run to take a UI baseline from; skipping the pixel diff."
+            echo "::notice::no successful main run to take a UI baseline from; skipping the pixel diff."
             exit 0
           fi
           artifacts="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/${run_id}/artifacts?per_page=100" --jq '.artifacts[] | select(.expired == false) | .name')"
@@ -761,14 +760,27 @@ jobs:
         timeout-minutes: 5
         run: godot --headless --path . --import
 
-      # The exact base commit, so the diff is the pull request and nothing else.
+      # The base is the tip of the base branch fetched here, not the event's `base.sha` / the API's
+      # `baseRefOid`: both lag behind a base branch that moved after the event was queued, and a
+      # stale base pulls another pull request's merge into this one's review diff.
       # `--adversarial` appends the context-isolated brief; the formatter wraps it in
       # <details> for markdown, so it is one click away instead of lengthening the comment.
       - name: Review the diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
         run: |
+          set -euo pipefail
+          base_ref="$(gh pr view "$PR_NUMBER" --json baseRefName --jq .baseRefName)"
+          if [ -z "$base_ref" ]; then
+            echo "::error::could not read the base branch of pull request ${PR_NUMBER}"
+            exit 1
+          fi
+          git fetch --no-tags origin "refs/heads/${base_ref}:refs/remotes/origin/${base_ref}"
+          base="$(git rev-parse --verify "refs/remotes/origin/${base_ref}")"
+          echo "PR_BASE=${base}" >> "$GITHUB_ENV"
           godot --headless --path . --script res://Tools/review_diff.gd -- \
-            --base ${{ github.event.pull_request.base.sha || inputs.base_sha }} \
-            --format markdown --adversarial --strict --output review.md
+            --base "$base" --format markdown --adversarial --strict --output review.md
 
       # The same brief handed to a second model that never saw the authoring conversation:
       # the gates above prove the mechanical shapes, and nothing else reads the diff with fresh
@@ -793,6 +805,8 @@ jobs:
       # grounding filter matches them.
       - name: Fresh review (second model)
         env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
           PR_DRAFT: ${{ github.event.pull_request.draft }}
           PR_NO_SECRET_ACCESS: ${{ github.event.pull_request.head.repo.full_name != github.repository || github.actor == 'dependabot[bot]' }}
           VALIDATE_RESULT: ${{ needs.validate.result }}
@@ -805,6 +819,25 @@ jobs:
         timeout-minutes: 5
         run: |
           if [ "${GITHUB_EVENT_NAME:-}" = "workflow_dispatch" ]; then
+            if [ "${GITHUB_REF:-}" != "refs/heads/chore/sync-localization" ]; then
+              echo "::error::a workflow_dispatch review may only stand in for refs/heads/chore/sync-localization (got ${GITHUB_REF:-none})"
+              exit 1
+            fi
+            meta="$(gh pr view "$PR_NUMBER" --json headRefName,headRefOid,baseRefName)"
+            head_ref="$(jq -r .headRefName <<< "$meta")"
+            head_oid="$(jq -r .headRefOid <<< "$meta")"
+            base_name="$(jq -r .baseRefName <<< "$meta")"
+            base="${PR_BASE:-}"
+            if [ "$head_ref" != "chore/sync-localization" ] || [ "$head_oid" != "${GITHUB_SHA}" ] || [ "$base_name" != "main" ] || [ -z "$base" ]; then
+              echo "::error::a dispatched review must be the chore/sync-localization pull request at ${GITHUB_SHA} into main (got ${head_ref}@${head_oid} into ${base_name})"
+              exit 1
+            fi
+            outside="$(git diff --name-only "$base"...HEAD -- . ':!Data/Localization/')" \
+              || { echo "::error::git diff against ${base} failed; refusing the catalog-only review skip"; exit 1; }
+            if [ -n "$outside" ]; then
+              echo "::error::the sync pull request changes files outside Data/Localization; the catalog-only review skip does not apply"
+              exit 1
+            fi
             python3 Tools/fresh_review.py --skip-reason "dispatched by the Sync Localization workflow (deterministic catalogs from Tools/extract_localization.py)" \
               --out fresh_review.md --append-to review.md
             exit 0
@@ -829,7 +862,8 @@ jobs:
               --fail-closed --out fresh_review.md --append-to review.md
             exit 1
           fi
-          git -c core.quotepath=false diff -U3 ${{ github.event.pull_request.base.sha }}...HEAD -- . ':!Docs/' ':!*.po' ':!*.lock' ':!*.import' > pr.diff
+          base="${PR_BASE:?the review base was not resolved by the Review the diff step}"
+          git -c core.quotepath=false diff -U3 "$base"...HEAD -- . ':!Docs/' ':!*.po' ':!*.lock' ':!*.import' > pr.diff
           python3 Tools/fresh_review.py --review review.md --diff pr.diff \
             --event "$GITHUB_EVENT_PATH" --fail-closed --out fresh_review.md --append-to review.md
 

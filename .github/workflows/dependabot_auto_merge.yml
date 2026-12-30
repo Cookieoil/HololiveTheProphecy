@@ -1,20 +1,25 @@
 # .github/workflows/dependabot_auto_merge.yml
 name: Dependabot Auto-Merge
 
-# Every Dependabot pull request here bumps a SHA-pinned GitHub Action, and the required checks
-# on main (`validate`, `Scripts and tests`, `Second-pass review`) still run on it: the only
-# thing missing was someone clicking Merge. This arms auto-merge for patch and minor bumps so
-# GitHub lands the pull request the moment those checks pass; a major bump is left for a human.
+# Every Dependabot pull request here bumps a SHA-pinned GitHub Action, and the required checks on
+# main (`validate`, `Scripts and tests`, `Second-pass review`) still run on it: the only thing
+# missing was someone clicking Merge. This arms auto-merge for a patch or minor Dependabot pull
+# request once its `Validate Game Data` run is green, and GitHub lands it when the remaining
+# required checks pass; a major bump, an unknown author, a truncated body or an unreadable /
+# missing version pair is left for a human (fail closed).
 #
-# `pull_request_target` because a Dependabot pull request gets a read-only GITHUB_TOKEN, and
-# merging needs write access. It is safe here because no pull request code is ever checked out
-# or run: `dependabot/fetch-metadata` reads the bump type over the API, the job is gated on the
-# author being `dependabot[bot]`, and the PR URL reaches the shell through an env variable
-# rather than expression interpolation. `--merge` matches the branch's merge-commit policy
-# (`.cline/workflows/ship.md` uses `gh pr merge --auto --merge`).
+# `workflow_run`, not `pull_request_target`: GitHub restricts `pull_request_target` on public
+# repositories by default (the run fails at startup without an Actions policy change), and a
+# Dependabot `pull_request` run gets a read-only GITHUB_TOKEN. `workflow_run` runs in this
+# repository's context with the write token declared below and executes no pull request code (no
+# checkout), so the event's own head branch and pull request number are all it reads. `--merge`
+# matches the branch's merge-commit policy (`.cline/workflows/ship.md` uses `gh pr merge --auto --merge`).
+# GITHUB_TOKEN cannot create or update `.github/workflows` files, so a refused merge is reported as
+# a notice; landing action bumps unattended then needs a token with workflows permission.
 on:
-  pull_request_target:
-    types: [opened, reopened, synchronize]
+  workflow_run:
+    workflows: ["Validate Game Data"]
+    types: [completed]
 
 permissions:
   contents: read
@@ -22,22 +27,106 @@ permissions:
 jobs:
   dependabot:
     name: Arm auto-merge
-    if: ${{ github.event.pull_request.user.login == 'dependabot[bot]' }}
+    if: ${{ github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && startsWith(github.event.workflow_run.head_branch, 'dependabot/') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: write
       pull-requests: write
     steps:
-      - name: Read the update type
-        id: metadata
-        uses: dependabot/fetch-metadata@21025c705c08248db411dc16f3619e6b5f9ea21a # v2.5.0
-        with:
-          github-token: ${{ github.token }}
-
-      - name: Enable auto-merge for patch and minor bumps
-        if: ${{ steps.metadata.outputs.update-type == 'version-update:semver-patch' || steps.metadata.outputs.update-type == 'version-update:semver-minor' }}
+      - name: Arm auto-merge for a patch or minor Dependabot pull request
         env:
-          PR_URL: ${{ github.event.pull_request.html_url }}
           GH_TOKEN: ${{ github.token }}
-        run: gh pr merge --auto --merge "$PR_URL"
+          PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          set -euo pipefail
+          pr="${PR_NUMBER}"
+          if [ -z "$pr" ]; then
+            pr="$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$HEAD_BRANCH" --state open --json number --jq '.[0].number // ""')"
+          fi
+          if [ -z "$pr" ]; then
+            echo "::notice::no open pull request for ${HEAD_BRANCH}; nothing to arm."
+            exit 0
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$pr" > "$RUNNER_TEMP/dependabot-pr.json"
+          author="$(jq -r .user.login "$RUNNER_TEMP/dependabot-pr.json")"
+          if [ "$author" != "dependabot[bot]" ]; then
+            echo "::notice::PR #$pr author is ${author}, not dependabot[bot]; not arming auto-merge."
+            exit 0
+          fi
+          if jq -r .body "$RUNNER_TEMP/dependabot-pr.json" | grep -qi 'Description has been truncated'; then
+            echo "::notice::PR #$pr body is truncated, so not every version pair may be readable; leaving it for a human."
+            exit 0
+          fi
+          # Dependabot writes a `| Package | From | To |` table for grouped updates and
+          # `Updates ... from X to Y` / `Bumps ... from X to Y` lines for single ones. Only those
+          # lines are read (never quoted release notes), and any row or line whose version pair
+          # cannot be parsed is left for a human instead of guessed at.
+          pairs="$(jq -r .body "$RUNNER_TEMP/dependabot-pr.json" | tr -d '\140\015' | awk -F'|' '
+            substr($0, 1, 1) == "|" {
+              from=$3; to=$4;
+              gsub(/^ +| +$/, "", from); gsub(/^ +| +$/, "", to);
+              if (from == "From" || from ~ /^-+$/) next;
+              if (from ~ /^v?[0-9]+(\.[0-9]+)*$/ && to ~ /^v?[0-9]+(\.[0-9]+)*$/) print from, to;
+              else bad=1;
+              next;
+            }
+            /^Bumps .* group .*with [0-9]+ updates?/ && !/ from .* to / { next; }
+            /^Updates / || /^Bumps / {
+              line=$0; sub(/^.* from /, "", line); sub(/\.$/, "", line);
+              if (split(line, a, " to ") == 2 && a[1] ~ /^v?[0-9]+(\.[0-9]+)*$/ && a[2] ~ /^v?[0-9]+(\.[0-9]+)*$/) print a[1], a[2];
+              else bad=1;
+            }
+            END { if (bad) print "UNREADABLE" }
+          ' | sort -u)"
+          if [ -z "$pairs" ] || printf '%s\n' "$pairs" | grep -qx UNREADABLE; then
+            echo "::notice::could not read every version pair from PR #$pr; leaving it for a human."
+            exit 0
+          fi
+          declared="$(jq -r .body "$RUNNER_TEMP/dependabot-pr.json" | awk '
+            /^Bumps .* group .*with [0-9]+ updates?/ && !/ from .* to / {
+              if (match($0, /with [0-9]+ updates?/)) {
+                s = substr($0, RSTART + 5);
+                sub(/ .*/, "", s);
+                print s;
+                exit
+              }
+            }')"
+          read_pkgs="$(jq -r .body "$RUNNER_TEMP/dependabot-pr.json" | tr -d '\140\015' | awk '
+            function norm(s) {
+              sub(/^ +/, "", s); sub(/ +$/, "", s);
+              sub(/^\[/, "", s); sub(/\].*$/, "", s);
+              gsub(/`/, "", s);
+              return s;
+            }
+            substr($0, 1, 1) == "|" {
+              split($0, f, "|");
+              name = norm(f[2]);
+              if (name == "" || name == "Package" || name ~ /^-+$/) next;
+              pkgs[name] = 1; next;
+            }
+            /^Updates / {
+              rest = substr($0, 9);
+              sub(/ from .*$/, "", rest);
+              name = norm(rest);
+              if (name != "") pkgs[name] = 1;
+            }
+            END { n = 0; for (k in pkgs) n++; print n }
+          ')"
+          if [ -n "$declared" ] && [ "$read_pkgs" -lt "$declared" ]; then
+            echo "::notice::PR #$pr declares ${declared} updates but only ${read_pkgs} package names could be read; leaving it for a human."
+            exit 0
+          fi
+          while read -r from to; do
+            from="${from#v}"; to="${to#v}"
+            if [ "${from%%.*}" != "${to%%.*}" ]; then
+              echo "::notice::PR #$pr bumps ${from} to ${to} across a major version; leaving it for a human."
+              exit 0
+            fi
+          done <<< "$pairs"
+          # GITHUB_TOKEN cannot create or update .github/workflows files, so GitHub may refuse the
+          # merge of an action bump; that is a platform limit, reported rather than left red.
+          if ! gh pr merge "$pr" --repo "$GITHUB_REPOSITORY" --auto --merge --delete-branch; then
+            echo "::notice::could not arm auto-merge on PR #$pr; GITHUB_TOKEN may not land .github/workflows changes, so action bumps may need a token with workflows write."
+          fi

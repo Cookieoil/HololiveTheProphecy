@@ -97,7 +97,6 @@ jobs:
         run: |
           set -euo pipefail
           pr="$(gh pr view chore/sync-localization --json number --jq .number)"
-          gh workflow run validate_game_data.yml --ref chore/sync-localization \
-            -f pr_number="$pr" -f base_sha="$GITHUB_SHA"
+          gh workflow run validate_game_data.yml --ref chore/sync-localization -f pr_number="$pr"
           gh pr merge "$pr" --auto --merge --delete-branch \
             || echo "::notice::could not arm auto-merge on PR #$pr; merge it when the dispatched checks pass."
