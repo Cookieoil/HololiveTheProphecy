@@ -913,7 +913,6 @@ check("--stats --json with no history is an empty document, not a prose paragrap
       code == 0 and document.get("runs") == 0 and len(document.get("probes", [])) == 5, out)
 
 # SCHEMA: a retired-contract row is history, not a live alarm - rates read only the current one.
-# A row stamped for a different contract (not only an unstamped one) is retired the same way.
 legacy_rows = (
     '{"when": "2025-12-01T00:00:00", "passed": false, "probes": {"artifact": "FAIL"}}\n'
     '{"when": "2025-12-02T00:00:00", "passed": false, "probes": {"artifact": "FAIL"}}\n'
