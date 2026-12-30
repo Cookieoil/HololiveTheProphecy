@@ -437,9 +437,11 @@ jobs:
     needs: version
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # actions: read downloads the last green main ui-snapshots artifact for the pixel diff below.
     permissions:
       contents: read
       checks: write
+      actions: read
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -524,6 +526,51 @@ jobs:
           xvfb-run -a -s "-screen 0 1280x720x24" godot --audio-driver Dummy \
             --rendering-driver opengl3 --fixed-fps 60 --path . res://Tools/snapshot_runner.tscn
 
+      # compare_snapshots.py was written for a local before/after pair; this makes the pair
+      # automatic. On a pull request the latest successful main push run supplies the baseline,
+      # diff images land in reports/ui-snapshots-diff/ and the changed-pixel table goes on the
+      # job summary. Advisory on purpose: exit 0 or 1 with a completed report is a pixel answer
+      # and never fails the check, a missing baseline skips with a notice, and any other status
+      # (a crash, a usage error, a failed download) fails the step instead of reading as clean.
+      - name: UI pixel diff against main
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          baseline=reports/ui-snapshots-before
+          rm -rf "$baseline"
+          mkdir -p "$baseline"
+          run_id="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow validate_game_data.yml \
+            --branch main --event push --status success --limit 1 --json databaseId --jq '.[0].databaseId // ""')"
+          if [ -z "$run_id" ]; then
+            echo "::notice::no successful main push run to take a UI baseline from; skipping the pixel diff."
+            exit 0
+          fi
+          artifacts="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/${run_id}/artifacts?per_page=100" --jq '.artifacts[] | select(.expired == false) | .name')"
+          if ! printf '%s\n' "$artifacts" | grep -qx ui-snapshots; then
+            echo "::notice::run ${run_id} has no unexpired ui-snapshots artifact (7-day retention); skipping the pixel diff."
+            exit 0
+          fi
+          gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name ui-snapshots --dir "$baseline" \
+            || { echo "::error::gh run download of ui-snapshots from run ${run_id} failed"; exit 1; }
+          diff_status=0
+          python3 Tools/compare_snapshots.py --before "$baseline" --after reports/ui-snapshots \
+            --write-diff reports/ui-snapshots-diff > reports/ui-snapshots-diff.txt 2>&1 || diff_status=$?
+          if [ "$diff_status" -gt 1 ] || ! grep -q 'shot(s) compared' reports/ui-snapshots-diff.txt; then
+            echo "::error::compare_snapshots.py failed (exit ${diff_status}); the pixel diff did not complete"
+            cat reports/ui-snapshots-diff.txt
+            exit 1
+          fi
+          {
+            echo '### UI pixel diff against main'
+            echo ''
+            echo '```'
+            cat reports/ui-snapshots-diff.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
       # The images leave the runner as an artifact; reports/ is gitignored.
       - name: Upload UI snapshots
         if: always()
@@ -532,6 +579,15 @@ jobs:
           name: ui-snapshots
           path: reports/ui-snapshots/
           if-no-files-found: warn
+          retention-days: 7
+
+      - name: Upload the UI pixel diffs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-snapshots-diff
+          path: reports/ui-snapshots-diff/
+          if-no-files-found: ignore
           retention-days: 7
 
       # Text sharpness, measured rather than looked at. A 1280-wide design canvas on a 1200 px
