@@ -20,8 +20,9 @@ turns a green commit into the file a player downloads. Local entry point for the
    per-archive ceiling, zips them with `SHA256SUMS.txt`, attests the archives with keyless SLSA
    build provenance, and creates the GitHub Release. Two post-build jobs smoke-test the exact
    published archives before a publish is allowed: `windows-smoke` on `windows-latest` boots the
-   Windows console wrapper headless for 180 fixed frames, and `web-smoke` serves the Web export
-   with cross-origin isolation headers and boots it in headless Chromium (`Tools/web_smoke.cjs`).
+   Windows binary headless for 180 fixed frames and requires a non-empty log with the engine
+   banner, and `web-smoke` serves the Web export with cross-origin isolation headers and boots it
+   in headless Chromium (`Tools/web_smoke.cjs`).
    The tag must equal `v<config/version>` or the `version` job fails before anything exports.
 
 Verify a downloaded archive against the workflow run that built it:

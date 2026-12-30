@@ -5,8 +5,8 @@ name: Release Client
 # turns a green commit into the file a player downloads. It exports Windows, Linux and Web
 # from one runner, scrubs every pack with `Tools/sanitize_export.py` (and refuses the build
 # if `--audit` still finds a dev tool or internal token), smoke-boots the scrubbed Linux
-# binary under xvfb, then boots the exact published Windows archive on windows-latest (headless
-# via its console wrapper) and the Web archive in headless Chromium (`Tools/web_smoke.cjs`) -
+# binary under xvfb, then boots the exact published Windows archive on windows-latest (headless,
+# non-empty engine log) and the Web archive in headless Chromium (`Tools/web_smoke.cjs`) -
 # a publish waits for both - hashes the archives, attests them with keyless SLSA build
 # provenance and publishes a GitHub Release. `workflow_dispatch` and the nightly `schedule`
 # rehearse the whole export without publishing, and so does a pull request that touches the
@@ -274,10 +274,11 @@ jobs:
           retention-days: 14
 
   # The Windows archive has only ever been exported from ubuntu-latest and never run on Windows:
-  # a missing DLL, a path case or a console-wrapper difference answers only at launch. This job
-  # unpacks the exact artifact `build` produced and boots it headless for 180 fixed frames through
-  # the console wrapper (the GUI-subsystem .exe has no stdout), asserting exit 0 and no boot error
-  # beyond the exit-cleanup leak notices the Linux smoke also ignores.
+  # a missing DLL, a path case or a boot error answers only at launch. This job unpacks the exact
+  # artifact `build` produced and boots it headless for 180 fixed frames, asserting exit 0, a
+  # non-empty log carrying the engine banner and no boot error beyond the exit-cleanup leak
+  # notices the Linux smoke also ignores. A Linux export omits the console wrapper
+  # (application/modify_resources=false), so the GUI .exe's redirected stdout is the log.
   windows-smoke:
     name: Smoke-test the published Windows build
     needs: [version, build]
@@ -304,14 +305,15 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $dir = 'reports/release/windows'
-          $exe = Join-Path $dir 'HololiveTheProphecy.console.exe'
-          if (-not (Test-Path $exe)) { throw 'the Windows archive is missing HololiveTheProphecy.console.exe (preset debug/export_console_wrapper=1); a headless boot could not capture output' }
+          $exe = Join-Path $dir 'HololiveTheProphecy.exe'
+          if (-not (Test-Path $exe)) { throw 'the Windows archive is missing HololiveTheProphecy.exe' }
           $out = Join-Path $PWD 'reports/release/windows-smoke.log'
           $err = Join-Path $PWD 'reports/release/windows-smoke.err'
           $proc = Start-Process -FilePath $exe -ArgumentList '--headless','--audio-driver','Dummy','--fixed-fps','60','--quit-after','180' -PassThru -RedirectStandardOutput $out -RedirectStandardError $err -NoNewWindow
           if (-not $proc.WaitForExit(120000)) { $proc.Kill(); throw 'the exported Windows binary did not exit within 120 s (--quit-after never reached)' }
           if ($proc.ExitCode -ne 0) { Get-Content $out, $err -ErrorAction SilentlyContinue; throw "the exported Windows binary exited $($proc.ExitCode)" }
           if (-not (Test-Path $out) -or (Get-Item $out).Length -eq 0) { throw 'the exported Windows binary wrote no output; the smoke cannot judge a silent binary' }
+          if (-not (Select-String -Path $out, $err -ErrorAction SilentlyContinue -Pattern '^Godot Engine v' -Quiet)) { Get-Content $out, $err -ErrorAction SilentlyContinue; throw 'the exported Windows binary wrote no Godot banner to its redirected stdout; the smoke cannot tell whether the engine started' }
           $bad = Select-String -Path $out, $err -ErrorAction SilentlyContinue -Pattern '^(SCRIPT ERROR|ERROR|Parse Error)' |
             Where-Object { $_.Line -notmatch 'resources still in use at exit|were leaked at exit|Texture with GL ID of \d+: leaked' }
           if ($bad) { $bad | ForEach-Object { $_.Line }; throw 'the exported Windows binary logged errors while booting' }

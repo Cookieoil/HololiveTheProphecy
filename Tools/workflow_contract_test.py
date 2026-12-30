@@ -146,13 +146,14 @@ windows_smoke = job_block(release, "windows-smoke")
 web_smoke = job_block(release, "web-smoke")
 publish = job_block(release, "publish")
 check(
-    "windows-smoke requires the console wrapper instead of falling back to the GUI exe",
-    "HololiveTheProphecy.console.exe" in windows_smoke
-    and "Join-Path $dir 'HololiveTheProphecy.exe'" not in windows_smoke,
+    "windows-smoke boots the published HololiveTheProphecy.exe",
+    "Join-Path $dir 'HololiveTheProphecy.exe'" in windows_smoke
+    and "HololiveTheProphecy.console.exe" not in windows_smoke,
 )
 check(
-    "windows-smoke fails on a missing or empty captured log",
-    "(Get-Item $out).Length -eq 0" in windows_smoke,
+    "windows-smoke fails on a missing or empty log or a log without the Godot banner",
+    "(Get-Item $out).Length -eq 0" in windows_smoke
+    and "'^Godot Engine v'" in windows_smoke,
 )
 check(
     "web-smoke boots the exported build through Tools/web_smoke.cjs",
