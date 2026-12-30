@@ -46,6 +46,16 @@ def non_comment_lines(text: str) -> list[str]:
     return [line for line in text.splitlines() if not line.lstrip().startswith("#")]
 
 
+def step_blocks(job_text: str) -> list[tuple[str, str]]:
+    """Each step in a job as (name, block text until the next step)."""
+    starts = list(re.finditer(r"(?m)^      - name: (.+)$", job_text))
+    blocks: list[tuple[str, str]] = []
+    for index, match in enumerate(starts):
+        end = starts[index + 1].start() if index + 1 < len(starts) else len(job_text)
+        blocks.append((match.group(1).strip(), job_text[match.start():end]))
+    return blocks
+
+
 # merge-queue validation path
 validate = read_workflow("validate_game_data.yml")
 review = job_block(validate, "review")
@@ -66,23 +76,22 @@ check(
     "the review job has a merge_group pass step",
     "- name: Merge queue pass\n        if: github.event_name == 'merge_group'" in review,
 )
-for step in (
-    "Checkout",
-    "Cache Godot imports",
-    "Setup Godot",
-    "Import project",
-    "Review the diff",
-    "Fresh review (second model)",
-):
-    check(
-        f"review step {step} is skipped on merge_group",
-        f"- name: {step}\n        if: github.event_name != 'merge_group'" in review,
-    )
-for step in ("Upload the review", "Comment on the pull request"):
-    check(
-        f"review step {step} is skipped on merge_group",
-        f"- name: {step}\n        if: always() && github.event_name != 'merge_group'" in review,
-    )
+review_steps = step_blocks(review)
+check(
+    "the review job lists its steps",
+    len(review_steps) >= 8,
+    str([name for name, _ in review_steps]),
+)
+unguarded = [
+    name
+    for name, block in review_steps
+    if name != "Merge queue pass" and "github.event_name != 'merge_group'" not in block
+]
+check(
+    "every review step except Merge queue pass is guarded against merge_group",
+    not unguarded,
+    ", ".join(unguarded),
+)
 
 # Dependabot auto-merge contract
 dependabot = read_workflow("dependabot_auto_merge.yml")
@@ -116,6 +125,12 @@ check(
     "Sync Localization arms auto-merge with the bot token before falling back",
     'if [ -n "${BOT_TOKEN:-}" ] && GH_TOKEN="$BOT_TOKEN" gh pr merge "$pr" --auto --merge; then' in sync
     and 'elif gh pr merge "$pr" --auto --merge; then' in sync,
+)
+check(
+    "Sync Localization announces the GITHUB_TOKEN fallback",
+    'elif gh pr merge "$pr" --auto --merge; then\n'
+    '            echo "::notice::PR_BRANCH_BOT_TOKEN was unset or could not arm auto-merge; GITHUB_TOKEN armed PR #$pr instead."'
+    in sync,
 )
 check(
     "Sync Localization never passes --delete-branch on a command line",
@@ -162,6 +177,13 @@ check(
     and 'throw "the exported Windows binary exited $($proc.ExitCode)"' in windows_smoke,
 )
 check(
+    "windows-smoke scans boot errors and ignores only exit-cleanup leak notices",
+    "'^(SCRIPT ERROR|ERROR|Parse Error)'" in windows_smoke
+    and "resources still in use at exit|were leaked at exit|Texture with GL ID of \\d+: leaked" in windows_smoke
+    and "if ($bad) { $bad | ForEach-Object { $_.Line }; throw 'the exported Windows binary logged errors while booting' }"
+    in windows_smoke,
+)
+check(
     "web-smoke boots the exported build through Tools/web_smoke.cjs",
     "cp Tools/web_smoke.cjs reports/web-smoke/smoke.cjs" in web_smoke
     and "node reports/web-smoke/smoke.cjs" in web_smoke,
@@ -184,6 +206,12 @@ check(
 check(
     "web_smoke.cjs waits for the engine main loop (the #status overlay removed, canvas sized)",
     "!document.getElementById('status')" in web_script and "canvas.width > 0" in web_script,
+)
+check(
+    "web_smoke.cjs fails the run when the engine never reaches its main loop",
+    "problems.push(`boot: engine did not reach its main loop" in web_script
+    and "if (verdict.length > 0)" in web_script
+    and "process.exit(1);" in web_script,
 )
 preflight_text = (ROOT / "Tools" / "preflight.ps1").read_text(encoding="utf-8")
 check(
