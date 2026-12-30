@@ -69,10 +69,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh pr list --repo "$GITHUB_REPOSITORY" --state open --base main --limit 1000 \
-            --json number,headRefName,isDraft,mergeable,headRepository \
-            --jq '.[] | select(.isDraft == false and .mergeable == "CONFLICTING") | "\(.number) \(.headRefName) \(.headRepository.nameWithOwner // "-")"' \
-            | awk -v repo="$GITHUB_REPOSITORY" '$3 == repo { print $1, $2 }' > "$RUNNER_TEMP/conflicted.txt"
+          for attempt in 1 2 3; do
+            gh pr list --repo "$GITHUB_REPOSITORY" --state open --base main --limit 1000 \
+              --json number,headRefName,isDraft,mergeable,headRepository \
+              --jq '.[] | select(.isDraft == false) | "\(.number) \(.headRefName) \(.headRepository.nameWithOwner // "-") \(.mergeable)"' \
+              > "$RUNNER_TEMP/open.txt"
+            unknown="$(awk '$4 == "UNKNOWN"' "$RUNNER_TEMP/open.txt" | wc -l | tr -d ' ')"
+            if [ "$unknown" = "0" ]; then break; fi
+            echo "::notice::${unknown} pull request(s) still report mergeable UNKNOWN (attempt ${attempt})."
+            sleep 10
+          done
+          awk -v repo="$GITHUB_REPOSITORY" '$3 == repo && $4 == "CONFLICTING" { print $1, $2 }' \
+            "$RUNNER_TEMP/open.txt" > "$RUNNER_TEMP/conflicted.txt"
           count="$(wc -l < "$RUNNER_TEMP/conflicted.txt" | tr -d ' ')"
           echo "count=${count}" >> "$GITHUB_OUTPUT"
           echo "Open pull requests into main with a conflict: ${count}."
@@ -220,7 +228,14 @@ jobs:
                   *) echo "PR #${pr} now conflicts outside Docs/: ${path}"; exit 1 ;;
                 esac
               done
+              hand=()
               for path in "${conflicted[@]}"; do
+                hdr="$( { git show ":2:$path" 2>/dev/null || git show ":3:$path" 2>/dev/null; } \
+                  | head -n 1 || true )"
+                case "$hdr" in
+                  *"GENERATED FILE"*|*gen_code_index.gd*) ;;
+                  *) hand+=("$path") ;;
+                esac
                 git rm --quiet --force --ignore-unmatch -- "$path"
                 rm -f -- "$path"
               done
@@ -236,7 +251,7 @@ jobs:
               fi
               godot --headless --path . --script res://Tools/gen_code_index.gd
               missing=()
-              for path in "${conflicted[@]}"; do
+              for path in "${hand[@]}"; do
                 [ -e "$path" ] || missing+=("$path")
               done
               if [ "${#missing[@]}" -gt 0 ]; then
@@ -251,7 +266,8 @@ jobs:
               git commit --quiet \
                 -m "Merge branch 'main' into ${branch}" \
                 -m "The Docs/ conflict is rebuilt from the merged tree by Tools/gen_code_index.gd (Update PR Branches)."
-              printf '%s %s %s\n' "$pr" "$branch" "$(git rev-parse HEAD)" >> "$RUNNER_TEMP/push.txt"
+              printf '%s %s %s %s\n' "$pr" "$branch" "$head_sha" "$(git rev-parse HEAD)" \
+                >> "$RUNNER_TEMP/push.txt"
               echo "Rebuilt the merged index for PR #${pr}; the push step sends it."
             )
             rc=$?
@@ -282,10 +298,11 @@ jobs:
           if [ -s "$RUNNER_TEMP/push.txt" ]; then
             GH_TOKEN="$BOT_TOKEN" gh auth setup-git
           fi
-          while read -r pr branch merged; do
+          while read -r pr branch head_sha merged; do
             push_log="$RUNNER_TEMP/push-${pr}.log"
-            if GH_TOKEN="$BOT_TOKEN" git push --quiet origin "${merged}:refs/heads/${branch}" \
-               > "$push_log" 2>&1; then
+            if GH_TOKEN="$BOT_TOKEN" git push --quiet --no-verify \
+               --force-with-lease="refs/heads/${branch}:${head_sha}" \
+               origin "${merged}:refs/heads/${branch}" > "$push_log" 2>&1; then
               echo "Pushed ${merged} onto ${branch}; that push starts the pull_request run auto-merge waits for."
             elif grep -qE 'non-fast-forward|fetch first|stale info' "$push_log"; then
               echo "::notice::${branch} moved while this sweep ran; the next sweep tries again."
