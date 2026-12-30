@@ -5,8 +5,8 @@ name: Dependabot Auto-Merge
 # main (`validate`, `Scripts and tests`, `Second-pass review`) still run on it: the only thing
 # missing was someone clicking Merge. This arms auto-merge for a patch or minor Dependabot pull
 # request once its `Validate Game Data` run is green, and GitHub lands it when the remaining
-# required checks pass; a major bump, an unknown author or an unreadable version pair is left for
-# a human (fail closed).
+# required checks pass; a major bump, an unknown author, a truncated body or an unreadable /
+# missing version pair is left for a human (fail closed).
 #
 # `workflow_run`, not `pull_request_target`: GitHub restricts `pull_request_target` on public
 # repositories by default (the run fails at startup without an Actions policy change), and a
@@ -55,6 +55,10 @@ jobs:
             echo "::notice::PR #$pr author is ${author}, not dependabot[bot]; not arming auto-merge."
             exit 0
           fi
+          if jq -r .body "$RUNNER_TEMP/dependabot-pr.json" | grep -qi 'Description has been truncated'; then
+            echo "::notice::PR #$pr body is truncated, so not every version pair may be readable; leaving it for a human."
+            exit 0
+          fi
           # Dependabot writes a `| Package | From | To |` table for grouped updates and
           # `Updates ... from X to Y` / `Bumps ... from X to Y` lines for single ones. Only those
           # lines are read (never quoted release notes), and any row or line whose version pair
@@ -78,6 +82,40 @@ jobs:
           ' | sort -u)"
           if [ -z "$pairs" ] || printf '%s\n' "$pairs" | grep -qx UNREADABLE; then
             echo "::notice::could not read every version pair from PR #$pr; leaving it for a human."
+            exit 0
+          fi
+          declared="$(jq -r .body "$RUNNER_TEMP/dependabot-pr.json" | awk '
+            /^Bumps .* group .*with [0-9]+ updates?/ && !/ from .* to / {
+              if (match($0, /with [0-9]+ updates?/)) {
+                s = substr($0, RSTART + 5);
+                sub(/ .*/, "", s);
+                print s;
+                exit
+              }
+            }')"
+          read_pkgs="$(jq -r .body "$RUNNER_TEMP/dependabot-pr.json" | tr -d '\140\015' | awk '
+            function norm(s) {
+              sub(/^ +/, "", s); sub(/ +$/, "", s);
+              sub(/^\[/, "", s); sub(/\].*$/, "", s);
+              gsub(/`/, "", s);
+              return s;
+            }
+            substr($0, 1, 1) == "|" {
+              split($0, f, "|");
+              name = norm(f[2]);
+              if (name == "" || name == "Package" || name ~ /^-+$/) next;
+              pkgs[name] = 1; next;
+            }
+            /^Updates / {
+              rest = substr($0, 9);
+              sub(/ from .*$/, "", rest);
+              name = norm(rest);
+              if (name != "") pkgs[name] = 1;
+            }
+            END { n = 0; for (k in pkgs) n++; print n }
+          ')"
+          if [ -n "$declared" ] && [ "$read_pkgs" -lt "$declared" ]; then
+            echo "::notice::PR #$pr declares ${declared} updates but only ${read_pkgs} package names could be read; leaving it for a human."
             exit 0
           fi
           while read -r from to; do

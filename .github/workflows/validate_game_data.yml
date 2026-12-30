@@ -781,9 +781,13 @@ jobs:
               echo "::error::a workflow_dispatch review may only stand in for refs/heads/chore/sync-localization (got ${GITHUB_REF:-none})"
               exit 1
             fi
-            base="$(gh pr view "$PR_NUMBER" --json baseRefOid --jq .baseRefOid)"
-            if [ -z "$base" ]; then
-              echo "::error::could not read the base commit of pull request ${PR_NUMBER}; refusing the catalog-only review skip"
+            meta="$(gh pr view "$PR_NUMBER" --json headRefName,headRefOid,baseRefName,baseRefOid)"
+            head_ref="$(jq -r .headRefName <<< "$meta")"
+            head_oid="$(jq -r .headRefOid <<< "$meta")"
+            base_name="$(jq -r .baseRefName <<< "$meta")"
+            base="$(jq -r .baseRefOid <<< "$meta")"
+            if [ "$head_ref" != "chore/sync-localization" ] || [ "$head_oid" != "${GITHUB_SHA}" ] || [ "$base_name" != "main" ] || [ -z "$base" ]; then
+              echo "::error::a dispatched review must be the chore/sync-localization pull request at ${GITHUB_SHA} into main (got ${head_ref}@${head_oid} into ${base_name})"
               exit 1
             fi
             outside="$(git diff --name-only "$base"...HEAD -- . ':!Data/Localization/')" \
