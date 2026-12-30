@@ -93,6 +93,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Nightly fuzz and soak sweep
+        id: nightly_sweep
         if: github.event_name == 'schedule'
         timeout-minutes: 15
         run: |
@@ -124,7 +125,7 @@ jobs:
       # nodes or static memory fails the night instead of a player's third run. The pull
       # request gate runs the same suite at its default cycle count.
       - name: Nightly scene soak (orphans and memory)
-        if: github.event_name == 'schedule'
+        if: ${{ !cancelled() && github.event_name == 'schedule' && steps.nightly_sweep.outcome != 'skipped' }}
         timeout-minutes: 15
         env:
           HOLO_SOAK_CYCLES: "24"

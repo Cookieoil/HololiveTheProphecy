@@ -151,7 +151,7 @@ AUDIO_FILE_NAME	const	Tools/SnapshotRunner.gd:37-37	: String = "_snapshot_audio.
 AUDIO_PATH	const	GDTest/AccessibilityPlaytestTest.gd:19-19	: String = "user://_accessibility_audio.json"
 AUDIO_PATH	const	GDTest/BattleControllerPlaytestTest.gd:20-20	: String = "user://_padtest_audio.json"
 AUDIO_PATH	const	GDTest/BattleScenePlaytestTest.gd:25-25	: String = "user://_playtest_audio.json"
-AUDIO_PATH	const	GDTest/BattleSceneSoakTest.gd:21-21	: String = "user://_soak_audio.json"
+AUDIO_PATH	const	GDTest/BattleSceneSoakTest.gd:22-22	: String = "user://_soak_audio.json"
 AUDIO_PATH	const	GDTest/CanvasDropdownPlaytestTest.gd:21-21	: String = "user://_dropdown_audio.json"
 AUDIO_PATH	const	GDTest/DisplayDebugPlaytestTest.gd:22-22	: String = "user://_display_debug_audio.json"
 AUDIO_PATH	const	GDTest/DisplayRevertPlaytestTest.gd:24-24	: String = "user://_revert_audio.json"
@@ -558,7 +558,7 @@ CONSENT_GATE	const	Scenes/HUD/UiLayers.gd:35-35	: int = 35
 CONSENT_PATH	const	GDTest/AccessibilityPlaytestTest.gd:18-18	: String = "user://_accessibility_consent.json"
 CONSENT_PATH	const	GDTest/BattleControllerPlaytestTest.gd:19-19	: String = "user://_padtest_consent.json"
 CONSENT_PATH	const	GDTest/BattleScenePlaytestTest.gd:24-24	: String = "user://_playtest_consent.json"
-CONSENT_PATH	const	GDTest/BattleSceneSoakTest.gd:20-20	: String = "user://_soak_consent.json"
+CONSENT_PATH	const	GDTest/BattleSceneSoakTest.gd:21-21	: String = "user://_soak_consent.json"
 CONSENT_PATH	const	GDTest/CanvasDropdownPlaytestTest.gd:20-20	: String = "user://_dropdown_consent.json"
 CONSENT_PATH	const	GDTest/DisplayDebugPlaytestTest.gd:21-21	: String = "user://_display_debug_consent.json"
 CONSENT_PATH	const	GDTest/DisplayRevertPlaytestTest.gd:23-23	: String = "user://_revert_consent.json"
@@ -806,7 +806,7 @@ DISABLED_PROMPT	const	Scenes/HUD/ControllerTabView.gd:37-37	: String
 DISCARD_STAT_PATH	const	Scenes/BattleScene/PileViewerBinding.gd:35-35	: String
 DISPLAY_DIR	const	GDTest/AccessibilityPlaytestTest.gd:21-21	: String = "user://_accessibility_display"
 DISPLAY_DIR	const	GDTest/BattleScenePlaytestTest.gd:27-27	: String = "user://_playtest_display"
-DISPLAY_DIR	const	GDTest/BattleSceneSoakTest.gd:23-23	: String = "user://_soak_display"
+DISPLAY_DIR	const	GDTest/BattleSceneSoakTest.gd:24-24	: String = "user://_soak_display"
 DISPLAY_DIR	const	GDTest/CanvasDropdownPlaytestTest.gd:23-23	: String = "user://_dropdown_display"
 DISPLAY_DIR	const	GDTest/DisplayDebugPlaytestTest.gd:23-23	: String = "user://_display_debug_display"
 DISPLAY_DIR	const	GDTest/DisplayRevertPlaytestTest.gd:26-26	: String = "user://_revert_display"
@@ -1238,7 +1238,7 @@ HOTKEY_FLAG	const	Scenes/BattleScene/BattleScene.gd:133-133	: String = "combat_h
 HOTKEY_PATH	const	GDTest/AccessibilityPlaytestTest.gd:20-20	: String = "user://_accessibility_hotkeys.json"
 HOTKEY_PATH	const	GDTest/BattleControllerPlaytestTest.gd:21-21	: String = "user://_padtest_hotkeys.json"
 HOTKEY_PATH	const	GDTest/BattleScenePlaytestTest.gd:26-26	: String = "user://_playtest_hotkeys.json"
-HOTKEY_PATH	const	GDTest/BattleSceneSoakTest.gd:22-22	: String = "user://_soak_hotkeys.json"
+HOTKEY_PATH	const	GDTest/BattleSceneSoakTest.gd:23-23	: String = "user://_soak_hotkeys.json"
 HOTKEY_PATH	const	GDTest/CanvasDropdownPlaytestTest.gd:22-22	: String = "user://_dropdown_hotkeys.json"
 HOTKEY_PATH	const	GDTest/DisplayRevertPlaytestTest.gd:25-25	: String = "user://_revert_hotkeys.json"
 HOTKEY_PATH	const	GDTest/GeneralTabPlaytestTest.gd:30-30	: String = "user://_general_hotkeys.json"
@@ -1776,6 +1776,7 @@ MERGE_SETTLE_MILLIS	const	GDTest/CardMergeAnimationTest.gd:24-24	: int = 900
 MERGE_Z_INDEX	const	Scenes/Cards/CardAnimator.gd:28-28	: int = 45
 MESSAGE_METHODS	const	Tools/TrivialAssertionRule.gd:22-22	: Array[String]
 META_PREFIX	const	Skills/KeywordGlossary.gd:24-24	: String = "kw:"
+METRIC_KEYS	const	GDTest/BattleSceneSoakTest.gd:19-19	: PackedStringArray
 MIGRATIONS_PREFIX	const	Tools/OneWayDoorClassifier.gd:20-20	: String = "Server/supabase/migrations/"
 MINIMAL_CAPTION	const	Scenes/HUD/GeneralTabView.gd:39-39	: String = "Minimal Tooltips"
 MINOR_FADE_END	const	Scenes/BattleUnit/HealthBarTicks.gd:22-22	: float = 30.0
@@ -2251,7 +2252,7 @@ SANITY_MAX_TARGET_COUNT	const	Tools/GameDataValidator.gd:47-47	: int = 10
 SANITY_MIN_HP	const	Tools/GameDataValidator.gd:50-50	: int = 1
 SAVE_FILE_NAME	const	Tools/SnapshotRunner.gd:47-47	: String = "_snapshot_run_save.json"
 SAVE_NAME	const	GDTest/RunSaveCheckpointTest.gd:15-15	: String = "run_save.json"
-SAVE_PATH	const	GDTest/BattleSceneSoakTest.gd:24-24	: String = "user://_soak_run_save.json"
+SAVE_PATH	const	GDTest/BattleSceneSoakTest.gd:25-25	: String = "user://_soak_run_save.json"
 SAVE_QUIT_KEY	const	Scenes/HUD/PauseMenuOverlay.gd:37-37	: String = "ui.pause.save_and_quit"
 SAVE_QUIT_TEXT	const	Scenes/HUD/PauseMenuOverlay.gd:38-38	: String = "Save and Quit"
 SCALES	const	GDTest/InventoryViewportPlaytestTest.gd:19-19	: Array[float] = [1.15, 1.3, 1.5]
@@ -2908,7 +2909,7 @@ TIMES_SIGN	const	Core/Gameplay/GameplaySettings.gd:34-34	: String = "×"
 TIME_SCALE	const	GDTest/AccessibilityPlaytestTest.gd:22-22	: float = 8.0
 TIME_SCALE	const	GDTest/BattleControllerPlaytestTest.gd:28-28	: float = 8.0
 TIME_SCALE	const	GDTest/BattleScenePlaytestTest.gd:32-32	: float = 8.0
-TIME_SCALE	const	GDTest/BattleSceneSoakTest.gd:19-19	: float = 8.0
+TIME_SCALE	const	GDTest/BattleSceneSoakTest.gd:20-20	: float = 8.0
 TIME_SCALE	const	GDTest/BattleStagePlaytestTest.gd:22-22	: float = 4.0
 TIME_SCALE	const	GDTest/CanvasDropdownPlaytestTest.gd:24-24	: float = 8.0
 TIME_SCALE	const	GDTest/ConvertButtonTest.gd:38-38	: float = 8.0
@@ -3980,7 +3981,7 @@ _collect_global_signals	func	Tools/gen_code_index.gd:423-453	() -> Array[Diction
 _collect_markdown	func	GDTest/AgentReferenceLibraryTest.gd:111-119	(dir_path: String, found: PackedStringArray) -> void
 _collect_markers	func	Tools/triage.gd:77-85	() -> Array[Dictionary]
 _collect_payloads	func	GDTest/HudTooltipTest.gd:372-381	(root: Node, into: Array[Dictionary]) -> void
-_collect_problems	func	GDTest/BattleSceneSoakTest.gd:68-84	(index: int, baseline: Dictionary[String, float], metrics: Dictionary[String, float], problems: Array[String]) -> void
+_collect_problems	func	GDTest/BattleSceneSoakTest.gd:71-94	(index: int, baseline: Dictionary[String, float], metrics: Dictionary[String, float], problems: Array[String]) -> void
 _collect_rigs	func	Tools/check_spine_runtime.gd:80-93	(dir_path: String, result: PackedStringArray) -> void
 _collect_scenes	func	Tools/gen_code_index.gd:456-460	() -> Array[Dictionary]
 _collect_scripts	func	GDTest/DeterminismTest.gd:151-162	(dir_path: String, found: PackedStringArray) -> void
@@ -4197,7 +4198,7 @@ _disconnect_bus	func	Managers/TelemetryManager.gd:638-659	() -> void
 _dismiss_consent	func	GDTest/AccessibilityPlaytestTest.gd:141-145	() -> void
 _dismiss_consent	func	GDTest/BattleControllerPlaytestTest.gd:222-226	() -> void
 _dismiss_consent	func	GDTest/BattleScenePlaytestTest.gd:692-696	() -> void
-_dismiss_consent	func	GDTest/BattleSceneSoakTest.gd:107-119	(scene: BattleScene) -> void
+_dismiss_consent	func	GDTest/BattleSceneSoakTest.gd:118-130	(scene: BattleScene) -> void
 _dismiss_consent	func	GDTest/BattleStagePlaytestTest.gd:132-136	() -> void
 _dismiss_consent	func	GDTest/CanvasDropdownPlaytestTest.gd:166-170	() -> void
 _dismiss_consent	func	GDTest/ConvertButtonTest.gd:111-115	() -> void
@@ -4603,7 +4604,7 @@ _frames	func	GDTest/AccessibilityPlaytestTest.gd:157-159	(count: int) -> void
 _frames	func	GDTest/AllyKitHitTestTest.gd:59-61	(count: int) -> void
 _frames	func	GDTest/BattleControllerPlaytestTest.gd:238-240	(count: int) -> void
 _frames	func	GDTest/BattleScenePlaytestTest.gd:708-710	(count: int) -> void
-_frames	func	GDTest/BattleSceneSoakTest.gd:130-132	(count: int) -> void
+_frames	func	GDTest/BattleSceneSoakTest.gd:142-144	(count: int) -> void
 _frames	func	GDTest/BattleStagePlaytestTest.gd:78-80	(count: int) -> void
 _frames	func	GDTest/CanvasDropdownPlaytestTest.gd:182-184	(count: int) -> void
 _frames	func	GDTest/CardDrawAnimationTest.gd:94-96	(count: int) -> void
@@ -5364,7 +5365,7 @@ _mount	func	GDTest/UnitUIStyleTest.gd:32-43	() -> UnitUI
 _mount_in_row	func	GDTest/UnitHudReadabilityTest.gd:45-63	(unit: Unit, row_height: float) -> UnitUI
 _mount_merge_plate	func	Scenes/Cards/CardUI.gd:429-430	(plate: ForgePlate, start_centre: Vector2, plate_name: String) -> void
 _mount_page	func	Scenes/HUD/SettingsPopup.gd:590-592	static (page: ScrollContainer, view: Control) -> void
-_mount_play_and_free	func	GDTest/BattleSceneSoakTest.gd:87-104	() -> void
+_mount_play_and_free	func	GDTest/BattleSceneSoakTest.gd:97-115	() -> bool
 _mount_scene	func	GDTest/AudioSystemTest.gd:719-733	() -> BattleScene
 _mounted	func	GDTest/AllyKitHitTestTest.gd:40-56	(is_enemy: bool) -> UnitUI
 _mounted_panel	func	GDTest/DebugMenuTest.gd:354-360	() -> DebugMenuPopup
@@ -6188,13 +6189,13 @@ _remaining	var	Scenes/HUD/DisplayRevertDialog.gd:78-78	: float = 0.0
 _remove	func	Core/Save/RunSaveStore.gd:160-166	(path: String) -> bool
 _remove_dir	func	GDTest/DisplayOptionBindingTest.gd:107-113	(path: String) -> void
 _remove_dir	func	Tools/check_navigation.gd:603-614	(dir_path: String) -> void
-_remove_file	func	GDTest/BattleSceneSoakTest.gd:135-137	(path: String) -> void
+_remove_file	func	GDTest/BattleSceneSoakTest.gd:147-149	(path: String) -> void
 _remove_tree	func	GDTest/AccessibilityPlaytestTest.gd:176-184	(path: String) -> void
 _remove_tree	func	GDTest/AccessibilitySettingsTest.gd:30-38	(path: String) -> void
 _remove_tree	func	GDTest/AudioSystemTest.gd:41-48	(path: String) -> void
 _remove_tree	func	GDTest/BattleControllerPlaytestTest.gd:266-274	(path: String) -> void
 _remove_tree	func	GDTest/BattleScenePlaytestTest.gd:57-65	(path: String) -> void
-_remove_tree	func	GDTest/BattleSceneSoakTest.gd:140-155	(path: String) -> void
+_remove_tree	func	GDTest/BattleSceneSoakTest.gd:152-167	(path: String) -> void
 _remove_tree	func	GDTest/BattleStagePlaytestTest.gd:65-75	(path: String) -> void
 _remove_tree	func	GDTest/CanvasDropdownPlaytestTest.gd:201-209	(path: String) -> void
 _remove_tree	func	GDTest/ControllerSettingsTest.gd:40-47	(path: String) -> void
@@ -6689,7 +6690,7 @@ _snapshot	func	GDTest/DebugMenuTest.gd:93-106	(hand: int = 3, max_hand: int = 7)
 _snapshot	var	Scenes/BattleScene/ControllerOptionBinding.gd:27-27	: Dictionary = {}
 _snapshot	var	Scenes/BattleScene/GeneralOptionBinding.gd:55-55	: Dictionary = {}
 _snapshot_slots	func	Scenes/Cards/HandBar.gd:282-286	() -> Dictionary[CardUI, Vector2]
-_soak_cycles	func	GDTest/BattleSceneSoakTest.gd:61-65	() -> int
+_soak_cycles	func	GDTest/BattleSceneSoakTest.gd:64-68	() -> int
 _socket	func	GDTest/ItemSocketTest.gd:144-148	(catalogue: Dictionary, bag: GridInventory, host: PlacedItem, stone_id: String, slot: int) -> void
 _socket_at_drop	func	Scenes/HUD/InventoryPopup.gd:610-621	() -> bool
 _socket_box	func	Scenes/HUD/InventoryInspector.gd:428-437	(primary: bool, lit: bool) -> StyleBoxFlat
@@ -7206,7 +7207,7 @@ _wait_for_player_action	func	GDTest/AccessibilityPlaytestTest.gd:162-167	() -> v
 _wait_for_player_action	func	GDTest/BattleControllerPlaytestTest.gd:243-248	() -> void
 _wait_for_player_action	func	GDTest/BattleEndTest.gd:643-647	(scene: BattleScene) -> void
 _wait_for_player_action	func	GDTest/BattleScenePlaytestTest.gd:737-742	() -> void
-_wait_for_player_action	func	GDTest/BattleSceneSoakTest.gd:122-127	(scene: BattleScene) -> void
+_wait_for_player_action	func	GDTest/BattleSceneSoakTest.gd:133-139	(scene: BattleScene) -> bool
 _wait_for_player_action	func	GDTest/BattleStagePlaytestTest.gd:139-144	() -> void
 _wait_for_player_action	func	GDTest/CanvasDropdownPlaytestTest.gd:187-192	() -> void
 _wait_for_player_action	func	GDTest/ConvertButtonTest.gd:118-123	() -> void
@@ -7399,7 +7400,7 @@ after_test	func	GDTest/AccessibilityProfileCoverageTest.gd:20-22	() -> void
 after_test	func	GDTest/BattleControllerPlaytestTest.gd:39-46	() -> void
 after_test	func	GDTest/BattleEndTest.gd:404-407	() -> void
 after_test	func	GDTest/BattleScenePlaytestTest.gd:47-54	() -> void
-after_test	func	GDTest/BattleSceneSoakTest.gd:33-40	() -> void
+after_test	func	GDTest/BattleSceneSoakTest.gd:34-41	() -> void
 after_test	func	GDTest/BattleStagePlaytestTest.gd:57-62	() -> void
 after_test	func	GDTest/CanvasDropdownPlaytestTest.gd:35-42	() -> void
 after_test	func	GDTest/CardDrawAnimationTest.gd:87-91	() -> void
@@ -7585,7 +7586,7 @@ before_test	func	GDTest/AudioSystemTest.gd:36-38	() -> void
 before_test	func	GDTest/BattleControllerPlaytestTest.gd:34-36	() -> void
 before_test	func	GDTest/BattleEndTest.gd:400-401	() -> void
 before_test	func	GDTest/BattleScenePlaytestTest.gd:42-44	() -> void
-before_test	func	GDTest/BattleSceneSoakTest.gd:27-30	() -> void
+before_test	func	GDTest/BattleSceneSoakTest.gd:28-31	() -> void
 before_test	func	GDTest/BattleStagePlaytestTest.gd:51-54	() -> void
 before_test	func	GDTest/CanvasDropdownPlaytestTest.gd:30-32	() -> void
 before_test	func	GDTest/CardDrawAnimationTest.gd:82-84	() -> void
@@ -10873,7 +10874,7 @@ test_removing_a_feature_flag_is_a_one_way_door	func	GDTest/OneWayDoorReviewTest.
 test_removing_one_flag_while_adding_another_is_still_a_door	func	GDTest/OneWayDoorReviewTest.gd:170-185	() -> void
 test_reopening_the_window_starts_with_the_drawer_closed	func	GDTest/InventoryGuardPlaytestTest.gd:283-295	() -> void
 test_repeated_credential_refusals_stop_this_launch_without_arming_the_retry	func	GDTest/TelemetryUploaderAuthTest.gd:97-119	() -> void
-test_repeated_mount_and_free_leaves_no_orphan_nodes_or_memory_growth	func	GDTest/BattleSceneSoakTest.gd:45-56	() -> void
+test_repeated_mount_and_free_leaves_no_orphan_nodes_or_memory_growth	func	GDTest/BattleSceneSoakTest.gd:46-59	() -> void
 test_replacing_a_socketed_stone_shows_where_the_old_one_landed	func	GDTest/InventoryGuardPlaytestTest.gd:687-719	() -> void
 test_requests_carry_the_anon_key_as_a_bearer_token_too	func	GDTest/TelemetryUploaderTest.gd:421-431	() -> void
 test_requests_name_the_build_in_both_headers	func	GDTest/TelemetryUploaderTest.gd:453-465	() -> void

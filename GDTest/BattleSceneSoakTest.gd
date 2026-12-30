@@ -16,6 +16,7 @@ const TEARDOWN_FRAMES: int = 2
 const MAX_ORPHAN_GROWTH: float = 0.0
 const MAX_NODE_GROWTH: float = 0.0
 const MAX_MEMORY_GROWTH_MB: float = 32.0
+const METRIC_KEYS: PackedStringArray = ["orphan_nodes", "node_count", "static_memory_mb"]
 const TIME_SCALE: float = 8.0
 const CONSENT_PATH: String = "user://_soak_consent.json"
 const AUDIO_PATH: String = "user://_soak_audio.json"
@@ -47,7 +48,9 @@ func test_repeated_mount_and_free_leaves_no_orphan_nodes_or_memory_growth() -> v
 	var baseline: Dictionary[String, float] = {}
 	var problems: Array[String] = []
 	for index: int in range(cycles):
-		await _mount_play_and_free()
+		var reached: bool = await _mount_play_and_free()
+		if not reached:
+			problems.append("cycle %d: the board never reached the player action" % index)
 		var metrics: Dictionary[String, float] = PlaytestMetrics.sample()
 		if index == 0:
 			baseline = metrics
@@ -71,6 +74,13 @@ func _collect_problems(
 	metrics: Dictionary[String, float],
 	problems: Array[String]
 ) -> void:
+	var missing: bool = false
+	for key: String in METRIC_KEYS:
+		if not baseline.has(key) or not metrics.has(key):
+			problems.append("cycle %d: metric `%s` missing from PlaytestMetrics.sample()" % [index, key])
+			missing = true
+	if missing:
+		return
 	var orphan_growth: float = metrics.get("orphan_nodes", 0.0) - baseline.get("orphan_nodes", 0.0)
 	var node_growth: float = metrics.get("node_count", 0.0) - baseline.get("node_count", 0.0)
 	var memory_growth: float = metrics.get("static_memory_mb", 0.0) - baseline.get("static_memory_mb", 0.0)
@@ -84,7 +94,7 @@ func _collect_problems(
 		problems.append("cycle %d: %s over budget" % [index, key])
 
 
-func _mount_play_and_free() -> void:
+func _mount_play_and_free() -> bool:
 	TelemetryConsent.reset_launch_flag()
 	RunSaveStore.clear_path(SAVE_PATH)
 	_remove_file(SAVE_PATH + ".tmp")
@@ -98,10 +108,11 @@ func _mount_play_and_free() -> void:
 	scene.language_settings_path_override = DISPLAY_DIR.path_join("language.json")
 	add_child(scene)
 	await _dismiss_consent(scene)
-	await _wait_for_player_action(scene)
+	var reached: bool = await _wait_for_player_action(scene)
 	await _frames(SETTLE_FRAMES)
 	scene.queue_free()
 	await _frames(TEARDOWN_FRAMES)
+	return reached
 
 
 func _dismiss_consent(scene: BattleScene) -> void:
@@ -119,12 +130,13 @@ func _dismiss_consent(scene: BattleScene) -> void:
 	await _frames(2)
 
 
-func _wait_for_player_action(scene: BattleScene) -> void:
+func _wait_for_player_action(scene: BattleScene) -> bool:
 	for _i: int in range(MAX_WAIT_FRAMES):
 		var state: GameState = scene.game_manager.state
 		if state != null and state.hand.size() > 0 and state.actions_left > 0:
-			return
+			return true
 		await get_tree().process_frame
+	return false
 
 
 func _frames(count: int) -> void:
