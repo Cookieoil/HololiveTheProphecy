@@ -33,5 +33,5 @@ jobs:
             echo "main ${sha} already has ${count} Validate Game Data run(s); nothing to dispatch."
             exit 0
           fi
-          gh workflow run validate_game_data.yml --ref main
+          gh workflow run validate_game_data.yml --repo "$GITHUB_REPOSITORY" --ref main
           echo "dispatched Validate Game Data on main (${sha})"
