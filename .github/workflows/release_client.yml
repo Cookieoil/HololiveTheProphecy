@@ -80,10 +80,10 @@ jobs:
         run: |
           set -euo pipefail
           VERDICT="$(gh api \
-            "repos/$GITHUB_REPOSITORY/actions/workflows/validate_game_data.yml/runs?head_sha=$GITHUB_SHA&event=push&per_page=50" \
-            --jq '[.workflow_runs[] | select(.status == "completed")] | first | .conclusion // ""')"
-          if [ "$VERDICT" != "success" ]; then
-            echo "::error::no successful Validate Game Data push run for $GITHUB_SHA (got '${VERDICT:-none}')"
+            "repos/$GITHUB_REPOSITORY/actions/workflows/validate_game_data.yml/runs?head_sha=$GITHUB_SHA&per_page=50" \
+            --jq '[.workflow_runs[] | select(.status == "completed" and .conclusion == "success")] | length')"
+          if [ "${VERDICT:-0}" -lt 1 ]; then
+            echo "::error::no successful Validate Game Data run for $GITHUB_SHA (push or dispatched)"
             exit 1
           fi
 

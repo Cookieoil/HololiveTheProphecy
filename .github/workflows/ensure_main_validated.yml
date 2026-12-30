@@ -1,0 +1,37 @@
+# .github/workflows/ensure_main_validated.yml
+name: Ensure Main Validated
+
+# A pull request merged by an auto-merge armed with GITHUB_TOKEN does not trigger `push`
+# workflows, so its merge commit on main can have no Validate Game Data run at all. This
+# half-hourly check dispatches Validate Game Data on main when the head commit has no run,
+# so the release tag guard and the UI pixel-diff baseline always find a validated main head.
+on:
+  schedule:
+    - cron: "23,53 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ensure:
+    name: Dispatch validation for an unvalidated main head
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Check the main head commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          count="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/validate_game_data.yml/runs?head_sha=${sha}&per_page=1" --jq .total_count)"
+          if [ "$count" -gt 0 ]; then
+            echo "main ${sha} already has ${count} Validate Game Data run(s); nothing to dispatch."
+            exit 0
+          fi
+          gh workflow run validate_game_data.yml --ref main
+          echo "dispatched Validate Game Data on main (${sha})"

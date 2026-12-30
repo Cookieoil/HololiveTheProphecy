@@ -10,7 +10,9 @@ turns a green commit into the file a player downloads. Local entry point for the
 1. Bump `config/version` in `project.godot` (`"0.1.0"` -> `"0.2.0"`).
 2. Land the bump on `main` and wait for `Validate Game Data` to pass on that commit, then tag and
    push: `git tag v0.2.0 && git push origin v0.2.0`. The `version` job refuses a tag whose commit
-   has no successful `Validate Game Data` push run.
+   has no successful `Validate Game Data` run (a push run, or the dispatch the half-hourly
+   `.github/workflows/ensure_main_validated.yml` makes for a commit an auto-merge landed
+   without a push run).
 3. `Release Client` exports Windows, Linux and Web from `Tools/export_presets.ci.cfg` (copied over
    the gitignored `export_presets.cfg`), runs `Tools/sanitize_export.py --scrub` then `--audit` on
    each build, smoke-boots the scrubbed Linux binary under `xvfb-run` for 180 fixed frames (exit 0
