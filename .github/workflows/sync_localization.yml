@@ -94,9 +94,17 @@ jobs:
         if: steps.open.outputs.moved == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BOT_TOKEN: ${{ secrets.PR_BRANCH_BOT_TOKEN }}
         run: |
           set -euo pipefail
           pr="$(gh pr view chore/sync-localization --json number --jq .number)"
           gh workflow run validate_game_data.yml --ref chore/sync-localization -f pr_number="$pr"
-          gh pr merge "$pr" --auto --merge --delete-branch \
-            || echo "::notice::could not arm auto-merge on PR #$pr; merge it when the dispatched checks pass."
+          # A GITHUB_TOKEN-armed merge into a merge-queue branch may never start the merge_group
+          # checks; arm with the bot token first and fall back with a notice.
+          if [ -n "${BOT_TOKEN:-}" ] && GH_TOKEN="$BOT_TOKEN" gh pr merge "$pr" --auto --merge; then
+            echo "armed auto-merge on PR #$pr with PR_BRANCH_BOT_TOKEN."
+          elif gh pr merge "$pr" --auto --merge; then
+            echo "::notice::PR_BRANCH_BOT_TOKEN was unset or could not arm auto-merge; GITHUB_TOKEN armed PR #$pr instead."
+          else
+            echo "::notice::could not arm auto-merge on PR #$pr; merge it when the dispatched checks pass."
+          fi

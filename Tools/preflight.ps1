@@ -982,7 +982,8 @@ else {
         # The fresh review is the one gate whose answer comes from a model, so its prompt
         # contract, its parser and its block-only-on-high threshold are pinned offline - the
         # suite never opens a socket, so a red gate here is this tool and not the network.
-        @{ Name = 'Fresh review contract'; Script = 'Tools/fresh_review_test.py' }
+        @{ Name = 'Fresh review contract'; Script = 'Tools/fresh_review_test.py' },
+        @{ Name = 'Workflow contract'; Script = 'Tools/workflow_contract_test.py' }
     )
     if ($script:scopeDomains -contains 'tools') {
         if ($SequentialPython) {
@@ -1544,6 +1545,5 @@ if ($skipped.Count -gt 0) {
     Write-Host ('PRE-FLIGHT PASSED: every gate that could run is green (' + $skipped.Count + ' skipped).') -ForegroundColor Green
     exit 0
 }
-
 Write-Host 'PRE-FLIGHT PASSED: every gate is green.' -ForegroundColor Green
 exit 0

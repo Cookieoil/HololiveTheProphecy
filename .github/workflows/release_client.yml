@@ -5,10 +5,13 @@ name: Release Client
 # turns a green commit into the file a player downloads. It exports Windows, Linux and Web
 # from one runner, scrubs every pack with `Tools/sanitize_export.py` (and refuses the build
 # if `--audit` still finds a dev tool or internal token), smoke-boots the scrubbed Linux
-# binary under xvfb, hashes the archives, attests them with keyless SLSA build provenance
-# and publishes a GitHub Release. `workflow_dispatch` and the nightly `schedule` rehearse the
-# whole export without publishing, and so does a pull request that touches the export presets,
-# the scrubber or `project.godot` - so a broken export fails on the change that broke it.
+# binary under xvfb, then boots the exact published Windows archive on windows-latest (headless,
+# non-empty engine log) and the Web archive in headless Chromium (`Tools/web_smoke.cjs`) -
+# a publish waits for both - hashes the archives, attests them with keyless SLSA build
+# provenance and publishes a GitHub Release. `workflow_dispatch` and the nightly `schedule`
+# rehearse the whole export without publishing, and so does a pull request that touches the
+# export presets, the scrubber or `project.godot` - so a broken export fails on the change that
+# broke it.
 #
 # Why the presets are copied from `Tools/export_presets.ci.cfg`: the real
 # `export_presets.cfg` is gitignored because Godot can store signing/encryption material in
@@ -270,10 +273,111 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # The Windows archive has only ever been exported from ubuntu-latest and never run on Windows:
+  # a missing DLL, a path case or a boot error answers only at launch. This job unpacks the exact
+  # artifact `build` produced and boots it headless for 180 fixed frames, asserting exit 0, a
+  # non-empty log carrying the engine banner and no boot error beyond the exit-cleanup leak
+  # notices the Linux smoke also ignores. A Linux export omits the console wrapper
+  # (application/modify_resources=false), so the GUI .exe's redirected stdout is the log.
+  windows-smoke:
+    name: Smoke-test the published Windows build
+    needs: [version, build]
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Download release archives
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-client
+          path: dist
+
+      - name: Extract the Windows archive
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force reports/release/windows | Out-Null
+          Expand-Archive -Path dist/HololiveTheProphecy-windows-x86_64.zip -DestinationPath reports/release/windows -Force
+          Get-ChildItem reports/release/windows | Select-Object Name, Length
+
+      - name: Boot the exported Windows binary (headless smoke)
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = 'reports/release/windows'
+          $exe = Join-Path $dir 'HololiveTheProphecy.exe'
+          if (-not (Test-Path $exe)) { throw 'the Windows archive is missing HololiveTheProphecy.exe' }
+          $out = Join-Path $PWD 'reports/release/windows-smoke.log'
+          $err = Join-Path $PWD 'reports/release/windows-smoke.err'
+          $proc = Start-Process -FilePath $exe -ArgumentList '--headless','--audio-driver','Dummy','--fixed-fps','60','--quit-after','180' -PassThru -RedirectStandardOutput $out -RedirectStandardError $err -NoNewWindow
+          if (-not $proc.WaitForExit(120000)) { $proc.Kill(); throw 'the exported Windows binary did not exit within 120 s (--quit-after never reached)' }
+          if ($proc.ExitCode -ne 0) { Get-Content $out, $err -ErrorAction SilentlyContinue; throw "the exported Windows binary exited $($proc.ExitCode)" }
+          if (-not (Test-Path $out) -or (Get-Item $out).Length -eq 0) { throw 'the exported Windows binary wrote no output; the smoke cannot judge a silent binary' }
+          if (-not (Select-String -Path $out, $err -ErrorAction SilentlyContinue -Pattern '^Godot Engine v' -Quiet)) { Get-Content $out, $err -ErrorAction SilentlyContinue; throw 'the exported Windows binary wrote no Godot banner to its redirected stdout; the smoke cannot tell whether the engine started' }
+          $bad = Select-String -Path $out, $err -ErrorAction SilentlyContinue -Pattern '^(SCRIPT ERROR|ERROR|Parse Error)' |
+            Where-Object { $_.Line -notmatch 'resources still in use at exit|were leaked at exit|Texture with GL ID of \d+: leaked' }
+          if ($bad) { $bad | ForEach-Object { $_.Line }; throw 'the exported Windows binary logged errors while booting' }
+          Write-Host "windows smoke ok: $((Get-Content $out -ErrorAction SilentlyContinue | Measure-Object -Line).Lines) log line(s), no boot errors"
+
+  # The headless gates cannot see the Web shell boot, and the export has never been loaded in a
+  # browser by CI: a missing index.wasm MIME type, a COOP/COEP mismatch or an extension load
+  # failure answers only when a player opens the page. This serves the published archive with
+  # cross-origin isolation headers and boots it in headless Chromium (pinned Playwright),
+  # asserting the engine reaches its main loop (the #status overlay is removed) with no page,
+  # console or request error.
+  web-smoke:
+    name: Smoke-test the published Web build
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download release archives
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-client
+          path: dist
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      - name: Extract the Web archive
+        run: |
+          set -euo pipefail
+          mkdir -p reports/release/web
+          unzip -q dist/HololiveTheProphecy-web.zip -d reports/release/web
+          ls -l reports/release/web
+
+      # Playwright lives outside the checkout (reports/ is gitignored) so the runner gains no
+      # manifest or lockfile, and is pinned so a browser release cannot move under the gate.
+      - name: Install Playwright Chromium
+        timeout-minutes: 10
+        env:
+          PLAYWRIGHT_VERSION: "1.66.1"
+        run: |
+          set -euo pipefail
+          mkdir -p reports/web-smoke
+          cd reports/web-smoke
+          npm init -y >/dev/null 2>&1
+          npm install --no-audit --no-fund "playwright@${PLAYWRIGHT_VERSION}"
+          npx playwright install --with-deps chromium
+
+      - name: Boot the exported Web build in headless Chromium
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          cp Tools/web_smoke.cjs reports/web-smoke/smoke.cjs
+          node reports/web-smoke/smoke.cjs "$PWD/reports/release/web"
 
   publish:
     name: Publish GitHub release
-    needs: [version, build]
+    needs: [version, build, windows-smoke, web-smoke]
     if: needs.version.outputs.mode != 'dry_run'
     runs-on: ubuntu-latest
     timeout-minutes: 10

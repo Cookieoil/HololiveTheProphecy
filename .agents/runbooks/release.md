@@ -18,7 +18,11 @@ turns a green commit into the file a player downloads. Local entry point for the
    each build, smoke-boots the scrubbed Linux binary under `xvfb-run` for 180 fixed frames (exit 0
    and no boot `ERROR:`/`SCRIPT ERROR` line beyond the exit-cleanup notice), enforces a 128 MiB
    per-archive ceiling, zips them with `SHA256SUMS.txt`, attests the archives with keyless SLSA
-   build provenance, and creates the GitHub Release.
+   build provenance, and creates the GitHub Release. Two post-build jobs smoke-test the exact
+   published archives before a publish is allowed: `windows-smoke` on `windows-latest` boots the
+   Windows binary headless for 180 fixed frames and requires a non-empty log with the engine
+   banner, and `web-smoke` serves the Web export with cross-origin isolation headers and boots it
+   in headless Chromium (`Tools/web_smoke.cjs`).
    The tag must equal `v<config/version>` or the `version` job fails before anything exports.
 
 Verify a downloaded archive against the workflow run that built it:
