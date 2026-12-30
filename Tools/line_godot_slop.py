@@ -1275,9 +1275,9 @@ def _new_file_paths(diff_text: str) -> set[str]:
 ## mirrored from `Tools/WeakenedAssertionRule.gd` so the pre-commit hook refuses it too.
 TEST_DIR = "GDTest/"
 TEST_ASSERT_MARKERS = ("assert_", "assert(")
-PRESENCE_MATCHERS = (".is_not_null(", ".is_not_empty(")
-CHAIN_MODIFIERS = (".override_failure_message(", ".append_failure_message(")
-MATCHER_CALL = re.compile(r"\.[A-Za-z_]\w*\(")
+PRESENCE_MATCHERS = ("is_not_null", "is_not_empty")
+CHAIN_MODIFIERS = ("override_failure_message", "append_failure_message")
+MATCHER_CALL = re.compile(r"\.([A-Za-z_]\w*)\(")
 IDENTIFIER_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")
 
 
@@ -1361,19 +1361,36 @@ def _assertion_parts(text: str) -> tuple[str, str]:
     return " ".join(text[open_paren + 1:close].split()), masked[close + 1:]
 
 
+def _chain_calls(chain: str) -> list[str]:
+    """The method names a matcher chain calls at its top level, each call's arguments skipped.
+
+    Skipping the balanced arguments is what keeps a call inside a failure-message argument
+    (`override_failure_message("got %d" % items.size())`) from reading as a matcher of its own.
+    """
+    names: list[str] = []
+    index = 0
+    while index < len(chain):
+        match = MATCHER_CALL.match(chain, index)
+        if match is None:
+            index += 1
+            continue
+        names.append(match.group(1))
+        close = _closing_paren(chain, match.end() - 1)
+        index = close + 1 if close >= 0 else len(chain)
+    return names
+
+
 def _is_weak_assertion(text: str) -> bool:
-    """True when an assertion's chain asks for presence and holds no value matcher.
+    """True when every matcher the chain calls at its top level is a presence check.
 
     A chain that keeps a value matcher beside `.is_not_null(` is not weak, and a failure-message
     modifier is not a matcher: it names the message, it does not test anything.
     """
     _subject, chain = _assertion_parts(text)
-    if not any(matcher in chain for matcher in PRESENCE_MATCHERS):
+    calls = _chain_calls(chain)
+    if not any(name in PRESENCE_MATCHERS for name in calls):
         return False
-    remaining = chain
-    for matcher in PRESENCE_MATCHERS + CHAIN_MODIFIERS:
-        remaining = remaining.replace(matcher, "")
-    return MATCHER_CALL.search(remaining) is None
+    return all(name in PRESENCE_MATCHERS or name in CHAIN_MODIFIERS for name in calls)
 
 
 def _assemble_statements(side: list[tuple[int, str, bool]]) -> list[tuple[str, bool, int]]:
@@ -1409,10 +1426,12 @@ def _assemble_statements(side: list[tuple[int, str, bool]]) -> list[tuple[str, b
 def _relaxed_assertions(
     old_side: list[tuple[int, str, bool]], new_side: list[tuple[int, str, bool]]
 ) -> list[tuple[int, str]]:
-    """Added presence-only assertions whose subject keeps no value assertion in the hunk.
+    """Added presence-only assertions whose subject keeps no value assertion in the added lines.
 
-    A subject the new side still asserts a value for is not relaxed: pairing the argument
-    expression rather than the call name lets a helper switch and a split assertion read true.
+    A subject the changed lines still assert a value for is not relaxed, which is what lets a
+    split assertion (`is_not_null()` plus `is_equal(wanted)`) read true. An untouched context
+    line on the same expression is not that: before/after checks sit in one hunk, and the after
+    one being replaced by a presence check is the relaxation RT-14 is about.
     """
     removed = _subjects(
         [
@@ -1422,7 +1441,7 @@ def _relaxed_assertions(
         ]
     )
     added = _assemble_statements(new_side)
-    asserted = [text for text, _changed, _ in added if _calls_assertion(text)]
+    asserted = [text for text, changed, _ in added if changed and _calls_assertion(text)]
     kept = _subjects([text for text in asserted if not _is_weak_assertion(text)])
     relaxed: list[tuple[int, str]] = []
     for text, changed, line_no in added:

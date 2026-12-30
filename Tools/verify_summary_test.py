@@ -913,9 +913,12 @@ check("--stats --json with no history is an empty document, not a prose paragrap
       code == 0 and document.get("runs") == 0 and len(document.get("probes", [])) == 5, out)
 
 # SCHEMA: a retired-contract row is history, not a live alarm - rates read only the current one.
+# A row stamped for a different contract (not only an unstamped one) is retired the same way.
 legacy_rows = (
     '{"when": "2025-12-01T00:00:00", "passed": false, "probes": {"artifact": "FAIL"}}\n'
     '{"when": "2025-12-02T00:00:00", "passed": false, "probes": {"artifact": "FAIL"}}\n'
+    '{"schema": %d, "when": "2025-12-03T00:00:00", "passed": false, '
+    '"probes": {"artifact": "FAIL"}}\n' % (verify_summary.RECORD_SCHEMA + 1)
 )
 mixed = repo("history-legacy", {"reports/summary_history.jsonl": legacy_rows})
 verify_summary.record(
@@ -936,7 +939,7 @@ check("--stats scores only the rows stamped with the current checker contract",
 check("...so a retired FAIL cannot read as a live alarm",
       any(line.strip().startswith("artifact") and "failed   0/1" in line for line in out.splitlines()), out)
 check("...and the legacy rows it left out are named, not silently dropped",
-      "2 legacy row(s) not scored" in out, out)
+      "3 legacy row(s) not scored" in out, out)
 
 code, out, _err = run_cli(mixed, "--stats", "--json")
 document = json.loads(out) if out.strip() else {}
@@ -944,19 +947,19 @@ probes = {entry.get("probe"): entry for entry in document.get("probes", []) if i
 check("--stats --json reports the same current-row counts as the prose",
       code == 0 and document.get("runs") == 1 and document.get("kept") == 1, out)
 check("...the legacy count beside them, so a parser can tell the history was trimmed",
-      document.get("legacy") == 2, out)
+      document.get("legacy") == 3, out)
 check("...with the recent streak holding only current-contract runs",
       len(document.get("recent", [])) == 1 and probes.get("artifact", {}).get("failed") == 0, out)
 
 legacy_only = repo("history-legacy-only", {"reports/summary_history.jsonl": legacy_rows})
 code, out, _err = run_cli(legacy_only, "--stats")
 check("a history of nothing but legacy rows names the count instead of claiming nothing was recorded",
-      code == 0 and "2 legacy row(s) not scored" in out, out)
+      code == 0 and "3 legacy row(s) not scored" in out, out)
 
 code, out, _err = run_cli(legacy_only, "--stats", "--json")
 document = json.loads(out) if out.strip() else {}
 check("...and the JSON says the same, with no run scored and the legacy count present",
-      code == 0 and document.get("runs") == 0 and document.get("legacy") == 2, out)
+      code == 0 and document.get("runs") == 0 and document.get("legacy") == 3, out)
 
 
 # The failure rate is what decides where the keep-list gets tightened, so the majority rule is

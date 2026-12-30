@@ -419,6 +419,18 @@ check("a subject that keeps a value assertion on the new side is not read as rel
 check("a subject that keeps a value assertion on the new side is not read as relaxed",
       not any("weaker" in m for m in slop._check_added(SPLIT_ASSERTION_DIFF)),
       str(slop._check_added(SPLIT_ASSERTION_DIFF)))
+BEFORE_AFTER_DIFF = (
+    "--- a/GDTest/ThingTest.gd\n+++ b/GDTest/ThingTest.gd\n@@ -10,4 +10,4 @@\n"
+    " func test_thing() -> void:\n"
+    " \tassert_int(unit.current_hp).is_equal(10)\n"
+    " \tunit.take_damage(3)\n"
+    "-\tassert_int(unit.current_hp).is_equal(7)\n"
+    "+\tassert_int(unit.current_hp).is_not_null()\n"
+)
+check("an untouched assertion on the same subject does not excuse the replacement",
+      any("GDTest/ThingTest.gd:13" in m and "weaker" in m
+          for m in slop._check_added(BEFORE_AFTER_DIFF)),
+      str(slop._check_added(BEFORE_AFTER_DIFF)))
 TRAILING_COMMENT_DIFF = (
     "--- a/GDTest/ThingTest.gd\n+++ b/GDTest/ThingTest.gd\n@@ -10,3 +10,3 @@\n"
     " func test_thing() -> void:\n"
@@ -486,6 +498,17 @@ check("a failure-message modifier is not mistaken for a value matcher",
       any("GDTest/ThingTest.gd:12" in m and "weaker" in m
           for m in slop._check_added(FAILURE_MESSAGE_DIFF)),
       str(slop._check_added(FAILURE_MESSAGE_DIFF)))
+FAILURE_MESSAGE_CALL_DIFF = (
+    "--- a/GDTest/ThingTest.gd\n+++ b/GDTest/ThingTest.gd\n@@ -10,3 +10,3 @@\n"
+    " func test_thing() -> void:\n"
+    " \tvar value: int = 1\n"
+    "-\tassert_int(value).is_equal(3)\n"
+    "+\tassert_int(value).override_failure_message(\"got %d\" % items.size()).is_not_null()\n"
+)
+check("a call inside the failure-message argument is not a value matcher",
+      any("GDTest/ThingTest.gd:12" in m and "weaker" in m
+          for m in slop._check_added(FAILURE_MESSAGE_CALL_DIFF)),
+      str(slop._check_added(FAILURE_MESSAGE_CALL_DIFF)))
 check("any assert_-prefixed helper counts as an assertion call",
       slop._calls_assertion("assert_value(value).is_not_null()"))
 check("...while a function that only ends in an assertion word is not one",

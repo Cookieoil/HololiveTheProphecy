@@ -175,7 +175,7 @@
 | [`Skills/SkillData.gd`](map/Skills/SkillData.md) | `SkillData` | 72 | Defines one skill slot (Skill 1 or Skill 2) on a unit Holds… |
 | [`Skills/SkillEffect.gd`](map/Skills/SkillEffect.md) | `SkillEffect` | 17 | Abstract base for all skill effect components. Subclasses ov… |
 | [`Skills/SkillPreviewFormatter.gd`](map/Skills/SkillPreviewFormatter.md) | `SkillPreviewFormatter` | 573 | extends RefCounted, 27 function(s) |
-| [`Tools/BattleSimulator.gd`](map/Tools/BattleSimulator.md) | `BattleSimulator` | 431 | Drives a whole battle headlessly through the GameUI contract… |
+| [`Tools/BattleSimulator.gd`](map/Tools/BattleSimulator.md) | `BattleSimulator` | 449 | Drives a whole battle headlessly through the GameUI contract… |
 | [`Tools/CodeIndexParser.gd`](map/Tools/CodeIndexParser.md) | `CodeIndexParser` | 846 | Pure parsing layer behind Tools/gen_code_index.gd. Every fun… |
 | [`Tools/DiffReviewFormatter.gd`](map/Tools/DiffReviewFormatter.md) | `DiffReviewFormatter` | 379 | Rendering layer behind Tools/review_diff.gd. Turns the plain… |
 | [`Tools/DiffReviewParser.gd`](map/Tools/DiffReviewParser.md) | `DiffReviewParser` | 863 | Pure review layer behind Tools/review_diff.gd. Every functio… |
@@ -246,7 +246,7 @@
 | [`GDTest/DebugCommandRunnerTest.gd`](map/GDTest/DebugCommandRunnerTest.md) | `DebugCommandRunnerTest` | 148 | Locks the seams of Managers/DebugCommandRunner.gd that the t… |
 | [`GDTest/DebugFlagsTest.gd`](map/GDTest/DebugFlagsTest.md) | `DebugFlagsTest` | 82 | Locks the debug palette's Flags tab (Scenes/HUD/DebugMenuPop… |
 | [`GDTest/DebugMenuTest.gd`](map/GDTest/DebugMenuTest.md) | `DebugMenuTest` | 875 | Locks the tester debug tools (Debug button -> DebugMenuPopup… |
-| [`GDTest/DeterminismTest.gd`](map/GDTest/DeterminismTest.md) | `DeterminismTest` | 473 | Locks the property the whole telemetry story rests on: a bat… |
+| [`GDTest/DeterminismTest.gd`](map/GDTest/DeterminismTest.md) | `DeterminismTest` | 485 | Locks the property the whole telemetry story rests on: a bat… |
 | [`GDTest/DiffReviewAssertionTest.gd`](map/GDTest/DiffReviewAssertionTest.md) | `DiffReviewAssertionTest` | 242 | Fixture tests for the assertion-strength rule behind Tools/r… |
 | [`GDTest/DiffReviewCommentTest.gd`](map/GDTest/DiffReviewCommentTest.md) | `DiffReviewCommentTest` | 117 | Fixture tests for the comment-hygiene rule in Tools/DiffRevi… |
 | [`GDTest/DiffReviewOwnerSummaryTest.gd`](map/GDTest/DiffReviewOwnerSummaryTest.md) | `DiffReviewOwnerSummaryTest` | 221 | Fixture tests for the plain-English owner check Tools/DiffRe… |

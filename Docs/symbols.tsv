@@ -6108,7 +6108,7 @@ _ready	func	Scenes/HUD/ResumeRunPrompt.gd:63-70	() -> void
 _ready	func	Scenes/HUD/SettingsPopup.gd:139-144	() -> void
 _ready	func	Scenes/HUD/TelemetryConsentPopup.gd:107-114	() -> void
 _ready	func	Scenes/HUD/UnitInspectorPanel.gd:142-154	() -> void
-_ready	func	Tools/BattleSimulator.gd:393-398	() -> void
+_ready	func	Tools/BattleSimulator.gd:411-416	() -> void
 _ready	func	Tools/FontProbe.gd:127-134	() -> void
 _ready	func	Tools/PlaytestRunner.gd:55-75	() -> void
 _ready	func	Tools/SnapshotRunner.gd:114-119	() -> void
@@ -8654,7 +8654,7 @@ make_segment_bar	func	Scenes/HUD/SettingsRowChrome.gd:138-154	static (row: HBoxC
 make_step_button	func	Scenes/HUD/SettingsRowChrome.gd:191-200	static (text: String, tooltip: String, handler: Callable) -> Button
 make_stepper	func	Scenes/HUD/SettingsRowChrome.gd:176-187	static (row: HBoxContainer, tooltip: String, on_prev: Callable, on_next: Callable) -> HBoxContainer
 make_stream	func	Core/RunRng.gd:56-59	static (run_seed: int, stream: String) -> RandomNumberGenerator
-manager	var	Tools/BattleSimulator.gd:385-385	: GameManager = null
+manager	var	Tools/BattleSimulator.gd:403-403	: GameManager = null
 mark_consumed	func	Scenes/Cards/CardUI.gd:200-215	() -> void
 mark_debug_tainted	func	Managers/TelemetryManager.gd:223-224	() -> void
 mark_dirty	func	Scenes/BattleUnit/UnitHealthBar.gd:279-280	() -> void
@@ -9004,7 +9004,7 @@ record_stride_of	func	Tools/PlaytestActions.gd:133-136	static (step: Dictionary)
 record_turn_ended	func	Managers/TelemetryManager.gd:272-286	(state: GameState) -> void
 record_turn_started	func	Managers/TelemetryManager.gd:246-264	(state: GameState, intents: Array[EnemyIntent], dice_sides: int) -> void
 record_wave_started	func	Managers/TelemetryManager.gd:234-242	(wave_index: int) -> void
-recorder	var	Tools/BattleSimulator.gd:388-388	: Recorder = null
+recorder	var	Tools/BattleSimulator.gd:406-406	: Recorder = null
 records	func	Tools/PlaytestRecorder.gd:70-71	() -> Array[Dictionary]
 records	var	Core/Hooks/HookEvent.gd:50-50	: Array[Dictionary] = []
 reduce_flashes	var	Core/Accessibility/AccessibilityProfile.gd:34-34	: bool = false
@@ -9180,10 +9180,10 @@ rotated_cells	func	Core/Inventory/PlacedItem.gd:67-68	static (base: Array[Vector
 rotation	var	Core/Inventory/PlacedItem.gd:19-19	: int = 0
 run	func	Core/Inventory/StoneRunner.gd:32-40	static (event: HookEvent, compiled: CompiledItemEffect, host: ItemDefinition, bank: Dictionary) -> void
 run	func	Scenes/BattleScene/ConsentGateBinding.gd:60-66	() -> void
-run	func	Tools/BattleSimulator.gd:405-407	(allies: Array[UnitData], waves: Array, config: Dictionary, plan: Array = []) -> void
+run	func	Tools/BattleSimulator.gd:423-425	(allies: Array[UnitData], waves: Array, config: Dictionary, plan: Array = []) -> void
 run_id	var	Managers/TelemetryManager.gd:53-53	: String = ""
 run_seed	var	Core/GameState.gd:60-60	: int = 0
-run_shipped	func	Tools/BattleSimulator.gd:415-427	(seed_value: int, flag_overrides: Dictionary = {}) -> void
+run_shipped	func	Tools/BattleSimulator.gd:433-445	(seed_value: int, flag_overrides: Dictionary = {}) -> void
 run_started_snapshot	func	Core/Telemetry/TelemetrySchema.gd:266-290	static (state: GameState, game_version: String, balance_hash: String, player_run_number: int, ally_lineup: Array) -> Dictionary
 same_payload	func	Core/Inventory/StoneEffect.gd:282-287	static (first: Dictionary, second: Dictionary) -> bool
 sample	func	Tools/PlaytestMetrics.gd:14-21	static () -> Dictionary[String, float]
@@ -10061,7 +10061,7 @@ test_a_record_step_defaults_its_stride_and_takes_a_json_watch_list	func	GDTest/P
 test_a_record_step_parses_its_shorthands	func	GDTest/PlaytestActionsTest.gd:133-143	() -> void
 test_a_record_step_that_could_write_outside_the_capture_is_refused	func	GDTest/PlaytestActionsTest.gd:160-178	() -> void
 test_a_recorded_plan_replays_against_a_fresh_board	func	GDTest/DeterminismTest.gd:214-224	() -> void
-test_a_recorder_observing_a_broken_board_reports_the_round_trip	func	GDTest/DeterminismTest.gd:409-417	() -> void
+test_a_recorder_observing_a_broken_board_reports_the_round_trip	func	GDTest/DeterminismTest.gd:421-429	() -> void
 test_a_reduced_motion_orb_holds_a_still_ring_and_skips_its_cast_burst	func	GDTest/AccessibilityProfileCoverageTest.gd:119-131	() -> void
 test_a_reduced_motion_player_skips_the_fade	func	GDTest/EndTurnButtonTest.gd:247-253	() -> void
 test_a_reduced_motion_player_skips_the_fade	func	GDTest/HudIntroFadeTest.gd:72-79	() -> void
@@ -10088,6 +10088,7 @@ test_a_resting_card_renders_on_the_pixel_grid_of_its_slot	func	GDTest/CardDrawAn
 test_a_restored_board_that_changed_is_reported	func	GDTest/DeterminismTest.gd:389-395	() -> void
 test_a_restored_board_that_lost_a_card_is_reported	func	GDTest/DeterminismTest.gd:399-404	() -> void
 test_a_restored_generator_draws_the_same_numbers	func	GDTest/RunSaveSerializerTest.gd:393-402	() -> void
+test_a_restored_pile_that_changed_is_reported	func	GDTest/DeterminismTest.gd:409-416	() -> void
 test_a_restored_run_continues_the_same_draw_sequence	func	GDTest/RunSaveSerializerTest.gd:418-427	() -> void
 test_a_result_preview_is_remembered_for_the_turn_loop	func	GDTest/DebugCommandRunnerTest.gd:133-138	() -> void
 test_a_resumed_run_is_flagged_when_the_numbers_moved	func	GDTest/RunSaveResumePlaytestTest.gd:270-282	() -> void
@@ -10108,7 +10109,7 @@ test_a_right_click_while_carrying_turns_the_piece_instead_of_stashing_its_neighb
 test_a_rigless_ally_cast_still_closes_the_frame	func	GDTest/BattleStagePlaytestTest.gd:378-409	() -> void
 test_a_rigless_cast_holds_its_caller_past_the_frame_it_began	func	GDTest/SpinePortraitFallbackTest.gd:152-172	() -> void
 test_a_rigless_portrait_reports_a_length_for_every_rank	func	GDTest/SpinePortraitFallbackTest.gd:47-58	() -> void
-test_a_roll_is_reproducible_from_its_generator	func	GDTest/DeterminismTest.gd:422-436	() -> void
+test_a_roll_is_reproducible_from_its_generator	func	GDTest/DeterminismTest.gd:434-448	() -> void
 test_a_roll_never_resolves_below_one	func	GDTest/HookPipelineTest.gd:339-344	() -> void
 test_a_roster_cap_hangs_hairlines_and_no_major_yet	func	GDTest/HealthBarTicksTest.gd:30-39	() -> void
 test_a_round_end_tick_on_a_non_final_wave_advances_the_run	func	GDTest/TurnLoopTest.gd:621-641	() -> void
@@ -10630,7 +10631,7 @@ test_every_preset_but_none_is_a_whole_shot_that_ends_at_rest	func	GDTest/CameraC
 test_every_preset_either_clears_the_chrome_or_leaves_it_whole	func	GDTest/CinematicChromeTest.gd:60-79	() -> void
 test_every_project_rule_is_path_scoped	func	GDTest/AgentReferenceLibraryTest.gd:242-255	() -> void
 test_every_rich_text_item_is_filled	func	GDTest/UiFontCoverageTest.gd:76-85	() -> void
-test_every_rng_allowlist_entry_is_still_needed	func	GDTest/DeterminismTest.gd:460-470	() -> void
+test_every_rng_allowlist_entry_is_still_needed	func	GDTest/DeterminismTest.gd:472-482	() -> void
 test_every_row_variation_is_in_the_theme	func	GDTest/SettingsRowStyleTest.gd:26-30	() -> void
 test_every_sample_is_drawable_by_the_project_theme	func	GDTest/LanguageSettingsTest.gd:62-81	() -> void
 test_every_section_band_comes_from_the_theme	func	GDTest/SettingsRowStyleTest.gd:63-80	() -> void
@@ -10794,7 +10795,7 @@ test_no_offer_appears_when_the_flag_is_off	func	GDTest/RunSaveResumePlaytestTest
 test_no_offer_appears_without_a_stored_run	func	GDTest/RunSaveResumePlaytestTest.gd:235-240	() -> void
 test_no_registry_keeps_every_override	func	GDTest/PlaytestFlagsTest.gd:134-136	() -> void
 test_no_shipped_item_scales_a_stat	func	GDTest/ItemRulesTest.gd:232-245	() -> void
-test_no_shipped_script_reaches_for_the_global_rng	func	GDTest/DeterminismTest.gd:444-454	() -> void
+test_no_shipped_script_reaches_for_the_global_rng	func	GDTest/DeterminismTest.gd:456-466	() -> void
 test_no_shipped_stone_buys_the_same_thing_from_either_slot	func	GDTest/ItemSocketTest.gd:508-525	() -> void
 test_no_shipped_stone_names_a_trigger	func	GDTest/ItemRulesTest.gd:304-325	() -> void
 test_no_stone_block_names_a_trigger	func	GDTest/ItemRulesTest.gd:355-369	() -> void

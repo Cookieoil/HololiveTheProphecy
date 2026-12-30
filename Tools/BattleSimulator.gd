@@ -311,14 +311,32 @@ class Recorder extends GameUI:
 
 
 	## What a restored board lost against the saved one, or "" when the two agree. The card count
-	## goes first because a merged card's recorded sources are what it counts, and the fingerprint
-	## records only the hand's value and rank.
+	## goes first because a merged card's recorded sources are what it counts; the pile digest last
+	## because the fingerprint records only the hand's cards, not the deck, discard or played pile.
 	static func round_trip_drift(saved: GameState, restored: GameState) -> String:
 		if base_card_count(restored) != base_card_count(saved):
 			return "save round trip changed the card count"
 		if fingerprint(restored) != fingerprint(saved):
 			return "save round trip changed the board"
+		if pile_digest(restored) != pile_digest(saved):
+			return "save round trip changed a pile"
 		return ""
+
+
+	## The deck, discard and played piles as ordered `value.rank` entries, so a restored pile that
+	## came back reordered or downgraded reads as drift even when its size is unchanged.
+	static func pile_digest(state: GameState) -> String:
+		return "%s|%s|%s" % [
+			pile_text(state.deck), pile_text(state.discard), pile_text(state.played_this_turn)
+		]
+
+
+	## One pile as `value.rank` entries in order.
+	static func pile_text(pile: Array[Card]) -> String:
+		var parts: PackedStringArray = PackedStringArray()
+		for card: Card in pile:
+			parts.append("%d.%d" % [card.get_effective_value(), TelemetrySchema.merge_rank(card)])
+		return ",".join(parts)
 
 
 	## The invariants one unit must hold at every moment.

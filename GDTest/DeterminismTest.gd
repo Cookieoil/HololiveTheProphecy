@@ -404,6 +404,18 @@ func test_a_restored_board_that_lost_a_card_is_reported() -> void:
 	assert_str(BattleSimulator.Recorder.round_trip_drift(saved, restored)).contains("changed the card count")
 
 
+## A pile of the same size that came back with a different card is drift the count and the
+## fingerprint both miss, so the pile digest is the check that sees it.
+func test_a_restored_pile_that_changed_is_reported() -> void:
+	var saved: GameState = _fixture_state()
+	saved.deck.append(Card.new(3))
+	var restored: GameState = _fixture_state()
+	restored.deck.append(Card.new(5))
+
+	assert_str(BattleSimulator.Recorder.round_trip_drift(saved, restored)).contains("changed a pile")
+	assert_str(BattleSimulator.Recorder.round_trip_drift(saved, saved)).is_equal("")
+
+
 ## The static helper above proves the check refuses the board; this proves the recorder's own
 ## per-step observation runs it, which is the wiring a shipped run depends on.
 func test_a_recorder_observing_a_broken_board_reports_the_round_trip() -> void:
