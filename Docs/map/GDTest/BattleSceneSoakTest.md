@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/BattleSceneSoakTest.gd` — `class_name BattleSceneSoakTest` extends `GdUnitTestSuite`
 
-`169` lines · [back to the map](../../CODEBASE_MAP.md)
+`176` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Mounts and frees the shipped battle scene repeatedly and proves teardown leaks no nodes or static memory. The pull request gate runs the default cycles; the nig…
 
@@ -34,14 +34,14 @@ Public API:
 - L46-59 `test_repeated_mount_and_free_leaves_no_orphan_nodes_or_memory_growth() -> void`
 
 Private:
-- L64-68 `_soak_cycles`
-- L71-94 `_collect_problems`
-- L97-115 `_mount_play_and_free`
-- L118-130 `_dismiss_consent`
-- L133-139 `_wait_for_player_action`
-- L142-144 `_frames`
-- L147-149 `_remove_file`
-- L152-167 `_remove_tree`
+- L64-75 `_soak_cycles`
+- L78-101 `_collect_problems`
+- L104-122 `_mount_play_and_free`
+- L125-137 `_dismiss_consent`
+- L140-146 `_wait_for_player_action`
+- L149-151 `_frames`
+- L154-156 `_remove_file`
+- L159-174 `_remove_tree`
 
 Uses: AccessibilityProfile, BattleScene, BattleSpeedProfile, GameState, PlaytestMetrics, RunSaveStore, TelemetryConsent, UiInteractionDriver
 Used by: —

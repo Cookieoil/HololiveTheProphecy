@@ -226,7 +226,7 @@
 | [`GDTest/BattleEndTest.gd`](map/GDTest/BattleEndTest.md) | `BattleEndTest` | 693 | Locks the end of a battle: - a unit that dies never keeps Mo… |
 | [`GDTest/BattleOverlayControllerTest.gd`](map/GDTest/BattleOverlayControllerTest.md) | `BattleOverlayControllerTest` | 171 | Locks how the overlay finds the scene it belongs to. `Battle… |
 | [`GDTest/BattleScenePlaytestTest.gd`](map/GDTest/BattleScenePlaytestTest.md) | `BattleScenePlaytestTest` | 883 | Locks the player's own route through the battle scene: mount… |
-| [`GDTest/BattleSceneSoakTest.gd`](map/GDTest/BattleSceneSoakTest.md) | `BattleSceneSoakTest` | 169 | Mounts and frees the shipped battle scene repeatedly and pro… |
+| [`GDTest/BattleSceneSoakTest.gd`](map/GDTest/BattleSceneSoakTest.md) | `BattleSceneSoakTest` | 176 | Mounts and frees the shipped battle scene repeatedly and pro… |
 | [`GDTest/BattleSceneStyleTest.gd`](map/GDTest/BattleSceneStyleTest.md) | `BattleSceneStyleTest` | 163 | Locks the battle scene's furniture to its scene and the shar… |
 | [`GDTest/BattleStagePlaytestTest.gd`](map/GDTest/BattleStagePlaytestTest.md) | `BattleStagePlaytestTest` | 763 | Locks the two things the multi-plane backdrop must never cos… |
 | [`GDTest/CameraChoreographyTest.gd`](map/GDTest/CameraChoreographyTest.md) | `CameraChoreographyTest` | 358 | Locks the camera grammar (Core/Stage/CameraChoreography.gd):… |

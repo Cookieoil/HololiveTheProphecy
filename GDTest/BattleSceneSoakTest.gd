@@ -44,9 +44,9 @@ func after_test() -> void:
 
 #region Tests
 func test_repeated_mount_and_free_leaves_no_orphan_nodes_or_memory_growth() -> void:
-	var cycles: int = _soak_cycles()
-	var baseline: Dictionary[String, float] = {}
 	var problems: Array[String] = []
+	var cycles: int = _soak_cycles(problems)
+	var baseline: Dictionary[String, float] = {}
 	for index: int in range(cycles):
 		var reached: bool = await _mount_play_and_free()
 		if not reached:
@@ -61,11 +61,18 @@ func test_repeated_mount_and_free_leaves_no_orphan_nodes_or_memory_growth() -> v
 
 
 #region Private Methods
-func _soak_cycles() -> int:
+func _soak_cycles(problems: Array[String]) -> int:
 	var raw: String = OS.get_environment(CYCLES_ENV).strip_edges()
-	if not raw.is_valid_int():
+	if raw.is_empty():
 		return DEFAULT_CYCLES
-	return clampi(raw.to_int(), 2, MAX_CYCLES)
+	if not raw.is_valid_int():
+		problems.append("%s=%s is not an integer" % [CYCLES_ENV, raw])
+		return DEFAULT_CYCLES
+	var value: int = raw.to_int()
+	if value < 2 or value > MAX_CYCLES:
+		problems.append("%s=%d is outside 2..%d" % [CYCLES_ENV, value, MAX_CYCLES])
+		return DEFAULT_CYCLES
+	return value
 
 
 func _collect_problems(
