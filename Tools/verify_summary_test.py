@@ -846,6 +846,10 @@ check("...carrying each probe's verdict, so a rate can be computed later",
       verify_summary.probe_status(rows[0], "artifact") == "FAIL", str(rows))
 check("...and the count of what went missing under the probe that lost it",
       verify_summary._missing(rows[0]) == {"artifact": 1}, str(rows))
+check("...stamped with the checker contract that judged it",
+      verify_summary.row_schema(rows[0]) == verify_summary.RECORD_SCHEMA, str(rows))
+check("a row from before the stamp reads as schema 0, not the current one",
+      verify_summary.row_schema({"passed": True}) == 0, "")
 check("the record writes the .gdignore guard, so the editor never imports the report dir",
       (history_root / "reports" / ".gdignore").is_file(), "")
 
@@ -907,6 +911,55 @@ code, out, _err = run_cli(empty_stats, "--stats", "--json")
 document = json.loads(out) if out.strip() else {}
 check("--stats --json with no history is an empty document, not a prose paragraph",
       code == 0 and document.get("runs") == 0 and len(document.get("probes", [])) == 5, out)
+
+# SCHEMA: a retired-contract row is history, not a live alarm - rates read only the current one.
+legacy_rows = (
+    '{"when": "2025-12-01T00:00:00", "passed": false, "probes": {"artifact": "FAIL"}}\n'
+    '{"when": "2025-12-02T00:00:00", "passed": false, "probes": {"artifact": "FAIL"}}\n'
+    '{"schema": %d, "when": "2025-12-03T00:00:00", "passed": false, '
+    '"probes": {"artifact": "FAIL"}}\n' % (verify_summary.RECORD_SCHEMA + 1)
+)
+mixed = repo("history-legacy", {"reports/summary_history.jsonl": legacy_rows})
+verify_summary.record(
+    mixed,
+    "clipboard",
+    [
+        {"probe": "intent", "status": "PASS", "missing": []},
+        {"probe": "recall", "status": "PASS", "missing": []},
+        {"probe": "artifact", "status": "PASS", "missing": []},
+        {"probe": "continuation", "status": "PASS", "missing": []},
+        {"probe": "preservation", "status": "PASS", "missing": []},
+    ],
+    True,
+)
+code, out, _err = run_cli(mixed, "--stats")
+check("--stats scores only the rows stamped with the current checker contract",
+      code == 0 and "1 run(s), 1 KEPT, 0 REDO" in out, out)
+check("...so a retired FAIL cannot read as a live alarm",
+      any(line.strip().startswith("artifact") and "failed   0/1" in line for line in out.splitlines()), out)
+check("...and the legacy rows it left out are named, not silently dropped",
+      "3 legacy row(s) not scored" in out, out)
+
+code, out, _err = run_cli(mixed, "--stats", "--json")
+document = json.loads(out) if out.strip() else {}
+probes = {entry.get("probe"): entry for entry in document.get("probes", []) if isinstance(entry, dict)}
+check("--stats --json reports the same current-row counts as the prose",
+      code == 0 and document.get("runs") == 1 and document.get("kept") == 1, out)
+check("...the legacy count beside them, so a parser can tell the history was trimmed",
+      document.get("legacy") == 3, out)
+check("...with the recent streak holding only current-contract runs",
+      len(document.get("recent", [])) == 1 and probes.get("artifact", {}).get("failed") == 0, out)
+
+legacy_only = repo("history-legacy-only", {"reports/summary_history.jsonl": legacy_rows})
+code, out, _err = run_cli(legacy_only, "--stats")
+check("a history of nothing but legacy rows names the count instead of claiming nothing was recorded",
+      code == 0 and "3 legacy row(s) not scored" in out, out)
+
+code, out, _err = run_cli(legacy_only, "--stats", "--json")
+document = json.loads(out) if out.strip() else {}
+check("...and the JSON says the same, with no run scored and the legacy count present",
+      code == 0 and document.get("runs") == 0 and document.get("legacy") == 3, out)
+
 
 # The failure rate is what decides where the keep-list gets tightened, so the majority rule is
 # pinned: a probe failing more often than not is named as the one to tune.

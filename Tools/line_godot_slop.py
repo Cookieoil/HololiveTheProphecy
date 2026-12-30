@@ -1271,6 +1271,244 @@ def _new_file_paths(diff_text: str) -> set[str]:
     return paths
 
 
+## A `GDTest/` hunk that swaps a value assertion for a presence-only matcher is the RT-14 shape,
+## mirrored from `Tools/WeakenedAssertionRule.gd` so the pre-commit hook refuses it too.
+TEST_DIR = "GDTest/"
+TEST_ASSERT_MARKERS = ("assert_", "assert(")
+PRESENCE_MATCHERS = ("is_not_null", "is_not_empty")
+CHAIN_MODIFIERS = ("override_failure_message", "append_failure_message")
+MATCHER_CALL = re.compile(r"\.([A-Za-z_]\w*)\(")
+IDENTIFIER_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")
+
+
+def _mask(text: str) -> str:
+    """`text` with string-literal bodies blanked and any `#` comment cut, length kept.
+
+    Masking rather than deleting keeps every index of the original line, so the marker and bracket
+    scan reads the masked copy while a subject is sliced from the real text with its strings intact.
+    """
+    masked: list[str] = []
+    quote = ""
+    escaped = False
+    for symbol in text:
+        if quote:
+            if escaped:
+                escaped = False
+                masked.append(" ")
+            elif symbol == "\\":
+                escaped = True
+                masked.append(" ")
+            elif symbol == quote:
+                quote = ""
+                masked.append(symbol)
+            else:
+                masked.append(" ")
+            continue
+        if symbol in ("'", '"'):
+            quote = symbol
+            masked.append(symbol)
+            continue
+        if symbol == "#":
+            break
+        masked.append(symbol)
+    return "".join(masked)
+
+
+def _calls_assertion(text: str) -> bool:
+    """True when a line calls an assertion helper and is not a `func` declaration."""
+    code = _mask(text).strip()
+    if code.startswith(("func ", "static func ")):
+        return False
+    return _marker_start(code) >= 0
+
+
+def _marker_start(code: str) -> int:
+    """Where an assertion call starts in masked `code`, or -1."""
+    for marker in TEST_ASSERT_MARKERS:
+        start = code.find(marker)
+        while start >= 0:
+            if start == 0 or code[start - 1] not in IDENTIFIER_CHARS:
+                return start
+            start = code.find(marker, start + 1)
+    return -1
+
+
+def _closing_paren(masked: str, open_paren: int) -> int:
+    """The index of the `)` that closes the `(` at `open_paren`, or -1."""
+    depth = 0
+    for index in range(open_paren, len(masked)):
+        if masked[index] == "(":
+            depth += 1
+        elif masked[index] == ")":
+            depth -= 1
+            if depth == 0:
+                return index
+    return -1
+
+
+def _assertion_parts(text: str) -> tuple[str, str]:
+    """An assertion call as `(subject, chain)`: its argument expression and the matchers after it.
+
+    The subject is the expression inside the call, cut from the real line so two string-keyed
+    subjects (`data["name"]`, `data["id"]`) stay distinct; the chain is the masked tail.
+    """
+    masked = _mask(text)
+    start = _marker_start(masked)
+    open_paren = masked.find("(", start) if start >= 0 else -1
+    close = _closing_paren(masked, open_paren) if open_paren >= 0 else -1
+    if close < 0:
+        return "", ""
+    return " ".join(text[open_paren + 1:close].split()), masked[close + 1:]
+
+
+def _chain_calls(chain: str) -> list[str]:
+    """The method names a matcher chain calls at its top level, each call's arguments skipped.
+
+    Skipping the balanced arguments is what keeps a call inside a failure-message argument
+    (`override_failure_message("got %d" % items.size())`) from reading as a matcher of its own.
+    """
+    names: list[str] = []
+    index = 0
+    while index < len(chain):
+        match = MATCHER_CALL.match(chain, index)
+        if match is None:
+            index += 1
+            continue
+        names.append(match.group(1))
+        close = _closing_paren(chain, match.end() - 1)
+        index = close + 1 if close >= 0 else len(chain)
+    return names
+
+
+def _is_weak_assertion(text: str) -> bool:
+    """True when every matcher the chain calls at its top level is a presence check.
+
+    A chain that keeps a value matcher beside `.is_not_null(` is not weak, and a failure-message
+    modifier is not a matcher: it names the message, it does not test anything.
+    """
+    _subject, chain = _assertion_parts(text)
+    calls = _chain_calls(chain)
+    if not any(name in PRESENCE_MATCHERS for name in calls):
+        return False
+    return all(name in PRESENCE_MATCHERS or name in CHAIN_MODIFIERS for name in calls)
+
+
+def _assemble_statements(side: list[tuple[int, str, bool]]) -> list[tuple[str, bool, int]]:
+    """One side of a hunk as logical statements: `(text, changed, line_no)`.
+
+    A statement continues while its brackets are open or its line ends with a backslash, so a
+    matcher wrapped onto its own line is judged with the assertion call it sits under.
+    """
+    statements: list[tuple[str, bool, int]] = []
+    parts: list[str] = []
+    changed = False
+    line_no = 0
+    depth = 0
+    for part_line, text, is_changed in side:
+        stripped = text.rstrip()
+        parts.append(stripped.rstrip("\\"))
+        if is_changed:
+            changed = True
+            if not line_no:
+                line_no = part_line
+        core = _mask(stripped)
+        depth += core.count("(") + core.count("[") + core.count("{")
+        depth -= core.count(")") + core.count("]") + core.count("}")
+        if depth > 0 or stripped.endswith("\\"):
+            continue
+        statements.append((" ".join(" ".join(parts).split()), changed, line_no))
+        parts, changed, line_no, depth = [], False, 0, 0
+    if parts:
+        statements.append((" ".join(" ".join(parts).split()), changed, line_no))
+    return statements
+
+
+def _relaxed_assertions(
+    old_side: list[tuple[int, str, bool]], new_side: list[tuple[int, str, bool]]
+) -> list[tuple[int, str]]:
+    """Added presence-only assertions whose subject keeps no value assertion in the added lines.
+
+    A subject the changed lines still assert a value for is not relaxed, which is what lets a
+    split assertion (`is_not_null()` plus `is_equal(wanted)`) read true. An untouched context
+    line on the same expression is not that: before/after checks sit in one hunk, and the after
+    one being replaced by a presence check is the relaxation RT-14 is about.
+    """
+    removed = _subjects(
+        [
+            text
+            for text, changed, _ in _assemble_statements(old_side)
+            if changed and _calls_assertion(text) and not _is_weak_assertion(text)
+        ]
+    )
+    added = _assemble_statements(new_side)
+    asserted = [text for text, changed, _ in added if changed and _calls_assertion(text)]
+    kept = _subjects([text for text in asserted if not _is_weak_assertion(text)])
+    relaxed: list[tuple[int, str]] = []
+    for text, changed, line_no in added:
+        if not changed or not _calls_assertion(text) or not _is_weak_assertion(text):
+            continue
+        subject = _assertion_parts(text)[0]
+        if subject and subject in removed and subject not in kept:
+            relaxed.append((line_no, text))
+    return relaxed
+
+
+def _subjects(statements: list[str]) -> set[str]:
+    """The subject expressions a set of assertion statements attach to, blanks dropped."""
+    found: set[str] = set()
+    for text in statements:
+        subject = _assertion_parts(text)[0]
+        if subject:
+            found.add(subject)
+    return found
+
+
+def _assertion_weakening_findings(diff_text: str) -> list[str]:
+    """`GDTest/` hunks that drop a value assertion and add a weaker matcher in its place.
+
+    Hunk-scoped like `Tools/WeakenedAssertionRule.gd`: a new strong test added elsewhere in the
+    same file does not excuse relaxing an existing assertion, and an unrelated strong assertion
+    added beside a weakened one does not hide it - the two sides pair by subject expression.
+    """
+    old_sides: dict[tuple[str, int], list[tuple[int, str, bool]]] = {}
+    new_sides: dict[tuple[str, int], list[tuple[int, str, bool]]] = {}
+    path = ""
+    line_no = 0
+    hunk = -1
+    for raw in diff_text.splitlines():
+        header = DIFF_FILE_HEADER.match(raw)
+        if header:
+            path = header.group(1).strip()
+            continue
+        if raw.startswith(("---", "+++")):
+            continue
+        if raw.startswith("@@"):
+            hunk += 1
+            match = DIFF_HUNK.match(raw)
+            line_no = int(match.group(1)) if match else 0
+            continue
+        if not (path.startswith(TEST_DIR) and path.endswith(".gd")):
+            continue
+        key = (path, hunk)
+        if raw.startswith("-"):
+            old_sides.setdefault(key, []).append((0, raw[1:], True))
+        elif raw.startswith("+"):
+            new_sides.setdefault(key, []).append((line_no, raw[1:], True))
+            line_no += 1
+        elif raw.startswith(" "):
+            old_sides.setdefault(key, []).append((0, raw[1:], False))
+            new_sides.setdefault(key, []).append((line_no, raw[1:], False))
+            line_no += 1
+    messages: list[str] = []
+    for key in sorted(new_sides):
+        for line_no_value, _text in _relaxed_assertions(old_sides.get(key, []), new_sides[key]):
+            messages.append(
+                f"{key[0]}:{line_no_value}: ERROR: this change relaxes an assertion to a weaker "
+                "matcher. Fix the code or keep the value assertion."
+            )
+    return messages
+
+
 def _check_added(
     diff_text: str,
     extra: list[tuple[str, int, str]] | None = None,
@@ -1350,6 +1588,7 @@ def _check_added(
                 f"{NEW_FILE_TOOL_MAX_LINES}-line ceiling for a new tool or test script. "
                 "Split it by responsibility."
             )
+    messages.extend(_assertion_weakening_findings(diff_text))
     return messages
 
 

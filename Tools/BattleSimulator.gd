@@ -39,6 +39,8 @@ class Recorder extends GameUI:
 	var card_leak: String = ""
 	## True when the policy chooses uniformly among legal decisions instead of greedy play.
 	var random_policy: bool = false
+	## True when the run plays the shipped data, so the save round trip is checkable against it.
+	var check_save_round_trip: bool = false
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 	func show_message(_msg: String) -> void:
@@ -105,6 +107,8 @@ class Recorder extends GameUI:
 		trace.append(fingerprint(state))
 		if violation.is_empty():
 			violation = invariant_break(state)
+		if check_save_round_trip and violation.is_empty():
+			violation = save_round_trip_break(state)
 		var held: int = base_card_count(state)
 		if starting_cards < 0:
 			starting_cards = held
@@ -296,10 +300,51 @@ class Recorder extends GameUI:
 		return ""
 
 
+	## The first save/load round-trip break as text, or "": captures the board through the shipped
+	## serializer and reports what the restored run lost against the saved one.
+	static func save_round_trip_break(state: GameState) -> String:
+		var payload: Dictionary = RunSaveSerializer.serialize(state, [], "", false)
+		var restored: RunSaveSerializer.RestoredRun = RunSaveSerializer.deserialize(payload, DataLoader.db())
+		if not restored.ok or restored.state == null:
+			return "save round trip refused the board: %s" % restored.error
+		return round_trip_drift(state, restored.state)
+
+
+	## What a restored board lost against the saved one, or "" when the two agree. The card count
+	## goes first because a merged card's recorded sources are what it counts; the pile digest last
+	## because the fingerprint records only the hand's cards, not the deck, discard or played pile.
+	static func round_trip_drift(saved: GameState, restored: GameState) -> String:
+		if base_card_count(restored) != base_card_count(saved):
+			return "save round trip changed the card count"
+		if fingerprint(restored) != fingerprint(saved):
+			return "save round trip changed the board"
+		if pile_digest(restored) != pile_digest(saved):
+			return "save round trip changed a pile"
+		return ""
+
+
+	## The deck, discard and played piles as ordered `value.rank` entries, so a restored pile that
+	## came back reordered or downgraded reads as drift even when its size is unchanged.
+	static func pile_digest(state: GameState) -> String:
+		return "%s|%s|%s" % [
+			pile_text(state.deck), pile_text(state.discard), pile_text(state.played_this_turn)
+		]
+
+
+	## One pile as `value.rank` entries in order.
+	static func pile_text(pile: Array[Card]) -> String:
+		var parts: PackedStringArray = PackedStringArray()
+		for card: Card in pile:
+			parts.append("%d.%d" % [card.get_effective_value(), TelemetrySchema.merge_rank(card)])
+		return ",".join(parts)
+
+
 	## The invariants one unit must hold at every moment.
 	static func unit_break(unit: Unit) -> String:
 		if unit.current_hp < 0:
 			return "%s has %d HP" % [unit.data.unit_id, unit.current_hp]
+		if unit.max_hp < 1:
+			return "%s has max HP %d" % [unit.data.unit_id, unit.max_hp]
 		if unit.current_hp > unit.max_hp:
 			return "%s has %d HP over its max %d" % [unit.data.unit_id, unit.current_hp, unit.max_hp]
 		if unit.shield < 0:
@@ -396,6 +441,7 @@ func run_shipped(seed_value: int, flag_overrides: Dictionary = {}) -> void:
 	config["seed"] = seed_value
 	config["flag_definitions"] = db.flags
 	config["flag_overrides"] = flag_overrides
+	recorder.check_save_round_trip = true
 	await run(allies, db.waves, config)
 #endregion
 

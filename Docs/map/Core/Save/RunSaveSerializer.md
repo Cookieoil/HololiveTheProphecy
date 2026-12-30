@@ -71,6 +71,6 @@ Private:
 - L658-662 `_array_of`
 
 Uses: Card, EnemyIntent, GameDatabase, GameState, GridInventory, ItemDefinition, JsonCoerce, PlacedItem, TranslationLoader, Unit, UnitData
-Used by: Core/Save/RunCheckpoint.gd, GDTest/RunSaveCheckpointTest.gd, GDTest/RunSaveResumePlaytestTest.gd, GDTest/RunSaveSerializerTest.gd, Managers/GameManager.gd, Scenes/BattleScene/RunSaveBinding.gd
+Used by: Core/Save/RunCheckpoint.gd, GDTest/RunSaveCheckpointTest.gd, GDTest/RunSaveResumePlaytestTest.gd, GDTest/RunSaveSerializerTest.gd, Managers/GameManager.gd, Scenes/BattleScene/RunSaveBinding.gd, Tools/BattleSimulator.gd
 Loads: —
 

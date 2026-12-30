@@ -282,6 +282,16 @@ func test_the_shipped_battle_holds_its_invariants_across_seeds() -> void:
 	assert_str("\n".join(broken)).is_equal("")
 
 
+## The round-trip check only guards a shipped run if the shipped runner turns it on, and a board
+## that survives it says so by staying quiet.
+func test_a_shipped_run_checks_the_save_round_trip() -> void:
+	var sim: BattleSimulator = _simulator()
+	await sim.run_shipped(SEED)
+
+	assert_bool(sim.recorder.check_save_round_trip).is_true()
+	assert_str(sim.recorder.violation).is_equal("")
+
+
 ## The sweep is only meaningful if the runs are real: a battle that ended on turn one
 ## would satisfy every invariant above by never reaching the interesting states.
 func test_a_swept_battle_is_a_real_battle() -> void:
@@ -359,6 +369,64 @@ func test_a_unit_without_statuses_reads_as_healthy() -> void:
 
 	assert_str(BattleSimulator.Recorder.status_digest(state.allies[0])).is_equal("-")
 	assert_str(BattleSimulator.Recorder.invariant_break(state)).is_equal("")
+
+
+func test_a_unit_with_no_max_hp_is_a_broken_invariant() -> void:
+	var data: UnitData = _ally_data("hollow")
+	data.max_hp = 0
+	var unit: Unit = Unit.new(data, 0)
+
+	assert_str(BattleSimulator.Recorder.unit_break(unit)).contains("max HP")
+
+
+func test_a_board_that_does_not_round_trip_is_reported() -> void:
+	assert_str(BattleSimulator.Recorder.save_round_trip_break(_fixture_state())).contains(
+		"refused the board"
+	)
+
+
+## A board that restores but comes back different is the drift the saved state alone never shows.
+func test_a_restored_board_that_changed_is_reported() -> void:
+	var saved: GameState = _fixture_state()
+	var weakened: GameState = _fixture_state()
+	weakened.allies[0].current_hp -= 5
+
+	assert_str(BattleSimulator.Recorder.round_trip_drift(saved, weakened)).contains("changed the board")
+	assert_str(BattleSimulator.Recorder.round_trip_drift(saved, _fixture_state())).is_equal("")
+
+
+## A restored board missing a card keeps every unit it had, so only the card count sees it.
+func test_a_restored_board_that_lost_a_card_is_reported() -> void:
+	var saved: GameState = _fixture_state()
+	saved.deck.append(Card.new(3))
+	var restored: GameState = _fixture_state()
+
+	assert_str(BattleSimulator.Recorder.round_trip_drift(saved, restored)).contains("changed the card count")
+
+
+## A pile of the same size that came back with a different card is drift the count and the
+## fingerprint both miss, so the pile digest is the check that sees it.
+func test_a_restored_pile_that_changed_is_reported() -> void:
+	var saved: GameState = _fixture_state()
+	saved.deck.append(Card.new(3))
+	var restored: GameState = _fixture_state()
+	restored.deck.append(Card.new(5))
+
+	assert_str(BattleSimulator.Recorder.round_trip_drift(saved, restored)).contains("changed a pile")
+	assert_str(BattleSimulator.Recorder.round_trip_drift(saved, saved)).is_equal("")
+
+
+## The static helper above proves the check refuses the board; this proves the recorder's own
+## per-step observation runs it, which is the wiring a shipped run depends on.
+func test_a_recorder_observing_a_broken_board_reports_the_round_trip() -> void:
+	var recorder: BattleSimulator.Recorder = BattleSimulator.Recorder.new()
+	add_child(recorder)
+	auto_free(recorder)
+	recorder.check_save_round_trip = true
+
+	recorder._observe(_fixture_state())
+
+	assert_str(recorder.violation).contains("save round trip refused the board")
 #endregion
 
 

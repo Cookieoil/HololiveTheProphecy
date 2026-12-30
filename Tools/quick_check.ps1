@@ -1,59 +1,33 @@
 #!/usr/bin/env pwsh
-# The shortest check worth running after one edit, so a broken change is caught on the
-# next turn instead of at the full sweep. It is deliberately not a substitute for
-# Tools/preflight.ps1: the data gate, the replay, the unit tests and the real-input
-# playtest are what "green" means before a commit, and none of them run here.
+# The shortest check worth running after one edit, so a broken change is caught on the next turn
+# instead of at the full sweep. It is deliberately not a substitute for Tools/preflight.ps1: the
+# data gate, the replay, the unit tests and the real-input playtest are what "green" means.
 #
-# Default (roughly a second): the anti-slop lint, the architecture lint and the doc-link check.
-# All three read files only, so they need no engine start - which
-# is exactly why they are cheap enough to run on every edit.
+# Default (roughly a second): the anti-slop lint, the architecture lint and the doc-link check -
+# files only, so no engine start. -Compile adds the GDScript compile gate; -Index adds the
+# generated-index check.
 #
-# -Compile adds the GDScript compile gate (a few seconds: it starts Godot headless, which
-# is the only way to typecheck GDScript) and -Index adds the generated-index check.
+# -Files runs the anti-slop lint over just the scripts named (the whole-tree run is the gate, and
+# the lint says so on its first line).
 #
-# -Files runs the anti-slop lint over just the scripts it is handed, which is the check an
-# agent wants on the turn after an edit: the same rules, one file, well under a second, so
-# the loop closes before the next tool call instead of at the next sweep. It is not the
-# gate - the whole-tree run is - and the lint says so on its own first line.
-#
-# -Changed answers the question an agent actually has after an edit - did the change I just made
-# break a rule - from the diff instead of from a list it has to type: the tracked `.gd` files that
-# moved plus the untracked ones, the same set Tools/run_test.ps1 -Changed feeds to the affected
-# suites. A deleted script is not in the set (there is nothing left to lint, and the lint fails on
-# a path that names no file, so an honest deletion would turn the loop red), and a diff that leaves
-# no `.gd` file to read falls through to the whole-tree run, because a scoped run over nothing
-# prints a green tick over nothing.
+# -Changed answers "did the edit I just made break a rule" from the diff: the tracked `.gd` files
+# that moved plus the untracked ones, the same set Tools/run_test.ps1 -Changed feeds to the
+# affected suites. A deleted script is not in the set, and a diff with no `.gd` falls through to
+# the whole-tree run.
 #
 # -Diff (and -Changed on its own) also runs the added-line check, `line_godot_slop.py --diff`: the
-# comments this edit ADDS are judged against the rules no matter how much slack the file's ratchet
-# has left, which is how a narrated `#` line is caught on the turn that wrote it instead of at the
-# next sweep. It reads `Tools/*.py` and `Tools/*.ps1` too.
+# comments this edit ADDS are judged no matter how much slack the file's ratchet has, and it reads
+# `Tools/*.py` and `Tools/*.ps1` too.
 #
-# -Fix runs the one deterministic fixer in the loop (ruff's `--fix`) before the checks, so a
-# mechanical finding - an unsorted import, a duplicated name - is applied instead of described back
-# to the model. It never decides the verdict: what it cannot repair is still a red lint below.
-#
-# -AutoFix is -Fix plus the other mechanical repair a gate would otherwise fail on: the exec bit a
-# `Tools/*.py` with a `#!` line needs in the git index. Both are "never send an LLM to do a linter's
-# job": a repair costs no turn, a description costs one. It is not a check either - the lint below
-# is still the verdict. It writes to the index only: the mode of a tracked tool, and - for a tool the
-# sweep judges before `git add` reaches it - that path's first entry, which is the `--add` the gate's
-# own hint names. The content in the working tree stays whatever the edit left it.
+# -Fix runs ruff `--fix` before the checks; -AutoFix also restores the exec bit a `Tools/*.py` with
+# a `#!` needs in the git index. Neither decides the verdict: what it cannot repair is still a red
+# lint below. It writes to the index only; the working tree keeps whatever the edit left.
 #
 # Usage:
-#   pwsh -File Tools/quick_check.ps1
-#   pwsh -File Tools/quick_check.ps1 -Fix
-#   pwsh -File Tools/quick_check.ps1 -AutoFix
-#   pwsh -File Tools/quick_check.ps1 -Compile
-#   pwsh -File Tools/quick_check.ps1 -Compile -Index
-#   pwsh -File Tools/quick_check.ps1 -Changed
-#   pwsh -File Tools/quick_check.ps1 -Diff
+#   pwsh -File Tools/quick_check.ps1 [-Fix|-AutoFix] [-Compile] [-Index] [-Changed] [-Diff]
 #   pwsh -File Tools/quick_check.ps1 -Files Core/Card.gd,Scenes/HUD/Bar.gd
 #   pwsh -File Tools/quick_check.ps1 -Godot 'C:\path\to\godot.exe'
-#
-# A `-Compile` with a known file set (an explicit `-Files`, or the diff under `-Changed`) checks only
-# those scripts: the engine still starts, but the typecheck is scoped to the edit instead of the
-# tree, which is the loop that catches a typo now. The tree-wide compile stays gate 2.
+#   # -Compile with a known file set checks only those scripts; the tree-wide compile is gate 2.
 #
 # Exits 0 when every check selected is green, 1 otherwise.
 param(

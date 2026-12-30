@@ -1128,21 +1128,11 @@ else {
     Invoke-Gate -Name 'Edge gateway tests' -FilePath $node.Source -Arguments @('--test', 'Server/gateway/*.test.ts')
 }
 
-# index.ts is the one file the Node suite cannot import: it owns the
-# `https://esm.sh/@supabase/supabase-js@2` import and the `Deno.serve` call. `deno
-# check` typechecks it against the real client types, so the entrypoint is verified
-# rather than eyeballed. Server/gateway/worker.ts is checked in the same pass: it is
-# the other Deno-runtime entrypoint, and the Node suite can only reach its pure
-# helpers, so its `Env` bindings and request-handler types would otherwise never be
-# typechecked at all.
-#
-# The lockfile (functions/telemetry-ingest/deno.lock) pins the whole esm.sh dependency
-# graph by integrity hash, and --frozen-lockfile makes a stale one fail here instead of
-# resolving to whatever esm.sh serves that day. Regenerate it with:
+# index.ts and Server/gateway/worker.ts are the two Deno-runtime entrypoints the Node suites cannot
+# import, so `deno check` typechecks both against the real types. The lockfile pins the esm.sh
+# dependency graph by hash and `--frozen-lockfile` fails on a stale one; regenerate with
 #   deno cache --lock=Server/supabase/functions/telemetry-ingest/deno.lock Server/supabase/functions/telemetry-ingest/index.ts
-# Install deno with:
-#   curl.exe -sSL -o deno.zip https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip
-#   Expand-Archive deno.zip -DestinationPath "$env:USERPROFILE\Tools\bin" -Force
+# Install deno from the upstream `deno-x86_64-pc-windows-msvc.zip` release into `$env:USERPROFILE\Tools\bin`.
 Write-Host ''
 Write-Host '=== Deno entrypoint types (deno check) ===' -ForegroundColor Cyan
 $deno = Get-Command deno -ErrorAction SilentlyContinue
@@ -1165,18 +1155,11 @@ else {
     Invoke-Gate -Name 'Deno entrypoint types' -FilePath $deno.Source -Arguments $denoArgs
 }
 
-# .github/workflows/ is the pipeline that guards main, and a mistake in it is invisible
-# until GitHub refuses to run the job: a `needs.<job>.outputs` that does not exist, an
-# expression that never resolves, a `run:` line that is not valid bash. actionlint parses
-# the YAML, the expression grammar and the embedded shell, so a broken workflow fails
-# here instead of on the pull request that depends on it. It reads .github/workflows/
-# from the working directory, so it takes no arguments.
-# Install the upstream build CI pins, not `scoop install actionlint` (the scoop manifest
-# resolves to the kjanat/actionlint fork, a different binary from the one CI verifies):
-#   $v = '1.7.12'
-#   curl.exe -sSL -o "$env:TEMP\actionlint.zip" "https://github.com/rhysd/actionlint/releases/download/v$v/actionlint_${v}_windows_amd64.zip"
-#   curl.exe -sSL -o "$env:TEMP\actionlint_sums.txt" "https://github.com/rhysd/actionlint/releases/download/v$v/actionlint_${v}_checksums.txt"
-#   # check the zip against the published `windows_amd64` line before extracting
+# actionlint parses the YAML, expression grammar and embedded shell of `.github/workflows/`, so a
+# broken workflow fails here. Install the upstream build CI pins (`1.7.12`, verified against its
+# published `windows_amd64` checksum), not `scoop install actionlint`, which resolves to a fork:
+#   curl.exe -sSL -o "$env:TEMP\actionlint.zip" \
+#     "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_windows_amd64.zip"
 #   Expand-Archive "$env:TEMP\actionlint.zip" -DestinationPath "$env:USERPROFILE\Tools\bin" -Force
 Write-Host ''
 Write-Host '=== Workflow lint (actionlint) ===' -ForegroundColor Cyan
@@ -1192,17 +1175,9 @@ elseif (-not $actionlint) {
     $skipped += 'Workflow lint'
 }
 else {
-    # actionlint hands the shell embedded in a `run:` block to shellcheck, and checks only
-    # the YAML and the expression grammar when shellcheck is not on PATH - silently, which
-    # is how an `SC2024`-class finding (a redirect that `sudo` never sees) reached CI. The
-    # gap is reported as a skip so a trimmed run can never be read as a fully green one.
-    #
-    # The pair used to have a Windows failure mode with no verdict at all: it stood still on
-    # `.github/workflows/deploy_gateway.yml` (the run block that renders wrangler.toml), so the
-    # sweep never finished and reported nothing. A hang is worse than either answer, so this gate
-    # keeps a clock; when it runs out the shell half is reported as a SKIP and the
-    # YAML/expression half is still checked, which is what a person can act on. The hang itself is
-    # fixed at its cause - see the note under `$useShellcheck` - so the clock no longer fires here.
+    # actionlint hands the embedded shell to shellcheck and checks only the YAML when shellcheck is
+    # absent - silently. The gap is reported as a skip so a trimmed run never reads as fully green;
+    # the clock below is a fallback for a pair that hangs, not the normal path.
     $shellcheck = Get-Command shellcheck -ErrorAction SilentlyContinue
     $shellcheckExe = ''
     if ($shellcheck) { $shellcheckExe = $shellcheck.Source }
@@ -1220,15 +1195,9 @@ else {
         $skipped += 'Workflow lint (shellcheck)'
     }
     $useShellcheck = [bool]$shellcheckExe
-    # This gate used to skip itself on Windows, and the cause was never the tool: a Windows pipe
-    # buffer is 4,096 bytes, and actionlint fills the pipe with a whole `run:` block before reading
-    # the answer, so one workflow carrying more prose than that deadlocked every sweep. Measured
-    # here: 4,095 B answers in 0.05 s, 4,200 B never returns. `deploy_gateway.yml` keeps its
-    # explanation above the step and its shell at ~3.5 KB now, so the pair answers in under a second
-    # on all eight workflows and the real check runs locally; the clock below is only a backstop.
-    # Never launch actionlint bare: with no `-shellcheck=` it looks shellcheck up on PATH by itself and
-    # hangs on the same workflow, which is the hang this gate is trying to avoid - measured on this
-    # machine, a bare `actionlint` was still running after 300 s while `-shellcheck=` returned at once.
+    # A Windows pipe buffer is 4,096 B and actionlint fills the pipe with a whole `run:` block before
+    # reading, so a workflow carrying more prose than that deadlocked every sweep; the shell is kept
+    # under it. Never launch actionlint bare: with no `-shellcheck=` it hangs on the same workflow.
     $lintArguments = @('-shellcheck=')
     if ($useShellcheck) { $lintArguments = @('-shellcheck=' + $shellcheckExe) }
     # A clock is the fallback for a pair this file has not met yet, not the normal path: the
@@ -1364,27 +1333,12 @@ function Invoke-ClusterControl {
     return [pscustomobject]@{ ExitCode = $exitCode; TimedOut = $timedOut; Output = $output.Trim() }
 }
 
-# The migrations were, until this gate existed, only ever *read*: `create or replace
-# view` cannot add a column in the middle of a view, so
-# Server/supabase/migrations/004_flag_cohorts_by_balance.sql never applied to a fresh
-# database at all - `supabase db push` stopped there, before 005 or 006 ran. This
-# applies 001-019 in order to a real PostgreSQL server and then asserts what the views
-# answer, that the ingest RPC writes each half of a record once, in one transaction, that
-# the rate-limit counter (010, 017) counts and resets, and that the API roles are actually
-# held out of the tables, views and RPCs while `service_role` is actually let in - using the
-# fixtures Tools/analyze_telemetry_test.py already covers. Same gate the CI `validate` job
-# runs.
-#
-# `psql` is not part of the toolchain this repo installs, and the assertion file runs in
-# CI on every pull request, so a machine without it reports a SKIP rather than a failure
-# - but the skip is always printed. Connection settings come from libpq's own
-# environment (PGHOST / PGUSER / PGPASSWORD); the scratch database is dropped and
-# recreated, so nothing else on the server is touched.
-#
-# libpq defaults PGUSER to the operating-system account, which is usually not a role on a
-# stock local PostgreSQL - the installer creates `postgres` - so an unset PGUSER fails with
-# `role "<you>" does not exist` rather than anything that names the real problem. An
-# explicit PGUSER still wins; otherwise the calls pass `-U postgres` and say so.
+# The migrations were, until this gate existed, only ever *read*: `create or replace view` cannot
+# add a column in the middle of a view, so 004 never applied to a fresh database. This applies the
+# chain in order to a real PostgreSQL and asserts what the views answer, the ingest RPC and the API
+# role boundary. `psql` is optional locally (a SKIP, always printed); connection settings come from
+# PGHOST/PGUSER/PGPASSWORD and the scratch database is recreated. An unset PGUSER passes `-U postgres`,
+# because libpq's default names an OS account that is usually not a role.
 Write-Host ''
 Write-Host '=== Migration parity (PostgreSQL) ===' -ForegroundColor Cyan
 $psql = Get-Command psql -ErrorAction SilentlyContinue

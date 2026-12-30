@@ -10,6 +10,8 @@ extends RefCounted
 
 #region Constants
 const RULE: String = "shallow_slice"
+## The pass-through shape, which `--strict` promotes to blocking: it is a measured ratio, not a name.
+const RULE_LAYER: String = "shallow_slice_layer"
 const SCRIPT_SUFFIX: String = ".gd"
 const GAME_PREFIXES: Array[String] = ["Core/", "Managers/", "Scenes/", "Skills/"]
 ## Basename suffixes that name a file for what it does to another file, not what it owns.
@@ -44,19 +46,21 @@ static func _is_new_game_script(file: Dictionary, path_value: String) -> bool:
 
 static func _file_findings(path_value: String, entries: Array) -> Array[Dictionary]:
 	var stem: String = path_value.get_file().get_basename()
+	var found: Array[Dictionary] = []
 	for suffix: String in SLICE_SUFFIXES:
 		if stem.ends_with(suffix):
-			return [_finding(path_value,
-				"new `%s` file: a file born as a helper is usually a shallow slice - extract a domain owner or reuse the existing one" % suffix)]
+			found.append(_finding(path_value, RULE,
+				"new `%s` file: a file born as a helper is usually a shallow slice - extract a domain owner or reuse the existing one" % suffix))
+			break
 	var counts: Dictionary = _passthrough_counts(entries)
 	var public_count: int = CodeIndexParser.dict_int(counts, "public")
 	if public_count < MIN_PUBLIC_METHODS:
-		return []
+		return found
 	var ratio: float = float(CodeIndexParser.dict_int(counts, "passthrough")) / float(public_count)
-	if ratio < PASSTHROUGH_RATIO:
-		return []
-	return [_finding(path_value,
-		"new script's public methods are %d%% one-line pass-throughs - an indirection layer that owns no behaviour" % roundi(ratio * 100.0))]
+	if ratio >= PASSTHROUGH_RATIO:
+		found.append(_finding(path_value, RULE_LAYER,
+			"new script's public methods are %d%% one-line pass-throughs - an indirection layer that owns no behaviour" % roundi(ratio * 100.0)))
+	return found
 
 
 static func _passthrough_counts(entries: Array) -> Dictionary:
@@ -181,10 +185,10 @@ static func _declared_name(text: String) -> String:
 	return rest.substr(0, open_index).strip_edges()
 
 
-static func _finding(path_value: String, detail: String) -> Dictionary:
+static func _finding(path_value: String, rule: String, detail: String) -> Dictionary:
 	return {
 		"severity": "advisory",
-		"rule": RULE,
+		"rule": rule,
 		"path": path_value,
 		"line": 0,
 		"where": path_value,

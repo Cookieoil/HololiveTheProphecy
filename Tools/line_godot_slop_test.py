@@ -301,6 +301,221 @@ GROW_DIFF = (
 check("a prose-growing change is still refused",
       any("commentary lines against" in m for m in slop._check_added(GROW_DIFF)))
 
+# RT-14: a value assertion relaxed to a weaker matcher
+RELAX_DIFF = (
+    "--- a/GDTest/ThingTest.gd\n+++ b/GDTest/ThingTest.gd\n@@ -10,3 +10,3 @@\n"
+    " func test_thing() -> void:\n"
+    " \tvar value: int = 1\n"
+    "-\tassert_int(value).is_equal(3)\n"
+    "+\tassert_int(value).is_not_null()\n"
+)
+relax_errors = slop._check_added(RELAX_DIFF)
+check("relaxing a value assertion to a weaker matcher is refused",
+      any("GDTest/ThingTest.gd:12" in m and "weaker" in m for m in relax_errors), str(relax_errors))
+TIGHTEN_DIFF = RELAX_DIFF.replace(
+    "-\tassert_int(value).is_equal(3)\n+\tassert_int(value).is_not_null()\n",
+    "-\tassert_int(value).is_not_null()\n+\tassert_int(value).is_equal(3)\n",
+)
+check("tightening an assertion is not refused",
+      not any("weaker" in m for m in slop._check_added(TIGHTEN_DIFF)),
+      str(slop._check_added(TIGHTEN_DIFF)))
+QUOTED_ASSERT_DIFF = (
+    "--- a/GDTest/ThingTest.gd\n+++ b/GDTest/ThingTest.gd\n@@ -10,2 +10,2 @@\n"
+    " func test_thing() -> void:\n"
+    "-\tvar message: String = \"assert_int(value).is_equal(3)\"\n"
+    "+\tvar message: String = \"assert_int(value).is_not_null()\"\n"
+)
+check("a quoted assertion string is data, not a relaxation",
+      not any("weaker" in m for m in slop._check_added(QUOTED_ASSERT_DIFF)),
+      str(slop._check_added(QUOTED_ASSERT_DIFF)))
+NEW_TEST_ABOVE_RELAX_DIFF = (
+    "--- a/GDTest/ThingTest.gd\n+++ b/GDTest/ThingTest.gd\n@@ -1,2 +1,4 @@\n"
+    " pass\n"
+    "+\tfunc test_added() -> void:\n"
+    "+\t\tassert_int(0).is_equal(0)\n"
+    "@@ -10,3 +12,3 @@\n"
+    " func test_thing() -> void:\n"
+    " \tvar value: int = 1\n"
+    "-\tassert_int(value).is_equal(3)\n"
+    "+\tassert_int(value).is_not_null()\n"
+)
+check("a new test added elsewhere in the file does not excuse a relaxed hunk",
+      any("weaker" in m for m in slop._check_added(NEW_TEST_ABOVE_RELAX_DIFF)),
+      str(slop._check_added(NEW_TEST_ABOVE_RELAX_DIFF)))
+WRAPPED_RELAX_DIFF = (
+    "--- a/GDTest/ThingTest.gd\n+++ b/GDTest/ThingTest.gd\n@@ -10,3 +10,3 @@\n"
+    " func test_thing() -> void:\n"
+    " \tassert_int(value) \\\n"
+    "-\t\t.is_equal(3)\n"
+    "+\t\t.is_not_null()\n"
+)
+check("relaxing a matcher wrapped onto its own line is refused",
+      any("GDTest/ThingTest.gd:12" in m and "weaker" in m for m in slop._check_added(WRAPPED_RELAX_DIFF)),
+      str(slop._check_added(WRAPPED_RELAX_DIFF)))
+MASKED_RELAX_DIFF = (
+    "--- a/GDTest/ThingTest.gd\n+++ b/GDTest/ThingTest.gd\n@@ -10,3 +10,4 @@\n"
+    " func test_thing() -> void:\n"
+    " \tvar value: int = 1\n"
+    "-\tassert_int(value).is_equal(3)\n"
+    "+\tassert_int(value).is_not_null()\n"
+    "+\tassert_bool(true).is_true()\n"
+)
+check("a strong assertion added beside a weakened one does not hide it",
+      any("GDTest/ThingTest.gd:12" in m and "weaker" in m for m in slop._check_added(MASKED_RELAX_DIFF)),
+      str(slop._check_added(MASKED_RELAX_DIFF)))
+DIFFERENT_SUBJECT_DIFF = (
+    "--- a/GDTest/ThingTest.gd\n+++ b/GDTest/ThingTest.gd\n@@ -10,3 +10,3 @@\n"
+    " func test_thing() -> void:\n"
+    " \tvar value: int = 1\n"
+    "-\tassert_int(value).is_equal(3)\n"
+    "+\tassert_int(other).is_not_null()\n"
+)
+check("a weak assertion on another subject is not read as the relaxed one",
+      not any("weaker" in m for m in slop._check_added(DIFFERENT_SUBJECT_DIFF)),
+      str(slop._check_added(DIFFERENT_SUBJECT_DIFF)))
+HELPER_SWITCH_DIFF = (
+    "--- a/GDTest/ThingTest.gd\n+++ b/GDTest/ThingTest.gd\n@@ -10,3 +10,3 @@\n"
+    " func test_thing() -> void:\n"
+    " \tvar value: int = 1\n"
+    "-\tassert_int(value).is_equal(3)\n"
+    "+\tassert_that(value).is_not_null()\n"
+)
+check("swapping the assertion helper while dropping the value matcher is refused",
+      any("GDTest/ThingTest.gd:12" in m and "weaker" in m
+          for m in slop._check_added(HELPER_SWITCH_DIFF)),
+      str(slop._check_added(HELPER_SWITCH_DIFF)))
+DROPPED_CHAIN_DIFF = (
+    "--- a/GDTest/ThingTest.gd\n+++ b/GDTest/ThingTest.gd\n@@ -10,3 +10,3 @@\n"
+    " func test_thing() -> void:\n"
+    " \tvar cards: Array = [a]\n"
+    "-\tassert_array(cards).is_not_empty().contains_exactly([a])\n"
+    "+\tassert_array(cards).is_not_empty()\n"
+)
+check("dropping the value matcher behind a presence check is refused",
+      any("GDTest/ThingTest.gd:12" in m and "weaker" in m
+          for m in slop._check_added(DROPPED_CHAIN_DIFF)),
+      str(slop._check_added(DROPPED_CHAIN_DIFF)))
+STRENGTHENED_CHAIN_DIFF = (
+    "--- a/GDTest/ThingTest.gd\n+++ b/GDTest/ThingTest.gd\n@@ -10,3 +10,3 @@\n"
+    " func test_thing() -> void:\n"
+    " \tvar name: String = \"x\"\n"
+    "-\tassert_str(name).is_equal(\"x\")\n"
+    "+\tassert_str(name).is_not_empty().is_equal(\"x\")\n"
+)
+check("a chain that keeps its value matcher beside a presence check is not refused",
+      not any("weaker" in m for m in slop._check_added(STRENGTHENED_CHAIN_DIFF)),
+      str(slop._check_added(STRENGTHENED_CHAIN_DIFF)))
+SPLIT_ASSERTION_DIFF = (
+    "--- a/GDTest/ThingTest.gd\n+++ b/GDTest/ThingTest.gd\n@@ -10,3 +10,4 @@\n"
+    " func test_thing() -> void:\n"
+    " \tvar card: Card = make()\n"
+    "-\tassert_object(card).is_equal(expected)\n"
+    "+\tassert_object(card).is_not_null()\n"
+    "+\tassert_object(card).is_equal(wanted)\n"
+)
+check("a subject that keeps a value assertion on the new side is not read as relaxed",
+      not any("weaker" in m for m in slop._check_added(SPLIT_ASSERTION_DIFF)),
+      str(slop._check_added(SPLIT_ASSERTION_DIFF)))
+check("a subject that keeps a value assertion on the new side is not read as relaxed",
+      not any("weaker" in m for m in slop._check_added(SPLIT_ASSERTION_DIFF)),
+      str(slop._check_added(SPLIT_ASSERTION_DIFF)))
+BEFORE_AFTER_DIFF = (
+    "--- a/GDTest/ThingTest.gd\n+++ b/GDTest/ThingTest.gd\n@@ -10,4 +10,4 @@\n"
+    " func test_thing() -> void:\n"
+    " \tassert_int(unit.current_hp).is_equal(10)\n"
+    " \tunit.take_damage(3)\n"
+    "-\tassert_int(unit.current_hp).is_equal(7)\n"
+    "+\tassert_int(unit.current_hp).is_not_null()\n"
+)
+check("an untouched assertion on the same subject does not excuse the replacement",
+      any("GDTest/ThingTest.gd:13" in m and "weaker" in m
+          for m in slop._check_added(BEFORE_AFTER_DIFF)),
+      str(slop._check_added(BEFORE_AFTER_DIFF)))
+TRAILING_COMMENT_DIFF = (
+    "--- a/GDTest/ThingTest.gd\n+++ b/GDTest/ThingTest.gd\n@@ -10,3 +10,3 @@\n"
+    " func test_thing() -> void:\n"
+    " \tvar value: int = 1\n"
+    "-\tassert_int(value).is_equal(3)\n"
+    "+\tassert_int(value).is_not_null() # was .is_equal(3)\n"
+)
+check("a trailing comment naming the old matcher does not hide the relaxation",
+      any("GDTest/ThingTest.gd:12" in m and "weaker" in m
+          for m in slop._check_added(TRAILING_COMMENT_DIFF)),
+      str(slop._check_added(TRAILING_COMMENT_DIFF)))
+COMMENTED_OUT_ASSERTION_DIFF = (
+    "--- a/GDTest/ThingTest.gd\n+++ b/GDTest/ThingTest.gd\n@@ -10,3 +10,4 @@\n"
+    " func test_thing() -> void:\n"
+    " \tvar value: int = 1\n"
+    "-\tassert_int(value).is_equal(3)\n"
+    "+\t# assert_int(value).is_equal(3)\n"
+    "+\tassert_int(value).is_not_null()\n"
+)
+check("a commented-out value assertion is not a surviving value assertion",
+      any("GDTest/ThingTest.gd:13" in m and "weaker" in m
+          for m in slop._check_added(COMMENTED_OUT_ASSERTION_DIFF)),
+      str(slop._check_added(COMMENTED_OUT_ASSERTION_DIFF)))
+APOSTROPHE_COMMENT_DIFF = (
+    "--- a/GDTest/ThingTest.gd\n+++ b/GDTest/ThingTest.gd\n@@ -10,4 +10,4 @@\n"
+    " func test_thing() -> void:\n"
+    " \t# the hero (ally's) HP\n"
+    " \tvar value: int = 1\n"
+    "-\tassert_int(value).is_equal(3)\n"
+    "+\tassert_int(value).is_not_null()\n"
+)
+check("an apostrophe in a comment does not swallow the assertion below it",
+      any("GDTest/ThingTest.gd:13" in m and "weaker" in m
+          for m in slop._check_added(APOSTROPHE_COMMENT_DIFF)),
+      str(slop._check_added(APOSTROPHE_COMMENT_DIFF)))
+STR_KEYED_DIFF = (
+    "--- a/GDTest/ThingTest.gd\n+++ b/GDTest/ThingTest.gd\n@@ -10,3 +10,3 @@\n"
+    " func test_thing() -> void:\n"
+    " \tassert_str(data[\"id\"]).is_equal(\"y\")\n"
+    "-\tassert_str(data[\"name\"]).is_equal(\"x\")\n"
+    "+\tassert_str(data[\"name\"]).is_not_empty()\n"
+)
+check("two string-keyed subjects do not collide into one another",
+      any("GDTest/ThingTest.gd:12" in m and "weaker" in m
+          for m in slop._check_added(STR_KEYED_DIFF)),
+      str(slop._check_added(STR_KEYED_DIFF)))
+STR_KEYED_OTHER_DIFF = (
+    "--- a/GDTest/ThingTest.gd\n+++ b/GDTest/ThingTest.gd\n@@ -10,3 +10,3 @@\n"
+    " func test_thing() -> void:\n"
+    " \tvar data: Dictionary = {}\n"
+    "-\tassert_str(data[\"name\"]).is_equal(\"x\")\n"
+    "+\tassert_str(data[\"other\"]).is_not_empty()\n"
+)
+check("a weak assertion on another string-keyed subject is not read as the relaxed one",
+      not any("weaker" in m for m in slop._check_added(STR_KEYED_OTHER_DIFF)),
+      str(slop._check_added(STR_KEYED_OTHER_DIFF)))
+FAILURE_MESSAGE_DIFF = (
+    "--- a/GDTest/ThingTest.gd\n+++ b/GDTest/ThingTest.gd\n@@ -10,3 +10,3 @@\n"
+    " func test_thing() -> void:\n"
+    " \tvar value: int = 1\n"
+    "-\tassert_int(value).is_equal(3)\n"
+    "+\tassert_int(value).override_failure_message(\"missing\").is_not_null()\n"
+)
+check("a failure-message modifier is not mistaken for a value matcher",
+      any("GDTest/ThingTest.gd:12" in m and "weaker" in m
+          for m in slop._check_added(FAILURE_MESSAGE_DIFF)),
+      str(slop._check_added(FAILURE_MESSAGE_DIFF)))
+FAILURE_MESSAGE_CALL_DIFF = (
+    "--- a/GDTest/ThingTest.gd\n+++ b/GDTest/ThingTest.gd\n@@ -10,3 +10,3 @@\n"
+    " func test_thing() -> void:\n"
+    " \tvar value: int = 1\n"
+    "-\tassert_int(value).is_equal(3)\n"
+    "+\tassert_int(value).override_failure_message(\"got %d\" % items.size()).is_not_null()\n"
+)
+check("a call inside the failure-message argument is not a value matcher",
+      any("GDTest/ThingTest.gd:12" in m and "weaker" in m
+          for m in slop._check_added(FAILURE_MESSAGE_CALL_DIFF)),
+      str(slop._check_added(FAILURE_MESSAGE_CALL_DIFF)))
+check("any assert_-prefixed helper counts as an assertion call",
+      slop._calls_assertion("assert_value(value).is_not_null()"))
+check("...while a function that only ends in an assertion word is not one",
+      not slop._calls_assertion("check_assert_value(value).is_not_null()"))
+check("the subject is the expression the assertion tests, not the helper name",
+      slop._assertion_parts("assert_int(value).is_not_null()") == ("value", ".is_not_null()"))
+
 check("an inflected label is the same restatement",
       len(slop._junk_run_findings(["# updates health", "update_health(unit)"])) == 1)
 check("a plural label is the same restatement",

@@ -17,6 +17,7 @@ exits 0: a skip on a machine that cannot run the script is honest, and silence i
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import re
@@ -31,11 +32,24 @@ PROGRESS_MARKER = "=== Task progress (checklist in PLAN.md / HANDOFF.md) ==="
 HANDOFF_MARKER = "=== Handoff (HANDOFF.md) ==="
 BRANCH_MARKER = "=== Branch ==="
 
+_VERIFY_SPEC = importlib.util.spec_from_file_location(
+    "verify_summary", Path(__file__).with_name("verify_summary.py")
+)
+verify_summary = importlib.util.module_from_spec(_VERIFY_SPEC)
+_VERIFY_SPEC.loader.exec_module(verify_summary)
+
 results: list[tuple[str, bool, str]] = []
 
 
 def check(name: str, condition: bool, detail: str = "") -> None:
     results.append((name, bool(condition), detail))
+
+
+def history_row(when: str, passed: bool, probes: dict[str, str]) -> str:
+    """One summary-history row stamped the way `Tools/verify_summary.py` writes it today."""
+    return json.dumps(
+        {"schema": verify_summary.RECORD_SCHEMA, "when": when, "passed": passed, "probes": probes}
+    )
 
 
 def tail(text: str, limit: int = 400) -> str:
@@ -530,8 +544,8 @@ friction = repo("friction", "# Handoff\n")
     encoding="utf-8",
 )
 (friction / "reports" / "summary_history.jsonl").write_text(
-    '{"when": "2026-01-01T00:00:00", "passed": false, "probes": {"artifact": "FAIL"}}\n'
-    '{"when": "2026-01-02T00:00:00", "passed": false, "probes": {"artifact": "FAIL", "recall": "PASS"}}\n',
+    history_row("2026-01-01T00:00:00", False, {"artifact": "FAIL"}) + "\n"
+    + history_row("2026-01-02T00:00:00", False, {"artifact": "FAIL", "recall": "PASS"}) + "\n",
     encoding="utf-8",
 )
 code, out = run(friction, arguments=("-Resume",))
@@ -552,11 +566,11 @@ check("...while a one-off failure stays off the card",
 aged = repo("friction-aged", "# Handoff\n")
 (aged / "reports").mkdir(parents=True)
 aged_rows = [
-    '{"when": "2026-01-01T00:00:00", "passed": false, "probes": {"preservation": "FAIL"}}',
-    '{"when": "2026-01-02T00:00:00", "passed": false, "probes": {"preservation": "FAIL"}}',
+    history_row("2026-01-01T00:00:00", False, {"preservation": "FAIL"}),
+    history_row("2026-01-02T00:00:00", False, {"preservation": "FAIL"}),
 ]
 aged_rows += [
-    '{"when": "2026-02-%02dT00:00:00", "passed": true, "probes": {"preservation": "PASS"}}' % day
+    history_row("2026-02-%02dT00:00:00" % day, True, {"preservation": "PASS"})
     for day in range(1, 11)
 ]
 (aged / "reports" / "summary_history.jsonl").write_text("\n".join(aged_rows) + "\n", encoding="utf-8")
@@ -568,9 +582,9 @@ check("a failure the keep-list has since fixed ages out of the card's window",
 failed_date = repo("friction-failed-date", "# Handoff\n")
 (failed_date / "reports").mkdir(parents=True)
 (failed_date / "reports" / "summary_history.jsonl").write_text(
-    '{"when": "2026-01-01T00:00:00", "passed": false, "probes": {"preservation": "FAIL"}}\n'
-    '{"when": "2026-01-02T00:00:00", "passed": false, "probes": {"preservation": "FAIL"}}\n'
-    '{"when": "2026-01-09T00:00:00", "passed": true, "probes": {"preservation": "NOTE"}}\n',
+    history_row("2026-01-01T00:00:00", False, {"preservation": "FAIL"}) + "\n"
+    + history_row("2026-01-02T00:00:00", False, {"preservation": "FAIL"}) + "\n"
+    + history_row("2026-01-09T00:00:00", True, {"preservation": "NOTE"}) + "\n",
     encoding="utf-8",
 )
 code, out = run(failed_date, arguments=("-Resume",))
@@ -580,13 +594,25 @@ check("the date on the friction line is the newest failing check, not the newest
 intent_friction = repo("friction-intent", "# Handoff\n")
 (intent_friction / "reports").mkdir(parents=True)
 (intent_friction / "reports" / "summary_history.jsonl").write_text(
-    '{"when": "2026-01-01T00:00:00", "passed": false, "probes": {"intent": "FAIL"}}\n'
-    '{"when": "2026-01-02T00:00:00", "passed": false, "probes": {"intent": "FAIL"}}\n',
+    history_row("2026-01-01T00:00:00", False, {"intent": "FAIL"}) + "\n"
+    + history_row("2026-01-02T00:00:00", False, {"intent": "FAIL"}) + "\n",
     encoding="utf-8",
 )
 code, out = run(intent_friction, arguments=("-Resume",))
 check("...and the intent probe the card used to skip is counted too",
       "probes: intent 2x of 2 summary check(s) failed" in out, tail(out))
+
+# SCHEMA: a row written before the checker contract was stamped is history, not a live alarm.
+legacy_friction = repo("friction-legacy", "# Handoff\n")
+(legacy_friction / "reports").mkdir(parents=True)
+(legacy_friction / "reports" / "summary_history.jsonl").write_text(
+    '{"when": "2026-01-01T00:00:00", "passed": false, "probes": {"artifact": "FAIL"}}\n'
+    '{"when": "2026-01-02T00:00:00", "passed": false, "probes": {"artifact": "FAIL"}}\n',
+    encoding="utf-8",
+)
+code, out = run(legacy_friction, arguments=("-Resume",))
+check("a summary row from before the schema stamp does not raise a friction line",
+      "probes:" not in out, tail(out))
 
 # The store holds decisions beside the dead ends, and a decision repeated is a convention being
 # followed rather than an approach that failed: counting it would print "already failed twice" about
