@@ -170,6 +170,9 @@ jobs:
           python3 Tools/sanitize_export.py --scrub reports/release/windows/HololiveTheProphecy.exe
           python3 Tools/sanitize_export.py --audit reports/release/windows/HololiveTheProphecy.exe
 
+      # The shipped Linux binary must stay executable: the scrubber preserves the mode, and the
+      # explicit chmod is the packaging guarantee the smoke test below and a player running
+      # ./HololiveTheProphecy.x86_64 rely on.
       - name: Export and sanitize Linux build
         timeout-minutes: 10
         run: |
@@ -179,6 +182,7 @@ jobs:
             reports/release/linux/HololiveTheProphecy.x86_64
           python3 Tools/sanitize_export.py --scrub reports/release/linux/HololiveTheProphecy.x86_64
           python3 Tools/sanitize_export.py --audit reports/release/linux/HololiveTheProphecy.x86_64
+          chmod +x reports/release/linux/HololiveTheProphecy.x86_64
 
       # A green export proves the exporter ran, not that the scrubbed binary boots: a resource
       # dropped by an include filter or broken by the scrubber answers only at startup. The
