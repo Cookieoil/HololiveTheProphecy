@@ -82,7 +82,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Godot
-        uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6 # v2
+        uses: chickensoft-games/setup-godot@669df51f7f4c210f0b1d58fde5dd0a1b0f031c63 # v2
         with:
           version: ${{ needs.version.outputs.godot }}
           use-dotnet: false
@@ -327,7 +327,7 @@ jobs:
       # no Deno, no Cloudflare, no network, no database. Same commands Tools/preflight.ps1
       # runs.
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
 
@@ -436,7 +436,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Godot
-        uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6 # v2
+        uses: chickensoft-games/setup-godot@669df51f7f4c210f0b1d58fde5dd0a1b0f031c63 # v2
         with:
           version: ${{ needs.version.outputs.godot }}
           use-dotnet: false
@@ -515,7 +515,7 @@ jobs:
       # The images leave the runner as an artifact; reports/ is gitignored.
       - name: Upload UI snapshots
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ui-snapshots
           path: reports/ui-snapshots/
@@ -538,7 +538,7 @@ jobs:
 
       - name: Upload the font probe crops
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: font-probe
           path: reports/font-probe/
@@ -565,7 +565,7 @@ jobs:
 
       - name: Upload the playtest report
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ui-playtest
           path: reports/ui-playtest/
@@ -598,7 +598,7 @@ jobs:
       # runner as a build artifact.
       - name: Upload test reports
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gdunit4-reports
           path: reports/
@@ -611,7 +611,7 @@ jobs:
       - name: Publish test report
         if: always()
         continue-on-error: true
-        uses: dorny/test-reporter@d1b5dff021aa968b288b02285a8bf47471c5928a # v3.2.0
+        uses: dorny/test-reporter@14de1c42f731ff496d1e7aab59552145f4d84f13 # v3.3.3
         with:
           name: gdUnit4
           path: reports/*/results.xml
@@ -647,7 +647,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Godot
-        uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6 # v2
+        uses: chickensoft-games/setup-godot@669df51f7f4c210f0b1d58fde5dd0a1b0f031c63 # v2
         with:
           version: ${{ needs.version.outputs.godot }}
           use-dotnet: false
@@ -725,7 +725,7 @@ jobs:
 
       - name: Upload the review
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: second-pass-review
           path: review.md
