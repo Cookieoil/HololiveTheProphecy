@@ -922,6 +922,7 @@ def scrub_archive(target: pathlib.Path) -> list[str]:
     if not changed:
         temp_path.unlink(missing_ok=True)
         return [f"{target}: already clean ({note})"]
+    temp_path.chmod(target.stat().st_mode & 0o7777)
     temp_path.replace(target)
     if target.suffix.lower() in (".apk", ".aab"):
         note += "; re-sign the archive (zipalign + apksigner for APK, jarsigner for AAB)"
@@ -1104,13 +1105,12 @@ def scrub_path(target: pathlib.Path) -> list[str]:
         return [f"{target}: already clean ({note})"]
     temp_path = target.with_name(target.name + ".scrub.tmp")
     try:
-        with open(temp_path, "wb") as handle:
-            handle.write(new_data)
+        temp_path.write_bytes(new_data)
+        temp_path.chmod(target.stat().st_mode & 0o7777)
         temp_path.replace(target)
     finally:
         temp_path.unlink(missing_ok=True)
     return [f"{target}: scrubbed ({note})"]
-
 
 
 def audit_path(target: pathlib.Path) -> list[str]:
