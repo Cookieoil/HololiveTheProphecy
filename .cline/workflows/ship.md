@@ -37,7 +37,8 @@ of a change that is already green. The proof standard is `.github/PULL_REQUEST_T
    describing it is deleted in the same commit. One that will not recur is dropped, because the
    note is gitignored and nothing carries it forward: a rule no mistake needs is a gate that only
    costs time. This is the one place a session's mistake becomes the next session's guardrail.
-7. **Merge and resync.** `gh pr merge <n> --merge --delete-branch` (`--merge`, not
-   `--squash`), then `git switch main; git pull --ff-only`.
+7. **Merge and resync.** `gh pr merge <n> --merge` (`--merge`, not `--squash`; a merge queue
+   rejects `--delete-branch`, and the repository deletes the branch on merge), then
+   `git switch main; git pull --ff-only`.
 8. **Record what shipped** in `HANDOFF.md`: the PR number, the merge commit and the flags
    the change left staged, so the next session does not re-derive them.

@@ -13,9 +13,10 @@ name: Dependabot Auto-Merge
 # Dependabot `pull_request` run gets a read-only GITHUB_TOKEN. `workflow_run` runs in this
 # repository's context with the write token declared below and executes no pull request code (no
 # checkout), so the event's own head branch and pull request number are all it reads. `--merge`
-# matches the branch's merge-commit policy (`.cline/workflows/ship.md` uses `gh pr merge --auto --merge`).
-# GITHUB_TOKEN cannot create or update `.github/workflows` files, so a refused merge is reported as
-# a notice; landing action bumps unattended then needs a token with workflows permission.
+# matches the branch's merge-commit policy (`.cline/workflows/ship.md` uses `gh pr merge --merge`).
+# The merge call uses `PR_BRANCH_BOT_TOKEN` (Contents, Pull requests and Workflows write) because
+# GITHUB_TOKEN cannot create or update `.github/workflows` files - and every Dependabot pull
+# request here touches one - falling back to GITHUB_TOKEN with a notice when the secret is unset.
 on:
   workflow_run:
     workflows: ["Validate Game Data"]
@@ -37,6 +38,7 @@ jobs:
       - name: Arm auto-merge for a patch or minor Dependabot pull request
         env:
           GH_TOKEN: ${{ github.token }}
+          BOT_TOKEN: ${{ secrets.PR_BRANCH_BOT_TOKEN }}
           PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
         run: |
@@ -125,8 +127,11 @@ jobs:
               exit 0
             fi
           done <<< "$pairs"
-          # GITHUB_TOKEN cannot create or update .github/workflows files, so GitHub may refuse the
-          # merge of an action bump; that is a platform limit, reported rather than left red.
-          if ! gh pr merge "$pr" --repo "$GITHUB_REPOSITORY" --auto --merge --delete-branch; then
-            echo "::notice::could not arm auto-merge on PR #$pr; GITHUB_TOKEN may not land .github/workflows changes, so action bumps may need a token with workflows write."
+          merge_token="${BOT_TOKEN:-$GH_TOKEN}"
+          if [ -z "${BOT_TOKEN:-}" ]; then
+            echo "::notice::PR_BRANCH_BOT_TOKEN is unset; falling back to GITHUB_TOKEN, which cannot land a .github/workflows change, so an action bump stays unmerged."
+          fi
+          # A merge queue rejects --delete-branch; branch deletion comes from the repository setting.
+          if ! GH_TOKEN="$merge_token" gh pr merge "$pr" --repo "$GITHUB_REPOSITORY" --auto --merge; then
+            echo "::notice::could not arm auto-merge on PR #$pr; the token needs Contents, Pull requests and Workflows write, and auto-merge must be enabled on the repository."
           fi

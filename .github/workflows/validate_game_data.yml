@@ -22,6 +22,11 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
+  # The merge-queue trigger: the required checks (`validate`, `Scripts and tests`,
+  # `Second-pass review`) must report on a queue entry as well as on a pull request, or the
+  # queue waits for a status nobody sends. The PR-only steps stay pull_request-only; the
+  # review job turns green on merge_group without rerunning the model.
+  merge_group:
   # Manual and bot dispatches. `pr_number` non-empty makes the review job stand in for a
   # pull_request event (the sync workflow dispatches this on its branch, since a PR opened
   # with GITHUB_TOKEN never triggers pull_request workflows); the review diff base is read
@@ -726,7 +731,7 @@ jobs:
   # pull request most needs to read; only the fresh-review step checks `needs.validate.result`.
   review:
     name: Second-pass review
-    if: ${{ !cancelled() && (github.event_name == 'pull_request' || inputs.pr_number != '') }}
+    if: ${{ !cancelled() && (github.event_name == 'merge_group' || github.event_name == 'pull_request' || inputs.pr_number != '') }}
     needs: [version, validate]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -734,7 +739,14 @@ jobs:
       contents: read
       pull-requests: write
     steps:
+      # The pull request already passed this review before it entered the queue; the merge-group
+      # run only has to report the required check green so the queue can finish.
+      - name: Merge queue pass
+        if: github.event_name == 'merge_group'
+        run: echo "Reviewed on the pull request; the merge-group run reports the check green."
+
       - name: Checkout
+        if: github.event_name != 'merge_group'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -744,6 +756,7 @@ jobs:
       # metadata; Godot still re-imports a changed source file (its md5 lives in
       # .godot/imported), so a hit only skips work the runner would redo on unchanged assets.
       - name: Cache Godot imports
+        if: github.event_name != 'merge_group'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .godot/imported
@@ -751,12 +764,14 @@ jobs:
           restore-keys: godot-import-${{ needs.version.outputs.godot }}-
 
       - name: Setup Godot
+        if: github.event_name != 'merge_group'
         uses: chickensoft-games/setup-godot@669df51f7f4c210f0b1d58fde5dd0a1b0f031c63 # v2
         with:
           version: ${{ needs.version.outputs.godot }}
           use-dotnet: false
 
       - name: Import project
+        if: github.event_name != 'merge_group'
         timeout-minutes: 5
         run: godot --headless --path . --import
 
@@ -766,6 +781,7 @@ jobs:
       # `--adversarial` appends the context-isolated brief; the formatter wraps it in
       # <details> for markdown, so it is one click away instead of lengthening the comment.
       - name: Review the diff
+        if: github.event_name != 'merge_group'
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
@@ -804,6 +820,7 @@ jobs:
       # PR actually changed. `core.quotepath=false` keeps non-ASCII paths unquoted so the
       # grounding filter matches them.
       - name: Fresh review (second model)
+        if: github.event_name != 'merge_group'
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
@@ -868,7 +885,7 @@ jobs:
             --event "$GITHUB_EVENT_PATH" --fail-closed --out fresh_review.md --append-to review.md
 
       - name: Upload the review
-        if: always()
+        if: always() && github.event_name != 'merge_group'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: second-pass-review
@@ -878,7 +895,7 @@ jobs:
 
       # One sticky comment: edited in place on each push instead of spamming the thread.
       - name: Comment on the pull request
-        if: always()
+        if: always() && github.event_name != 'merge_group'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
