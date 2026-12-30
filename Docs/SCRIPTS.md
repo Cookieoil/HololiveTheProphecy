@@ -246,7 +246,7 @@
 | [`GDTest/DebugCommandRunnerTest.gd`](map/GDTest/DebugCommandRunnerTest.md) | `DebugCommandRunnerTest` | 148 | Locks the seams of Managers/DebugCommandRunner.gd that the t… |
 | [`GDTest/DebugFlagsTest.gd`](map/GDTest/DebugFlagsTest.md) | `DebugFlagsTest` | 82 | Locks the debug palette's Flags tab (Scenes/HUD/DebugMenuPop… |
 | [`GDTest/DebugMenuTest.gd`](map/GDTest/DebugMenuTest.md) | `DebugMenuTest` | 875 | Locks the tester debug tools (Debug button -> DebugMenuPopup… |
-| [`GDTest/DeterminismTest.gd`](map/GDTest/DeterminismTest.md) | `DeterminismTest` | 441 | Locks the property the whole telemetry story rests on: a bat… |
+| [`GDTest/DeterminismTest.gd`](map/GDTest/DeterminismTest.md) | `DeterminismTest` | 454 | Locks the property the whole telemetry story rests on: a bat… |
 | [`GDTest/DiffReviewAssertionTest.gd`](map/GDTest/DiffReviewAssertionTest.md) | `DiffReviewAssertionTest` | 242 | Fixture tests for the assertion-strength rule behind Tools/r… |
 | [`GDTest/DiffReviewCommentTest.gd`](map/GDTest/DiffReviewCommentTest.md) | `DiffReviewCommentTest` | 117 | Fixture tests for the comment-hygiene rule in Tools/DiffRevi… |
 | [`GDTest/DiffReviewOwnerSummaryTest.gd`](map/GDTest/DiffReviewOwnerSummaryTest.md) | `DiffReviewOwnerSummaryTest` | 221 | Fixture tests for the plain-English owner check Tools/DiffRe… |

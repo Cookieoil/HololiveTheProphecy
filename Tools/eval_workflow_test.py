@@ -245,7 +245,25 @@ compaction = by_name(payload).get("compaction", {})
 check("a pre-schema record is not scored against the current contract",
       compaction.get("status") == "SKIP", str(compaction))
 check("...and the legacy rows it skipped are counted rather than hidden",
-      "legacy" in str(compaction.get("detail", "")), str(compaction))
+      "3 legacy row(s) not scored" in str(compaction.get("detail", "")), str(compaction))
+
+# Mixed history: legacy rows beside enough current rows for a rate; the verdict must name them.
+repo_mixed = make_repo("mixed")
+write_summaries(repo_mixed, [
+    {"when": "2999-01-01T00:00:01", "source": "old", "passed": False,
+     "probes": {"preservation": "FAIL"}, "missing": {"preservation": 4}},
+    {"when": "2999-01-01T00:00:02", "source": "old", "passed": False,
+     "probes": {"preservation": "FAIL"}, "missing": {"preservation": 4}},
+    summary_row("2999-01-01T00:00:03", "PASS", "PASS"),
+    summary_row("2999-01-01T00:00:04", "PASS", "PASS"),
+    summary_row("2999-01-01T00:00:05", "PASS", "PASS"),
+])
+code, payload = run_json(repo_mixed)
+compaction = by_name(payload).get("compaction", {})
+check("legacy rows beside enough current rows are not scored into the rate",
+      compaction.get("status") == "PASS", str(compaction))
+check("...and the scored verdict still names the legacy rows it skipped",
+      "2 legacy row(s) not scored" in str(compaction.get("detail", "")), str(compaction))
 
 
 # --- gates: a flaky gate in the recent window fails; an ancient one does not ----------------

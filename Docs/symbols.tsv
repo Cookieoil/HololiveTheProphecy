@@ -10061,6 +10061,7 @@ test_a_record_step_defaults_its_stride_and_takes_a_json_watch_list	func	GDTest/P
 test_a_record_step_parses_its_shorthands	func	GDTest/PlaytestActionsTest.gd:133-143	() -> void
 test_a_record_step_that_could_write_outside_the_capture_is_refused	func	GDTest/PlaytestActionsTest.gd:160-178	() -> void
 test_a_recorded_plan_replays_against_a_fresh_board	func	GDTest/DeterminismTest.gd:214-224	() -> void
+test_a_recorder_observing_a_broken_board_reports_the_round_trip	func	GDTest/DeterminismTest.gd:390-398	() -> void
 test_a_reduced_motion_orb_holds_a_still_ring_and_skips_its_cast_burst	func	GDTest/AccessibilityProfileCoverageTest.gd:119-131	() -> void
 test_a_reduced_motion_player_skips_the_fade	func	GDTest/EndTurnButtonTest.gd:247-253	() -> void
 test_a_reduced_motion_player_skips_the_fade	func	GDTest/HudIntroFadeTest.gd:72-79	() -> void
@@ -10105,7 +10106,7 @@ test_a_right_click_while_carrying_turns_the_piece_instead_of_stashing_its_neighb
 test_a_rigless_ally_cast_still_closes_the_frame	func	GDTest/BattleStagePlaytestTest.gd:378-409	() -> void
 test_a_rigless_cast_holds_its_caller_past_the_frame_it_began	func	GDTest/SpinePortraitFallbackTest.gd:152-172	() -> void
 test_a_rigless_portrait_reports_a_length_for_every_rank	func	GDTest/SpinePortraitFallbackTest.gd:47-58	() -> void
-test_a_roll_is_reproducible_from_its_generator	func	GDTest/DeterminismTest.gd:390-404	() -> void
+test_a_roll_is_reproducible_from_its_generator	func	GDTest/DeterminismTest.gd:403-417	() -> void
 test_a_roll_never_resolves_below_one	func	GDTest/HookPipelineTest.gd:339-344	() -> void
 test_a_roster_cap_hangs_hairlines_and_no_major_yet	func	GDTest/HealthBarTicksTest.gd:30-39	() -> void
 test_a_round_end_tick_on_a_non_final_wave_advances_the_run	func	GDTest/TurnLoopTest.gd:621-641	() -> void
@@ -10627,7 +10628,7 @@ test_every_preset_but_none_is_a_whole_shot_that_ends_at_rest	func	GDTest/CameraC
 test_every_preset_either_clears_the_chrome_or_leaves_it_whole	func	GDTest/CinematicChromeTest.gd:60-79	() -> void
 test_every_project_rule_is_path_scoped	func	GDTest/AgentReferenceLibraryTest.gd:242-255	() -> void
 test_every_rich_text_item_is_filled	func	GDTest/UiFontCoverageTest.gd:76-85	() -> void
-test_every_rng_allowlist_entry_is_still_needed	func	GDTest/DeterminismTest.gd:428-438	() -> void
+test_every_rng_allowlist_entry_is_still_needed	func	GDTest/DeterminismTest.gd:441-451	() -> void
 test_every_row_variation_is_in_the_theme	func	GDTest/SettingsRowStyleTest.gd:26-30	() -> void
 test_every_sample_is_drawable_by_the_project_theme	func	GDTest/LanguageSettingsTest.gd:62-81	() -> void
 test_every_section_band_comes_from_the_theme	func	GDTest/SettingsRowStyleTest.gd:63-80	() -> void
@@ -10791,7 +10792,7 @@ test_no_offer_appears_when_the_flag_is_off	func	GDTest/RunSaveResumePlaytestTest
 test_no_offer_appears_without_a_stored_run	func	GDTest/RunSaveResumePlaytestTest.gd:235-240	() -> void
 test_no_registry_keeps_every_override	func	GDTest/PlaytestFlagsTest.gd:134-136	() -> void
 test_no_shipped_item_scales_a_stat	func	GDTest/ItemRulesTest.gd:232-245	() -> void
-test_no_shipped_script_reaches_for_the_global_rng	func	GDTest/DeterminismTest.gd:412-422	() -> void
+test_no_shipped_script_reaches_for_the_global_rng	func	GDTest/DeterminismTest.gd:425-435	() -> void
 test_no_shipped_stone_buys_the_same_thing_from_either_slot	func	GDTest/ItemSocketTest.gd:508-525	() -> void
 test_no_shipped_stone_names_a_trigger	func	GDTest/ItemRulesTest.gd:304-325	() -> void
 test_no_stone_block_names_a_trigger	func	GDTest/ItemRulesTest.gd:355-369	() -> void

@@ -1275,7 +1275,8 @@ def _new_file_paths(diff_text: str) -> set[str]:
 ## mirrored from `Tools/WeakenedAssertionRule.gd` so the pre-commit hook refuses it too.
 TEST_DIR = "GDTest/"
 TEST_ASSERT_MARKERS = ("assert_", "assert(")
-WEAK_ASSERTION_MATCHERS = (".is_not_null(", ".is_not_empty(")
+PRESENCE_MATCHERS = (".is_not_null(", ".is_not_empty(")
+MATCHER_CALL = re.compile(r"\.[A-Za-z_]\w*\(")
 IDENTIFIER_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")
 
 
@@ -1314,23 +1315,17 @@ def _marker_start(code: str) -> int:
     return -1
 
 
-def _is_weak_assertion(text: str) -> bool:
-    code = _without_literals(text)
-    return any(matcher in code for matcher in WEAK_ASSERTION_MATCHERS)
+def _assertion_parts(text: str) -> tuple[str, str]:
+    """An assertion call as `(subject, chain)`: its argument expression and the matchers after it.
 
-
-def _assertion_subject(text: str) -> str:
-    """The assertion call a matcher hangs off - `assert_int(value)` - so two sides pair by subject."""
+    The subject is the expression inside the call, not the helper name, so `assert_int(value)` and
+    `assert_that(value)` still pair on `value`; the chain is everything past the closing paren.
+    """
     code = " ".join(_without_literals(text).split())
     start = _marker_start(code)
-    return _call_text(code, start) if start >= 0 else ""
-
-
-def _call_text(code: str, start: int) -> str:
-    """`code[start:]` through the paren that closes the call the marker opens."""
-    open_paren = code.find("(", start)
+    open_paren = code.find("(", start) if start >= 0 else -1
     if open_paren < 0:
-        return code[start:]
+        return "", ""
     depth = 0
     for index in range(open_paren, len(code)):
         if code[index] == "(":
@@ -1338,8 +1333,23 @@ def _call_text(code: str, start: int) -> str:
         elif code[index] == ")":
             depth -= 1
             if depth == 0:
-                return code[start:index + 1]
-    return code[start:]
+                return code[open_paren + 1:index].strip(), code[index + 1:]
+    return "", ""
+
+
+def _is_weak_assertion(text: str) -> bool:
+    """True when an assertion's chain asks for presence and holds no value matcher.
+
+    A chain that keeps a value matcher beside `.is_not_null(` is not weak: it asks for more than
+    either half alone, so reading the whole chain as weak refused real tightening.
+    """
+    _subject, chain = _assertion_parts(text)
+    if not any(matcher in chain for matcher in PRESENCE_MATCHERS):
+        return False
+    remaining = chain
+    for matcher in PRESENCE_MATCHERS:
+        remaining = remaining.replace(matcher, "")
+    return MATCHER_CALL.search(remaining) is None
 
 
 def _assemble_statements(side: list[tuple[int, str, bool]]) -> list[tuple[str, bool, int]]:
@@ -1375,21 +1385,39 @@ def _assemble_statements(side: list[tuple[int, str, bool]]) -> list[tuple[str, b
 def _relaxed_assertions(
     old_side: list[tuple[int, str, bool]], new_side: list[tuple[int, str, bool]]
 ) -> list[tuple[int, str]]:
-    """Added weak assertions whose subject expression lost a strong assertion in the same hunk."""
-    removed = _assemble_statements(old_side)
-    subjects = {
-        _assertion_subject(text)
-        for text, changed, _ in removed
-        if changed and _calls_assertion(text) and not _is_weak_assertion(text)
-    }
+    """Added presence-only assertions whose subject keeps no value assertion in the hunk.
+
+    A subject the new side still asserts a value for is not relaxed: pairing the argument
+    expression rather than the call name lets a helper switch and a split assertion read true.
+    """
+    removed = _subjects(
+        [
+            text
+            for text, changed, _ in _assemble_statements(old_side)
+            if changed and _calls_assertion(text) and not _is_weak_assertion(text)
+        ]
+    )
+    added = _assemble_statements(new_side)
+    asserted = [text for text, _changed, _ in added if _calls_assertion(text)]
+    kept = _subjects([text for text in asserted if not _is_weak_assertion(text)])
     relaxed: list[tuple[int, str]] = []
-    for text, changed, line_no in _assemble_statements(new_side):
+    for text, changed, line_no in added:
         if not changed or not _calls_assertion(text) or not _is_weak_assertion(text):
             continue
-        subject = _assertion_subject(text)
-        if subject and subject in subjects:
+        subject = _assertion_parts(text)[0]
+        if subject and subject in removed and subject not in kept:
             relaxed.append((line_no, text))
     return relaxed
+
+
+def _subjects(statements: list[str]) -> set[str]:
+    """The subject expressions a set of assertion statements attach to, blanks dropped."""
+    found: set[str] = set()
+    for text in statements:
+        subject = _assertion_parts(text)[0]
+        if subject:
+            found.add(subject)
+    return found
 
 
 def _assertion_weakening_findings(diff_text: str) -> list[str]:

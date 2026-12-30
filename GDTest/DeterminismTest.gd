@@ -383,6 +383,19 @@ func test_a_board_that_does_not_round_trip_is_reported() -> void:
 	assert_str(BattleSimulator.Recorder.save_round_trip_break(_fixture_state())).contains(
 		"refused the board"
 	)
+
+
+## The static helper above proves the check refuses the board; this proves the recorder's own
+## per-step observation runs it, which is the wiring a shipped run depends on.
+func test_a_recorder_observing_a_broken_board_reports_the_round_trip() -> void:
+	var recorder: BattleSimulator.Recorder = BattleSimulator.Recorder.new()
+	add_child(recorder)
+	auto_free(recorder)
+	recorder.check_save_round_trip = true
+
+	recorder._observe(_fixture_state())
+
+	assert_str(recorder.violation).contains("save round trip refused the board")
 #endregion
 
 
