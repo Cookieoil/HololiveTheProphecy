@@ -22,7 +22,19 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
+  # Manual and bot dispatches. `pr_number` non-empty makes the review job stand in for a
+  # pull_request event (the sync workflow dispatches this on its branch, since a PR opened
+  # with GITHUB_TOKEN never triggers pull_request workflows); `base_sha` is its diff base.
   workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "Pull request whose head commit this run stands in for (empty: no PR review)"
+        type: string
+        default: ""
+      base_sha:
+        description: "Base commit for the review diff when pr_number is set"
+        type: string
+        default: ""
 
 # The pipeline only ever reads the repository; the test job additionally asks
 # for checks:write so it can publish its report.
@@ -632,7 +644,7 @@ jobs:
   # pull request most needs to read; only the fresh-review step checks `needs.validate.result`.
   review:
     name: Second-pass review
-    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || inputs.pr_number != '') }}
     needs: [version, validate]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -662,7 +674,7 @@ jobs:
       - name: Review the diff
         run: |
           godot --headless --path . --script res://Tools/review_diff.gd -- \
-            --base ${{ github.event.pull_request.base.sha }} \
+            --base ${{ github.event.pull_request.base.sha || inputs.base_sha }} \
             --format markdown --adversarial --strict --output review.md
 
       # The same brief handed to a second model that never saw the authoring conversation:
@@ -699,6 +711,11 @@ jobs:
           FRESH_REVIEW_REASONING_EFFORT: ${{ vars.FRESH_REVIEW_REASONING_EFFORT }}
         timeout-minutes: 5
         run: |
+          if [ "${GITHUB_EVENT_NAME:-}" = "workflow_dispatch" ]; then
+            python3 Tools/fresh_review.py --skip-reason "dispatched by the Sync Localization workflow (deterministic catalogs from Tools/extract_localization.py)" \
+              --out fresh_review.md --append-to review.md
+            exit 0
+          fi
           if [ "${PR_DRAFT:-false}" = "true" ]; then
             python3 Tools/fresh_review.py --skip-reason "draft pull request" \
               --out fresh_review.md --append-to review.md
@@ -739,5 +756,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh pr comment ${{ github.event.pull_request.number }} \
+          gh pr comment ${{ github.event.pull_request.number || inputs.pr_number }} \
             --body-file review.md --edit-last --create-if-none
