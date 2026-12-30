@@ -117,6 +117,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          gh auth setup-git
           mkdir -p "$RUNNER_TEMP/report"
           : > "$RUNNER_TEMP/rebuild.txt"
           : > "$RUNNER_TEMP/failed.txt"
@@ -182,7 +185,8 @@ jobs:
 
       # No bot token here: this step runs Godot over a pull request's merged tree, so it works with
       # `github.token`, commits locally, and records the commits it made in push.txt for the next
-      # step to send.
+      # step to send. A conflicted Docs/ path is dropped and rebuilt rather than merged, because the
+      # generator rewrites the whole index from the merged tree.
       - name: Rebuild the generated index
         if: ${{ !cancelled() && steps.token.outputs.enabled == 'true' && steps.list.outputs.count != '0' }}
         env:
@@ -216,8 +220,6 @@ jobs:
                   *) echo "PR #${pr} now conflicts outside Docs/: ${path}"; exit 1 ;;
                 esac
               done
-              # Docs/ is generated, so an unmerged artifact is rebuilt rather than merged: drop the
-              # conflicted artifacts and let the generator write the whole index from the merged tree.
               for path in "${conflicted[@]}"; do
                 git rm --quiet --force --ignore-unmatch -- "$path"
                 rm -f -- "$path"
@@ -233,6 +235,18 @@ jobs:
                 exit 0
               fi
               godot --headless --path . --script res://Tools/gen_code_index.gd
+              missing=()
+              for path in "${conflicted[@]}"; do
+                [ -e "$path" ] || missing+=("$path")
+              done
+              if [ "${#missing[@]}" -gt 0 ]; then
+                git reset --hard --quiet
+                printf '%s %s\n' "$pr" "$head_sha" > "$RUNNER_TEMP/report/${pr}.head"
+                printf '%s\n' "${missing[@]}" > "$RUNNER_TEMP/report/${pr}.paths"
+                echo notgenerated > "$RUNNER_TEMP/report/${pr}.reason"
+                echo "PR #${pr} dropped a Docs/ conflict the generator does not recreate: ${missing[*]}"
+                exit 0
+              fi
               git add -- Docs
               git commit --quiet \
                 -m "Merge branch 'main' into ${branch}" \
@@ -308,6 +322,7 @@ jobs:
             case "$reason" in
               outside) why="conflicts with \`main\` outside the generated \`Docs/\` index, so it was left alone" ;;
               noimport) why="does not compile once \`main\` is merged, so nothing was pushed" ;;
+              notgenerated) why="dropped a \`Docs/\` conflict the index generator does not recreate, so nothing was pushed" ;;
               *) why="could not be merged with \`main\` by git, so nothing was pushed" ;;
             esac
             list=""
