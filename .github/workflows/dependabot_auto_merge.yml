@@ -14,6 +14,8 @@ name: Dependabot Auto-Merge
 # repository's context with the write token declared below and executes no pull request code (no
 # checkout), so the event's own head branch and pull request number are all it reads. `--merge`
 # matches the branch's merge-commit policy (`.cline/workflows/ship.md` uses `gh pr merge --auto --merge`).
+# GITHUB_TOKEN cannot create or update `.github/workflows` files, so a refused merge is reported as
+# a notice; landing action bumps unattended then needs a token with workflows permission.
 on:
   workflow_run:
     workflows: ["Validate Game Data"]
@@ -47,24 +49,35 @@ jobs:
             echo "::notice::no open pull request for ${HEAD_BRANCH}; nothing to arm."
             exit 0
           fi
-          gh pr view "$pr" --repo "$GITHUB_REPOSITORY" --json author,body > "$RUNNER_TEMP/dependabot-pr.json"
-          author="$(jq -r .author.login "$RUNNER_TEMP/dependabot-pr.json")"
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$pr" > "$RUNNER_TEMP/dependabot-pr.json"
+          author="$(jq -r .user.login "$RUNNER_TEMP/dependabot-pr.json")"
           if [ "$author" != "dependabot[bot]" ]; then
             echo "::notice::PR #$pr author is ${author}, not dependabot[bot]; not arming auto-merge."
             exit 0
           fi
-          # Dependabot writes version pairs as a 3-column table for grouped updates and as
-          # "from X to Y" prose for single ones; a major change (or no readable pair) is left
-          # for a human, never armed.
-          pairs="$( {
-            jq -r .body "$RUNNER_TEMP/dependabot-pr.json" | tr -d '\140' \
-              | awk -F'|' 'substr($0, 1, 1) == "|" { print $3, $4 }' \
-              | awk '{ gsub(/^ +| +$/, "", $1); gsub(/^ +| +$/, "", $2); if ($1 ~ /^[0-9]/) print $1, $2 }' || true
-            jq -r .body "$RUNNER_TEMP/dependabot-pr.json" | grep -oE ' from [0-9][^ ]+ to [0-9][^ .]+' \
-              | sed -E 's/^ from ([^ ]+) to ([^ .]+)$/\1 \2/' || true
-          } | sort -u )"
-          if [ -z "$pairs" ]; then
-            echo "::notice::no version change could be read from PR #$pr; leaving it for a human."
+          # Dependabot writes a `| Package | From | To |` table for grouped updates and
+          # `Updates ... from X to Y` / `Bumps ... from X to Y` lines for single ones. Only those
+          # lines are read (never quoted release notes), and any row or line whose version pair
+          # cannot be parsed is left for a human instead of guessed at.
+          pairs="$(jq -r .body "$RUNNER_TEMP/dependabot-pr.json" | tr -d '\140\015' | awk -F'|' '
+            substr($0, 1, 1) == "|" {
+              from=$3; to=$4;
+              gsub(/^ +| +$/, "", from); gsub(/^ +| +$/, "", to);
+              if (from == "From" || from ~ /^-+$/) next;
+              if (from ~ /^v?[0-9]+(\.[0-9]+)*$/ && to ~ /^v?[0-9]+(\.[0-9]+)*$/) print from, to;
+              else bad=1;
+              next;
+            }
+            /^Bumps .* group with [0-9]+ updates?:?$/ { next; }
+            /^Updates / || /^Bumps / {
+              line=$0; sub(/^.* from /, "", line); sub(/\.$/, "", line);
+              if (split(line, a, " to ") == 2 && a[1] ~ /^v?[0-9]+(\.[0-9]+)*$/ && a[2] ~ /^v?[0-9]+(\.[0-9]+)*$/) print a[1], a[2];
+              else bad=1;
+            }
+            END { if (bad) print "UNREADABLE" }
+          ' | sort -u)"
+          if [ -z "$pairs" ] || printf '%s\n' "$pairs" | grep -qx UNREADABLE; then
+            echo "::notice::could not read every version pair from PR #$pr; leaving it for a human."
             exit 0
           fi
           while read -r from to; do
@@ -74,4 +87,8 @@ jobs:
               exit 0
             fi
           done <<< "$pairs"
-          gh pr merge "$pr" --repo "$GITHUB_REPOSITORY" --auto --merge --delete-branch
+          # GITHUB_TOKEN cannot create or update .github/workflows files, so GitHub may refuse the
+          # merge of an action bump; that is a platform limit, reported rather than left red.
+          if ! gh pr merge "$pr" --repo "$GITHUB_REPOSITORY" --auto --merge --delete-branch; then
+            echo "::notice::could not arm auto-merge on PR #$pr; GITHUB_TOKEN may not land .github/workflows changes, so action bumps may need a token with workflows write."
+          fi
