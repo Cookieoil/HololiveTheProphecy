@@ -380,8 +380,9 @@ check("-Run says which spelling it wanted when handed a shell command line",
 
 # WHY: a hand-typed gh poll stopped the turn on #198 and again on #222.
 code, out = run("-Root", str(root), "-Run", "gh pr checks 222")
-check("...and names the detached PR wait when handed a gh command line",
-      code == 2 and "Tools/wait_pr_checks.ps1" in out, out)
+check("...and points a gh command line at auto-merge and a one-shot read, never a detached wait",
+      code == 2 and "--auto" in out and "Tools/wait_pr_checks.ps1" in out and "-Once" in out
+      and "detached" not in out, out)
 
 # A wait that outlives the caller's 30 s budget is the one poll shape with no output at all: the call
 # is killed before the report. The cap is therefore applied before the deadline is computed and

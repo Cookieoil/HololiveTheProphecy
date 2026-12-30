@@ -378,7 +378,7 @@ if ($Run.Trim()) {
         }
         # WHY: a hand-typed `gh pr checks` poll stopped the turn on #198 and again on #222.
         if ($head -match '^gh(\.exe)?$') {
-            Write-Output ("  wait on a PR detached instead: -Run 'Tools/wait_pr_checks.ps1 -Pr <n>'")
+            Write-Output ("  arm auto-merge instead of waiting: gh pr merge <n> --auto --merge --delete-branch (one read: pwsh -File Tools/wait_pr_checks.ps1 -Pr <n> -Once)")
         }
         exit 2
     }
