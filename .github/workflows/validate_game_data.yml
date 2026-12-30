@@ -93,6 +93,16 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # The import cache is keyed on the Godot version plus project.godot and the .import
+      # metadata; Godot still re-imports a changed source file (its md5 lives in
+      # .godot/imported), so a hit only skips work the runner would redo on unchanged assets.
+      - name: Cache Godot imports
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .godot/imported
+          key: godot-import-${{ needs.version.outputs.godot }}-${{ hashFiles('project.godot', '**/*.import') }}
+          restore-keys: godot-import-${{ needs.version.outputs.godot }}-
+
       - name: Setup Godot
         uses: chickensoft-games/setup-godot@669df51f7f4c210f0b1d58fde5dd0a1b0f031c63 # v2
         with:
@@ -282,40 +292,46 @@ jobs:
       # The fresh review is the one gate whose answer comes from a model, so its prompt
       # contract, its parser and its block-only-on-high threshold are pinned offline: the
       # suite never opens a socket, so a red check is this tool and not the network.
+      # The batch runs with xargs -P "$(nproc)" because each suite is an independent process
+      # writing its own temp tree; bg_run_test.py asserts wall-clock timing (the same
+      # Sequential rule preflight.ps1's table applies) so it runs after the batch, alone.
       - name: Python tooling tests
         timeout-minutes: 10
         run: |
-          python3 Tools/line_godot_slop_test.py
-          python3 Tools/check_asset_budgets_test.py
-          python3 Tools/arch_lint_test.py
-          python3 Tools/pwsh_lint_test.py
-          python3 Tools/analyze_telemetry_test.py
-          python3 Tools/rig_combat_actor_test.py
-          python3 Tools/compare_snapshots_test.py
-          python3 Tools/localization_test.py
-          python3 Tools/extract_localization_test.py
-          python3 Tools/validate_localization_test.py
-          python3 Tools/doc_links_test.py
-          python3 Tools/session_context_test.py
-          python3 Tools/digest_test.py
-          python3 Tools/affected_tests_test.py
-          python3 Tools/find_refs_test.py
-          python3 Tools/verify_done_test.py
-          python3 Tools/audit_entropy_test.py
+          set -euo pipefail
+          printf '%s\n' \
+            Tools/line_godot_slop_test.py \
+            Tools/check_asset_budgets_test.py \
+            Tools/arch_lint_test.py \
+            Tools/pwsh_lint_test.py \
+            Tools/analyze_telemetry_test.py \
+            Tools/rig_combat_actor_test.py \
+            Tools/compare_snapshots_test.py \
+            Tools/localization_test.py \
+            Tools/extract_localization_test.py \
+            Tools/validate_localization_test.py \
+            Tools/doc_links_test.py \
+            Tools/session_context_test.py \
+            Tools/digest_test.py \
+            Tools/affected_tests_test.py \
+            Tools/find_refs_test.py \
+            Tools/verify_done_test.py \
+            Tools/audit_entropy_test.py \
+            Tools/repo_mcp_test.py \
+            Tools/session_lessons_test.py \
+            Tools/task_progress_test.py \
+            Tools/kanban_board_test.py \
+            Tools/sanitize_export_test.py \
+            Tools/hydrate_test.py \
+            Tools/devloop_test.py \
+            Tools/sprint_tracker_test.py \
+            Tools/fresh_review_test.py \
+            Tools/clone_check_test.py \
+            Tools/mutate_diff_test.py \
+            | xargs -P "$(nproc)" -I{} sh -c 'python3 "{}" || { echo "FAILED: {}"; exit 1; }'
           python3 Tools/audit_entropy.py
-          python3 Tools/repo_mcp_test.py
-          python3 Tools/session_lessons_test.py
-          python3 Tools/task_progress_test.py
-          python3 Tools/kanban_board_test.py
-          python3 Tools/sanitize_export_test.py
-          python3 Tools/hydrate_test.py
-          python3 Tools/devloop_test.py
-          python3 Tools/bg_run_test.py
-          python3 Tools/sprint_tracker_test.py
           python3 Tools/sprint_tracker.py --check
-          python3 Tools/fresh_review_test.py
-          python3 Tools/clone_check_test.py
-          python3 Tools/mutate_diff_test.py
+          python3 Tools/bg_run_test.py
 
       # The Python tooling is a gate suite in its own right - every script whose output is
       # read as evidence - and nothing checked it statically: an undefined name or a
@@ -449,6 +465,23 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # The import cache is keyed on the Godot version plus project.godot and the .import
+      # metadata; Godot still re-imports a changed source file (its md5 lives in
+      # .godot/imported), so a hit only skips work the runner would redo on unchanged assets.
+      - name: Cache Godot imports
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .godot/imported
+          key: godot-import-${{ needs.version.outputs.godot }}-${{ hashFiles('project.godot', '**/*.import') }}
+          restore-keys: godot-import-${{ needs.version.outputs.godot }}-
+
+      # The virtual framebuffer is installed once here; the three rendered steps below share it.
+      - name: Install xvfb
+        timeout-minutes: 5
+        run: |
+          command -v xvfb-run >/dev/null 2>&1 \
+            || (sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri)
+
       - name: Setup Godot
         uses: chickensoft-games/setup-godot@669df51f7f4c210f0b1d58fde5dd0a1b0f031c63 # v2
         with:
@@ -521,8 +554,6 @@ jobs:
       - name: UI snapshots (rendered)
         timeout-minutes: 10
         run: |
-          command -v xvfb-run >/dev/null 2>&1 \
-            || (sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri)
           xvfb-run -a -s "-screen 0 1280x720x24" godot --audio-driver Dummy \
             --rendering-driver opengl3 --fixed-fps 60 --path . res://Tools/snapshot_runner.tscn
 
@@ -599,8 +630,6 @@ jobs:
       - name: Font sharpness (rendered)
         timeout-minutes: 10
         run: |
-          command -v xvfb-run >/dev/null 2>&1 \
-            || (sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri)
           xvfb-run -a -s "-screen 0 1280x720x24" godot --audio-driver Dummy \
             --rendering-driver opengl3 --fixed-fps 60 --path . res://Tools/font_probe.tscn -- --gate
 
@@ -626,8 +655,6 @@ jobs:
       - name: UI playtest (real input)
         timeout-minutes: 10
         run: |
-          command -v xvfb-run >/dev/null 2>&1 \
-            || (sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri)
           xvfb-run -a -s "-screen 0 1280x720x24" godot --audio-driver Dummy \
             --rendering-driver opengl3 --fixed-fps 60 --path . res://Tools/playtest_runner.tscn
 
@@ -713,6 +740,16 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+
+      # The import cache is keyed on the Godot version plus project.godot and the .import
+      # metadata; Godot still re-imports a changed source file (its md5 lives in
+      # .godot/imported), so a hit only skips work the runner would redo on unchanged assets.
+      - name: Cache Godot imports
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .godot/imported
+          key: godot-import-${{ needs.version.outputs.godot }}-${{ hashFiles('project.godot', '**/*.import') }}
+          restore-keys: godot-import-${{ needs.version.outputs.godot }}-
 
       - name: Setup Godot
         uses: chickensoft-games/setup-godot@669df51f7f4c210f0b1d58fde5dd0a1b0f031c63 # v2
