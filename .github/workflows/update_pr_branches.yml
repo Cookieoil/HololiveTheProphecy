@@ -15,15 +15,18 @@ name: Update PR Branches
 #
 # Why a separate token: a push made with GITHUB_TOKEN starts no `pull_request` workflow, so the
 # merged head would carry no required check and the armed auto-merge would wait for it forever.
-# `secrets.PR_BRANCH_BOT_TOKEN` is a bot-account token whose push fires `pull_request:
-# synchronize` just like a person's push: `validate`, `Scripts and tests` and `Second-pass review`
-# then run on the merged head and auto-merge lands the pull request when they are green. Grant it
-# this repository only - Contents read/write, Pull requests read/write and Workflows read/write
-# (a merge commit can carry a `.github/workflows` change from `main`). With the secret unset the
-# workflow reports a notice and pushes nothing.
+# `secrets.PR_BRANCH_BOT_TOKEN` is a token whose push fires `pull_request: synchronize` just like
+# a person's push does. Grant it this repository only: Contents read/write, plus Workflows
+# read/write when the merge commit carries a `.github/workflows` change from `main`. Every `gh pr`
+# call here uses `github.token`, so the bot token needs no Pull requests scope. Unset, the run is a
+# notice and nothing is pushed.
 #
-# Each `run:` block stays under 4 KB: Tools/preflight.ps1 records a 4,096-byte Windows pipe buffer
-# that deadlocks actionlint against shellcheck, so the work is split across three short steps.
+# The rebuild step is given no bot token: it runs Godot over a pull request's merged tree, so it
+# works with `github.token` and only records the commits it made. The short step after it is the
+# one place `PR_BRANCH_BOT_TOKEN` is used.
+#
+# Each `run:` block stays under 4 KB: Tools/preflight.ps1 gate 10 records a 4,096-byte Windows
+# pipe buffer that deadlocks actionlint against shellcheck, so the work is split into short steps.
 on:
   schedule:
     - cron: "17,47 * * * *"
@@ -57,8 +60,25 @@ jobs:
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Checkout
+      # Runs before the checkout on purpose: a sweep that finds nothing should cost `gh pr list`
+      # and nothing else, since most of the 48 ticks a day have no conflicted pull request.
+      - name: List conflicted pull requests
+        id: list
         if: steps.token.outputs.enabled == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh pr list --repo "$GITHUB_REPOSITORY" --state open --base main --limit 1000 \
+            --json number,headRefName,isDraft,mergeable,headRepository \
+            --jq '.[] | select(.isDraft == false and .mergeable == "CONFLICTING") | "\(.number) \(.headRefName) \(.headRepository.nameWithOwner // "-")"' \
+            | awk -v repo="$GITHUB_REPOSITORY" '$3 == repo { print $1, $2 }' > "$RUNNER_TEMP/conflicted.txt"
+          count="$(wc -l < "$RUNNER_TEMP/conflicted.txt" | tr -d ' ')"
+          echo "count=${count}" >> "$GITHUB_OUTPUT"
+          echo "Open pull requests into main with a conflict: ${count}."
+
+      - name: Checkout
+        if: steps.token.outputs.enabled == 'true' && steps.list.outputs.count != '0'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -68,7 +88,7 @@ jobs:
       # major.minor.patch.
       - name: Resolve Godot version
         id: godot
-        if: steps.token.outputs.enabled == 'true'
+        if: steps.token.outputs.enabled == 'true' && steps.list.outputs.count != '0'
         run: |
           set -euo pipefail
           version="$(grep -oE 'features=PackedStringArray\([^)]*\)' project.godot \
@@ -83,107 +103,191 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Setup Godot
-        if: steps.token.outputs.enabled == 'true'
+        if: steps.token.outputs.enabled == 'true' && steps.list.outputs.count != '0'
         uses: chickensoft-games/setup-godot@669df51f7f4c210f0b1d58fde5dd0a1b0f031c63 # v2
         with:
           version: ${{ steps.godot.outputs.version }}
           use-dotnet: false
 
-      - name: List conflicted pull requests
-        id: list
-        if: steps.token.outputs.enabled == 'true'
+      # Decides which branches are safe to rebuild. It runs no bot token and runs no Godot, and it
+      # records one line per rebuildable branch in rebuild.txt for the step below.
+      - name: Classify the conflicted branches
+        if: steps.token.outputs.enabled == 'true' && steps.list.outputs.count != '0'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          repo="$GITHUB_REPOSITORY"
-          # A branch merely behind main merges on its own: branch protection does not require an
-          # up-to-date head, so only a conflict GitHub has already computed is worth a push.
-          gh pr list --repo "$repo" --state open --base main \
-            --json number,headRefName,isDraft,mergeable,headRepository \
-            --jq ".[] | select(.isDraft == false and .mergeable == \"CONFLICTING\" and .headRepository.nameWithOwner == \"${repo}\") | \"\(.number) \(.headRefName)\"" \
-            > "$RUNNER_TEMP/conflicted.txt"
-          count="$(wc -l < "$RUNNER_TEMP/conflicted.txt" | tr -d ' ')"
-          echo "count=${count}" >> "$GITHUB_OUTPUT"
-          echo "Open pull requests into main with a conflict: ${count}."
+          mkdir -p "$RUNNER_TEMP/report"
+          : > "$RUNNER_TEMP/rebuild.txt"
+          : > "$RUNNER_TEMP/failed.txt"
 
-      - name: Update the conflicted branches
-        if: steps.token.outputs.enabled == 'true' && steps.list.outputs.count != '0'
+          while read -r pr branch; do
+            echo "::group::Pull request #${pr} (${branch})"
+            set +e
+            (
+              set -euo pipefail
+              git reset --hard --quiet
+              git clean -qfd
+              git fetch --quiet origin main "$branch"
+              head_sha="$(git rev-parse "origin/${branch}")"
+              git checkout --quiet --force -B "$branch" "origin/${branch}"
+              merge_log="$RUNNER_TEMP/merge-${pr}.log"
+              if git merge --quiet --no-edit --no-commit --no-ff origin/main > "$merge_log" 2>&1; then
+                git reset --hard --quiet
+                echo "PR #${pr} merges main without a conflict now; nothing to update."
+                exit 0
+              fi
+              mapfile -t conflicted < <(git diff --name-only --diff-filter=U)
+              if [ "${#conflicted[@]}" -eq 0 ]; then
+                tail -n 20 "$merge_log"
+                echo "::error::PR #${pr}: git merge failed without an unmerged path; see the log above."
+                git reset --hard --quiet
+                printf '%s %s\n' "$pr" "$head_sha" > "$RUNNER_TEMP/report/${pr}.head"
+                : > "$RUNNER_TEMP/report/${pr}.paths"
+                echo mergefail > "$RUNNER_TEMP/report/${pr}.reason"
+                exit 1
+              fi
+              outside=()
+              for path in "${conflicted[@]}"; do
+                case "$path" in
+                  Docs/*) ;;
+                  *) outside+=("$path") ;;
+                esac
+              done
+              if [ "${#outside[@]}" -gt 0 ]; then
+                git reset --hard --quiet
+                printf '%s %s\n' "$pr" "$head_sha" > "$RUNNER_TEMP/report/${pr}.head"
+                printf '%s\n' "${outside[@]}" > "$RUNNER_TEMP/report/${pr}.paths"
+                echo outside > "$RUNNER_TEMP/report/${pr}.reason"
+                echo "PR #${pr} conflicts outside the generated index: ${outside[*]}"
+                exit 0
+              fi
+              git reset --hard --quiet
+              printf '%s %s %s\n' "$pr" "$branch" "$head_sha" >> "$RUNNER_TEMP/rebuild.txt"
+              echo "PR #${pr} conflicts only in Docs/: ${conflicted[*]}"
+            )
+            rc=$?
+            set -e
+            if [ "$rc" -ne 0 ]; then
+              echo "::error::PR #${pr} could not be classified (exit ${rc})."
+              echo "$pr" >> "$RUNNER_TEMP/failed.txt"
+            fi
+            echo "::endgroup::"
+          done < "$RUNNER_TEMP/conflicted.txt"
+
+          if [ -s "$RUNNER_TEMP/failed.txt" ]; then
+            echo "::error::pull requests that failed this sweep: $(tr '\n' ' ' < "$RUNNER_TEMP/failed.txt")"
+            exit 1
+          fi
+
+      # No bot token here: this step runs Godot over a pull request's merged tree, so it works with
+      # `github.token`, commits locally, and records the commits it made in push.txt for the next
+      # step to send.
+      - name: Rebuild the generated index
+        if: ${{ !cancelled() && steps.token.outputs.enabled == 'true' && steps.list.outputs.count != '0' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/report"
+          : > "$RUNNER_TEMP/push.txt"
+          touch "$RUNNER_TEMP/failed.txt"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          while read -r pr branch head_sha; do
+            echo "::group::Pull request #${pr} (${branch})"
+            set +e
+            (
+              set -euo pipefail
+              git reset --hard --quiet
+              git clean -qfd
+              git checkout --quiet --force -B "$branch" "$head_sha"
+              if git merge --quiet --no-edit --no-commit --no-ff origin/main \
+                 > "$RUNNER_TEMP/merge-${pr}.log" 2>&1; then
+                git reset --hard --quiet
+                echo "PR #${pr} merges main without a conflict now; nothing to update."
+                exit 0
+              fi
+              mapfile -t conflicted < <(git diff --name-only --diff-filter=U)
+              for path in "${conflicted[@]}"; do
+                case "$path" in
+                  Docs/*) ;;
+                  *) echo "PR #${pr} now conflicts outside Docs/: ${path}"; exit 1 ;;
+                esac
+              done
+              # Docs/ is generated, so an unmerged artifact is rebuilt rather than merged: drop the
+              # conflicted artifacts and let the generator write the whole index from the merged tree.
+              for path in "${conflicted[@]}"; do
+                git rm --quiet --force --ignore-unmatch -- "$path"
+                rm -f -- "$path"
+              done
+              log="$RUNNER_TEMP/import-${pr}.log"
+              if ! godot --headless --path . --import > "$log" 2>&1 \
+                 || ! godot --headless --path . --script res://Tools/check_scripts.gd >> "$log" 2>&1; then
+                tail -n 40 "$log"
+                git reset --hard --quiet
+                printf '%s %s\n' "$pr" "$head_sha" > "$RUNNER_TEMP/report/${pr}.head"
+                printf '%s\n' "${conflicted[@]}" > "$RUNNER_TEMP/report/${pr}.paths"
+                echo noimport > "$RUNNER_TEMP/report/${pr}.reason"
+                exit 0
+              fi
+              godot --headless --path . --script res://Tools/gen_code_index.gd
+              git add -- Docs
+              git commit --quiet \
+                -m "Merge branch 'main' into ${branch}" \
+                -m "The Docs/ conflict is rebuilt from the merged tree by Tools/gen_code_index.gd (Update PR Branches)."
+              printf '%s %s %s\n' "$pr" "$branch" "$(git rev-parse HEAD)" >> "$RUNNER_TEMP/push.txt"
+              echo "Rebuilt the merged index for PR #${pr}; the push step sends it."
+            )
+            rc=$?
+            set -e
+            if [ "$rc" -ne 0 ]; then
+              echo "::error::PR #${pr} could not be rebuilt (exit ${rc})."
+              echo "$pr" >> "$RUNNER_TEMP/failed.txt"
+            fi
+            echo "::endgroup::"
+          done < "$RUNNER_TEMP/rebuild.txt"
+
+          if [ -s "$RUNNER_TEMP/failed.txt" ]; then
+            echo "::error::pull requests that failed this sweep: $(tr '\n' ' ' < "$RUNNER_TEMP/failed.txt")"
+            exit 1
+          fi
+
+      # The one step that holds PR_BRANCH_BOT_TOKEN (besides the empty check at the top): a push
+      # made with its own token is what starts `pull_request: synchronize`, so the required checks
+      # report on the merged head and the armed auto-merge can land the pull request.
+      - name: Push the rebuilt merges
+        if: ${{ !cancelled() && steps.token.outputs.enabled == 'true' && steps.list.outputs.count != '0' }}
         env:
           GH_TOKEN: ${{ github.token }}
           BOT_TOKEN: ${{ secrets.PR_BRANCH_BOT_TOKEN }}
         run: |
           set -euo pipefail
-          GH_TOKEN="$BOT_TOKEN" gh auth setup-git
-          mkdir -p "$RUNNER_TEMP/report"
-
-          while read -r pr branch; do
-            echo "::group::Pull request #${pr} (${branch})"
-            git fetch --quiet origin main "$branch"
-            git checkout --quiet --force -B "$branch" "origin/${branch}"
-            if git merge --quiet --no-edit --no-commit --no-ff origin/main >/dev/null 2>&1; then
-              echo "PR #${pr} merges main without a conflict now; nothing to update."
-              git merge --abort >/dev/null 2>&1 || true
-              echo "::endgroup::"
-              continue
+          touch "$RUNNER_TEMP/push.txt" "$RUNNER_TEMP/failed.txt"
+          if [ -s "$RUNNER_TEMP/push.txt" ]; then
+            GH_TOKEN="$BOT_TOKEN" gh auth setup-git
+          fi
+          while read -r pr branch merged; do
+            push_log="$RUNNER_TEMP/push-${pr}.log"
+            if GH_TOKEN="$BOT_TOKEN" git push --quiet origin "${merged}:refs/heads/${branch}" \
+               > "$push_log" 2>&1; then
+              echo "Pushed ${merged} onto ${branch}; that push starts the pull_request run auto-merge waits for."
+            elif grep -qE 'non-fast-forward|fetch first|stale info' "$push_log"; then
+              echo "::notice::${branch} moved while this sweep ran; the next sweep tries again."
+            else
+              tail -n 20 "$push_log"
+              echo "::error::could not push ${merged} onto ${branch}; the bot token may have expired or lack Workflows write."
+              echo "$pr" >> "$RUNNER_TEMP/failed.txt"
             fi
-
-            head_sha="$(git rev-parse "origin/${branch}")"
-            mapfile -t conflicted < <(git diff --name-only --diff-filter=U)
-            outside=()
-            for path in "${conflicted[@]}"; do
-              case "$path" in
-                Docs/*) ;;
-                *) outside+=("$path") ;;
-              esac
-            done
-
-            if [ "${#conflicted[@]}" -eq 0 ] || [ "${#outside[@]}" -gt 0 ]; then
-              git merge --abort >/dev/null 2>&1 || true
-              printf '%s %s\n' "$pr" "$head_sha" > "$RUNNER_TEMP/report/${pr}.head"
-              : > "$RUNNER_TEMP/report/${pr}.paths"
-              for path in "${outside[@]}"; do echo "$path" >> "$RUNNER_TEMP/report/${pr}.paths"; done
-              echo "outside" > "$RUNNER_TEMP/report/${pr}.reason"
-              echo "PR #${pr} conflicts outside the generated index: ${outside[*]:-<none>}"
-              echo "::endgroup::"
-              continue
-            fi
-
-            # Docs/ is generated, so an unmerged artifact is rebuilt rather than merged: drop the
-            # conflicted artifacts and let the generator write the whole index from the merged tree.
-            for path in "${conflicted[@]}"; do
-              git rm --quiet --force --ignore-unmatch -- "$path"
-              rm -f -- "$path"
-            done
-
-            if ! godot --headless --path . --import > "$RUNNER_TEMP/import.log" 2>&1; then
-              tail -n 40 "$RUNNER_TEMP/import.log"
-              git merge --abort
-              printf '%s %s\n' "$pr" "$head_sha" > "$RUNNER_TEMP/report/${pr}.head"
-              printf '%s\n' "${conflicted[@]}" > "$RUNNER_TEMP/report/${pr}.paths"
-              echo "noimport" > "$RUNNER_TEMP/report/${pr}.reason"
-              echo "::endgroup::"
-              continue
-            fi
-
-            godot --headless --path . --script res://Tools/gen_code_index.gd
-            git add -- Docs
-            git commit --quiet \
-              -m "Merge branch 'main' into ${branch}" \
-              -m "The Docs/ conflict is rebuilt from the merged tree by Tools/gen_code_index.gd (Update PR Branches)."
-
-            merged="$(git rev-parse HEAD)"
-            if ! GH_TOKEN="$BOT_TOKEN" git push --quiet origin "HEAD:refs/heads/${branch}"; then
-              echo "::notice::could not push ${merged} onto ${branch}; the next sweep tries again."
-              echo "::endgroup::"
-              continue
-            fi
-            echo "Pushed ${merged} onto ${branch}; that push starts the pull_request run auto-merge waits for."
-            echo "::endgroup::"
-          done < "$RUNNER_TEMP/conflicted.txt"
+          done < "$RUNNER_TEMP/push.txt"
+          if [ -s "$RUNNER_TEMP/failed.txt" ]; then
+            echo "::error::pull requests not updated this sweep: $(tr '\n' ' ' < "$RUNNER_TEMP/failed.txt")"
+            exit 1
+          fi
 
       - name: Report conflicts that need a human
-        if: steps.token.outputs.enabled == 'true' && steps.list.outputs.count != '0'
+        if: ${{ !cancelled() && steps.token.outputs.enabled == 'true' && steps.list.outputs.count != '0' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -192,24 +296,26 @@ jobs:
           for head_file in "$RUNNER_TEMP"/report/*.head; do
             pr="$(basename "$head_file" .head)"
             read -r _ head_sha < "$head_file"
+            short="${head_sha:0:8}"
             reason="$(cat "$RUNNER_TEMP/report/${pr}.reason")"
             marker="<!-- update-pr-branches:${head_sha} -->"
             seen="$(gh pr view "$pr" --repo "$GITHUB_REPOSITORY" --json comments \
               --jq "[.comments[].body | select(contains(\"${marker}\"))] | length")"
             if [ "$seen" != "0" ]; then
-              echo "PR #${pr} already carries the note for ${head_sha}."
+              echo "PR #${pr} already carries the note for ${short}."
               continue
             fi
-            if [ "$reason" = "outside" ]; then
-              text="Auto-merge is waiting: this branch conflicts with \`main\` outside the generated \`Docs/\` index, so it was left alone. Merge \`origin/main\` on the branch and push; the armed auto-merge lands the pull request once its checks pass."
-            else
-              text="Auto-merge is waiting: the merged tree did not import, so nothing was pushed. Merge \`origin/main\` on the branch by hand."
-            fi
+            case "$reason" in
+              outside) why="conflicts with \`main\` outside the generated \`Docs/\` index, so it was left alone" ;;
+              noimport) why="does not compile once \`main\` is merged, so nothing was pushed" ;;
+              *) why="could not be merged with \`main\` by git, so nothing was pushed" ;;
+            esac
             list=""
             while IFS= read -r path; do
-              list="${list}- \`${path}\`"$'\n'
+              if [ -n "$path" ]; then list="${list}- \`${path}\`"$'\n'; fi
             done < "$RUNNER_TEMP/report/${pr}.paths"
+            text="Auto-merge is waiting at head \`${short}\`: this branch ${why}. Merge \`origin/main\` on the branch and push; the armed auto-merge lands the pull request once its checks pass."
             gh pr comment "$pr" --repo "$GITHUB_REPOSITORY" \
-              --body "$(printf '%s\n%s\n\n%s\n' "$marker" "$text" "$list")"
+              --body "$(printf '%s\n%s\n\n%s' "$marker" "$text" "$list")"
             echo "Commented on PR #${pr}: ${reason}."
           done
