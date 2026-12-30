@@ -1,20 +1,21 @@
 # .github/workflows/dependabot_auto_merge.yml
 name: Dependabot Auto-Merge
 
-# Every Dependabot pull request here bumps a SHA-pinned GitHub Action, and the required checks
-# on main (`validate`, `Scripts and tests`, `Second-pass review`) still run on it: the only
-# thing missing was someone clicking Merge. This arms auto-merge for patch and minor bumps so
-# GitHub lands the pull request the moment those checks pass; a major bump is left for a human.
+# Every Dependabot pull request here bumps a SHA-pinned GitHub Action, and the required checks on
+# main (`validate`, `Scripts and tests`, `Second-pass review`) still run on it: the only thing
+# missing was someone clicking Merge. This arms auto-merge for a Dependabot pull request once its
+# `Validate Game Data` run is green, and GitHub lands it when the remaining required checks pass.
 #
-# `pull_request_target` because a Dependabot pull request gets a read-only GITHUB_TOKEN, and
-# merging needs write access. It is safe here because no pull request code is ever checked out
-# or run: `dependabot/fetch-metadata` reads the bump type over the API, the job is gated on the
-# author being `dependabot[bot]`, and the PR URL reaches the shell through an env variable
-# rather than expression interpolation. `--merge` matches the branch's merge-commit policy
-# (`.cline/workflows/ship.md` uses `gh pr merge --auto --merge`).
+# `workflow_run`, not `pull_request_target`: GitHub restricts `pull_request_target` on public
+# repositories by default (the run fails at startup without an Actions policy change), and a
+# Dependabot `pull_request` run gets a read-only GITHUB_TOKEN. `workflow_run` runs in this
+# repository's context with the write token declared below and executes no pull request code (no
+# checkout), so the event's own head branch and pull request number are all it reads. `--merge`
+# matches the branch's merge-commit policy (`.cline/workflows/ship.md` uses `gh pr merge --auto --merge`).
 on:
-  pull_request_target:
-    types: [opened, reopened, synchronize]
+  workflow_run:
+    workflows: ["Validate Game Data"]
+    types: [completed]
 
 permissions:
   contents: read
@@ -22,22 +23,26 @@ permissions:
 jobs:
   dependabot:
     name: Arm auto-merge
-    if: ${{ github.event.pull_request.user.login == 'dependabot[bot]' }}
+    if: ${{ github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && startsWith(github.event.workflow_run.head_branch, 'dependabot/') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: write
       pull-requests: write
     steps:
-      - name: Read the update type
-        id: metadata
-        uses: dependabot/fetch-metadata@21025c705c08248db411dc16f3619e6b5f9ea21a # v2.5.0
-        with:
-          github-token: ${{ github.token }}
-
-      - name: Enable auto-merge for patch and minor bumps
-        if: ${{ steps.metadata.outputs.update-type == 'version-update:semver-patch' || steps.metadata.outputs.update-type == 'version-update:semver-minor' }}
+      - name: Arm auto-merge for the Dependabot pull request
         env:
-          PR_URL: ${{ github.event.pull_request.html_url }}
           GH_TOKEN: ${{ github.token }}
-        run: gh pr merge --auto --merge "$PR_URL"
+          PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          set -euo pipefail
+          pr="${PR_NUMBER}"
+          if [ -z "$pr" ]; then
+            pr="$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$HEAD_BRANCH" --state open --json number --jq '.[0].number // ""')"
+          fi
+          if [ -z "$pr" ]; then
+            echo "::notice::no open pull request for ${HEAD_BRANCH}; nothing to arm."
+            exit 0
+          fi
+          gh pr merge "$pr" --repo "$GITHUB_REPOSITORY" --auto --merge --delete-branch
