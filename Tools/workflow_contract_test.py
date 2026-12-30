@@ -114,7 +114,7 @@ check(
 )
 check(
     "Sync Localization arms auto-merge with the bot token before falling back",
-    'if [ -n "${BOT_TOKEN:-}" ] && GH_TOKEN="$BOT_TOKEN" gh pr merge' in sync
+    'if [ -n "${BOT_TOKEN:-}" ] && GH_TOKEN="$BOT_TOKEN" gh pr merge "$pr" --auto --merge; then' in sync
     and 'elif gh pr merge "$pr" --auto --merge; then' in sync,
 )
 check(
@@ -154,6 +154,12 @@ check(
     "windows-smoke fails on a missing or empty log or a log without the Godot banner",
     "(Get-Item $out).Length -eq 0" in windows_smoke
     and "'^Godot Engine v'" in windows_smoke,
+)
+check(
+    "windows-smoke boots headless and fails on a non-zero exit",
+    "'--headless'" in windows_smoke
+    and "if ($proc.ExitCode -ne 0)" in windows_smoke
+    and 'throw "the exported Windows binary exited $($proc.ExitCode)"' in windows_smoke,
 )
 check(
     "web-smoke boots the exported build through Tools/web_smoke.cjs",
