@@ -59,7 +59,7 @@ parses only `.gd` and `.tscn`, so these `.md` files are invisible to every gate.
 | audit what the harness costs and decide what to cut | [`../.cline/workflows/doctor.md`](../.cline/workflows/doctor.md) (`/doctor`) |
 | ask where the sweep's time and failures actually go | `python Tools/gate_stats.py` (`reports/gate_history.jsonl`) |
 | keep a plan wider than one session, with its open boxes | [`templates/feature_checklist.md`](templates/feature_checklist.md) (`PLAN.md`, read with the handoff) |
-| land a green branch as a pull request (auto-merge armed, no waiting on CI), with the proof pasted | [`../.cline/workflows/ship.md`](../.cline/workflows/ship.md) |
+| land a green branch as a pull request, with the proof pasted | [`../.cline/workflows/ship.md`](../.cline/workflows/ship.md) |
 | cut a client release (Windows / Linux / Web), or rehearse the export without publishing | [`runbooks/release.md`](runbooks/release.md) |
 | sweep the drift no single-file gate can see (dead flags, orphan signals) | [`../.cline/workflows/gc.md`](../.cline/workflows/gc.md) |
 | invoke a ritual as one word instead of re-writing the prompt | [`../.cline/workflows/`](../.cline/workflows) |
@@ -85,7 +85,7 @@ only names the folder, because the list is paid for on every turn and this is no
 | `/review` | the second-pass review before a PR (`standards/review.md`, `skills/code-review.md`) |
 | `/diagnose` | a hard bug, from symptom to cause (`skills/diagnose.md`) |
 | `/spec` | settle a design before code (`skills/grill-with-docs.md`) |
-| `/ship` | land a green branch as a pull request: auto-merge armed, turn ends without waiting on CI |
+| `/ship` | land a green branch as a pull request |
 | `/sprint` | the plan meets the clock: today's goal, the sprint's appetites, the wrap-up and retro |
 | `/gc` | sweep the drift no single-file gate can see: dead flags, orphan signals |
 

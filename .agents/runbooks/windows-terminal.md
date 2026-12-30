@@ -285,23 +285,16 @@ an overrun as exit `124` and prints the `bg_run.ps1` command that would run it d
 
 ## Waiting on CI is the same budget, one exit code worse
 
-Do not wait on CI in the turn that opened the pull request: `/ship` arms auto-merge
-(`gh pr merge <n> --auto --merge --delete-branch`) and ends the turn, because Cline runs one task
-at a time and a polling task holds that slot. Auto-merge is enabled on this repo and `validate`,
-`Scripts and tests` and `Second-pass review` are required on `main`, so GitHub lands the pull
-request when they go green - nothing in the agent needs to watch.
-
 `gh pr checks <n>` exits 8 while any check is still pending, so a hand-typed poll loop pays the
 budget twice: every poll is a non-zero exit (a failed tool call), and the identical command typed
 five times in a row is what stopped a real turn on a pull request that went green six minutes later.
-`Tools/wait_pr_checks.ps1` is the payload for a later, on-request look - it polls
-`gh pr checks --json`, prints `PASSED:`/`FAILED:` (the shape `Tools/bg_run.ps1` already scans its
-log for), names the failing check with its link, and refuses to call "no checks reported yet" green.
-`-Once` is the one-call status read; the detached wait is for a session whose whole job is to watch:
+`Tools/wait_pr_checks.ps1` is the payload for a detached wait - it polls `gh pr checks --json`,
+prints `PASSED:`/`FAILED:` (the shape `Tools/bg_run.ps1` already scans its log for), names the
+failing check with its link, and refuses to call "no checks reported yet" green:
 
 ```powershell
-pwsh -File Tools/wait_pr_checks.ps1 -Pr 198 -Once    # 0 green, 1 red, 2 cannot tell, 3 still pending
 pwsh -File Tools/bg_run.ps1 -Run 'Tools/wait_pr_checks.ps1 -Pr 198'   # then type back its numbered poll
+pwsh -File Tools/wait_pr_checks.ps1 -Pr 198 -Once    # 0 green, 1 red, 2 cannot tell, 3 still pending
 ```
 
 `gh pr checks <n> --watch` through the same launcher
