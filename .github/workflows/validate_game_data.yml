@@ -529,8 +529,9 @@ jobs:
       # compare_snapshots.py was written for a local before/after pair; this makes the pair
       # automatic. On a pull request the latest successful main push run supplies the baseline,
       # diff images land in reports/ui-snapshots-diff/ and the changed-pixel table goes on the
-      # job summary. Advisory on purpose: an intentional layout change is not a red check, and a
-      # missing or expired (7-day) baseline skips with a notice instead of failing the request.
+      # job summary. Advisory on purpose: exit 0 or 1 with a completed report is a pixel answer
+      # and never fails the check, a missing baseline skips with a notice, and any other status
+      # (a crash, a usage error, a failed download) fails the step instead of reading as clean.
       - name: UI pixel diff against main
         if: github.event_name == 'pull_request'
         env:
@@ -543,14 +544,24 @@ jobs:
           mkdir -p "$baseline"
           run_id="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow validate_game_data.yml \
             --branch main --event push --status success --limit 1 --json databaseId --jq '.[0].databaseId // ""')"
-          if [ -z "$run_id" ] || ! gh run download "$run_id" --repo "$GITHUB_REPOSITORY" \
-            --name ui-snapshots --dir "$baseline"; then
-            echo "::notice::no main ui-snapshots baseline (no successful push run, or the 7-day artifact expired); skipping the pixel diff."
+          if [ -z "$run_id" ]; then
+            echo "::notice::no successful main push run to take a UI baseline from; skipping the pixel diff."
             exit 0
           fi
+          artifacts="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/${run_id}/artifacts?per_page=100" --jq '.artifacts[].name')"
+          if ! printf '%s\n' "$artifacts" | grep -qx ui-snapshots; then
+            echo "::notice::run ${run_id} has no retained ui-snapshots artifact (7-day retention); skipping the pixel diff."
+            exit 0
+          fi
+          gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name ui-snapshots --dir "$baseline"
+          diff_status=0
           python3 Tools/compare_snapshots.py --before "$baseline" --after reports/ui-snapshots \
-            --write-diff reports/ui-snapshots-diff --json reports/ui-snapshots-diff.json \
-            > reports/ui-snapshots-diff.txt || true
+            --write-diff reports/ui-snapshots-diff > reports/ui-snapshots-diff.txt 2>&1 || diff_status=$?
+          if [ "$diff_status" -gt 1 ] || ! grep -q 'shot(s) compared' reports/ui-snapshots-diff.txt; then
+            echo "::error::compare_snapshots.py failed (exit ${diff_status}); the pixel diff did not complete"
+            cat reports/ui-snapshots-diff.txt
+            exit 1
+          fi
           {
             echo '### UI pixel diff against main'
             echo ''
