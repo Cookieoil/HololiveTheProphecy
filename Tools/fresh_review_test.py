@@ -979,6 +979,12 @@ check(
     fail_closed_template_code == 1 and "Failing closed" in fail_closed_template_report,
     fail_closed_template_report,
 )
+check(
+    "...and the rendered verdict reads failed closed, not `no semantic finding`",
+    "**Fresh review failed closed:**" in fail_closed_template_report
+    and "no semantic finding" not in fail_closed_template_report,
+    fail_closed_template_report,
+)
 fail_closed_criteria_body = (
     "## What & why\nThe deck draws one card per turn.\n\n"
     "## Acceptance criteria\n- A two-card deck draws two cards on seed 1.\n"

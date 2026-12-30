@@ -342,15 +342,43 @@ NEW_TEST_ABOVE_RELAX_DIFF = (
 check("a new test added elsewhere in the file does not excuse a relaxed hunk",
       any("weaker" in m for m in slop._check_added(NEW_TEST_ABOVE_RELAX_DIFF)),
       str(slop._check_added(NEW_TEST_ABOVE_RELAX_DIFF)))
-HELPER_ASSERT_DIFF = (
-    "--- a/GDTest/ThingTest.gd\n+++ b/GDTest/ThingTest.gd\n@@ -10,3 +10,2 @@\n"
+WRAPPED_RELAX_DIFF = (
+    "--- a/GDTest/ThingTest.gd\n+++ b/GDTest/ThingTest.gd\n@@ -10,3 +10,3 @@\n"
     " func test_thing() -> void:\n"
-    "-\tassert_value(value).is_not_null()\n"
-    " \tpass\n"
+    " \tassert_int(value) \\\n"
+    "-\t\t.is_equal(3)\n"
+    "+\t\t.is_not_null()\n"
 )
-check("a helper named assert_value is not an assertion call",
-      not any("weaker" in m for m in slop._check_added(HELPER_ASSERT_DIFF)),
-      str(slop._check_added(HELPER_ASSERT_DIFF)))
+check("relaxing a matcher wrapped onto its own line is refused",
+      any("GDTest/ThingTest.gd:12" in m and "weaker" in m for m in slop._check_added(WRAPPED_RELAX_DIFF)),
+      str(slop._check_added(WRAPPED_RELAX_DIFF)))
+MASKED_RELAX_DIFF = (
+    "--- a/GDTest/ThingTest.gd\n+++ b/GDTest/ThingTest.gd\n@@ -10,3 +10,4 @@\n"
+    " func test_thing() -> void:\n"
+    " \tvar value: int = 1\n"
+    "-\tassert_int(value).is_equal(3)\n"
+    "+\tassert_int(value).is_not_null()\n"
+    "+\tassert_bool(true).is_true()\n"
+)
+check("a strong assertion added beside a weakened one does not hide it",
+      any("GDTest/ThingTest.gd:12" in m and "weaker" in m for m in slop._check_added(MASKED_RELAX_DIFF)),
+      str(slop._check_added(MASKED_RELAX_DIFF)))
+DIFFERENT_SUBJECT_DIFF = (
+    "--- a/GDTest/ThingTest.gd\n+++ b/GDTest/ThingTest.gd\n@@ -10,3 +10,3 @@\n"
+    " func test_thing() -> void:\n"
+    " \tvar value: int = 1\n"
+    "-\tassert_int(value).is_equal(3)\n"
+    "+\tassert_int(other).is_not_null()\n"
+)
+check("a weak assertion on another subject is not read as the relaxed one",
+      not any("weaker" in m for m in slop._check_added(DIFFERENT_SUBJECT_DIFF)),
+      str(slop._check_added(DIFFERENT_SUBJECT_DIFF)))
+check("any assert_-prefixed helper counts as an assertion call",
+      slop._calls_assertion("assert_value(value).is_not_null()"))
+check("...while a function that only ends in an assertion word is not one",
+      not slop._calls_assertion("check_assert_value(value).is_not_null()"))
+check("the subject pairs the assertion call, not the matcher hanging off it",
+      slop._assertion_subject("assert_int(value).is_not_null()") == "assert_int(value)")
 
 check("an inflected label is the same restatement",
       len(slop._junk_run_findings(["# updates health", "update_health(unit)"])) == 1)

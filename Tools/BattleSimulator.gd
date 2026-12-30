@@ -107,11 +107,11 @@ class Recorder extends GameUI:
 		trace.append(fingerprint(state))
 		if violation.is_empty():
 			violation = invariant_break(state)
+		if check_save_round_trip and violation.is_empty():
+			violation = save_round_trip_break(state)
 		var held: int = base_card_count(state)
 		if starting_cards < 0:
 			starting_cards = held
-			if check_save_round_trip and violation.is_empty():
-				violation = save_round_trip_break(state)
 		elif card_leak.is_empty() and held != starting_cards:
 			card_leak = "turn %d holds %d base card(s), started with %d" % [
 				state.turn_number, held, starting_cards

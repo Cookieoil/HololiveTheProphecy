@@ -1058,7 +1058,12 @@ def print_stats(rows: list[dict[str, object]], as_json: bool = False) -> None:
     The rate divides by the runs that *judged* a probe (`PASS` or `FAIL`) - the denominator
     `Tools/eval_workflow.py` applies to the same history - and a probe nothing judged reports `n/a`
     in prose and `null` here, never a passing 0%.
+    Only rows stamped `RECORD_SCHEMA` are scored: a retired verdict is history, not a live alarm,
+    and both outputs name the legacy rows they left out.
     """
+    current = [row for row in rows if row_schema(row) == RECORD_SCHEMA]
+    legacy = len(rows) - len(current)
+    rows = current
     total = len(rows)
     kept = sum(1 for row in rows if row.get("passed"))
     # JUDGED: a NOTE or ? is not a verdict; per-row rates disagreed with the eval (85.7 vs 100%).
@@ -1070,6 +1075,7 @@ def print_stats(rows: list[dict[str, object]], as_json: bool = False) -> None:
     if as_json:
         print(json.dumps({
             "runs": total,
+            "legacy": legacy,
             "kept": kept,
             "probes": [
                 {
@@ -1094,9 +1100,17 @@ def print_stats(rows: list[dict[str, object]], as_json: bool = False) -> None:
         }, indent=2))
         return
     if not rows:
-        print("verify_summary --stats: no run recorded yet - the history starts at the next check.")
+        if legacy:
+            print(
+                f"verify_summary --stats: no run under checker contract {RECORD_SCHEMA} - "
+                f"{legacy} legacy row(s) not scored."
+            )
+        else:
+            print("verify_summary --stats: no run recorded yet - the history starts at the next check.")
         return
     print(f"verify_summary --stats: {total} run(s), {kept} KEPT, {total - kept} REDO")
+    if legacy:
+        print(f"  {legacy} legacy row(s) not scored (written before checker contract {RECORD_SCHEMA})")
     for probe in PROBES:
         runs = judged[probe]
         # A probe failing more often than not is the one the keep-list should name first: that is a

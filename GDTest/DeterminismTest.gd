@@ -282,6 +282,16 @@ func test_the_shipped_battle_holds_its_invariants_across_seeds() -> void:
 	assert_str("\n".join(broken)).is_equal("")
 
 
+## The round-trip check only guards a shipped run if the shipped runner turns it on, and a board
+## that survives it says so by staying quiet.
+func test_a_shipped_run_checks_the_save_round_trip() -> void:
+	var sim: BattleSimulator = _simulator()
+	await sim.run_shipped(SEED)
+
+	assert_bool(sim.recorder.check_save_round_trip).is_true()
+	assert_str(sim.recorder.violation).is_equal("")
+
+
 ## The sweep is only meaningful if the runs are real: a battle that ended on turn one
 ## would satisfy every invariant above by never reaching the interesting states.
 func test_a_swept_battle_is_a_real_battle() -> void:
@@ -359,6 +369,20 @@ func test_a_unit_without_statuses_reads_as_healthy() -> void:
 
 	assert_str(BattleSimulator.Recorder.status_digest(state.allies[0])).is_equal("-")
 	assert_str(BattleSimulator.Recorder.invariant_break(state)).is_equal("")
+
+
+func test_a_unit_with_no_max_hp_is_a_broken_invariant() -> void:
+	var data: UnitData = _ally_data("hollow")
+	data.max_hp = 0
+	var unit: Unit = Unit.new(data, 0)
+
+	assert_str(BattleSimulator.Recorder.unit_break(unit)).contains("max HP")
+
+
+func test_a_board_that_does_not_round_trip_is_reported() -> void:
+	assert_str(BattleSimulator.Recorder.save_round_trip_break(_fixture_state())).contains(
+		"refused the board"
+	)
 #endregion
 
 

@@ -112,6 +112,13 @@ func test_a_helper_name_is_not_blocking_under_strict() -> void:
 	assert_bool(_rules(result).has("shallow_slice")).is_true()
 
 
+func test_a_helper_of_passthroughs_is_blocked_under_strict() -> void:
+	var fixture: String = _new_file_fixture("Core/DeckHelper.gd", _passthrough_body(4))
+	var result: Dictionary = DiffReviewParser.review(fixture, {"strict": true})
+	assert_bool(_blocking_rules(result).has("shallow_slice_layer")).is_true()
+	assert_bool(_rules(result).has("shallow_slice")).is_true()
+
+
 func test_a_new_script_with_real_bodies_is_not_flagged() -> void:
 	var fixture: String = _new_file_fixture("Core/Deck.gd", [
 		"extends RefCounted",

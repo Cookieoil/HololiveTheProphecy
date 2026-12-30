@@ -1300,26 +1300,107 @@ def _calls_assertion(text: str) -> bool:
     code = _without_literals(text).strip()
     if code.startswith(("func ", "static func ")):
         return False
+    return _marker_start(code) >= 0
+
+
+def _marker_start(code: str) -> int:
+    """Where an assertion call starts in literal-free `code`, or -1."""
     for marker in TEST_ASSERT_MARKERS:
         start = code.find(marker)
         while start >= 0:
             if start == 0 or code[start - 1] not in IDENTIFIER_CHARS:
-                return True
+                return start
             start = code.find(marker, start + 1)
-    return False
+    return -1
 
 
 def _is_weak_assertion(text: str) -> bool:
-    return any(matcher in text for matcher in WEAK_ASSERTION_MATCHERS)
+    code = _without_literals(text)
+    return any(matcher in code for matcher in WEAK_ASSERTION_MATCHERS)
+
+
+def _assertion_subject(text: str) -> str:
+    """The assertion call a matcher hangs off - `assert_int(value)` - so two sides pair by subject."""
+    code = " ".join(_without_literals(text).split())
+    start = _marker_start(code)
+    return _call_text(code, start) if start >= 0 else ""
+
+
+def _call_text(code: str, start: int) -> str:
+    """`code[start:]` through the paren that closes the call the marker opens."""
+    open_paren = code.find("(", start)
+    if open_paren < 0:
+        return code[start:]
+    depth = 0
+    for index in range(open_paren, len(code)):
+        if code[index] == "(":
+            depth += 1
+        elif code[index] == ")":
+            depth -= 1
+            if depth == 0:
+                return code[start:index + 1]
+    return code[start:]
+
+
+def _assemble_statements(side: list[tuple[int, str, bool]]) -> list[tuple[str, bool, int]]:
+    """One side of a hunk as logical statements: `(text, changed, line_no)`.
+
+    A statement continues while its brackets are open or its line ends with a backslash, so a
+    matcher wrapped onto its own line is judged with the assertion call it sits under.
+    """
+    statements: list[tuple[str, bool, int]] = []
+    parts: list[str] = []
+    changed = False
+    line_no = 0
+    depth = 0
+    for part_line, text, is_changed in side:
+        stripped = text.rstrip()
+        parts.append(stripped.rstrip("\\"))
+        if is_changed:
+            changed = True
+            if not line_no:
+                line_no = part_line
+        core = _without_literals(stripped)
+        depth += core.count("(") + core.count("[") + core.count("{")
+        depth -= core.count(")") + core.count("]") + core.count("}")
+        if depth > 0 or stripped.endswith("\\"):
+            continue
+        statements.append((" ".join(" ".join(parts).split()), changed, line_no))
+        parts, changed, line_no, depth = [], False, 0, 0
+    if parts:
+        statements.append((" ".join(" ".join(parts).split()), changed, line_no))
+    return statements
+
+
+def _relaxed_assertions(
+    old_side: list[tuple[int, str, bool]], new_side: list[tuple[int, str, bool]]
+) -> list[tuple[int, str]]:
+    """Added weak assertions whose subject expression lost a strong assertion in the same hunk."""
+    removed = _assemble_statements(old_side)
+    subjects = {
+        _assertion_subject(text)
+        for text, changed, _ in removed
+        if changed and _calls_assertion(text) and not _is_weak_assertion(text)
+    }
+    relaxed: list[tuple[int, str]] = []
+    for text, changed, line_no in _assemble_statements(new_side):
+        if not changed or not _calls_assertion(text) or not _is_weak_assertion(text):
+            continue
+        subject = _assertion_subject(text)
+        if subject and subject in subjects:
+            relaxed.append((line_no, text))
+    return relaxed
 
 
 def _assertion_weakening_findings(diff_text: str) -> list[str]:
     """`GDTest/` hunks that drop a value assertion and add a weaker matcher in its place.
 
     Hunk-scoped like `Tools/WeakenedAssertionRule.gd`: a new strong test added elsewhere in the
-    same file does not excuse relaxing an existing assertion.
+    same file does not excuse relaxing an existing assertion, and an unrelated strong assertion
+    added beside a weakened one does not hide it - the two sides pair by subject expression.
     """
-    blocks: dict[tuple[str, int], list[tuple[str, int, str]]] = {}
+    old_sides: dict[tuple[str, int], list[tuple[int, str, bool]]] = {}
+    new_sides: dict[tuple[str, int], list[tuple[int, str, bool]]] = {}
     path = ""
     line_no = 0
     hunk = -1
@@ -1337,31 +1418,23 @@ def _assertion_weakening_findings(diff_text: str) -> list[str]:
             continue
         if not (path.startswith(TEST_DIR) and path.endswith(".gd")):
             continue
+        key = (path, hunk)
         if raw.startswith("-"):
-            if _calls_assertion(raw[1:]):
-                blocks.setdefault((path, hunk), []).append(("removed", 0, raw[1:]))
+            old_sides.setdefault(key, []).append((0, raw[1:], True))
         elif raw.startswith("+"):
-            if _calls_assertion(raw[1:]):
-                blocks.setdefault((path, hunk), []).append(("added", line_no, raw[1:]))
+            new_sides.setdefault(key, []).append((line_no, raw[1:], True))
             line_no += 1
         elif raw.startswith(" "):
+            old_sides.setdefault(key, []).append((0, raw[1:], False))
+            new_sides.setdefault(key, []).append((line_no, raw[1:], False))
             line_no += 1
     messages: list[str] = []
-    for (path_value, _hunk), rows in sorted(blocks.items()):
-        removed_strong = sum(
-            1 for kind, _, text in rows if kind == "removed" and not _is_weak_assertion(text)
-        )
-        added_strong = sum(
-            1 for kind, _, text in rows if kind == "added" and not _is_weak_assertion(text)
-        )
-        if added_strong >= removed_strong:
-            continue
-        for kind, line_no, text in rows:
-            if kind == "added" and _is_weak_assertion(text):
-                messages.append(
-                    f"{path_value}:{line_no}: ERROR: this change relaxes an assertion to a weaker "
-                    "matcher. Fix the code or keep the value assertion."
-                )
+    for key in sorted(new_sides):
+        for line_no_value, _text in _relaxed_assertions(old_sides.get(key, []), new_sides[key]):
+            messages.append(
+                f"{key[0]}:{line_no_value}: ERROR: this change relaxes an assertion to a weaker "
+                "matcher. Fix the code or keep the value assertion."
+            )
     return messages
 
 

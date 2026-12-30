@@ -946,14 +946,20 @@ def run(
         notes.append(
             f"Downgraded {downgraded} high finding(s) with no evidence or named file to advisory."
         )
-    blocked = (
-        bool(blocking(findings))
-        or (fail_closed and bool(failure_reason))
-        or (fail_closed and missing_criteria)
-    )
-    return (1 if blocked else 0), render(
-        model, findings, notes, usage_line, failure_reason if fail_closed else ""
-    )
+    failed_closed = _failed_closed_reason(failure_reason, missing_criteria, fail_closed)
+    blocked = bool(blocking(findings)) or bool(failed_closed)
+    return (1 if blocked else 0), render(model, findings, notes, usage_line, failed_closed)
+
+
+def _failed_closed_reason(failure_reason: str, missing_criteria: bool, fail_closed: bool) -> str:
+    """What `render` names as the failure when a fail-closed review blocks the merge; "" when it may pass."""
+    if not fail_closed:
+        return ""
+    if failure_reason:
+        return failure_reason
+    if missing_criteria:
+        return "the pull request has no `## Acceptance criteria` list to judge the diff against"
+    return ""
 
 
 def write_report(path: pathlib.Path, report: str) -> None:

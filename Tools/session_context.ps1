@@ -417,8 +417,14 @@ function Read-JsonLines([string]$Path) {
 # reported on every resume for the rest of the task - the 6 pre-fix preservation FAILs this line
 # printed on 2026-12-14 were three days old and no new check had judged them.
 $frictionWindow = 10
-# SCHEMA: only rows written under the current checker contract count (`verify_summary.RECORD_SCHEMA`).
-$frictionSchema = 2
+# SCHEMA: rows under `verify_summary.RECORD_SCHEMA` only, read from the tool so a bump carries over.
+function Get-FrictionSchema {
+    $tool = Join-Path $PSScriptRoot 'verify_summary.py'
+    if (-not (Test-Path -LiteralPath $tool)) { return 0 }
+    $match = Select-String -LiteralPath $tool -Pattern '^RECORD_SCHEMA\s*=\s*(\d+)' | Select-Object -First 1
+    if ($null -eq $match) { return 0 }
+    return [int]$match.Matches[0].Groups[1].Value
+}
 
 # The one or two lines a resumed session should see: an approach that has already failed twice, and a
 # summary probe that keeps failing. Empty when nothing repeats, because a card that always prints an
@@ -447,7 +453,8 @@ function Get-FrictionLines([string]$Root) {
     }
 
     $probeFails = @{}
-    $rows = @(Read-JsonLines (Join-Path $Root 'reports/summary_history.jsonl') | Where-Object { $_.schema -eq $frictionSchema })
+    $schema = Get-FrictionSchema
+    $rows = @(Read-JsonLines (Join-Path $Root 'reports/summary_history.jsonl') | Where-Object { $_.schema -eq $schema })
     if ($rows.Count -gt $frictionWindow) { $rows = @($rows | Select-Object -Last $frictionWindow) }
     foreach ($row in $rows) {
         $probes = $row.probes

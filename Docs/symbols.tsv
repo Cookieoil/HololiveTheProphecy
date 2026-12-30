@@ -3956,7 +3956,7 @@ _close_button	var	Scenes/HUD/DebugMenuPopup.gd:130-130	: Button
 _close_turn_record	func	Managers/GameManager.gd:231-232	() -> void
 _closes_the_frame	func	GDTest/CameraChoreographyTest.gd:24-28	(preset_text: String) -> bool
 _code_part	func	Tools/DiffReviewParser.gd:679-685	static (text: String) -> String
-_code_text	func	Tools/ShallowSliceRule.gd:157-169	static (text: String) -> String
+_code_text	func	Tools/ShallowSliceRule.gd:159-171	static (text: String) -> String
 _coerce	func	Tools/dataBuilder.gd:415-431	(raw: String, spec: Dictionary, enums: Dictionary, sheet: String, row_number: int) -> Variant
 _coerce_bool	func	Tools/dataBuilder.gd:460-467	(value: String, location: String) -> Variant
 _coerce_enum_or_unknown	func	Tools/dataBuilder.gd:486-492	(value: String, type_name: String, enums: Dictionary, location: String) -> Variant
@@ -4134,7 +4134,7 @@ _declaration_kind	func	Tools/check_navigation.gd:364-369	(line: String) -> Strin
 _declaration_rest	func	Tools/check_navigation.gd:353-361	(line: String) -> String
 _declaration_text	func	Tools/gen_code_index.gd:746-758	(record: Dictionary, with_value: bool) -> String
 _declared_function_name	func	Tools/DiffReviewParser.gd:729-740	static (text: String) -> String
-_declared_name	func	Tools/ShallowSliceRule.gd:172-183	static (text: String) -> String
+_declared_name	func	Tools/ShallowSliceRule.gd:174-185	static (text: String) -> String
 _declared_name	func	Tools/TrivialAssertionRule.gd:179-190	static (text: String) -> String
 _deepest_zoom	func	GDTest/CameraChoreographyTest.gd:31-35	(preset_text: String) -> float
 _def	func	GDTest/GridInventoryTest.gd:49-50	(catalogue: Dictionary, item_id: String) -> ItemDefinition
@@ -4170,7 +4170,7 @@ _dict	func	GDTest/OneWayDoorReviewTest.gd:26-30	(raw: Variant) -> Dictionary
 _dict	func	Tools/DiffReviewFormatter.gd:373-377	static (raw: Variant) -> Dictionary
 _dict	func	Tools/DiffReviewParser.gd:518-522	static (raw: Variant) -> Dictionary
 _dict	func	Tools/OneWayDoorClassifier.gd:130-134	static (raw: Variant) -> Dictionary
-_dict	func	Tools/ShallowSliceRule.gd:197-201	static (raw: Variant) -> Dictionary
+_dict	func	Tools/ShallowSliceRule.gd:199-203	static (raw: Variant) -> Dictionary
 _dict	func	Tools/TriageParser.gd:429-433	static (raw: Variant) -> Dictionary
 _dict	func	Tools/TrivialAssertionRule.gd:205-209	static (raw: Variant) -> Dictionary
 _dict	func	Tools/WeakenedAssertionRule.gd:176-180	static (raw: Variant) -> Dictionary
@@ -4467,7 +4467,7 @@ _feature_gated	func	Tools/DiffReviewParser.gd:349-359	static (files: Array[Dicti
 _field_of	func	Tools/PlaytestRunner.gd:698-714	(text: String) -> Control
 _file	var	Core/Telemetry/JsonlFileSink.gd:30-30	: FileAccess = null
 _file_assertionless	func	Tools/DiffReviewParser.gd:402-415	static (path_value: String, entries: Array) -> Array[Dictionary]
-_file_findings	func	Tools/ShallowSliceRule.gd:47-61	static (path_value: String, entries: Array) -> Array[Dictionary]
+_file_findings	func	Tools/ShallowSliceRule.gd:47-63	static (path_value: String, entries: Array) -> Array[Dictionary]
 _file_findings	func	Tools/TrivialAssertionRule.gd:41-53	static (path_value: String, entries: Array) -> Array[Dictionary]
 _file_findings	func	Tools/WeakenedAssertionRule.gd:66-81	static (path_value: String, entries: Array, code_changed: bool) -> Array[Dictionary]
 _file_issues	func	Tools/triage.gd:153-163	(tasks: Array[Dictionary]) -> void
@@ -4495,7 +4495,7 @@ _find_intent_for_enemy	func	Scenes/HUD/BattleOverlayController.gd:592-603	(enemy
 _find_tab_container	func	GDTest/DebugMenuTest.gd:130-138	(root: Node) -> TabContainer
 _find_tab_container	func	GDTest/HudTabsStyleTest.gd:34-42	(root: Node) -> TabContainer
 _finding	func	Tools/DiffReviewParser.gd:850-859	static (rule: String, path_value: String, line: int, detail: String) -> Dictionary
-_finding	func	Tools/ShallowSliceRule.gd:186-194	static (path_value: String, rule: String, detail: String) -> Dictionary
+_finding	func	Tools/ShallowSliceRule.gd:188-196	static (path_value: String, rule: String, detail: String) -> Dictionary
 _finding	func	Tools/TrivialAssertionRule.gd:193-202	static (path_value: String, line: int, detail: String) -> Dictionary
 _finding	func	Tools/WeakenedAssertionRule.gd:164-173	static (path_value: String, line: int, detail: String) -> Dictionary
 _finding_of	func	GDTest/DiffReviewTest.gd:686-690	(raw: Variant) -> Dictionary
@@ -4760,7 +4760,7 @@ _has_unspaced_script	func	Scenes/HUD/TooltipIconCatalog.gd:308-312	static (text:
 _has_unspaced_script	func	Skills/KeywordGlossary.gd:443-447	static (text: String) -> bool
 _hash_signed	func	Core/Stage/BattleCameraRig.gd:607-608	static (cell: float) -> float
 _header	var	Scenes/HUD/InventoryStashView.gd:67-67	: Control
-_header_end	func	Tools/ShallowSliceRule.gd:113-133	static (signature: String) -> int
+_header_end	func	Tools/ShallowSliceRule.gd:115-135	static (signature: String) -> int
 _header_label	var	Scenes/HUD/SkillTooltipPopup.gd:41-41	: Label
 _header_row	var	Scenes/HUD/TelemetryConsentPopup.gd:87-87	: CenterContainer
 _header_slot	var	Scenes/HUD/TelemetryConsentPopup.gd:86-86	: MarginContainer
@@ -4899,7 +4899,7 @@ _initialize	func	Tools/triage.gd:44-53	() -> void
 _ink	func	Scenes/HUD/UnitInspectorPanel.gd:638-639	(color: Color) -> String
 _ink	func	Skills/KitProseFormatter.gd:188-189	static (text: String, num_ink: String) -> String
 _ink_deltas	func	Skills/KitProseFormatter.gd:136-145	static (text: String, num_ink: String) -> String
-_inline_body	func	Tools/ShallowSliceRule.gd:106-110	static (signature: String) -> String
+_inline_body	func	Tools/ShallowSliceRule.gd:108-112	static (signature: String) -> String
 _input	func	Scenes/HUD/BattleOverlayController.gd:114-121	(event: InputEvent) -> void
 _input	func	Scenes/HUD/CanvasDropdown.gd:84-97	(event: InputEvent) -> void
 _input	func	Scenes/HUD/ControllerTabView.gd:380-389	(event: InputEvent) -> void
@@ -4962,7 +4962,7 @@ _is_ally	func	Scenes/BattleScene/BattleStage.gd:637-639	(control: Control) -> bo
 _is_at_rest	func	Core/Stage/BattleCameraRig.gd:525-527	() -> bool
 _is_auth_refusal	func	Managers/TelemetryUploader.gd:559-562	(result: int, code: int) -> bool
 _is_balance_mismatch	func	Core/Save/RunSaveSerializer.gd:627-630	static (data: Dictionary, db: GameDatabase) -> bool
-_is_body_line	func	Tools/ShallowSliceRule.gd:136-139	static (text: String) -> bool
+_is_body_line	func	Tools/ShallowSliceRule.gd:138-141	static (text: String) -> bool
 _is_chrome_node	func	Scenes/HUD/UnitPortraitResolver.gd:65-70	static (node: Node) -> bool
 _is_code_under_test	func	Tools/WeakenedAssertionRule.gd:54-63	static (path_value: String) -> bool
 _is_compound	func	Skills/KitProseFormatter.gd:172-173	static (inner: String) -> bool
@@ -5002,7 +5002,7 @@ _is_offensive	func	Core/Stage/CameraChoreography.gd:232-241	static (skill: Skill
 _is_one_way	func	Tools/DiffReviewFormatter.gd:258-260	static (result: Dictionary) -> bool
 _is_orb_linked_highlighted	var	Scenes/BattleUnit/UnitUI.gd:97-97	: bool = false
 _is_panel_color	func	Tools/FontProbe.gd:338-343	(color: Color) -> bool
-_is_passthrough	func	Tools/ShallowSliceRule.gd:142-154	static (body: Array[String]) -> bool
+_is_passthrough	func	Tools/ShallowSliceRule.gd:144-156	static (body: Array[String]) -> bool
 _is_pressed	var	Scenes/HUD/BattleResultPrompt.gd:53-53	: bool = false
 _is_pressed	var	Scenes/HUD/MoxieOrbUI.gd:98-98	: bool = false
 _is_public_function	func	Tools/DiffReviewParser.gd:743-745	static (text: String) -> bool
@@ -5832,7 +5832,7 @@ _parse_table	func	Tools/dataBuilder.gd:322-342	(grid: Array, enums: Dictionary, 
 _parse_table_row	func	Tools/dataBuilder.gd:368-394	(row: Array, row_number: int, specs: Array, enums: Dictionary, sheet_name: String, seen_ids: Dictionary, primary_key: String, check_duplicate_ids: bool) -> Dictionary
 _parse_variable_line	func	Tools/CodeIndexParser.gd:184-194	static (scan: ScriptScan, line: String, line_number: int) -> void
 _passthrough_body	func	GDTest/DiffReviewSliceTest.gd:48-55	(count: int) -> Array[String]
-_passthrough_counts	func	Tools/ShallowSliceRule.gd:64-97	static (entries: Array) -> Dictionary
+_passthrough_counts	func	Tools/ShallowSliceRule.gd:66-99	static (entries: Array) -> Dictionary
 _path	func	Tools/UiLayoutAudit.gd:127-128	static (root: Node, node: Node) -> String
 _path	var	GDTest/RunSaveCheckpointTest.gd:23-23	: String = ""
 _path	var	GDTest/RunSaveStoreTest.gd:17-17	: String = ""
@@ -6646,7 +6646,7 @@ _signal_names	func	GDTest/EventBusContractTest.gd:45-59	(path: String) -> Packed
 _signal_row	func	Tools/check_navigation.gd:493-497	(map_text: String, signal_name: String) -> String
 _signature	func	GDTest/ItemSocketTest.gd:227-232	(host: ItemDefinition, stone: ItemDefinition, primary: bool) -> String
 _signature	func	Scenes/BattleUnit/UnitStatusStrip.gd:191-199	(statuses: Array[Dictionary]) -> String
-_signature_complete	func	Tools/ShallowSliceRule.gd:100-103	static (signature: String) -> bool
+_signature_complete	func	Tools/ShallowSliceRule.gd:102-105	static (signature: String) -> bool
 _signed	func	Scenes/Cards/CardDrawMotion.gd:335-336	static (index: int, salt: float) -> float
 _silhouette_mipmap_cache	var	Scenes/HUD/OutlineGlow.gd:19-19	: Dictionary[Variant, Texture2D] = {}
 _simulator	func	GDTest/DeterminismTest.gd:112-116	() -> BattleSimulator
@@ -9648,6 +9648,7 @@ test_a_blank_canary_reason_is_rejected	func	GDTest/FeatureFlagsTest.gd:227-231	(
 test_a_blank_line_inside_a_new_test_does_not_hide_its_assertion	func	GDTest/DiffReviewTest.gd:572-587	() -> void
 test_a_blow_at_the_threshold_is_felt_at_once	func	GDTest/ImpactPolicyTest.gd:65-69	() -> void
 test_a_board_click_switches_the_unit_and_moves_the_gold_ring	func	GDTest/UnitInspectorPlaytestTest.gd:224-238	() -> void
+test_a_board_that_does_not_round_trip_is_reported	func	GDTest/DeterminismTest.gd:382-385	() -> void
 test_a_board_with_no_done_column_archives_nothing	func	GDTest/KanbanPluginTest.gd:374-386	() -> void
 test_a_bonus_line_never_repeats_its_own_label	func	GDTest/UnitInspectorPlaytestTest.gd:294-306	() -> void
 test_a_boolean_where_a_number_belongs_is_an_error	func	GDTest/GameDataValidatorTest.gd:205-208	() -> void
@@ -9858,6 +9859,7 @@ test_a_held_item_follows_the_pointer_and_turns_with_it	func	GDTest/InventoryPlay
 test_a_held_stone_fills_a_socket_and_the_socket_gives_it_back	func	GDTest/InventoryWindowPlaytestTest.gd:653-687	() -> void
 test_a_held_stone_keeps_the_slotted_item_on_screen	func	GDTest/InventoryWindowPlaytestTest.gd:693-721	() -> void
 test_a_helper_name_is_not_blocking_under_strict	func	GDTest/DiffReviewSliceTest.gd:103-112	() -> void
+test_a_helper_of_passthroughs_is_blocked_under_strict	func	GDTest/DiffReviewSliceTest.gd:115-119	() -> void
 test_a_hidden_button_is_never_reported	func	GDTest/UiLayoutResolutionTest.gd:61-65	() -> void
 test_a_hidden_control_is_reported_instead_of_clicked	func	GDTest/UiInteractionTest.gd:175-183	() -> void
 test_a_hidden_state_tip_never_waits_the_relaxed_stop	func	GDTest/TooltipDisciplineTest.gd:60-70	() -> void
@@ -9952,7 +9954,7 @@ test_a_missing_required_effect_key_is_an_error	func	GDTest/GameDataValidatorTest
 test_a_missing_scalar_falls_back_to_the_game_state_default	func	GDTest/DataLoaderTest.gd:98-105	() -> void
 test_a_missing_skill_collects_nothing	func	GDTest/KeywordGlossaryTest.gd:255-257	() -> void
 test_a_missing_wave_transition_mode_defaults_to_a_full_turn	func	GDTest/DataLoaderTest.gd:123-126	() -> void
-test_a_mixed_script_below_the_ratio_is_not_flagged	func	GDTest/DiffReviewSliceTest.gd:134-153	() -> void
+test_a_mixed_script_below_the_ratio_is_not_flagged	func	GDTest/DiffReviewSliceTest.gd:141-160	() -> void
 test_a_mode_and_a_strength_show_the_correction	func	GDTest/ColorblindOverlayTest.gd:47-51	() -> void
 test_a_mode_off_keeps_the_layer_hidden_whatever_the_strength	func	GDTest/ColorblindOverlayTest.gd:35-38	() -> void
 test_a_modifier_effect_explains_the_value_modifier	func	GDTest/KeywordGlossaryTest.gd:225-229	() -> void
@@ -9972,7 +9974,7 @@ test_a_nearly_unused_ally_is_reported_and_sorts_first	func	GDTest/TriageParserTe
 test_a_negative_fixed_amount_is_a_warning	func	GDTest/GameDataValidatorTest.gd:431-434	() -> void
 test_a_negative_multiplier_is_an_error	func	GDTest/GameDataValidatorTest.gd:310-313	() -> void
 test_a_negative_order_is_an_error	func	GDTest/GameDataValidatorTest.gd:296-299	() -> void
-test_a_negative_skill_bonus_is_a_broken_invariant	func	GDTest/DeterminismTest.gd:348-352	() -> void
+test_a_negative_skill_bonus_is_a_broken_invariant	func	GDTest/DeterminismTest.gd:358-362	() -> void
 test_a_negative_target_count_is_an_error	func	GDTest/GameDataValidatorTest.gd:328-331	() -> void
 test_a_negative_turn_turns_anticlockwise	func	GDTest/GridInventoryTest.gd:76-78	() -> void
 test_a_new_binding_file_is_flagged_as_a_shallow_slice	func	GDTest/DiffReviewSliceTest.gd:70-77	() -> void
@@ -9981,7 +9983,7 @@ test_a_new_helper_file_is_flagged_as_a_shallow_slice	func	GDTest/DiffReviewSlice
 test_a_new_overlay_is_hidden_so_the_extra_pass_costs_nothing	func	GDTest/ColorblindOverlayTest.gd:17-20	() -> void
 test_a_new_record_asks_for_the_shipped_pace	func	GDTest/GameplaySettingsTest.gd:30-37	() -> void
 test_a_new_script_of_passthrough_methods_is_flagged	func	GDTest/DiffReviewSliceTest.gd:80-84	() -> void
-test_a_new_script_with_real_bodies_is_not_flagged	func	GDTest/DiffReviewSliceTest.gd:115-126	() -> void
+test_a_new_script_with_real_bodies_is_not_flagged	func	GDTest/DiffReviewSliceTest.gd:122-133	() -> void
 test_a_new_seed_reseeds_every_stream	func	GDTest/RunRngTest.gd:122-128	() -> void
 test_a_new_sort_opens_at_the_end_a_player_reads_first	func	GDTest/PileSummaryTest.gd:121-125	() -> void
 test_a_new_task_is_stamped_in_utc	func	GDTest/KanbanPluginTest.gd:139-141	() -> void
@@ -10007,7 +10009,7 @@ test_a_parked_flag_is_not_forced_back_on	func	GDTest/PlaytestFlagsTest.gd:104-11
 test_a_part_closed_frame_only_ghosts_the_chrome	func	GDTest/CinematicChromeTest.gd:41-52	() -> void
 test_a_partial_snapshot_keeps_everything_it_does_not_carry	func	GDTest/HotkeySettingsTest.gd:254-260	() -> void
 test_a_passthrough_script_blocks_under_strict	func	GDTest/DiffReviewSliceTest.gd:97-100	() -> void
-test_a_pending_skill_bonus_shows_up_in_the_fingerprint	func	GDTest/DeterminismTest.gd:314-320	() -> void
+test_a_pending_skill_bonus_shows_up_in_the_fingerprint	func	GDTest/DeterminismTest.gd:324-330	() -> void
 test_a_pick_n_mode_without_a_count_is_an_error	func	GDTest/GameDataValidatorTest.gd:348-351	() -> void
 test_a_piece_dragged_past_the_grids_edge_reads_refused	func	GDTest/InventoryDragPlaytestTest.gd:147-196	() -> void
 test_a_piece_dragged_to_the_stash_previews_there_and_lands	func	GDTest/InventoryPlaytestTest.gd:694-721	() -> void
@@ -10103,7 +10105,7 @@ test_a_right_click_while_carrying_turns_the_piece_instead_of_stashing_its_neighb
 test_a_rigless_ally_cast_still_closes_the_frame	func	GDTest/BattleStagePlaytestTest.gd:378-409	() -> void
 test_a_rigless_cast_holds_its_caller_past_the_frame_it_began	func	GDTest/SpinePortraitFallbackTest.gd:152-172	() -> void
 test_a_rigless_portrait_reports_a_length_for_every_rank	func	GDTest/SpinePortraitFallbackTest.gd:47-58	() -> void
-test_a_roll_is_reproducible_from_its_generator	func	GDTest/DeterminismTest.gd:366-380	() -> void
+test_a_roll_is_reproducible_from_its_generator	func	GDTest/DeterminismTest.gd:390-404	() -> void
 test_a_roll_never_resolves_below_one	func	GDTest/HookPipelineTest.gd:339-344	() -> void
 test_a_roster_cap_hangs_hairlines_and_no_major_yet	func	GDTest/HealthBarTicksTest.gd:30-39	() -> void
 test_a_round_end_tick_on_a_non_final_wave_advances_the_run	func	GDTest/TurnLoopTest.gd:621-641	() -> void
@@ -10142,6 +10144,7 @@ test_a_shifted_digit_resolves_through_its_physical_key	func	GDTest/HotkeySetting
 test_a_shifted_physical_key_press_keeps_both_codes	func	GDTest/UiInteractionTest.gd:230-250	() -> void
 test_a_shifted_slot_key_merges_two_cards	func	GDTest/BattleScenePlaytestTest.gd:543-565	() -> void
 test_a_shipped_battle_starts_with_the_example_kit	func	GDTest/InventoryPlaytestTest.gd:359-386	() -> void
+test_a_shipped_run_checks_the_save_round_trip	func	GDTest/DeterminismTest.gd:287-292	() -> void
 test_a_shipped_status_changes_no_number	func	GDTest/HookPipelineTest.gd:311-320	() -> void
 test_a_shipped_stone_swaps_the_payoff_without_moving_the_beat	func	GDTest/StoneTextTest.gd:247-263	() -> void
 test_a_ships_stat_reads_as_a_signed_amount	func	GDTest/InventoryPlaytestTest.gd:850-852	() -> void
@@ -10183,7 +10186,7 @@ test_a_stash_item_is_lifted_as_a_chip_and_turns_into_the_piece_outside_the_tray	
 test_a_stash_item_let_go_over_the_tray_travels_back_to_its_chip	func	GDTest/InventoryWindowPlaytestTest.gd:218-248	() -> void
 test_a_stashed_item_changes_nothing	func	GDTest/GridInventoryTest.gd:233-238	() -> void
 test_a_stashed_piece_dragged_onto_the_header_keeps_its_grid_look	func	GDTest/InventoryGuardPlaytestTest.gd:627-652	() -> void
-test_a_status_at_zero_stacks_is_a_broken_invariant	func	GDTest/DeterminismTest.gd:341-345	() -> void
+test_a_status_at_zero_stacks_is_a_broken_invariant	func	GDTest/DeterminismTest.gd:351-355	() -> void
 test_a_status_badge_explains_itself_on_hover	func	GDTest/UnitHudPlaytestTest.gd:44-75	() -> void
 test_a_status_badge_explains_the_status_and_its_live_count	func	GDTest/UnitHudReadabilityTest.gd:642-660	() -> void
 test_a_status_badge_is_square	func	GDTest/UnitHudReadabilityTest.gd:276-300	() -> void
@@ -10194,7 +10197,7 @@ test_a_status_definition_can_change_damage_taken	func	GDTest/HookPipelineTest.gd
 test_a_status_id_outside_apply_status_is_a_warning	func	GDTest/GameDataValidatorTest.gd:413-416	() -> void
 test_a_status_mechanic_must_name_a_shipped_status	func	GDTest/ItemRulesTest.gd:166-169	() -> void
 test_a_status_only_on_disk_is_unknown_to_a_bundle_with_its_own_table	func	GDTest/GameDataValidatorTest.gd:391-395	() -> void
-test_a_status_shows_up_in_the_fingerprint	func	GDTest/DeterminismTest.gd:303-311	() -> void
+test_a_status_shows_up_in_the_fingerprint	func	GDTest/DeterminismTest.gd:313-321	() -> void
 test_a_status_tick_does_not_shake_the_picture	func	GDTest/ImpactPolicyTest.gd:46-49	() -> void
 test_a_still_rig_never_drifts	func	GDTest/StageCameraRigTest.gd:322-329	() -> void
 test_a_stone_block_must_name_a_known_operator	func	GDTest/ItemRulesTest.gd:328-330	() -> void
@@ -10215,7 +10218,7 @@ test_a_support_stone_compounds_on_the_primary	func	GDTest/ItemSocketTest.gd:437-
 test_a_support_stone_pays_out_on_the_items_own_beat	func	GDTest/ItemSocketTest.gd:544-551	() -> void
 test_a_support_stone_pip_does_not_wear_the_primary_border	func	GDTest/InventoryGuardPlaytestTest.gd:398-437	() -> void
 test_a_support_stone_with_an_empty_primary_leaves_the_item_its_own_beat	func	GDTest/StoneTextTest.gd:167-170	() -> void
-test_a_swept_battle_is_a_real_battle	func	GDTest/DeterminismTest.gd:287-294	() -> void
+test_a_swept_battle_is_a_real_battle	func	GDTest/DeterminismTest.gd:297-304	() -> void
 test_a_tapped_term_opens_only_its_own_card	func	GDTest/TooltipInspectionPlaytestTest.gd:163-197	() -> void
 test_a_tapped_term_pins_the_callout_and_names_its_card	func	GDTest/TooltipInspectionStateTest.gd:140-148	() -> void
 test_a_target_prompt_leaves_the_panel_closed	func	GDTest/UnitInspectorPlaytestTest.gd:450-455	() -> void
@@ -10225,7 +10228,7 @@ test_a_task_closed_today_is_stamped_then_archived_after_thirty_days	func	GDTest/
 test_a_task_that_never_closed_is_never_archived	func	GDTest/KanbanPluginTest.gd:349-357	() -> void
 test_a_term_is_only_ever_listed_once	func	GDTest/KeywordGlossaryTest.gd:116-124	() -> void
 test_a_term_the_description_names_opens_the_chain	func	GDTest/KeywordGlossaryTest.gd:89-97	() -> void
-test_a_test_file_named_helper_is_out_of_scope	func	GDTest/DiffReviewSliceTest.gd:156-163	() -> void
+test_a_test_file_named_helper_is_out_of_scope	func	GDTest/DiffReviewSliceTest.gd:163-170	() -> void
 test_a_test_file_under_an_external_surface_is_a_two_way_door	func	GDTest/OneWayDoorReviewTest.gd:153-165	() -> void
 test_a_test_may_wait_for_a_layout_frame_but_shipped_code_may_not	func	GDTest/DiffReviewTest.gd:300-330	() -> void
 test_a_test_that_fakes_the_click_is_flagged	func	GDTest/DiffReviewTest.gd:241-254	() -> void
@@ -10252,8 +10255,9 @@ test_a_typoed_key_is_rejected_instead_of_defaulting_to_full_rollout	func	GDTest/
 test_a_unit_id_in_both_files_is_an_error	func	GDTest/GameDataValidatorTest.gd:546-551	() -> void
 test_a_unit_name_normalises_to_its_asset_key	func	GDTest/UnitHealthBarTest.gd:316-321	() -> void
 test_a_unit_referencing_an_unknown_skill_is_an_error	func	GDTest/GameDataValidatorTest.gd:532-535	() -> void
+test_a_unit_with_no_max_hp_is_a_broken_invariant	func	GDTest/DeterminismTest.gd:374-379	() -> void
 test_a_unit_with_no_usable_skill_is_an_error	func	GDTest/GameDataValidatorTest.gd:538-541	() -> void
-test_a_unit_without_statuses_reads_as_healthy	func	GDTest/DeterminismTest.gd:357-361	() -> void
+test_a_unit_without_statuses_reads_as_healthy	func	GDTest/DeterminismTest.gd:367-371	() -> void
 test_a_valid_rollout_percent_is_kept	func	GDTest/FeatureFlagsTest.gd:191-203	() -> void
 test_a_value_between_stops_snaps_to_the_nearer_one	func	GDTest/TooltipSettingsTest.gd:22-29	() -> void
 test_a_value_cap_below_minus_one_is_an_error	func	GDTest/GameDataValidatorTest.gd:316-319	() -> void
@@ -10291,7 +10295,7 @@ test_a_window_the_engine_will_not_move_is_never_moved	func	GDTest/DisplayOptionB
 test_a_windowed_move_reopens_the_window_inside_the_new_monitor	func	GDTest/DisplayOptionBindingTest.gd:202-210	() -> void
 test_a_wrapped_body_fits_the_slab_and_stays_on_screen	func	GDTest/HudTooltipTest.gd:427-464	() -> void
 test_a_wrapped_or_clipped_label_is_not_a_finding	func	GDTest/UiLayoutResolutionTest.gd:137-152	() -> void
-test_a_wrapped_signature_passthrough_still_counts	func	GDTest/DiffReviewSliceTest.gd:166-190	() -> void
+test_a_wrapped_signature_passthrough_still_counts	func	GDTest/DiffReviewSliceTest.gd:173-197	() -> void
 test_a_wrapped_test_signature_still_finds_its_assertion	func	GDTest/DiffReviewTest.gd:632-645	() -> void
 test_a_written_snapshot_reads_back	func	GDTest/RunSaveStoreTest.gd:59-66	() -> void
 test_a_zero_delay_hit_lands_on_the_first_frame	func	GDTest/UnitHealthBarTest.gd:392-401	() -> void
@@ -10563,7 +10567,7 @@ test_draw_pose_math_matches_pinned_samples	func	GDTest/CardDrawAnimationTest.gd:
 test_draw_tools_pull_from_the_deck	func	GDTest/DebugMenuTest.gd:491-503	() -> void
 test_each_mode_maps_to_the_shader_index_the_overlay_uploads	func	GDTest/AccessibilitySettingsTest.gd:76-84	() -> void
 test_each_tier_arrives_closer_than_the_one_below_it	func	GDTest/CameraChoreographyTest.gd:257-260	() -> void
-test_editing_an_existing_helper_is_not_a_new_slice	func	GDTest/DiffReviewSliceTest.gd:193-203	() -> void
+test_editing_an_existing_helper_is_not_a_new_slice	func	GDTest/DiffReviewSliceTest.gd:200-210	() -> void
 test_enemy_auto_pick_flashes_hostile	func	GDTest/CardFlashPolicyTest.gd:54-65	() -> void
 test_enemy_auto_pick_with_empty_hand_does_not_flash	func	GDTest/CardFlashPolicyTest.gd:68-76	() -> void
 test_enemy_effect_flash_is_hostile	func	GDTest/CardFlashPolicyTest.gd:79-90	() -> void
@@ -10623,7 +10627,7 @@ test_every_preset_but_none_is_a_whole_shot_that_ends_at_rest	func	GDTest/CameraC
 test_every_preset_either_clears_the_chrome_or_leaves_it_whole	func	GDTest/CinematicChromeTest.gd:60-79	() -> void
 test_every_project_rule_is_path_scoped	func	GDTest/AgentReferenceLibraryTest.gd:242-255	() -> void
 test_every_rich_text_item_is_filled	func	GDTest/UiFontCoverageTest.gd:76-85	() -> void
-test_every_rng_allowlist_entry_is_still_needed	func	GDTest/DeterminismTest.gd:404-414	() -> void
+test_every_rng_allowlist_entry_is_still_needed	func	GDTest/DeterminismTest.gd:428-438	() -> void
 test_every_row_variation_is_in_the_theme	func	GDTest/SettingsRowStyleTest.gd:26-30	() -> void
 test_every_sample_is_drawable_by_the_project_theme	func	GDTest/LanguageSettingsTest.gd:62-81	() -> void
 test_every_section_band_comes_from_the_theme	func	GDTest/SettingsRowStyleTest.gd:63-80	() -> void
@@ -10714,7 +10718,7 @@ test_http_batch_sink_promotes_only_after_close	func	GDTest/TelemetryTest.gd:587-
 test_hunk_start_line_reads_the_new_file_side	func	GDTest/DiffReviewTest.gd:126-129	() -> void
 test_icon_only_mode_replaces_the_keyword_with_a_pure_glyph	func	GDTest/TooltipIconCatalogTest.gd:69-79	() -> void
 test_injected_scene_root_binds_both_entity_rows	func	GDTest/BattleOverlayControllerTest.gd:117-125	() -> void
-test_inline_body_passthroughs_are_counted	func	GDTest/DiffReviewSliceTest.gd:206-220	() -> void
+test_inline_body_passthroughs_are_counted	func	GDTest/DiffReviewSliceTest.gd:213-227	() -> void
 test_inner_class_is_listed_without_flattening_members	func	GDTest/CodeIndexTest.gd:245-262	() -> void
 test_is_boss_on_an_ally_is_an_error	func	GDTest/GameDataValidatorTest.gd:517-520	() -> void
 test_is_switched_off_matches_the_kill_switch_and_a_zero_rollout	func	GDTest/FeatureFlagsTest.gd:320-325	() -> void
@@ -10787,7 +10791,7 @@ test_no_offer_appears_when_the_flag_is_off	func	GDTest/RunSaveResumePlaytestTest
 test_no_offer_appears_without_a_stored_run	func	GDTest/RunSaveResumePlaytestTest.gd:235-240	() -> void
 test_no_registry_keeps_every_override	func	GDTest/PlaytestFlagsTest.gd:134-136	() -> void
 test_no_shipped_item_scales_a_stat	func	GDTest/ItemRulesTest.gd:232-245	() -> void
-test_no_shipped_script_reaches_for_the_global_rng	func	GDTest/DeterminismTest.gd:388-398	() -> void
+test_no_shipped_script_reaches_for_the_global_rng	func	GDTest/DeterminismTest.gd:412-422	() -> void
 test_no_shipped_stone_buys_the_same_thing_from_either_slot	func	GDTest/ItemSocketTest.gd:508-525	() -> void
 test_no_shipped_stone_names_a_trigger	func	GDTest/ItemRulesTest.gd:304-325	() -> void
 test_no_stone_block_names_a_trigger	func	GDTest/ItemRulesTest.gd:355-369	() -> void
@@ -11305,7 +11309,7 @@ test_the_stack_stays_inside_the_window	func	GDTest/HudTooltipTest.gd:784-795	() 
 test_the_stage_never_takes_a_click_meant_for_the_board	func	GDTest/BattleStagePlaytestTest.gd:211-229	() -> void
 test_the_stage_unsubscribes_from_the_bus_when_the_scene_leaves	func	GDTest/BattleStagePlaytestTest.gd:708-717	() -> void
 test_the_stashed_starting_stone_can_be_carried_into_the_bag	func	GDTest/InventoryWindowPlaytestTest.gd:465-491	() -> void
-test_the_status_order_does_not_change_the_fingerprint	func	GDTest/DeterminismTest.gd:325-335	() -> void
+test_the_status_order_does_not_change_the_fingerprint	func	GDTest/DeterminismTest.gd:335-345	() -> void
 test_the_steam_api_with_a_connected_pad_wins	func	GDTest/SteamInputDetectorTest.gd:55-64	() -> void
 test_the_step_summary_reports_the_result_and_the_counts	func	GDTest/GameDataValidatorTest.gd:790-802	() -> void
 test_the_steppers_wrap_in_both_directions	func	GDTest/AccessibilitySettingsTest.gd:87-98	() -> void
@@ -11358,7 +11362,7 @@ test_the_window_panel_matches_the_panel_tokens	func	GDTest/PileViewerStyleTest.g
 test_the_window_shows_the_mix_it_is_handed	func	GDTest/AudioSystemTest.gd:452-475	() -> void
 test_the_winning_skill_does_not_charge_the_casters_moxie	func	GDTest/BattleEndTest.gd:222-234	() -> void
 test_three_digit_readings_stay_inside_the_widget_without_touching	func	GDTest/UnitHudReadabilityTest.gd:181-205	() -> void
-test_three_passthrough_methods_stay_under_the_ratio_floor	func	GDTest/DiffReviewSliceTest.gd:129-131	() -> void
+test_three_passthrough_methods_stay_under_the_ratio_floor	func	GDTest/DiffReviewSliceTest.gd:136-138	() -> void
 test_three_stones_stack_in_socket_order	func	GDTest/ItemSocketTest.gd:446-455	() -> void
 test_ticks_span_the_shield_and_stop_at_the_filled_edge	func	GDTest/UnitHealthBarTest.gd:481-503	() -> void
 test_tightening_an_assertion_is_not_flagged	func	GDTest/DiffReviewAssertionTest.gd:121-129	() -> void
