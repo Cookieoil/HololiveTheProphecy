@@ -13,14 +13,24 @@ turns a green commit into the file a player downloads. Local entry point for the
    has no successful `Validate Game Data` push run.
 3. `Release Client` exports Windows, Linux and Web from `Tools/export_presets.ci.cfg` (copied over
    the gitignored `export_presets.cfg`), runs `Tools/sanitize_export.py --scrub` then `--audit` on
-   each build, zips them with `SHA256SUMS.txt`, and creates the GitHub Release.
+   each build, smoke-boots the scrubbed Linux binary under `xvfb-run` for 180 fixed frames (exit 0
+   and no boot `ERROR:`/`SCRIPT ERROR` line beyond the exit-cleanup notice), enforces a 128 MiB
+   per-archive ceiling, zips them with `SHA256SUMS.txt`, attests the archives with keyless SLSA
+   build provenance, and creates the GitHub Release.
    The tag must equal `v<config/version>` or the `version` job fails before anything exports.
+
+Verify a downloaded archive against the workflow run that built it:
+`gh attestation verify HololiveTheProphecy-linux-x86_64.zip --repo <owner>/<repo>`.
 
 ## Rehearsing without publishing
 
 `gh workflow run release_client.yml -f release_mode=dry_run` builds all three targets and uploads
 them as the `release-client` artifact; nothing is published. `-f release_mode=prerelease` creates a
 GitHub prerelease for `v<config/version>`; `-f release_mode=release` publishes a full release.
+
+The same dry_run runs nightly at 03:00 UTC and on a pull request that touches
+`Tools/export_presets.ci.cfg`, `Tools/sanitize_export.py` or `project.godot`, so a broken preset,
+template or scrubber fails on that change rather than on the release tag.
 
 ## Optional itch.io delivery
 
@@ -43,6 +53,8 @@ the diff, never a silent bypass.
 
 ## Not automated yet
 
-Signing and notarisation (Windows Authenticode, macOS). Add the signing step between `--audit` and
-`Package builds` once certificates exist as CI secrets; `application/modify_resources=false` in
+Code signing and notarisation (Windows Authenticode, macOS). Add the signing step between `--audit`
+and `Package builds` once certificates exist as CI secrets; `application/modify_resources=false` in
 `Tools/export_presets.ci.cfg` is what keeps the current Windows export working on a Linux runner.
+The SLSA provenance attestation is separate from signing: it proves the workflow and commit that
+built an archive, not its publisher identity.

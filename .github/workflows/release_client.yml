@@ -4,8 +4,11 @@ name: Release Client
 # The client half of the pipeline: `validate_game_data.yml` proves a change is correct, this
 # turns a green commit into the file a player downloads. It exports Windows, Linux and Web
 # from one runner, scrubs every pack with `Tools/sanitize_export.py` (and refuses the build
-# if `--audit` still finds a dev tool or internal token), hashes the archives, and publishes
-# a GitHub Release. `workflow_dispatch` rehearses the whole export without publishing.
+# if `--audit` still finds a dev tool or internal token), smoke-boots the scrubbed Linux
+# binary under xvfb, hashes the archives, attests them with keyless SLSA build provenance
+# and publishes a GitHub Release. `workflow_dispatch` and the nightly `schedule` rehearse the
+# whole export without publishing, and so does a pull request that touches the export presets,
+# the scrubber or `project.godot` - so a broken export fails on the change that broke it.
 #
 # Why the presets are copied from `Tools/export_presets.ci.cfg`: the real
 # `export_presets.cfg` is gitignored because Godot can store signing/encryption material in
@@ -25,6 +28,16 @@ on:
   push:
     tags:
       - "v*.*.*"
+  # An export-sensitive pull request rehearses the build before it can break a release.
+  pull_request:
+    paths:
+      - "Tools/export_presets.ci.cfg"
+      - "Tools/sanitize_export.py"
+      - "project.godot"
+      - ".github/workflows/release_client.yml"
+  # Nightly dry_run at 03:00 UTC: presets, templates and the scrubber are exercised too.
+  schedule:
+    - cron: "0 3 * * *"
   workflow_dispatch:
     inputs:
       release_mode:
@@ -60,7 +73,7 @@ jobs:
           persist-credentials: false
 
       - name: Require a green Validate Game Data run for this commit
-        if: ${{ inputs.release_mode != 'dry_run' }}
+        if: ${{ github.event_name == 'push' || inputs.release_mode == 'prerelease' || inputs.release_mode == 'release' }}
         timeout-minutes: 2
         env:
           GH_TOKEN: ${{ github.token }}
@@ -117,6 +130,12 @@ jobs:
     needs: version
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # id-token/attestations/artifact-metadata are only for the provenance attestation below.
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -161,6 +180,36 @@ jobs:
           python3 Tools/sanitize_export.py --scrub reports/release/linux/HololiveTheProphecy.x86_64
           python3 Tools/sanitize_export.py --audit reports/release/linux/HololiveTheProphecy.x86_64
 
+      # A green export proves the exporter ran, not that the scrubbed binary boots: a resource
+      # dropped by an include filter or broken by the scrubber answers only at startup. The
+      # binary stops at the consent gate after 180 fixed frames; the exit-cleanup "resources
+      # still in use at exit" line is expected when quitting mid-await and is ignored.
+      - name: Smoke-test the exported Linux binary
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          command -v xvfb-run >/dev/null 2>&1 \
+            || (sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri)
+          log="$PWD/reports/release/smoke-boot.log"
+          errors="$PWD/reports/release/smoke-errors.log"
+          status=0
+          ( cd reports/release/linux && timeout 120 xvfb-run -a -s "-screen 0 1280x720x24" \
+              ./HololiveTheProphecy.x86_64 --audio-driver Dummy --rendering-driver opengl3 \
+              --fixed-fps 60 --quit-after 180 ) > "$log" 2>&1 || status=$?
+          if [ "$status" -ne 0 ]; then
+            echo "::error::the exported Linux binary exited ${status} (124 = never reached --quit-after)"
+            tail -n 30 "$log"
+            exit 1
+          fi
+          grep -E '^(SCRIPT ERROR|ERROR|Parse Error)' "$log" \
+            | grep -v 'resources still in use at exit' > "$errors" || true
+          if [ -s "$errors" ]; then
+            echo "::error::the exported Linux binary logged errors while booting"
+            head -n 20 "$errors"
+            exit 1
+          fi
+          echo "smoke boot ok: $(wc -l < "$log") log line(s), no boot errors"
+
       # sanitize_export.py resolves the sibling index.pck from the .html path (resolve_pack_targets).
       - name: Export and sanitize Web build
         timeout-minutes: 10
@@ -181,6 +230,31 @@ jobs:
           (cd reports/release/web && zip -q -r -9 "$GITHUB_WORKSPACE/dist/HololiveTheProphecy-web.zip" .)
           (cd dist && sha256sum ./*.zip > SHA256SUMS.txt)
           ls -l dist
+
+      # Engine templates already put an archive in the tens of megabytes; this ceiling still
+      # catches an asset that escaped every static budget before it reaches a release page.
+      - name: Check release archive size budget
+        timeout-minutes: 2
+        run: |
+          set -euo pipefail
+          ceiling=$((128 * 1024 * 1024))
+          for archive in dist/HololiveTheProphecy-*.zip; do
+            bytes=$(stat -c%s "$archive")
+            echo "$(basename "$archive"): ${bytes} bytes"
+            if [ "$bytes" -gt "$ceiling" ]; then
+              echo "::error::${archive} is ${bytes} bytes, over the ${ceiling}-byte release archive ceiling"
+              exit 1
+            fi
+          done
+
+      # Keyless provenance signed by Sigstore: `gh attestation verify <archive> --repo <owner>/<repo>`
+      # checks an archive against the workflow run and commit that built it. Fork pull requests
+      # get a read-only token and cannot attest, so they skip this step.
+      - name: Attest build provenance
+        if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: "dist/*"
 
       - name: Upload release archives
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
