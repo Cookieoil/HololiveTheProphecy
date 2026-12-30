@@ -723,20 +723,25 @@ jobs:
         timeout-minutes: 5
         run: godot --headless --path . --import
 
-      # The exact base commit, so the diff is the pull request and nothing else.
+      # The base is the tip of the base branch fetched here, not the event's `base.sha` / the API's
+      # `baseRefOid`: both lag behind a base branch that moved after the event was queued, and a
+      # stale base pulls another pull request's merge into this one's review diff.
       # `--adversarial` appends the context-isolated brief; the formatter wraps it in
       # <details> for markdown, so it is one click away instead of lengthening the comment.
       - name: Review the diff
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
-          EVENT_BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
-          base="${EVENT_BASE}"
-          if [ -z "$base" ]; then
-            base="$(gh pr view "$PR_NUMBER" --json baseRefOid --jq .baseRefOid)"
+          base_ref="$(gh pr view "$PR_NUMBER" --json baseRefName --jq .baseRefName)"
+          if [ -z "$base_ref" ]; then
+            echo "::error::could not read the base branch of pull request ${PR_NUMBER}"
+            exit 1
           fi
+          git fetch --no-tags origin "refs/heads/${base_ref}:refs/remotes/origin/${base_ref}"
+          base="$(git rev-parse --verify "refs/remotes/origin/${base_ref}")"
+          echo "PR_BASE=${base}" >> "$GITHUB_ENV"
           godot --headless --path . --script res://Tools/review_diff.gd -- \
             --base "$base" --format markdown --adversarial --strict --output review.md
 
@@ -781,11 +786,11 @@ jobs:
               echo "::error::a workflow_dispatch review may only stand in for refs/heads/chore/sync-localization (got ${GITHUB_REF:-none})"
               exit 1
             fi
-            meta="$(gh pr view "$PR_NUMBER" --json headRefName,headRefOid,baseRefName,baseRefOid)"
+            meta="$(gh pr view "$PR_NUMBER" --json headRefName,headRefOid,baseRefName)"
             head_ref="$(jq -r .headRefName <<< "$meta")"
             head_oid="$(jq -r .headRefOid <<< "$meta")"
             base_name="$(jq -r .baseRefName <<< "$meta")"
-            base="$(jq -r .baseRefOid <<< "$meta")"
+            base="${PR_BASE:-}"
             if [ "$head_ref" != "chore/sync-localization" ] || [ "$head_oid" != "${GITHUB_SHA}" ] || [ "$base_name" != "main" ] || [ -z "$base" ]; then
               echo "::error::a dispatched review must be the chore/sync-localization pull request at ${GITHUB_SHA} into main (got ${head_ref}@${head_oid} into ${base_name})"
               exit 1
@@ -820,7 +825,8 @@ jobs:
               --fail-closed --out fresh_review.md --append-to review.md
             exit 1
           fi
-          git -c core.quotepath=false diff -U3 ${{ github.event.pull_request.base.sha }}...HEAD -- . ':!Docs/' ':!*.po' ':!*.lock' ':!*.import' > pr.diff
+          base="${PR_BASE:?the review base was not resolved by the Review the diff step}"
+          git -c core.quotepath=false diff -U3 "$base"...HEAD -- . ':!Docs/' ':!*.po' ':!*.lock' ':!*.import' > pr.diff
           python3 Tools/fresh_review.py --review review.md --diff pr.diff \
             --event "$GITHUB_EVENT_PATH" --fail-closed --out fresh_review.md --append-to review.md
 
