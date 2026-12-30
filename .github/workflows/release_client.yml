@@ -186,8 +186,9 @@ jobs:
 
       # A green export proves the exporter ran, not that the scrubbed binary boots: a resource
       # dropped by an include filter or broken by the scrubber answers only at startup. The
-      # binary stops at the consent gate after 180 fixed frames; the exit-cleanup "resources
-      # still in use at exit" line is expected when quitting mid-await and is ignored.
+      # binary stops at the consent gate after 180 fixed frames, so exit-cleanup leak reports
+      # (resources still in use, RID/GL texture leaks) are expected noise, as is the Windows-only
+      # godotsteam GDExtension's missing linux.x86_64 library. Any other ERROR fails the step.
       - name: Smoke-test the exported Linux binary
         timeout-minutes: 5
         run: |
@@ -206,7 +207,8 @@ jobs:
             exit 1
           fi
           grep -E '^(SCRIPT ERROR|ERROR|Parse Error)' "$log" \
-            | grep -v 'resources still in use at exit' > "$errors" || true
+            | grep -vE 'resources still in use at exit|were leaked at exit|Texture with GL ID of [0-9]+: leaked|godotsteam\.gdextension' \
+            > "$errors" || true
           if [ -s "$errors" ]; then
             echo "::error::the exported Linux binary logged errors while booting"
             head -n 20 "$errors"
