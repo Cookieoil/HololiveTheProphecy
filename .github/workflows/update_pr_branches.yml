@@ -1,0 +1,215 @@
+# .github/workflows/update_pr_branches.yml
+name: Update PR Branches
+
+# Auto-merge is armed and the turn ends without waiting for the checks, so a branch that falls
+# behind `main` and conflicts has nobody left to bring it back. This is the deterministic half of
+# that repair: when every conflicted path is the generated `Docs/` index, it rebuilds the index
+# from the merged tree with Tools/gen_code_index.gd and pushes the merge - what clicking "Update
+# branch" would do if git could regenerate the conflict. A conflict anywhere else is left alone
+# and reported once per head commit as a comment, so the next session sees what is waiting
+# instead of a silently stalled pull request.
+#
+# Why `schedule`: a pull request landed by an armed auto-merge moves `main` without a `push` run
+# (the merge is performed with GITHUB_TOKEN), so the schedule is what sees most of the movement.
+# `push` stays for a merge made by a person, `workflow_dispatch` for a manual sweep.
+#
+# Why a separate token: a push made with GITHUB_TOKEN starts no `pull_request` workflow, so the
+# merged head would carry no required check and the armed auto-merge would wait for it forever.
+# `secrets.PR_BRANCH_BOT_TOKEN` is a bot-account token whose push fires `pull_request:
+# synchronize` just like a person's push: `validate`, `Scripts and tests` and `Second-pass review`
+# then run on the merged head and auto-merge lands the pull request when they are green. Grant it
+# this repository only - Contents read/write, Pull requests read/write and Workflows read/write
+# (a merge commit can carry a `.github/workflows` change from `main`). With the secret unset the
+# workflow reports a notice and pushes nothing.
+#
+# Each `run:` block stays under 4 KB: Tools/preflight.ps1 records a 4,096-byte Windows pipe buffer
+# that deadlocks actionlint against shellcheck, so the work is split across three short steps.
+on:
+  schedule:
+    - cron: "17,47 * * * *"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: update-pr-branches
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Rebuild a generated-index conflict and update the branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check the bot token
+        id: token
+        env:
+          BOT_TOKEN: ${{ secrets.PR_BRANCH_BOT_TOKEN }}
+        run: |
+          if [ -z "${BOT_TOKEN:-}" ]; then
+            echo "::notice::PR_BRANCH_BOT_TOKEN is unset, so no branch can be pushed; see this workflow's header."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout
+        if: steps.token.outputs.enabled == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Same read as validate_game_data.yml: config/features carries "4.8" and setup-godot needs
+      # major.minor.patch.
+      - name: Resolve Godot version
+        id: godot
+        if: steps.token.outputs.enabled == 'true'
+        run: |
+          set -euo pipefail
+          version="$(grep -oE 'features=PackedStringArray\([^)]*\)' project.godot \
+                    | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -n 1 || true)"
+          if [ -z "$version" ]; then
+            echo "::error::could not read config/features from project.godot"
+            exit 1
+          fi
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            version="${version}.0"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Godot
+        if: steps.token.outputs.enabled == 'true'
+        uses: chickensoft-games/setup-godot@669df51f7f4c210f0b1d58fde5dd0a1b0f031c63 # v2
+        with:
+          version: ${{ steps.godot.outputs.version }}
+          use-dotnet: false
+
+      - name: List conflicted pull requests
+        id: list
+        if: steps.token.outputs.enabled == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          # A branch merely behind main merges on its own: branch protection does not require an
+          # up-to-date head, so only a conflict GitHub has already computed is worth a push.
+          gh pr list --repo "$repo" --state open --base main \
+            --json number,headRefName,isDraft,mergeable,headRepository \
+            --jq ".[] | select(.isDraft == false and .mergeable == \"CONFLICTING\" and .headRepository.nameWithOwner == \"${repo}\") | \"\(.number) \(.headRefName)\"" \
+            > "$RUNNER_TEMP/conflicted.txt"
+          count="$(wc -l < "$RUNNER_TEMP/conflicted.txt" | tr -d ' ')"
+          echo "count=${count}" >> "$GITHUB_OUTPUT"
+          echo "Open pull requests into main with a conflict: ${count}."
+
+      - name: Update the conflicted branches
+        if: steps.token.outputs.enabled == 'true' && steps.list.outputs.count != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BOT_TOKEN: ${{ secrets.PR_BRANCH_BOT_TOKEN }}
+        run: |
+          set -euo pipefail
+          GH_TOKEN="$BOT_TOKEN" gh auth setup-git
+          mkdir -p "$RUNNER_TEMP/report"
+
+          while read -r pr branch; do
+            echo "::group::Pull request #${pr} (${branch})"
+            git fetch --quiet origin main "$branch"
+            git checkout --quiet --force -B "$branch" "origin/${branch}"
+            if git merge --quiet --no-edit --no-commit --no-ff origin/main >/dev/null 2>&1; then
+              echo "PR #${pr} merges main without a conflict now; nothing to update."
+              git merge --abort >/dev/null 2>&1 || true
+              echo "::endgroup::"
+              continue
+            fi
+
+            head_sha="$(git rev-parse "origin/${branch}")"
+            mapfile -t conflicted < <(git diff --name-only --diff-filter=U)
+            outside=()
+            for path in "${conflicted[@]}"; do
+              case "$path" in
+                Docs/*) ;;
+                *) outside+=("$path") ;;
+              esac
+            done
+
+            if [ "${#conflicted[@]}" -eq 0 ] || [ "${#outside[@]}" -gt 0 ]; then
+              git merge --abort >/dev/null 2>&1 || true
+              printf '%s %s\n' "$pr" "$head_sha" > "$RUNNER_TEMP/report/${pr}.head"
+              : > "$RUNNER_TEMP/report/${pr}.paths"
+              for path in "${outside[@]}"; do echo "$path" >> "$RUNNER_TEMP/report/${pr}.paths"; done
+              echo "outside" > "$RUNNER_TEMP/report/${pr}.reason"
+              echo "PR #${pr} conflicts outside the generated index: ${outside[*]:-<none>}"
+              echo "::endgroup::"
+              continue
+            fi
+
+            # Docs/ is generated, so an unmerged artifact is rebuilt rather than merged: drop the
+            # conflicted artifacts and let the generator write the whole index from the merged tree.
+            for path in "${conflicted[@]}"; do
+              git rm --quiet --force --ignore-unmatch -- "$path"
+              rm -f -- "$path"
+            done
+
+            if ! godot --headless --path . --import > "$RUNNER_TEMP/import.log" 2>&1; then
+              tail -n 40 "$RUNNER_TEMP/import.log"
+              git merge --abort
+              printf '%s %s\n' "$pr" "$head_sha" > "$RUNNER_TEMP/report/${pr}.head"
+              printf '%s\n' "${conflicted[@]}" > "$RUNNER_TEMP/report/${pr}.paths"
+              echo "noimport" > "$RUNNER_TEMP/report/${pr}.reason"
+              echo "::endgroup::"
+              continue
+            fi
+
+            godot --headless --path . --script res://Tools/gen_code_index.gd
+            git add -- Docs
+            git commit --quiet \
+              -m "Merge branch 'main' into ${branch}" \
+              -m "The Docs/ conflict is rebuilt from the merged tree by Tools/gen_code_index.gd (Update PR Branches)."
+
+            merged="$(git rev-parse HEAD)"
+            if ! GH_TOKEN="$BOT_TOKEN" git push --quiet origin "HEAD:refs/heads/${branch}"; then
+              echo "::notice::could not push ${merged} onto ${branch}; the next sweep tries again."
+              echo "::endgroup::"
+              continue
+            fi
+            echo "Pushed ${merged} onto ${branch}; that push starts the pull_request run auto-merge waits for."
+            echo "::endgroup::"
+          done < "$RUNNER_TEMP/conflicted.txt"
+
+      - name: Report conflicts that need a human
+        if: steps.token.outputs.enabled == 'true' && steps.list.outputs.count != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          for head_file in "$RUNNER_TEMP"/report/*.head; do
+            pr="$(basename "$head_file" .head)"
+            read -r _ head_sha < "$head_file"
+            reason="$(cat "$RUNNER_TEMP/report/${pr}.reason")"
+            marker="<!-- update-pr-branches:${head_sha} -->"
+            seen="$(gh pr view "$pr" --repo "$GITHUB_REPOSITORY" --json comments \
+              --jq "[.comments[].body | select(contains(\"${marker}\"))] | length")"
+            if [ "$seen" != "0" ]; then
+              echo "PR #${pr} already carries the note for ${head_sha}."
+              continue
+            fi
+            if [ "$reason" = "outside" ]; then
+              text="Auto-merge is waiting: this branch conflicts with \`main\` outside the generated \`Docs/\` index, so it was left alone. Merge \`origin/main\` on the branch and push; the armed auto-merge lands the pull request once its checks pass."
+            else
+              text="Auto-merge is waiting: the merged tree did not import, so nothing was pushed. Merge \`origin/main\` on the branch by hand."
+            fi
+            list=""
+            while IFS= read -r path; do
+              list="${list}- \`${path}\`"$'\n'
+            done < "$RUNNER_TEMP/report/${pr}.paths"
+            gh pr comment "$pr" --repo "$GITHUB_REPOSITORY" \
+              --body "$(printf '%s\n%s\n\n%s\n' "$marker" "$text" "$list")"
+            echo "Commented on PR #${pr}: ${reason}."
+          done
