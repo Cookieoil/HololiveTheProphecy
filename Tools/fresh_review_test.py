@@ -692,6 +692,25 @@ check(
     skip_text,
 )
 
+blocked_skip_out = WORK / "fresh-skip-blocked.md"
+blocked_skip_code = fresh_review.main(
+    [
+        "--skip-reason",
+        "the FRESH_REVIEW_API_KEY secret is unset",
+        "--fail-closed",
+        "--out",
+        str(blocked_skip_out),
+    ]
+)
+blocked_skip_text = blocked_skip_out.read_text(encoding="utf-8")
+check(
+    "a fail-closed skipped run blocks the check and names the reason",
+    blocked_skip_code == 1
+    and "BLOCKING" in blocked_skip_text
+    and "failed closed: the FRESH_REVIEW_API_KEY secret is unset" in blocked_skip_text,
+    blocked_skip_text,
+)
+
 
 target = WORK / "review-append.md"
 target.write_text("# Second-pass review\n\nbody\n", encoding="utf-8")

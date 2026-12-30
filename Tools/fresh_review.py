@@ -41,10 +41,10 @@ evidence or no named file is downgraded to advisory (`medium`), because an unsup
 claim must never block a merge. Every answer prints its token and dollar usage.
 
 Exit codes: 0 no high-confidence finding (or the review could not run in the default
-fail-open mode), 1 at least one `high` finding or a failure under `--fail-closed`.
-A transport failure or an answer outside the JSON contract exits 0 and says so in the
-report unless `--fail-closed` turns it into exit 1, and a silent pass is worse than a
-named skip. The API key is never printed or written.
+fail-open mode), 1 at least one `high` finding or a failure under `--fail-closed`, which
+also blocks a skipped `--skip-reason` run. A transport failure or a contract miss exits 0
+and says so in the report unless `--fail-closed` turns it into exit 1; the API key is
+never printed or written.
 """
 
 from __future__ import annotations
@@ -1043,7 +1043,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--append-to", type=pathlib.Path, default=None,
                         help="Also append the section to this file (the sticky PR comment body).")
     parser.add_argument("--skip-reason", default="",
-                        help="Write a did-not-run section naming this reason instead of calling the model.")
+                        help="Write a did-not-run section for this reason instead of calling the model; blocks with --fail-closed.")
     parser.add_argument("--api-url", default="", help="Overrides FRESH_REVIEW_API_URL.")
     parser.add_argument("--model", default="", help="Overrides FRESH_REVIEW_MODEL.")
     parser.add_argument("--timeout", type=float, default=0.0, help="Overrides FRESH_REVIEW_TIMEOUT.")
@@ -1057,12 +1057,12 @@ def main(argv: list[str] | None = None) -> int:
                         help="Exit 1 when the endpoint fails or the answer is unreadable.")
     args = parser.parse_args(argv)
     if args.skip_reason.strip():
-        report = render_skipped(_inline(args.skip_reason))
+        report = (render_failed if args.fail_closed else render_skipped)(_inline(args.skip_reason))
         write_report(args.out, report)
         if args.append_to is not None:
             append_report(args.append_to, report)
         print(report)
-        return 0
+        return 1 if args.fail_closed else 0
     event = read_event(args.event)
     title = args.title or event["title"]
     body = _read(args.body_file) if args.body_file is not None else event["body"]

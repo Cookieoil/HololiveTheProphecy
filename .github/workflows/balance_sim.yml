@@ -93,6 +93,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Nightly fuzz and soak sweep
+        id: nightly_sweep
         if: github.event_name == 'schedule'
         timeout-minutes: 15
         run: |
@@ -118,6 +119,33 @@ jobs:
           fi
           echo "FAILED_REPRO=$FAILED_REPRO" >> "$GITHUB_ENV"
           [ -z "$FAILED_REPRO" ]
+
+      # The fuzz sweep replays the turn machine; this one mounts and frees the shipped
+      # battle scene repeatedly under the runtime budget sampler, so a teardown that leaks
+      # nodes or static memory fails the night instead of a player's third run. The pull
+      # request gate runs the same suite at its default cycle count.
+      - name: Nightly scene soak (orphans and memory)
+        if: ${{ !cancelled() && github.event_name == 'schedule' && steps.nightly_sweep.outcome != 'skipped' }}
+        timeout-minutes: 15
+        env:
+          HOLO_SOAK_CYCLES: "24"
+        run: |
+          set -uo pipefail
+          SOAK_STATUS=0
+          godot --headless --path . -s res://addons/gdUnit4/bin/GdUnitCmdTool.gd \
+            -a res://GDTest/BattleSceneSoakTest.gd -c --ignoreHeadlessMode | tee /tmp/soak.txt || SOAK_STATUS=$?
+          {
+            echo '### Nightly scene soak (24 cycles)'
+            echo ''
+            echo '```'
+            tail -n 40 /tmp/soak.txt || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$SOAK_STATUS" -ne 0 ]; then
+            SOAK_REPRO="HOLO_SOAK_CYCLES=24 godot --headless --path . -s res://addons/gdUnit4/bin/GdUnitCmdTool.gd -a res://GDTest/BattleSceneSoakTest.gd -c --ignoreHeadlessMode"
+            echo "FAILED_REPRO=${FAILED_REPRO:+$FAILED_REPRO ; }$SOAK_REPRO" >> "$GITHUB_ENV"
+          fi
+          exit "$SOAK_STATUS"
 
       - name: Open or update failure issue
         if: failure() && github.event_name == 'schedule'
