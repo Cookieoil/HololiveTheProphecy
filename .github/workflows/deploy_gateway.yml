@@ -284,6 +284,7 @@ jobs:
           fi
 
       - name: Deploy the Worker
+        id: deploy
         if: steps.config.outputs.configured == 'true'
         working-directory: Server/gateway
         env:
@@ -406,4 +407,20 @@ jobs:
               exit 1
               ;;
           esac
+
+      # A failed post-deploy check leaves the new Worker version live and possibly broken; there is
+      # no human in this loop to run wrangler rollback, and the next merge would stack on top of
+      # it. `--message` is the non-interactive form (the docs say it skips the confirmation and
+      # message prompts) and with no version id it restores the deployment before this one.
+      - name: Roll back a failed production deploy
+        if: ${{ failure() && inputs.target_environment != 'staging' && steps.config.outputs.configured == 'true' && steps.deploy.outcome == 'success' }}
+        working-directory: Server/gateway
+        timeout-minutes: 5
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo "::warning::a post-deploy check failed; rolling the production Worker back to its previous version"
+          npx --yes "wrangler@${WRANGLER_VERSION}" rollback --message "automated rollback: post-deploy check failed for ${GITHUB_SHA}"
+          echo "::notice::rolled back the production Worker; confirm it answers before the next merge - Server/OPS_RUNBOOK.md section 1."
 
