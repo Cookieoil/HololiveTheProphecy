@@ -16,9 +16,11 @@ from __future__ import annotations
 
 import contextlib
 import io
+import os
 import pathlib
 import re
 import shutil
+import stat
 import struct
 import tempfile
 import zipfile
@@ -419,6 +421,15 @@ trailer_size = struct.unpack_from("<Q", exe_data, len(exe_data) - 12)[0]
 check("embedded trailer size matches the pack", trailer_size == len(exe_data) - 12 - len(prefix), str(trailer_size))
 check("embedded scrub cleans the pack", se.audit_pack(se.parse_pck(exe_data, len(prefix))) == [], str(se.audit_pack(se.parse_pck(exe_data, len(prefix)))))
 check("embedded executable resolves to itself", se.resolve_pack_targets(exe_path) == [exe_path], str(se.resolve_pack_targets(exe_path)))
+
+mode_path = WORK / "game-linux.x86_64"
+mode_path.write_bytes(prefix + embedded_body + struct.pack("<Q", len(embedded_body)) + b"GDPC")
+if os.name == "posix":
+    os.chmod(mode_path, 0o755)
+mode_before = stat.S_IMODE(mode_path.stat().st_mode)
+se.scrub_path(mode_path)
+mode_after = stat.S_IMODE(mode_path.stat().st_mode)
+check("scrub preserves the executable bit", mode_after == mode_before, f"{mode_before:o} -> {mode_after:o}")
 
 leaky_root = WORK / "leaky-root"
 (leaky_root / "Core").mkdir(parents=True)

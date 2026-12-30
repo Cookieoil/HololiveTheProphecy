@@ -22,7 +22,19 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
+  # Manual and bot dispatches. `pr_number` non-empty makes the review job stand in for a
+  # pull_request event (the sync workflow dispatches this on its branch, since a PR opened
+  # with GITHUB_TOKEN never triggers pull_request workflows); `base_sha` is its diff base.
   workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "Pull request whose head commit this run stands in for (empty: no PR review)"
+        type: string
+        default: ""
+      base_sha:
+        description: "Base commit for the review diff when pr_number is set"
+        type: string
+        default: ""
 
 # The pipeline only ever reads the repository; the test job additionally asks
 # for checks:write so it can publish its report.
@@ -81,8 +93,18 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # The import cache is keyed on the Godot version plus project.godot and the .import
+      # metadata; Godot still re-imports a changed source file (its md5 lives in
+      # .godot/imported), so a hit only skips work the runner would redo on unchanged assets.
+      - name: Cache Godot imports
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .godot/imported
+          key: godot-import-${{ needs.version.outputs.godot }}-${{ hashFiles('project.godot', '**/*.import') }}
+          restore-keys: godot-import-${{ needs.version.outputs.godot }}-
+
       - name: Setup Godot
-        uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6 # v2
+        uses: chickensoft-games/setup-godot@669df51f7f4c210f0b1d58fde5dd0a1b0f031c63 # v2
         with:
           version: ${{ needs.version.outputs.godot }}
           use-dotnet: false
@@ -270,40 +292,46 @@ jobs:
       # The fresh review is the one gate whose answer comes from a model, so its prompt
       # contract, its parser and its block-only-on-high threshold are pinned offline: the
       # suite never opens a socket, so a red check is this tool and not the network.
+      # The batch runs with xargs -P "$(nproc)" because each suite is an independent process
+      # writing its own temp tree; bg_run_test.py asserts wall-clock timing (the same
+      # Sequential rule preflight.ps1's table applies) so it runs after the batch, alone.
       - name: Python tooling tests
         timeout-minutes: 10
         run: |
-          python3 Tools/line_godot_slop_test.py
-          python3 Tools/check_asset_budgets_test.py
-          python3 Tools/arch_lint_test.py
-          python3 Tools/pwsh_lint_test.py
-          python3 Tools/analyze_telemetry_test.py
-          python3 Tools/rig_combat_actor_test.py
-          python3 Tools/compare_snapshots_test.py
-          python3 Tools/localization_test.py
-          python3 Tools/extract_localization_test.py
-          python3 Tools/validate_localization_test.py
-          python3 Tools/doc_links_test.py
-          python3 Tools/session_context_test.py
-          python3 Tools/digest_test.py
-          python3 Tools/affected_tests_test.py
-          python3 Tools/find_refs_test.py
-          python3 Tools/verify_done_test.py
-          python3 Tools/audit_entropy_test.py
+          set -euo pipefail
+          printf '%s\n' \
+            Tools/line_godot_slop_test.py \
+            Tools/check_asset_budgets_test.py \
+            Tools/arch_lint_test.py \
+            Tools/pwsh_lint_test.py \
+            Tools/analyze_telemetry_test.py \
+            Tools/rig_combat_actor_test.py \
+            Tools/compare_snapshots_test.py \
+            Tools/localization_test.py \
+            Tools/extract_localization_test.py \
+            Tools/validate_localization_test.py \
+            Tools/doc_links_test.py \
+            Tools/session_context_test.py \
+            Tools/digest_test.py \
+            Tools/affected_tests_test.py \
+            Tools/find_refs_test.py \
+            Tools/verify_done_test.py \
+            Tools/audit_entropy_test.py \
+            Tools/repo_mcp_test.py \
+            Tools/session_lessons_test.py \
+            Tools/task_progress_test.py \
+            Tools/kanban_board_test.py \
+            Tools/sanitize_export_test.py \
+            Tools/hydrate_test.py \
+            Tools/devloop_test.py \
+            Tools/sprint_tracker_test.py \
+            Tools/fresh_review_test.py \
+            Tools/clone_check_test.py \
+            Tools/mutate_diff_test.py \
+            | xargs -P "$(nproc)" -I{} sh -c 'python3 "{}" || { echo "FAILED: {}"; exit 1; }'
           python3 Tools/audit_entropy.py
-          python3 Tools/repo_mcp_test.py
-          python3 Tools/session_lessons_test.py
-          python3 Tools/task_progress_test.py
-          python3 Tools/kanban_board_test.py
-          python3 Tools/sanitize_export_test.py
-          python3 Tools/hydrate_test.py
-          python3 Tools/devloop_test.py
-          python3 Tools/bg_run_test.py
-          python3 Tools/sprint_tracker_test.py
           python3 Tools/sprint_tracker.py --check
-          python3 Tools/fresh_review_test.py
-          python3 Tools/clone_check_test.py
-          python3 Tools/mutate_diff_test.py
+          python3 Tools/bg_run_test.py
 
       # The Python tooling is a gate suite in its own right - every script whose output is
       # read as evidence - and nothing checked it statically: an undefined name or a
@@ -327,7 +355,7 @@ jobs:
       # no Deno, no Cloudflare, no network, no database. Same commands Tools/preflight.ps1
       # runs.
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
 
@@ -425,9 +453,11 @@ jobs:
     needs: version
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # actions: read downloads the last green main ui-snapshots artifact for the pixel diff below.
     permissions:
       contents: read
       checks: write
+      actions: read
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -435,8 +465,25 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # The import cache is keyed on the Godot version plus project.godot and the .import
+      # metadata; Godot still re-imports a changed source file (its md5 lives in
+      # .godot/imported), so a hit only skips work the runner would redo on unchanged assets.
+      - name: Cache Godot imports
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .godot/imported
+          key: godot-import-${{ needs.version.outputs.godot }}-${{ hashFiles('project.godot', '**/*.import') }}
+          restore-keys: godot-import-${{ needs.version.outputs.godot }}-
+
+      # The virtual framebuffer is installed once here; the three rendered steps below share it.
+      - name: Install xvfb
+        timeout-minutes: 5
+        run: |
+          command -v xvfb-run >/dev/null 2>&1 \
+            || (sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri)
+
       - name: Setup Godot
-        uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6 # v2
+        uses: chickensoft-games/setup-godot@669df51f7f4c210f0b1d58fde5dd0a1b0f031c63 # v2
         with:
           version: ${{ needs.version.outputs.godot }}
           use-dotnet: false
@@ -507,19 +554,71 @@ jobs:
       - name: UI snapshots (rendered)
         timeout-minutes: 10
         run: |
-          command -v xvfb-run >/dev/null 2>&1 \
-            || (sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri)
           xvfb-run -a -s "-screen 0 1280x720x24" godot --audio-driver Dummy \
             --rendering-driver opengl3 --fixed-fps 60 --path . res://Tools/snapshot_runner.tscn
+
+      # compare_snapshots.py was written for a local before/after pair; this makes the pair
+      # automatic. On a pull request the latest successful main push run supplies the baseline,
+      # diff images land in reports/ui-snapshots-diff/ and the changed-pixel table goes on the
+      # job summary. Advisory on purpose: exit 0 or 1 with a completed report is a pixel answer
+      # and never fails the check, a missing baseline skips with a notice, and any other status
+      # (a crash, a usage error, a failed download) fails the step instead of reading as clean.
+      - name: UI pixel diff against main
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          baseline=reports/ui-snapshots-before
+          rm -rf "$baseline"
+          mkdir -p "$baseline"
+          run_id="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow validate_game_data.yml \
+            --branch main --event push --status success --limit 1 --json databaseId --jq '.[0].databaseId // ""')"
+          if [ -z "$run_id" ]; then
+            echo "::notice::no successful main push run to take a UI baseline from; skipping the pixel diff."
+            exit 0
+          fi
+          artifacts="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/${run_id}/artifacts?per_page=100" --jq '.artifacts[] | select(.expired == false) | .name')"
+          if ! printf '%s\n' "$artifacts" | grep -qx ui-snapshots; then
+            echo "::notice::run ${run_id} has no unexpired ui-snapshots artifact (7-day retention); skipping the pixel diff."
+            exit 0
+          fi
+          gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name ui-snapshots --dir "$baseline" \
+            || { echo "::error::gh run download of ui-snapshots from run ${run_id} failed"; exit 1; }
+          diff_status=0
+          python3 Tools/compare_snapshots.py --before "$baseline" --after reports/ui-snapshots \
+            --write-diff reports/ui-snapshots-diff > reports/ui-snapshots-diff.txt 2>&1 || diff_status=$?
+          if [ "$diff_status" -gt 1 ] || ! grep -q 'shot(s) compared' reports/ui-snapshots-diff.txt; then
+            echo "::error::compare_snapshots.py failed (exit ${diff_status}); the pixel diff did not complete"
+            cat reports/ui-snapshots-diff.txt
+            exit 1
+          fi
+          {
+            echo '### UI pixel diff against main'
+            echo ''
+            echo '```'
+            cat reports/ui-snapshots-diff.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       # The images leave the runner as an artifact; reports/ is gitignored.
       - name: Upload UI snapshots
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ui-snapshots
           path: reports/ui-snapshots/
           if-no-files-found: warn
+          retention-days: 7
+
+      - name: Upload the UI pixel diffs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-snapshots-diff
+          path: reports/ui-snapshots-diff/
+          if-no-files-found: ignore
           retention-days: 7
 
       # Text sharpness, measured rather than looked at. A 1280-wide design canvas on a 1200 px
@@ -531,14 +630,12 @@ jobs:
       - name: Font sharpness (rendered)
         timeout-minutes: 10
         run: |
-          command -v xvfb-run >/dev/null 2>&1 \
-            || (sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri)
           xvfb-run -a -s "-screen 0 1280x720x24" godot --audio-driver Dummy \
             --rendering-driver opengl3 --fixed-fps 60 --path . res://Tools/font_probe.tscn -- --gate
 
       - name: Upload the font probe crops
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: font-probe
           path: reports/font-probe/
@@ -558,14 +655,12 @@ jobs:
       - name: UI playtest (real input)
         timeout-minutes: 10
         run: |
-          command -v xvfb-run >/dev/null 2>&1 \
-            || (sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri)
           xvfb-run -a -s "-screen 0 1280x720x24" godot --audio-driver Dummy \
             --rendering-driver opengl3 --fixed-fps 60 --path . res://Tools/playtest_runner.tscn
 
       - name: Upload the playtest report
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ui-playtest
           path: reports/ui-playtest/
@@ -598,7 +693,7 @@ jobs:
       # runner as a build artifact.
       - name: Upload test reports
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gdunit4-reports
           path: reports/
@@ -611,7 +706,7 @@ jobs:
       - name: Publish test report
         if: always()
         continue-on-error: true
-        uses: dorny/test-reporter@d1b5dff021aa968b288b02285a8bf47471c5928a # v3.2.0
+        uses: dorny/test-reporter@14de1c42f731ff496d1e7aab59552145f4d84f13 # v3.3.3
         with:
           name: gdUnit4
           path: reports/*/results.xml
@@ -632,7 +727,7 @@ jobs:
   # pull request most needs to read; only the fresh-review step checks `needs.validate.result`.
   review:
     name: Second-pass review
-    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || inputs.pr_number != '') }}
     needs: [version, validate]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -646,8 +741,18 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # The import cache is keyed on the Godot version plus project.godot and the .import
+      # metadata; Godot still re-imports a changed source file (its md5 lives in
+      # .godot/imported), so a hit only skips work the runner would redo on unchanged assets.
+      - name: Cache Godot imports
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .godot/imported
+          key: godot-import-${{ needs.version.outputs.godot }}-${{ hashFiles('project.godot', '**/*.import') }}
+          restore-keys: godot-import-${{ needs.version.outputs.godot }}-
+
       - name: Setup Godot
-        uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6 # v2
+        uses: chickensoft-games/setup-godot@669df51f7f4c210f0b1d58fde5dd0a1b0f031c63 # v2
         with:
           version: ${{ needs.version.outputs.godot }}
           use-dotnet: false
@@ -662,7 +767,7 @@ jobs:
       - name: Review the diff
         run: |
           godot --headless --path . --script res://Tools/review_diff.gd -- \
-            --base ${{ github.event.pull_request.base.sha }} \
+            --base ${{ github.event.pull_request.base.sha || inputs.base_sha }} \
             --format markdown --adversarial --strict --output review.md
 
       # The same brief handed to a second model that never saw the authoring conversation:
@@ -699,6 +804,11 @@ jobs:
           FRESH_REVIEW_REASONING_EFFORT: ${{ vars.FRESH_REVIEW_REASONING_EFFORT }}
         timeout-minutes: 5
         run: |
+          if [ "${GITHUB_EVENT_NAME:-}" = "workflow_dispatch" ]; then
+            python3 Tools/fresh_review.py --skip-reason "dispatched by the Sync Localization workflow (deterministic catalogs from Tools/extract_localization.py)" \
+              --out fresh_review.md --append-to review.md
+            exit 0
+          fi
           if [ "${PR_DRAFT:-false}" = "true" ]; then
             python3 Tools/fresh_review.py --skip-reason "draft pull request" \
               --out fresh_review.md --append-to review.md
@@ -725,7 +835,7 @@ jobs:
 
       - name: Upload the review
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: second-pass-review
           path: review.md
@@ -739,5 +849,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh pr comment ${{ github.event.pull_request.number }} \
+          gh pr comment ${{ github.event.pull_request.number || inputs.pr_number }} \
             --body-file review.md --edit-last --create-if-none

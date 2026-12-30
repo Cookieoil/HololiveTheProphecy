@@ -1,0 +1,43 @@
+# .github/workflows/dependabot_auto_merge.yml
+name: Dependabot Auto-Merge
+
+# Every Dependabot pull request here bumps a SHA-pinned GitHub Action, and the required checks
+# on main (`validate`, `Scripts and tests`, `Second-pass review`) still run on it: the only
+# thing missing was someone clicking Merge. This arms auto-merge for patch and minor bumps so
+# GitHub lands the pull request the moment those checks pass; a major bump is left for a human.
+#
+# `pull_request_target` because a Dependabot pull request gets a read-only GITHUB_TOKEN, and
+# merging needs write access. It is safe here because no pull request code is ever checked out
+# or run: `dependabot/fetch-metadata` reads the bump type over the API, the job is gated on the
+# author being `dependabot[bot]`, and the PR URL reaches the shell through an env variable
+# rather than expression interpolation. `--merge` matches the branch's merge-commit policy
+# (`.cline/workflows/ship.md` uses `gh pr merge --auto --merge`).
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  dependabot:
+    name: Arm auto-merge
+    if: ${{ github.event.pull_request.user.login == 'dependabot[bot]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Read the update type
+        id: metadata
+        uses: dependabot/fetch-metadata@21025c705c08248db411dc16f3619e6b5f9ea21a # v2.5.0
+        with:
+          github-token: ${{ github.token }}
+
+      - name: Enable auto-merge for patch and minor bumps
+        if: ${{ steps.metadata.outputs.update-type == 'version-update:semver-patch' || steps.metadata.outputs.update-type == 'version-update:semver-minor' }}
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ github.token }}
+        run: gh pr merge --auto --merge "$PR_URL"
