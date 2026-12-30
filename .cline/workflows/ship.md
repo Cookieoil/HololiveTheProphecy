@@ -1,5 +1,5 @@
 ---
-description: Land a green branch as a pull request with proof pasted, then merge and resync.
+description: Land a green branch as a pull request with proof pasted, auto-merge armed, and stop without waiting on CI.
 ---
 
 # Ship
@@ -9,7 +9,12 @@ The gates and the second-pass review come first; this command is the mechanical 
 of a change that is already green. The proof standard is `.github/PULL_REQUEST_TEMPLATE.md`
 — paste results, do not describe them.
 
-## Steps
+**Open the PR, arm auto-merge, and end the turn.** Cline runs one task at a time, and a task that
+polls `gh pr checks` holds that slot for minutes; GitHub queues the merge for you, so an agent that
+waits is paying for nothing. The detached wait in `Tools/wait_pr_checks.ps1` is for a session whose
+whole job is to watch a pull request, never for the turn that opened it.
+
+## Open the PR and stop
 
 1. **Green, then commit.** `pwsh -File Tools/preflight.ps1 -Summary` must end
    `PRE-FLIGHT PASSED`. One logical change per commit; confirm every staged path with
@@ -18,26 +23,35 @@ of a change that is already green. The proof standard is `.github/PULL_REQUEST_T
    diff against `origin/main` on its own, which is what a commit that already passed the sweep needs;
    the full `-Review` adds the whole sweep back, and is for a tree that moved since. A one-way door
    needs a human sign-off in the description.
-3. **Branch and push.** `git switch -c <type>/<short-name>` → `git push -u origin <type>/<short-name>`.
-   If the work was committed on `main`, `git switch -c <branch>` carries the commits over.
-4. **Open the PR** with the template filled in:
-   `gh pr create --base main --head <branch> --title "<subject>" --body "<summary>"`.
-   State the blast radius, the flag and its rollback, the confidence level, and the
-   least-sure risk — the reviewer reads those four before the diff.
-5. **Wait for the checks — detached, never in a shell loop.** `gh pr checks <n>` exits 8 while a
-   check is pending, so a hand-typed poll is a column of failed tool calls and the same command five
-   times in a row stops the turn (this happened on `#198`, six green checks later). Launch
-   `pwsh -File Tools/bg_run.ps1 -Run 'Tools/wait_pr_checks.ps1 -Pr <n>'` (or
-   `repo_bg_run {"mode":"run","command":"Tools/wait_pr_checks.ps1 -Pr <n>"}`) and type back the
-   numbered poll it prints; `PASSED`/`FAILED` with the failing check and its link is the answer. A red
-   gate is a root cause: fix it on the branch, never weaken the gate.
-6. **Promote a dead end, or drop it.** Read `## Dead ends` in `HANDOFF.md` before merging. A trap
-   that will recur becomes a deterministic check — a rule in `Tools/line_godot_slop.py` or
+3. **Promote a dead end, or drop it — before the PR opens.** Read `## Dead ends` in `HANDOFF.md`. A
+   trap that will recur becomes a deterministic check — a rule in `Tools/line_godot_slop.py` or
    `Tools/arch_lint.py`, a gate, a scenario in `Tools/playtest_scenario.txt` — and the prose
    describing it is deleted in the same commit. One that will not recur is dropped, because the
    note is gitignored and nothing carries it forward: a rule no mistake needs is a gate that only
-   costs time. This is the one place a session's mistake becomes the next session's guardrail.
-7. **Merge and resync.** `gh pr merge <n> --merge --delete-branch` (`--merge`, not
-   `--squash`), then `git switch main; git pull --ff-only`.
-8. **Record what shipped** in `HANDOFF.md`: the PR number, the merge commit and the flags
-   the change left staged, so the next session does not re-derive them.
+   costs time. This is the one place a session's mistake becomes the next session's guardrail, so
+   it rides in this pull request.
+4. **Branch and push.** `git switch -c <type>/<short-name>` → `git push -u origin <type>/<short-name>`.
+   If the work was committed on `main`, `git switch -c <branch>` carries the commits over.
+5. **Open the PR** with the template filled in:
+   `gh pr create --base main --head <branch> --title "<subject>" --body "<summary>"`.
+   State the blast radius, the flag and its rollback, the confidence level, and the
+   least-sure risk — the reviewer reads those four before the diff.
+6. **Arm auto-merge — never wait.** `gh pr merge <n> --auto --merge --delete-branch` (`--merge`,
+   not `--squash`). This repo has auto-merge enabled and `validate`, `Scripts and tests` and
+   `Second-pass review` required on `main`, so GitHub lands the pull request the moment those go
+   green and deletes the branch. A hand-typed `gh pr checks` poll exits 8 while anything is pending,
+   which pays the budget twice: a failed call per poll, and the same command five times in a row
+   stops the turn (this happened on `#198`, six green checks later).
+7. **Record and report.** Write the PR number in `HANDOFF.md` — the merge commit once it lands, and
+   the flags the change left staged, so the next session does not re-derive them — then end the turn
+   with the PR URL and the one-call status read:
+   `pwsh -File Tools/wait_pr_checks.ps1 -Pr <n> -Once` (0 green, 1 red, 2 cannot tell, 3 pending).
+
+## Red, or a pull request that must be landed by hand
+
+A red gate is a root cause: fix it on the branch, never weaken the gate. `-Once` reads the current
+verdict in one call; when a session's job really is to watch it,
+`pwsh -File Tools/bg_run.ps1 -Run 'Tools/wait_pr_checks.ps1 -Pr <n>'` waits detached and prints
+`PASSED:`/`FAILED:` with the failing check's link (`.agents/runbooks/windows-terminal.md`). When
+auto-merge cannot be armed, `gh pr merge <n> --merge --delete-branch` merges by hand; either way
+resync with `git switch main; git pull --ff-only`.
