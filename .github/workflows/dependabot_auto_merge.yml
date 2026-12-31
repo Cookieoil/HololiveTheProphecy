@@ -43,6 +43,16 @@ jobs:
       contents: write
       pull-requests: write
     steps:
+      # Block-mode egress: this job holds contents:write and pull-requests:write, and reaches
+      # only the GitHub API through gh - no checkout, no downloads.
+      - name: Harden the runner (block egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+
       - name: Arm auto-merge for a patch or minor Dependabot pull request
         env:
           GH_TOKEN: ${{ github.token }}

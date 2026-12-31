@@ -497,6 +497,36 @@ harden_blocked = [
             "*.actions.githubusercontent.com:443",
         ],
     ),
+    (
+        "validate_game_data.yml",
+        "review",
+        [
+            "github.com:443",
+            "api.github.com:443",
+            "*.githubusercontent.com:443",
+            "*.actions.githubusercontent.com:443",
+            "*.blob.core.windows.net:443",
+            "openrouter.ai:443",
+        ],
+    ),
+    (
+        "dependabot_auto_merge.yml",
+        "dependabot",
+        [
+            "github.com:443",
+            "api.github.com:443",
+        ],
+    ),
+    (
+        "update_pr_branches.yml",
+        "update",
+        [
+            "github.com:443",
+            "api.github.com:443",
+            "*.githubusercontent.com:443",
+            "*.actions.githubusercontent.com:443",
+        ],
+    ),
 ]
 for workflow_name, job_name, expected_hosts in harden_blocked:
     harden_step = dict(step_blocks(job_block(read_workflow(workflow_name), job_name))).get(

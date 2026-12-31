@@ -51,6 +51,19 @@ jobs:
       contents: read
       pull-requests: write
     steps:
+      # Block-mode egress: this job holds pull-requests:write and can push with the bot token,
+      # so every host it may reach is named: GitHub for checkout, gh and git push, the
+      # GitHub-hosted Godot download, and the actions artifact cache hosts.
+      - name: Harden the runner (block egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            *.githubusercontent.com:443
+            *.actions.githubusercontent.com:443
+
       - name: Check the bot token
         id: token
         env:
