@@ -543,27 +543,42 @@ jobs:
 
   project:
     name: Scripts and tests
+    needs: [headless, ui]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every suite job to have passed
+        env:
+          HEADLESS_RESULT: ${{ needs.headless.result }}
+          UI_RESULT: ${{ needs.ui.result }}
+        run: |
+          set -euo pipefail
+          failed=0
+          if [ "${HEADLESS_RESULT}" != "success" ]; then
+            echo "::error::the headless Godot suite job did not pass (result: ${HEADLESS_RESULT})"
+            failed=1
+          fi
+          if [ "${UI_RESULT}" != "success" ]; then
+            echo "::error::the rendered UI suite job did not pass (result: ${UI_RESULT})"
+            failed=1
+          fi
+          exit "$failed"
+
+  headless:
+    name: Headless Godot suites
     needs: version
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    # actions: read downloads the last green main ui-snapshots artifact for the pixel diff below.
+    timeout-minutes: 20
     permissions:
       contents: read
       checks: write
-      actions: read
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-
-      # The virtual framebuffer is installed once here; the three rendered steps below share it.
-      - name: Install xvfb
-        timeout-minutes: 5
-        run: |
-          command -v xvfb-run >/dev/null 2>&1 \
-            || (sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri)
 
       - name: Set up Godot and import the project
         uses: ./.github/actions/setup-godot-project # zizmor: ignore[self-repository] actionlint 1.7.12 cannot parse the $/ form yet
@@ -622,6 +637,56 @@ jobs:
             { echo '### Mutation check'; echo '```'; cat /tmp/mutation.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           fi
           exit "$STATUS"
+
+      # reports/ is gitignored, so the HTML/XML report only ever leaves the
+      # runner as a build artifact.
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gdunit4-reports
+          path: reports/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      # Publishes the JUnit XML as a check run (test table + annotations on the
+      # failing lines). Never fails the job: PRs from forks only get a read-only
+      # token, so creating a check run is not permitted there.
+      - name: Publish test report
+        if: always()
+        continue-on-error: true
+        uses: dorny/test-reporter@14de1c42f731ff496d1e7aab59552145f4d84f13 # v3.3.3
+        with:
+          name: gdUnit4
+          path: reports/*/results.xml
+          reporter: java-junit
+
+  ui:
+    name: Rendered UI suites
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # actions: read downloads the last green main ui-snapshots artifact for the pixel diff below.
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The virtual framebuffer is installed once here; the three rendered steps below share it.
+      - name: Install xvfb
+        timeout-minutes: 5
+        run: |
+          command -v xvfb-run >/dev/null 2>&1 \
+            || (sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri)
+
+      - name: Set up Godot and import the project
+        uses: ./.github/actions/setup-godot-project # zizmor: ignore[self-repository] actionlint 1.7.12 cannot parse the $/ form yet
+        with:
+          godot-version: ${{ needs.version.outputs.godot }}
 
       # The headless gates cannot see pixels. This renders the canonical UI screens
       # with the real OpenGL renderer on a virtual framebuffer and sanity-checks
@@ -770,29 +835,6 @@ jobs:
                 reports/ui-snapshots/manifest.json
             } >> "$GITHUB_STEP_SUMMARY"
           fi
-
-      # reports/ is gitignored, so the HTML/XML report only ever leaves the
-      # runner as a build artifact.
-      - name: Upload test reports
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: gdunit4-reports
-          path: reports/
-          if-no-files-found: ignore
-          retention-days: 7
-
-      # Publishes the JUnit XML as a check run (test table + annotations on the
-      # failing lines). Never fails the job: PRs from forks only get a read-only
-      # token, so creating a check run is not permitted there.
-      - name: Publish test report
-        if: always()
-        continue-on-error: true
-        uses: dorny/test-reporter@14de1c42f731ff496d1e7aab59552145f4d84f13 # v3.3.3
-        with:
-          name: gdUnit4
-          path: reports/*/results.xml
-          reporter: java-junit
 
   # Second-pass review: a diff-scoped report posted on the pull request, so the first
   # look at a change is a summary plus a short list of review-worthy items instead of a

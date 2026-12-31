@@ -37,6 +37,7 @@ import shutil
 import tempfile
 import threading
 from pathlib import Path
+from urllib.parse import urlsplit
 
 MODULE = Path(__file__).with_name("fetch_research.py")
 WORK = Path(tempfile.mkdtemp(prefix="fetch-research-test-"))
@@ -913,7 +914,8 @@ check("a blank --query is refused instead of reading as no filter",
 def _research_fetch(url: str, timeout: int) -> str:
     if url.startswith(fetch_research.SEARCH_URL):
         return BING_RSS
-    if url.startswith("https://docs.godotengine.org"):
+    parts = urlsplit(url)
+    if parts.scheme == "https" and parts.hostname == "docs.godotengine.org":
         return PAGE
     raise fetch_research.FetchError(f"could not fetch `{url}`: 404", 404)
 

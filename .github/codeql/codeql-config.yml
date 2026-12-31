@@ -1,0 +1,5 @@
+name: "HololiveTheProphecy CodeQL configuration"
+
+paths-ignore:
+  - addons/**
+  - Trash/**

@@ -448,6 +448,16 @@ harden_blocked = [
             "security.ubuntu.com:80",
         ],
     ),
+    (
+        "sync_localization.yml",
+        "sync",
+        [
+            "github.com:443",
+            "api.github.com:443",
+            "*.githubusercontent.com:443",
+            "*.actions.githubusercontent.com:443",
+        ],
+    ),
 ]
 for workflow_name, job_name, expected_hosts in harden_blocked:
     harden_step = dict(step_blocks(job_block(read_workflow(workflow_name), job_name))).get(
@@ -461,7 +471,6 @@ for workflow_name, job_name, expected_hosts in harden_blocked:
     )
 for workflow_name, job_name in (
     ("health_check.yml", "health"),
-    ("sync_localization.yml", "sync"),
     ("release_client.yml", "publish"),
 ):
     audit_step = dict(step_blocks(job_block(read_workflow(workflow_name), job_name))).get(

@@ -837,7 +837,7 @@ def run(
 ) -> tuple[int, str]:
     """(exit code, markdown report) for one fresh review; never raises on a model failure."""
     if not api_key.strip():
-        reason = f"no API key configured (`{API_KEY_ENV}` is unset)"
+        reason = "no API key configured (`FRESH_REVIEW_API_KEY` is unset)"
         return (1 if fail_closed else 0), (render_failed(reason) if fail_closed else render_skipped(reason))
     if not diff_text.strip():
         return 0, render_skipped("there is no diff to review")
