@@ -15,7 +15,11 @@ than passing on absence.
 from __future__ import annotations
 
 import json
+import os
 import re
+import shutil
+import subprocess
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -627,8 +631,11 @@ for workflow_name, heavy_job, path_regex in gatekeeper_cases:
     check(
         f"{workflow_name}: the changed job always runs and fast-paths a non-pull-request event",
         "    outputs:\n      matched: ${{ steps.diff.outputs.matched }}" in changed_block
-        and "git diff --name-only \"$base\" HEAD" in changed_block
+        and "git diff --no-renames --name-only \"$base\" HEAD" in changed_block
         and path_regex in changed_block
+        and "grep -qE " in changed_block
+        and ' <<<"$changed"' in changed_block
+        and "| grep -qE" not in changed_block
         and '          if [ -z "$base" ]; then\n            echo "matched=true" >> "$GITHUB_OUTPUT"' in changed_block
         and "    if: ${{ github.event" not in changed_block,
     )
@@ -642,6 +649,7 @@ for workflow_name, heavy_job, path_regex in gatekeeper_cases:
 
 # deploy gates: the commit carries its own check runs; a failed probe rolls the function back
 deploy_server = read_workflow("deploy_server.yml")
+deploy_gateway_job = job_block(gateway, "gateway")
 deploy_server_steps = dict(step_blocks(job_block(deploy_server, "supabase")))
 deploy_rollback = deploy_server_steps.get("Roll back the Edge Function on a failed probe", "")
 check(
@@ -654,8 +662,9 @@ check(
     "deploy_server rolls the Edge Function back only after a probe of the deployed function failed",
     "steps.deploy_function.outcome == 'success'" in deploy_rollback
     and "steps.probe.outcome == 'failure'" in deploy_rollback
-    and "401 | 403)" in deploy_rollback
-    and 'git checkout "$parent" -- supabase/functions' in deploy_rollback
+    and "5?? | 000)" in deploy_rollback
+    and "401 | 403)" not in deploy_rollback
+    and 'git checkout --no-overlay "$parent" -- supabase/functions' in deploy_rollback
     and "supabase functions deploy telemetry-ingest --yes" in deploy_rollback,
 )
 check(
@@ -665,10 +674,150 @@ check(
     and "PROBE_HTTP_CODE: ${{ steps.probe.outputs.http_code }}" in deploy_rollback,
 )
 check(
+    "both deploy gates read only completed check runs, so an in-progress duplicate cannot refuse a commit",
+    deploy_server.count('select(.status == "completed")') == 1
+    and gateway.count('select(.status == "completed")') == 1,
+)
+check(
     "deploy_gateway requires the commit's validate check run before deploying",
     "checks: read" in gateway
     and "awk -F '\\t' -v n='validate'" in gateway,
 )
+check(
+    "balance_sim still replays 200 seeds on the nightly schedule",
+    "--seeds 200 --max-turns 50" in balance
+    and "if: github.event_name == 'schedule'" in balance,
+)
+
+def step_run_script(job_text: str, step_name: str) -> str:
+    """The dedented `run: |` script of one named step, as YAML hands it to the shell."""
+    for name, block in step_blocks(job_text):
+        if name != step_name:
+            continue
+        lines = block.splitlines()
+        start = next((i for i, line in enumerate(lines) if re.match(r"^\s+run: \|\s*$", line)), -1)
+        if start < 0:
+            return ""
+        key_indent = len(lines[start]) - len(lines[start].lstrip())
+        body: list[str] = []
+        for line in lines[start + 1:]:
+            if line.strip() == "":
+                body.append("")
+                continue
+            if len(line) - len(line.lstrip()) <= key_indent:
+                break
+            body.append(line)
+        filled = [line for line in body if line.strip()]
+        if not filled:
+            return ""
+        strip = min(len(line) - len(line.lstrip()) for line in filled)
+        return "\n".join(line[strip:] if line.strip() else "" for line in body) + "\n"
+    return ""
+
+
+def find_bash() -> str:
+    """A POSIX shell to execute a workflow `run:` script with, or "" when the host has none."""
+    found = shutil.which("bash")
+    if found:
+        return found
+    for candidate in (
+        r"C:\Program Files\Git\bin\bash.exe",
+        r"C:\Program Files\Git\usr\bin\bash.exe",
+        "/bin/bash",
+    ):
+        if Path(candidate).is_file():
+            return candidate
+    return ""
+
+
+def run_workflow_script(script: str, prelude: str, env_extra: dict[str, str]) -> tuple[int, str]:
+    """Run a workflow `run:` script under bash with stub shell functions; (exit code, call log)."""
+    work = Path(tempfile.mkdtemp(prefix="wf-contract-"))
+    log = work / "calls.log"
+    log.write_text("", encoding="utf-8", newline="\n")
+    step = work / "step.sh"
+    step.write_text(prelude + "\n" + script, encoding="utf-8", newline="\n")
+    env = dict(os.environ)
+    env["GITHUB_REPOSITORY"] = "owner/repo"
+    env["GITHUB_SHA"] = "abc123"
+    env["GITHUB_OUTPUT"] = str(work / "github-output.txt")
+    env["CALL_LOG"] = str(log)
+    env.update(env_extra)
+    proc = subprocess.run([bash_exec, str(step)], check=False, capture_output=True, text=True, env=env)
+    return proc.returncode, log.read_text(encoding="utf-8")
+
+
+def gh_check_stub(rows: list[tuple[str, str]]) -> str:
+    """A `gh` shell function printing check runs as the gate's `--jq` would."""
+    body = "".join(f"{name}\\t{conclusion}\\n" for name, conclusion in rows)
+    return f"gh() {{\n  printf '{body}'\n}}\n"
+
+
+bash_exec = find_bash()
+if bash_exec:
+    server_gate = step_run_script(job_block(deploy_server, "supabase"), "Require the commit's required checks")
+    gateway_gate = step_run_script(deploy_gateway_job, "Require the commit's required checks")
+    rollback_script = step_run_script(
+        job_block(deploy_server, "supabase"), "Roll back the Edge Function on a failed probe"
+    )
+    check(
+        "deploy_server's commit-check gate exits 0 on passing or skipped runs and refuses the rest",
+        run_workflow_script(
+            server_gate,
+            gh_check_stub([("validate", "success"), ("Ingest end-to-end (local stack)", "success")]),
+            {},
+        )[0]
+        == 0
+        and run_workflow_script(
+            server_gate,
+            gh_check_stub([("validate", "success"), ("Ingest end-to-end (local stack)", "skipped")]),
+            {},
+        )[0]
+        == 0
+        and run_workflow_script(
+            server_gate,
+            gh_check_stub([("validate", "success"), ("Ingest end-to-end (local stack)", "failure")]),
+            {},
+        )[0]
+        != 0
+        and run_workflow_script(server_gate, gh_check_stub([("validate", "success")]), {})[0] != 0
+        and run_workflow_script(
+            server_gate,
+            gh_check_stub([("validate", "failure"), ("Ingest end-to-end (local stack)", "success")]),
+            {},
+        )[0]
+        != 0,
+    )
+    check(
+        "deploy_gateway's commit-check gate exits 0 only on a passing validate run",
+        run_workflow_script(gateway_gate, gh_check_stub([("validate", "success")]), {})[0] == 0
+        and run_workflow_script(gateway_gate, gh_check_stub([("Scripts and tests", "success")]), {})[0] != 0
+        and run_workflow_script(gateway_gate, gh_check_stub([("validate", "failure")]), {})[0] != 0,
+    )
+    rollback_stubs = (
+        'gh() {\n  printf "parentsha\\n"\n}\n'
+        'git() {\n  printf "git %s\\n" "$*" >> "$CALL_LOG"\n}\n'
+        'supabase() {\n  printf "supabase %s\\n" "$*" >> "$CALL_LOG"\n}\n'
+    )
+    left_in_place = {
+        code: run_workflow_script(rollback_script, rollback_stubs, {"PROBE_HTTP_CODE": code})
+        for code in ("401", "403", "429", "200", "")
+    }
+    rolled_back = {
+        code: run_workflow_script(rollback_script, rollback_stubs, {"PROBE_HTTP_CODE": code})
+        for code in ("500", "503", "000")
+    }
+    check(
+        "deploy_server's rollback script rolls back only on a 5xx or no answer",
+        all(rc == 0 and "supabase functions deploy" not in log for rc, log in left_in_place.values())
+        and all(
+            rc == 0
+            and "supabase functions deploy telemetry-ingest --yes" in log
+            and "git checkout --no-overlay" in log
+            for rc, log in rolled_back.values()
+        ),
+        f"left={left_in_place} rolled={rolled_back}",
+    )
 
 failures = [entry for entry in results if not entry[1]]
 for name, ok, detail in results:

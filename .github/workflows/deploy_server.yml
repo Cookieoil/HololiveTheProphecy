@@ -155,7 +155,7 @@ jobs:
         run: |
           set -euo pipefail
           runs="$(gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?per_page=100" \
-            --jq '.check_runs[] | [.name, .conclusion] | @tsv')"
+            --jq '.check_runs[] | select(.status == "completed") | [.name, .conclusion] | @tsv')"
           require_green() {
             name="$1"
             conclusions="$(printf '%s\n' "$runs" | awk -F '\t' -v n="$name" '$1 == n { print $2 }')"
@@ -337,9 +337,14 @@ jobs:
           PROBE_HTTP_CODE: ${{ steps.probe.outputs.http_code }}
         run: |
           set -euo pipefail
-          case "${PROBE_HTTP_CODE:-000}" in
-            401 | 403)
-              echo "::notice::the probe answered HTTP ${PROBE_HTTP_CODE}, which is the publishable key or the platform gate rather than a function boot failure; the deployed function stays."
+          # Roll back only when the deployed function itself failed: a 5xx or no answer at all
+          # (000). Any other code - 401/403 the key or the platform gate, 429 a blip, an empty
+          # code from a probe that died before it answered - leaves the deployed function in place.
+          code="${PROBE_HTTP_CODE:-}"
+          case "$code" in
+            5?? | 000) ;;
+            *)
+              echo "::notice::the probe answered HTTP '${code:-unset}', which is not a function boot failure (5xx or no answer); the deployed function stays."
               exit 0
               ;;
           esac
@@ -348,9 +353,11 @@ jobs:
             echo "::error::could not resolve the parent commit of $GITHUB_SHA to roll back to - Server/OPS_RUNBOOK.md section 1."
             exit 1
           fi
-          echo "::warning::the post-deploy probe failed (HTTP ${PROBE_HTTP_CODE:-000}); redeploying telemetry-ingest from ${parent}"
+          echo "::warning::the post-deploy probe failed (HTTP ${code}); redeploying telemetry-ingest from ${parent}"
           git fetch --no-tags --depth=1 origin "$parent"
-          git checkout "$parent" -- supabase/functions
+          # --no-overlay drops files the failed commit added under supabase/functions; an overlay
+          # checkout would keep them and could redeploy the same boot failure.
+          git checkout --no-overlay "$parent" -- supabase/functions
           supabase functions deploy telemetry-ingest --yes
           echo "::notice::rolled telemetry-ingest back to the function tree of ${parent}; the failed commit's SQL migrations stay applied - Server/OPS_RUNBOOK.md section 1."
 

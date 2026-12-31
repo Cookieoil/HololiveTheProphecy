@@ -150,7 +150,7 @@ jobs:
         run: |
           set -euo pipefail
           runs="$(gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?per_page=100" \
-            --jq '.check_runs[] | [.name, .conclusion] | @tsv')"
+            --jq '.check_runs[] | select(.status == "completed") | [.name, .conclusion] | @tsv')"
           conclusions="$(printf '%s\n' "$runs" | awk -F '\t' -v n='validate' '$1 == n { print $2 }')"
           if [ -z "$conclusions" ]; then
             echo "::error::commit $GITHUB_SHA has no 'validate' check run; refusing to deploy a commit the required checks did not judge - Server/OPS_RUNBOOK.md section 1."
