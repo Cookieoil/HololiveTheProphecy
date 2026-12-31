@@ -100,19 +100,19 @@ def checksum_verified_before_use(step_text: str, digest_var: str) -> bool:
         for line in step_text.splitlines()
         if line.strip() and not line.strip().startswith("#")
     ]
-    digest_at = next(
-        (
-            index
-            for index, line in enumerate(lines)
-            if "sha256sum -c -" in line and digest_var in line and "|| true" not in line
-        ),
-        -1,
-    )
-    if digest_at < 0:
+    verified = [
+        index
+        for index, line in enumerate(lines)
+        if "sha256sum -c -" in line
+        and digest_var in line
+        and "|| true" not in line
+        and ">/dev/null" not in line
+    ]
+    if not verified:
         return False
     markers = ("tar -x", "chmod +x", "--version", "--persona=regular", "scan source", "check Tools/")
-    executed_before = any(marker in line for line in lines[:digest_at] for marker in markers)
-    executed_after = any(marker in line for line in lines[digest_at + 1:] for marker in markers)
+    executed_before = any(marker in line for line in lines[:verified[0]] for marker in markers)
+    executed_after = any(marker in line for line in lines[verified[-1] + 1:] for marker in markers)
     return executed_after and not executed_before
 
 
@@ -362,11 +362,74 @@ check(
     and "Tools/workflow_contract_test.py" in preflight_text,
 )
 
+# ORDER: validate-static never waits on Godot; the `validate` aggregator keeps the check name.
+validate_aggregate = job_block(validate, "validate")
+validate_godot = job_block(validate, "validate-godot")
+validate_static = job_block(validate, "validate-static")
+validate_gate = dict(step_blocks(validate_aggregate)).get(
+    "Require both validate jobs to have passed", ""
+)
+check(
+    "the validate job keeps its id and has no name override, so the required check stays `validate`",
+    "  validate:\n" in validate and "\n    name:" not in validate_aggregate,
+    validate_aggregate[:200],
+)
+check(
+    "the validate aggregator needs both the Godot and static jobs and runs even after a failure",
+    "    needs: [validate-godot, validate-static]" in validate_aggregate
+    and "    if: ${{ !cancelled() }}" in validate_aggregate,
+    validate_aggregate[:300],
+)
+check(
+    "the validate aggregator fails unless both the Godot and static jobs succeeded",
+    "GODOT_RESULT: ${{ needs.validate-godot.result }}" in validate_gate
+    and "STATIC_RESULT: ${{ needs.validate-static.result }}" in validate_gate
+    and 'if [ "${GODOT_RESULT}" != "success" ]; then' in validate_gate
+    and 'if [ "${STATIC_RESULT}" != "success" ]; then' in validate_gate
+    and validate_gate.count("failed=1") == 2
+    and 'exit "$failed"' in validate_gate,
+    validate_gate[-200:],
+)
+check(
+    "the Godot data validation is its own job and the static job sets up no engine",
+    "    name: Godot data validation" in validate_godot
+    and 'run: godot --headless --path . "res://Tools/validator.tscn" -- --strict' in validate_godot
+    and "uses: ./.github/actions/setup-godot-project" not in validate_static
+    and "run: godot " not in validate_static,
+)
+static_steps = dict(step_blocks(validate_static))
+tool_cache = static_steps.get("Cache the checksum-verified CI tools", "")
+check(
+    "validate-static caches the pinned tool downloads under a workflow-file hash key",
+    "uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9" in tool_cache
+    and "path: ~/.cache/ci-tools" in tool_cache
+    and "key: ci-tools-${{ hashFiles('.github/workflows/validate_game_data.yml') }}" in tool_cache,
+    tool_cache,
+)
+for tool_step_name, tool_digest_var in (
+    ("Secret scan (gitleaks)", "GITLEAKS_SHA256"),
+    ("Workflow lint (actionlint)", "ACTIONLINT_SHA256"),
+    ("Workflow security (zizmor)", "ZIZMOR_SHA256"),
+    ("Python lint (ruff)", "RUFF_SHA256"),
+    ("Dependency vulnerability scan (osv-scanner)", "OSV_SHA256"),
+):
+    tool_step = static_steps.get(tool_step_name, "")
+    guard_at = tool_step.find(
+        f'if ! echo "${{{tool_digest_var}}}  ${{download}}" | sha256sum -c - >/dev/null 2>&1; then'
+    )
+    fetch_at = tool_step.find('curl -sSfL -o "$download"')
+    verify_at = tool_step.find(f'echo "${{{tool_digest_var}}}  ${{download}}" | sha256sum -c -\n')
+    check(
+        f"validate-static's {tool_step_name} fetches only when the cached download fails its sha256",
+        0 <= guard_at < fetch_at < verify_at
+        and checksum_verified_before_use(tool_step, tool_digest_var),
+        tool_step[:300],
+    )
+
 # supply-chain hardening contract
-validate_steps = dict(step_blocks(job_block(validate, "validate")))
-zizmor_step = validate_steps.get("Workflow security (zizmor)", "")
-osv_step = validate_steps.get("Dependency vulnerability scan (osv-scanner)", "")
-ruff_step = validate_steps.get("Python lint (ruff)", "")
+zizmor_step = static_steps.get("Workflow security (zizmor)", "")
+osv_step = static_steps.get("Dependency vulnerability scan (osv-scanner)", "")
+ruff_step = static_steps.get("Python lint (ruff)", "")
 check(
     "validate installs zizmor by version and verifies its sha256 before running it",
     "ZIZMOR_VERSION=1.34.0" in validate
@@ -523,6 +586,16 @@ harden_blocked = [
     ),
     (
         "update_pr_branches.yml",
+        "update",
+        [
+            "github.com:443",
+            "api.github.com:443",
+            "*.githubusercontent.com:443",
+            "*.actions.githubusercontent.com:443",
+        ],
+    ),
+    (
+        "update_pinned_tools.yml",
         "update",
         [
             "github.com:443",
@@ -787,13 +860,96 @@ check(
     and "\n  pull-requests: write\n" not in update.split("jobs:", 1)[0],
 )
 
-# published release assets are immutable evidence, not something a re-run overwrites
+# ORDER: immutable releases lock a published tag and its assets; only the prerelease flag can move.
 check(
-    "release_client only rewrites assets on a prerelease and verifies a published release's asset set",
+    "release_client never rewrites a published release's assets (immutable releases)",
     'IS_PRERELEASE="$(gh release view "$TAG"' in publish
-    and 'if [ "$IS_PRERELEASE" = "true" ]; then' in publish
     and 'EXISTING="$(gh release view "$TAG"' in publish
-    and "refusing to write over a published release" in publish,
+    and "refusing to write over a published release" in publish
+    and "immutable releases cannot be rewritten" in publish
+    and "--clobber" not in publish
+    and 'gh release edit "$TAG" --prerelease=false' in publish,
+)
+check(
+    "release_client scopes the publish job to the protected release environment",
+    "    environment: release" in publish and "on the `release` environment" in release,
+)
+nightly_alert = job_block(release, "nightly-alert")
+nightly_issue = dict(step_blocks(nightly_alert)).get("Open or update the failure issue", "")
+check(
+    "release_client's nightly rehearsal opens or comments on a failure issue from GITHUB_SHA",
+    "    needs: [build, windows-smoke, web-smoke]" in nightly_alert
+    and "    if: ${{ failure() && github.event_name == 'schedule' }}" in nightly_alert
+    and "Nightly release rehearsal failed in:title" in nightly_issue
+    and "${GITHUB_SHA}" in nightly_issue
+    and "${{ github.sha }}" not in nightly_alert
+    and "gh issue create" in nightly_issue
+    and "gh issue comment" in nightly_issue,
+    nightly_alert[:300],
+)
+
+# ORDER: the weekly bump pushes and opens its PR with the App token so required checks run on it.
+update_tools = read_workflow("update_pinned_tools.yml")
+update_tools_job = job_block(update_tools, "update")
+update_tools_steps = dict(step_blocks(update_tools_job))
+update_check = update_tools_steps.get("Check the bot app credentials", "")
+update_mint = update_tools_steps.get("Mint the bot token", "")
+update_open = update_tools_steps.get("Open or update the pull request", "")
+check(
+    "Update Pinned Tools' credential check disables minting and notices when either secret is unset",
+    "id: token" in update_check
+    and "APP_ID: ${{ secrets.CI_BOT_APP_ID }}" in update_check
+    and "APP_PRIVATE_KEY: ${{ secrets.CI_BOT_APP_PRIVATE_KEY }}" in update_check
+    and 'if [ -z "${APP_ID:-}" ] || [ -z "${APP_PRIVATE_KEY:-}" ]; then' in update_check
+    and 'echo "enabled=false" >> "$GITHUB_OUTPUT"' in update_check
+    and 'echo "enabled=true" >> "$GITHUB_OUTPUT"' in update_check
+    and 'echo "::notice::CI_BOT_APP_ID or CI_BOT_APP_PRIVATE_KEY is unset' in update_check,
+    update_check,
+)
+check(
+    "Update Pinned Tools mints its push token from the CI_BOT_APP_ID app credentials",
+    "id: bot_token" in update_mint
+    and "uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0"
+    in update_mint
+    and "app-id: ${{ secrets.CI_BOT_APP_ID }}" in update_mint
+    and "private-key: ${{ secrets.CI_BOT_APP_PRIVATE_KEY }}" in update_mint
+    and "if: steps.token.outputs.enabled == 'true' && steps.bump.outputs.moved == 'true'"
+    in update_mint
+    and "continue-on-error: true" in update_mint
+    and sorted(
+        line.strip() for line in update_mint.splitlines() if line.strip().startswith("permission-")
+    )
+    == [
+        "permission-contents: write",
+        "permission-pull-requests: write",
+        "permission-workflows: write",
+    ],
+    update_mint,
+)
+check(
+    "Update Pinned Tools pushes and opens its pull request with the minted app token",
+    'if [ -z "${BOT_TOKEN:-}" ]; then' in update_open
+    and 'GH_TOKEN="$BOT_TOKEN" gh auth setup-git' in update_open
+    and 'GH_TOKEN="$BOT_TOKEN" gh pr create' in update_open
+    and 'GH_TOKEN="$BOT_TOKEN" gh pr merge "$pr" --auto --merge' in update_open,
+)
+check(
+    "Update Pinned Tools bumps the pins with the script and opens nothing when no pin moved",
+    "python3 Tools/bump_pinned_tools.py" in update_tools_job
+    and "steps.bump.outputs.moved == 'true'" in update_tools_job
+    and "Tools/bump_pinned_tools_test.py" in validate
+    and "Tools/bump_pinned_tools_test.py" in preflight_text,
+)
+check(
+    "Update Pinned Tools pins its actions, blocks egress and keeps the top-level token read-only",
+    sha_pins(
+        update_tools,
+        "actions/checkout",
+        "step-security/harden-runner",
+        "actions/create-github-app-token",
+    )
+    and "\npermissions:\n  contents: read\n" in update_tools
+    and "egress-policy: block" in update_tools_job,
 )
 
 
