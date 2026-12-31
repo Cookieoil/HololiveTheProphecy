@@ -831,6 +831,36 @@ harden_blocked = [
             "api.github.com:443",
         ],
     ),
+    (
+        "balance_sim.yml",
+        "sweep",
+        [
+            "github.com:443",
+            "api.github.com:443",
+            "*.githubusercontent.com:443",
+            "*.actions.githubusercontent.com:443",
+            "*.blob.core.windows.net:443",
+        ],
+    ),
+    (
+        "balance_sim.yml",
+        "nightly-alert",
+        [
+            "github.com:443",
+            "api.github.com:443",
+        ],
+    ),
+    (
+        "triage.yml",
+        "intake",
+        [
+            "github.com:443",
+            "api.github.com:443",
+            "*.githubusercontent.com:443",
+            "*.actions.githubusercontent.com:443",
+            "*.blob.core.windows.net:443",
+        ],
+    ),
 ]
 for workflow_name, job_name, expected_hosts in harden_blocked:
     harden_step = dict(step_blocks(job_block(read_workflow(workflow_name), job_name))).get(
@@ -842,7 +872,11 @@ for workflow_name, job_name, expected_hosts in harden_blocked:
         "egress-policy: block" in harden_step and sorted(listed) == sorted(expected_hosts),
         f"expected={sorted(expected_hosts)} got={sorted(listed)}",
     )
-for workflow_name, job_name in (("health_check.yml", "health"),):
+for workflow_name, job_name in (
+    ("health_check.yml", "health"),
+    ("validate_game_data.yml", "headless"),
+    ("validate_game_data.yml", "validate-static"),
+):
     audit_step = dict(step_blocks(job_block(read_workflow(workflow_name), job_name))).get(
         "Harden the runner (audit egress)", ""
     )
@@ -985,6 +1019,53 @@ check(
     "CRITICAL: ${{ steps.verdict.outputs.critical }}" in health_check
     and "EXPECTED_TRAFFIC: ${{ steps.poll.outputs.expect || 'unknown' }}" in health_check
     and "**critical: ${{ steps.verdict" not in health_check,
+)
+balance_sweep = job_block(balance, "sweep")
+balance_alert = job_block(balance, "nightly-alert")
+balance_alert_steps = dict(step_blocks(balance_alert))
+check(
+    "balance_sim keeps issues: write off the sweep job that runs pull-request code",
+    "    permissions:" not in balance_sweep
+    and all("issues: write" not in line for line in non_comment_lines(balance_sweep))
+    and "outputs:\n      repro: ${{ steps.repro.outputs.repro }}" in balance_sweep
+    and "id: repro" in balance_sweep
+    and "REPRO: ${{ needs.sweep.outputs.repro }}"
+    in balance_alert_steps.get("Open or update the failure issue", ""),
+    balance_sweep[:300],
+)
+check(
+    "balance_sim reports a failed or timed-out nightly sweep from its own issues: write job",
+    "    needs: [sweep]" in balance_alert
+    and "if: ${{ always() && github.event_name == 'schedule' && (needs.sweep.result == 'failure'"
+    " || needs.sweep.result == 'cancelled') }}" in balance_alert
+    and "    permissions:\n      contents: read\n      issues: write\n" in balance_alert
+    and "GH_REPO: ${{ github.repository }}"
+    in balance_alert_steps.get("Open or update the failure issue", ""),
+    balance_alert[:400],
+)
+health_steps = dict(step_blocks(job_block(health_check, "health")))
+health_issue_step = health_steps.get("Open or update the health issue", "")
+health_close_step = health_steps.get("Close the health issue when every check is quiet", "")
+check(
+    "health_check opens or comments on one tracking issue even when ALERT_WEBHOOK_URL is unset",
+    "    permissions:\n      contents: read\n      issues: write\n" in job_block(health_check, "health")
+    and "Telemetry health check firing in:title" in health_issue_step
+    and 'gh issue create --title "Telemetry health check firing: ${subject}"' in health_issue_step
+    and 'gh issue comment "$EXISTING" --body "$BODY"' in health_issue_step
+    and "${GITHUB_SHA}" in health_issue_step
+    and "${{ github.sha }}" not in health_check
+    and "GH_REPO: ${{ github.repository }}" in health_issue_step,
+    health_issue_step[-300:],
+)
+check(
+    "health_check closes the tracking issue once every check is quiet",
+    "Telemetry health check firing in:title" in health_close_step
+    and "steps.probe.outcome == 'success'" in health_close_step
+    and "steps.poll.outcome == 'success'" in health_close_step
+    and "steps.verdict.outputs.critical == '0'" in health_close_step
+    and "steps.verdict.outputs.warning == '0'" in health_close_step
+    and 'gh issue close "$EXISTING"' in health_close_step,
+    health_close_step[-300:],
 )
 
 # dependency automation
@@ -1507,6 +1588,17 @@ check(
     "balance_sim still replays 200 seeds on the nightly schedule",
     "--seeds 200 --max-turns 50" in balance
     and "if: github.event_name == 'schedule'" in balance,
+)
+server_e2e = read_workflow("server_e2e.yml")
+supabase_cli_pins = [
+    re.search(r"supabase/setup-cli@([0-9a-f]{40})[^\n]*\n\s+with:\n\s+version:\s*([0-9.]+)", text)
+    for text in (server_e2e, deploy_server)
+]
+check(
+    "server_e2e and deploy_server_environment pin the same supabase/setup-cli commit and version",
+    all(pin is not None for pin in supabase_cli_pins)
+    and len({pin.groups() for pin in supabase_cli_pins if pin is not None}) == 1,
+    f"pins={[pin.groups() if pin else None for pin in supabase_cli_pins]}",
 )
 
 def indented_block(text: str, header_pattern: str, indent: int) -> list[str]:
