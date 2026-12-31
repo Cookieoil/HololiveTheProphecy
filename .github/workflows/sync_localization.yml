@@ -106,21 +106,46 @@ jobs:
       # required checks on main never report on this PR by themselves. The dispatch runs the same
       # workflow on the sync branch (its review job comments on `pr_number`), reporting the same
       # check contexts on the PR head commit; auto-merge then lands it when those checks pass.
+      - name: Check the bot app credentials
+        id: token
+        if: steps.open.outputs.moved == 'true'
+        env:
+          APP_ID: ${{ secrets.CI_BOT_APP_ID }}
+          APP_PRIVATE_KEY: ${{ secrets.CI_BOT_APP_PRIVATE_KEY }}
+        run: |
+          if [ -z "${APP_ID:-}" ] || [ -z "${APP_PRIVATE_KEY:-}" ]; then
+            echo "::notice::CI_BOT_APP_ID or CI_BOT_APP_PRIVATE_KEY is unset; GITHUB_TOKEN will arm auto-merge instead."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Mint the bot token
+        id: bot_token
+        if: steps.open.outputs.moved == 'true' && steps.token.outputs.enabled == 'true'
+        continue-on-error: true
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ secrets.CI_BOT_APP_ID }}
+          private-key: ${{ secrets.CI_BOT_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
       - name: Trigger the required checks and arm auto-merge
         if: steps.open.outputs.moved == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          BOT_TOKEN: ${{ secrets.PR_BRANCH_BOT_TOKEN }}
+          BOT_TOKEN: ${{ steps.bot_token.outputs.token }}
         run: |
           set -euo pipefail
           pr="$(gh pr view chore/sync-localization --json number --jq .number)"
           gh workflow run validate_game_data.yml --ref chore/sync-localization -f pr_number="$pr"
           # A GITHUB_TOKEN-armed merge into a merge-queue branch may never start the merge_group
-          # checks; arm with the bot token first and fall back with a notice.
+          # checks; arm with the GitHub App token first and fall back with a notice.
           if [ -n "${BOT_TOKEN:-}" ] && GH_TOKEN="$BOT_TOKEN" gh pr merge "$pr" --auto --merge; then
-            echo "armed auto-merge on PR #$pr with PR_BRANCH_BOT_TOKEN."
+            echo "armed auto-merge on PR #$pr with the GitHub App token."
           elif gh pr merge "$pr" --auto --merge; then
-            echo "::notice::PR_BRANCH_BOT_TOKEN was unset or could not arm auto-merge; GITHUB_TOKEN armed PR #$pr instead."
+            echo "::notice::the GitHub App token was unavailable or could not arm auto-merge; GITHUB_TOKEN armed PR #$pr instead."
           else
             echo "::notice::could not arm auto-merge on PR #$pr; merge it when the dispatched checks pass."
           fi
