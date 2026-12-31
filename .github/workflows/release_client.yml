@@ -507,8 +507,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          shopt -s nullglob
           (cd dist && sha256sum -c SHA256SUMS.txt)
-          for archive in dist/HololiveTheProphecy-*.zip; do
+          archives=(dist/HololiveTheProphecy-*.zip)
+          if [ "${#archives[@]}" -lt 1 ]; then
+            echo "::error::no HololiveTheProphecy-*.zip archive in dist; refusing to publish a release with no verified asset."
+            exit 1
+          fi
+          for archive in "${archives[@]}"; do
             gh attestation verify "$archive" --repo "$GITHUB_REPOSITORY"
           done
 

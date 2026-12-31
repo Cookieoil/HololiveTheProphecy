@@ -1042,6 +1042,10 @@ check(
     "publish re-verifies the downloaded archives' checksums and provenance before creating a release",
     "sha256sum -c SHA256SUMS.txt" in verify_step
     and 'gh attestation verify "$archive" --repo "$GITHUB_REPOSITORY"' in verify_step
+    and "shopt -s nullglob" in verify_step
+    and "archives=(dist/HololiveTheProphecy-*.zip)" in verify_step
+    and '[ "${#archives[@]}" -lt 1 ]' in verify_step
+    and 'for archive in "${archives[@]}"' in verify_step
     and "GH_TOKEN: ${{ github.token }}" in verify_step
     and "      attestations: read" in publish
     and 0 <= publish.find("- name: Verify the archives (SHA256SUMS and build provenance)")
@@ -1326,8 +1330,9 @@ check(
     and "exit 1" in audit_issue_step
     and "${GITHUB_SHA}" in audit_issue_step
     and "${{ github.sha }}" not in dependency_audit
-    and "if: ${{ !cancelled() && steps.scan.outcome == 'success' && steps.scan.outputs.status != '0' }}"
-    in audit_issue_step,
+    and "if: ${{ !cancelled() && steps.scan.outputs.status != '0' }}" in audit_issue_step
+    and "steps.scan.outcome ==" not in audit_issue_step
+    and "GH_REPO: ${{ github.repository }}" in audit_issue_step,
 )
 check(
     "dependency_audit closes the advisory issue once the lockfiles scan clean",
@@ -1371,7 +1376,10 @@ check(
     and "TARGET_ENVIRONMENT: ${{ inputs.target_environment }}" in deploy_rollback
     and 'if [ "$code" = "405" ]; then' in deploy_rollback
     and "the rollback did not restore service" in deploy_rollback
-    and "the rollback was not re-probed" in deploy_rollback,
+    and "the rollback was not re-probed" in deploy_rollback
+    and 'key="$(trim "${SUPABASE_PUBLISHABLE_KEY:-}")"' in deploy_rollback
+    and 'key="$(trim "${SUPABASE_PUBLISHABLE_KEY:-}")"'
+    in deploy_server_steps.get("Probe the deployed endpoint", ""),
 )
 check(
     "deploy_server's probe records the HTTP code the rollback keys on",
@@ -1704,6 +1712,30 @@ if bash_exec:
         and "the rollback was not re-probed" in rollback_nokey[1],
         f"restored={rollback_restored} broken={rollback_broken} nokey={rollback_nokey}",
     )
+    rollback_curl_recording_stubs = rollback_stubs + (
+        "curl() {\n"
+        '  for a in "$@"; do printf "curl-arg=[%s]\\n" "$a" >> "$CALL_LOG"; done\n'
+        '  printf "%s" "${STUB_HTTP_CODE:-405}"\n'
+        "  return 0\n"
+        "}\n"
+        "sleep() {\n  :\n}\n"
+    )
+    rollback_padded = run_workflow_script(
+        rollback_script,
+        rollback_curl_recording_stubs,
+        {
+            **rollback_probe_env,
+            "SUPABASE_PUBLISHABLE_KEY": " sb_publishable_x\n",
+            "STUB_HTTP_CODE": "405",
+        },
+    )
+    check(
+        "deploy_server's rollback re-probe trims a padded publishable key before curl sees it",
+        rollback_padded[0] == 0
+        and "curl-arg=[apikey: sb_publishable_x]" in rollback_padded[1]
+        and "curl-arg=[Authorization: Bearer sb_publishable_x]" in rollback_padded[1],
+        rollback_padded[1][-300:],
+    )
     gateway_rollback_script = step_run_script(deploy_gateway_job, "Roll back a failed production deploy")
     gateway_rollback_stubs = (
         'npx() {\n  printf "npx %s\\n" "$*" >> "$CALL_LOG"\n}\n'
@@ -1740,6 +1772,29 @@ if bash_exec:
         and gateway_unprobeable[0] == 0
         and "no probe endpoint/key" in gateway_unprobeable[1],
         f"restored={gateway_restored} broken={gateway_broken} unprobeable={gateway_unprobeable}",
+    )
+    verify_script = step_run_script(publish, "Verify the archives (SHA256SUMS and build provenance)")
+    verify_prelude = (
+        'sha256sum() {\n  printf "sha256sum %s\\n" "$*" >> "$CALL_LOG"\n  return 0\n}\n'
+        'gh() {\n  printf "gh %s\\n" "$*" >> "$CALL_LOG"\n  return 0\n}\n'
+    )
+    release_empty = Path(tempfile.mkdtemp(prefix="wf-contract-release-"))
+    (release_empty / "dist").mkdir()
+    (release_empty / "dist" / "SHA256SUMS.txt").write_text("", encoding="utf-8")
+    verify_no_archive = run_workflow_script(verify_script, verify_prelude, {}, cwd=release_empty)
+    release_filled = Path(tempfile.mkdtemp(prefix="wf-contract-release-"))
+    (release_filled / "dist").mkdir()
+    (release_filled / "dist" / "SHA256SUMS.txt").write_text("", encoding="utf-8")
+    (release_filled / "dist" / "HololiveTheProphecy-web.zip").write_text("", encoding="utf-8")
+    verify_one_archive = run_workflow_script(verify_script, verify_prelude, {}, cwd=release_filled)
+    check(
+        "publish's archive verification fails on an empty artifact set and verifies every archive",
+        verify_no_archive[0] != 0
+        and "no HololiveTheProphecy-*.zip archive in dist" in verify_no_archive[1]
+        and verify_one_archive[0] == 0
+        and "gh attestation verify dist/HololiveTheProphecy-web.zip --repo owner/repo"
+        in verify_one_archive[1],
+        f"empty={verify_no_archive} filled={verify_one_archive}",
     )
     guard_script = step_run_script(job_block(deploy_server, "supabase"), "Guard the staging target")
     pooler_url = (

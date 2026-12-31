@@ -132,10 +132,15 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # ORDER: !cancelled() alone, not scan.outcome == 'success' - a setup step that failed before
+      # the scan (pin read, download, SBOM) leaves the status unset and must open the issue too,
+      # because a sweep that cannot run at all is an alert and not silence. GH_REPO lets gh name
+      # the repository even when checkout was the step that failed.
       - name: Open or update the advisory issue
-        if: ${{ !cancelled() && steps.scan.outcome == 'success' && steps.scan.outputs.status != '0' }}
+        if: ${{ !cancelled() && steps.scan.outputs.status != '0' }}
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           SCAN_STATUS: ${{ steps.scan.outputs.status }}
         run: |
           set -euo pipefail

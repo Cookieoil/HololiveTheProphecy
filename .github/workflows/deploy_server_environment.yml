@@ -351,7 +351,10 @@ jobs:
           # to as well. `../project.godot` carries the *production* publishable key, and sending
           # it to a staging project answers 401 and fails a deploy that actually worked. Staging
           # names its key in SUPABASE_PUBLISHABLE_KEY; production may keep using project.godot's.
-          key="${SUPABASE_PUBLISHABLE_KEY:-}"
+          # A hand-pasted Environment value can carry a newline or a pad; curl rejects that and
+          # the deploy goes red over a secret that is actually fine.
+          trim() { printf '%s' "$1" | tr -d '\r\n' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'; }
+          key="$(trim "${SUPABASE_PUBLISHABLE_KEY:-}")"
           if [ -z "${key}" ] && [ "${TARGET_ENVIRONMENT}" = "production" ]; then
             # `../project.godot` because this job's working directory is Server/. Section-scoped,
             # so another `[section]`'s `anon_key` cannot be read as `[telemetry]`'s.
@@ -440,7 +443,8 @@ jobs:
           git checkout --no-overlay "$parent" -- supabase/functions
           supabase functions deploy telemetry-ingest --yes
           echo "::notice::rolled telemetry-ingest back to the function tree of ${parent}; the failed commit's SQL migrations stay applied - Server/OPS_RUNBOOK.md section 1."
-          key="${SUPABASE_PUBLISHABLE_KEY:-}"
+          trim() { printf '%s' "$1" | tr -d '\r\n' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'; }
+          key="$(trim "${SUPABASE_PUBLISHABLE_KEY:-}")"
           if [ -z "$key" ] && [ "${TARGET_ENVIRONMENT:-}" = "production" ]; then
             key=$(awk -F'"' '/^\[telemetry\]/{s=1;next} /^\[/{s=0} s && /^anon_key=/{print $2; exit}' ../project.godot)
           fi
