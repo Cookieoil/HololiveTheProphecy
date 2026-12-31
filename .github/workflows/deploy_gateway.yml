@@ -38,8 +38,10 @@ permissions:
 
 # Never cancel a deploy part-way: a Worker torn down mid-upload is a route answering nothing, and
 # the next run would be indistinguishable from a healthy one until traffic noticed. The lock is
-# per stage (below) rather than per workflow, so a manual staging rehearsal queues behind an
-# in-flight staging job without evicting the pending push run a production deploy waits in.
+# per stage (below), so a manual staging rehearsal cannot displace a queued push run's production
+# deploy. GitHub keeps one pending slot per group and the pinned actionlint 1.7.12 rejects the
+# `queue` key that lifts that limit, so a rehearsal started while another run is pending in the
+# same stage group displaces the pending one: read the Actions tab and re-run it.
 jobs:
   staging:
     name: Rehearse on staging

@@ -466,8 +466,10 @@ stage.
   runs only when the staging job passed and its `configured` output is true, so an unconfigured
   `staging` environment blocks the promotion instead of counting as a passed rehearsal.
 - **Each stage holds its own deploy lock.** The concurrency group is per stage (`…-staging`,
-  `…-production`), so a manual staging rehearsal queues behind an in-flight staging job and
-  cannot evict the pending push run a queued production deploy is already waiting in.
+  `…-production`), one running plus one pending job per group. A manual `workflow_dispatch`
+  started while another run is already pending in the same stage group displaces that pending
+  run (GitHub keeps one pending slot, and the pinned actionlint rejects the `queue` key that
+  would lift it): check the Actions tab after a manual rehearsal and re-run a displaced deploy.
 - **Give staging its own Worker name.** A `wrangler deploy` uses `GATEWAY_NAME` (default
   `telemetry-ingest-gateway`); the workflow refuses a staging run whose Worker name is that
   production default, so set `GATEWAY_NAME` in the `staging` environment (e.g.

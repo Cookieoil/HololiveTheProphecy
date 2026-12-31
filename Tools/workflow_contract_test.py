@@ -806,8 +806,10 @@ check(
 )
 check(
     "a failed probe rolls the deployed function or Worker back on every environment",
-    "inputs.target_environment != 'staging'" not in deploy_server
-    and "inputs.target_environment != 'staging'" not in gateway,
+    "        if: ${{ failure() && steps.config.outputs.configured == 'true' && steps.deploy_function.outcome == 'success' && steps.probe.outcome == 'failure' }}"
+    in deploy_rollback
+    and "        if: ${{ failure() && steps.config.outputs.configured == 'true' && steps.deploy.outcome == 'success' }}"
+    in rollback,
 )
 
 
@@ -964,6 +966,74 @@ if bash_exec:
         "deploy_server's staging guard refuses a database URL that names another project",
         guard_match[0] == 0 and guard_mismatch[0] != 0,
         f"match={guard_match} mismatch={guard_mismatch}",
+    )
+    guard_empty = run_workflow_script(
+        guard_script,
+        "",
+        {"SUPABASE_DB_URL": "", "SUPABASE_PROJECT_REF": "a" * 20},
+    )
+    guard_unparsed = run_workflow_script(
+        guard_script,
+        "",
+        {
+            "SUPABASE_DB_URL": "postgresql://postgres:pw@db.example.com:5432/postgres",
+            "SUPABASE_PROJECT_REF": "a" * 20,
+        },
+    )
+    check(
+        "deploy_server's staging guard refuses a missing or unreadable database URL",
+        guard_empty[0] != 0 and guard_unparsed[0] != 0,
+        f"empty={guard_empty} unparsed={guard_unparsed}",
+    )
+    server_job = job_block(deploy_server, "supabase")
+    server_probe = step_run_script(server_job, "Probe the deployed endpoint")
+    check(
+        "a staging deploy without a publishable key fails the probe instead of promoting",
+        run_workflow_script(
+            server_probe,
+            "",
+            {
+                "TARGET_ENVIRONMENT": "staging",
+                "SUPABASE_PUBLISHABLE_KEY": "",
+                "SUPABASE_PROJECT_REF": "a" * 20,
+            },
+        )[0]
+        != 0,
+    )
+    gateway_probe = step_run_script(deploy_gateway_job, "Probe the deployed gateway")
+    gateway_direct = step_run_script(deploy_gateway_job, "Assert a direct hit is refused")
+    gateway_validate = step_run_script(deploy_gateway_job, "Validate the rendered values")
+    check(
+        "a staging gateway deploy without its probe pair or a non-default Worker name fails",
+        run_workflow_script(
+            gateway_probe, "", {"TARGET_ENVIRONMENT": "staging", "GATEWAY_PROBE_URL": "", "GATEWAY_PROBE_KEY": ""}
+        )[0]
+        != 0
+        and run_workflow_script(
+            gateway_direct, "", {"TARGET_ENVIRONMENT": "staging", "GATEWAY_PROBE_KEY": ""}
+        )[0]
+        != 0
+        and run_workflow_script(
+            gateway_validate,
+            "",
+            {"TARGET_ENVIRONMENT": "staging", "GATEWAY_NAME": ""},
+        )[0]
+        != 0
+        and run_workflow_script(
+            gateway_validate,
+            "",
+            {"TARGET_ENVIRONMENT": "staging", "GATEWAY_NAME": " telemetry-ingest-gateway "},
+        )[0]
+        != 0
+        and run_workflow_script(
+            gateway_validate,
+            "",
+            {
+                "TARGET_ENVIRONMENT": "staging",
+                "GATEWAY_NAME": "telemetry-ingest-gateway-staging",
+            },
+        )[0]
+        == 0,
     )
 
 failures = [entry for entry in results if not entry[1]]

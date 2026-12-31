@@ -160,19 +160,28 @@ jobs:
       # scopes these credentials, and a repository-level value that leaked into `staging` would
       # apply the migrations to the live project under the staging label. The environment's own
       # database URL names the project it points at (the pooler user carries the ref, a direct
-      # host carries it in the hostname), so the URL and the ref disagreeing is the witness that
-      # they came from different places.
+      # host carries it in the hostname), so the URL and the ref must agree - and a staging run
+      # with no readable witness fails instead of promoting an unproven target.
       - name: Guard the staging target
-        if: steps.config.outputs.configured == 'true' && inputs.target_environment == 'staging' && steps.config.outputs.db_url == 'true'
+        if: steps.config.outputs.configured == 'true' && inputs.target_environment == 'staging'
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
           set -euo pipefail
-          url_ref="$(printf '%s\n' "$SUPABASE_DB_URL" | sed -nE 's#^postgres(ql)?://postgres\.([a-z0-9]{20}):.*#\2#p')"
-          if [ -z "$url_ref" ]; then
-            url_ref="$(printf '%s\n' "$SUPABASE_DB_URL" | sed -nE 's#^postgres(ql)?://.*@db\.([a-z0-9]{20})\.supabase\.co.*#\2#p')"
+          url="${SUPABASE_DB_URL:-}"
+          if [ -z "$url" ]; then
+            echo "::error::no SUPABASE_DB_URL on the staging environment, so the guard cannot tell which project this rehearsal targets. Set the staging project's Session pooler URI on the staging environment."
+            exit 1
           fi
-          if [ -n "$url_ref" ] && [ "$url_ref" != "$SUPABASE_PROJECT_REF" ]; then
+          url_ref="$(printf '%s\n' "$url" | sed -nE 's#^postgres(ql)?://postgres\.([a-z0-9]{20}):.*#\2#p')"
+          if [ -z "$url_ref" ]; then
+            url_ref="$(printf '%s\n' "$url" | sed -nE 's#^postgres(ql)?://.*@db\.([a-z0-9]{20})\.supabase\.co.*#\2#p')"
+          fi
+          if [ -z "$url_ref" ]; then
+            echo "::error::could not read a project ref out of SUPABASE_DB_URL on staging; expected a db.<ref>.supabase.co host or a postgres.<ref> pooler user."
+            exit 1
+          fi
+          if [ "$url_ref" != "$SUPABASE_PROJECT_REF" ]; then
             echo "::error::SUPABASE_DB_URL names project ${url_ref} but SUPABASE_PROJECT_REF is ${SUPABASE_PROJECT_REF}; the staging environment's values disagree, so this rehearsal may be aimed at another project. Set both on the staging environment."
             exit 1
           fi

@@ -261,7 +261,9 @@ jobs:
                 ;;
             esac
           done
-          if [ "${TARGET_ENVIRONMENT}" = "staging" ] && [ "${GATEWAY_NAME:-telemetry-ingest-gateway}" = "telemetry-ingest-gateway" ]; then
+          trim() { printf '%s' "$1" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'; }
+          staging_name="$(trim "${GATEWAY_NAME:-telemetry-ingest-gateway}")"
+          if [ "${TARGET_ENVIRONMENT}" = "staging" ] && [ "${staging_name}" = "telemetry-ingest-gateway" ]; then
             echo "::error::the staging Worker name is the production default (telemetry-ingest-gateway); set GATEWAY_NAME on the staging environment so a rehearsal cannot overwrite the live Worker."
             exit 1
           fi
@@ -475,6 +477,10 @@ jobs:
               exit 1
               ;;
             000 | 429 | 5??)
+              if [ "${TARGET_ENVIRONMENT}" = "staging" ]; then
+                echo "::error::the direct-hit assertion could not run on staging (HTTP ${code}), so the gateway secret is unproven and production must not be promoted. Check the staging endpoint and key, then re-run."
+                exit 1
+              fi
               echo "::warning::the direct-hit assertion could not run (HTTP ${code}), so the gateway secret is unproven. Check the endpoint, the key and the function logs - Server/OPS_RUNBOOK.md section 1."
               ;;
             *)
