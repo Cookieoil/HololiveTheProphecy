@@ -98,12 +98,11 @@ def pick_asset(release: dict, asset_template: str, version: str) -> dict | None:
 
 @dataclass(frozen=True)
 class Decision:
-    """A bump for one eligible release, or the reason there is none and whether that hides one."""
+    """A bump for one eligible release, or the reason there is none."""
 
     version: str | None
     sha256: str | None
     note: str
-    blocking: bool = False
 
 
 @dataclass(frozen=True)
@@ -130,7 +129,7 @@ def decide(
     tag = str(release.get("tag_name", ""))
     parsed = parse_version(tag)
     if parsed is None:
-        return Decision(None, None, f"unreadable release tag {tag!r}", True)
+        return Decision(None, None, f"unreadable release tag {tag!r}")
     version = ".".join(str(part) for part in parsed)
     published = parse_timestamp(str(release.get("published_at", "")))
     age_note = (
@@ -144,7 +143,6 @@ def decide(
             None,
             None,
             f"{age_note}; it has no asset named {asset_template.format(version=version)}",
-            True,
         )
     download = str(asset.get("browser_download_url", ""))
     if not download:
@@ -152,7 +150,6 @@ def decide(
             None,
             None,
             f"{age_note}; asset {asset.get('name')} has no browser_download_url",
-            True,
         )
     digest = hashlib.sha256(fetch_asset(download)).hexdigest()
     return Decision(version, digest, age_note)
@@ -175,6 +172,9 @@ def pick_release(
     current = parse_version(current_version)
     if current is None:
         reason = f"the pinned version {current_version!r} is not a readable version"
+        return Pick(None, reason, (reason,))
+    if not releases:
+        reason = "the repository's release list is empty"
         return Pick(None, reason, (reason,))
     best: tuple[tuple[int, ...], dict] | None = None
     cooldown: list[str] = []
@@ -210,12 +210,12 @@ def pick_release(
 
 
 def current_pin(text: str, prefix: str) -> tuple[str, str] | None:
-    """(version, sha256) as the workflow currently pins them, or None when either is missing."""
-    version = re.search(rf"(?m)^[ \t]*{re.escape(prefix)}_VERSION=([^\s]+)$", text)
-    sha256 = re.search(rf"(?m)^[ \t]*{re.escape(prefix)}_SHA256=([0-9a-f]{{64}})$", text)
-    if version is None or sha256 is None:
+    """(version, sha256) as the workflow currently pins them, or None when either is not unique."""
+    version = re.findall(rf"(?m)^[ \t]*{re.escape(prefix)}_VERSION=([^\s]+)$", text)
+    sha256 = re.findall(rf"(?m)^[ \t]*{re.escape(prefix)}_SHA256=([0-9a-f]{{64}})$", text)
+    if len(version) != 1 or len(sha256) != 1:
         return None
-    return version.group(1), sha256.group(1)
+    return version[0], sha256[0]
 
 
 def rewrite_pin(text: str, prefix: str, version: str, sha256: str) -> str:
@@ -286,8 +286,7 @@ def plan_updates(
             continue
         if decision.version is None or decision.sha256 is None:
             notes.append(f"{pin.name}: {decision.note}; pin left at {current_version}")
-            if decision.blocking:
-                failures.append(f"{pin.name}: {decision.note} - the newer release cannot be pinned")
+            failures.append(f"{pin.name}: {decision.note} - the newer release cannot be pinned")
             continue
         updates.append((pin, current_version, decision.version, decision.sha256))
         notes.append(f"{pin.name}: {current_version} -> {decision.version}: {decision.note}")

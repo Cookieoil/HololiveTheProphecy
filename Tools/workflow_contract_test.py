@@ -343,6 +343,9 @@ check(
     "BOT_TOKEN: ${{ steps.bot_token.outputs.token }}" in sync
     and 'GH_TOKEN="$BOT_TOKEN" git push --force --set-upstream origin chore/sync-localization' in sync
     and 'if ! GH_TOKEN="$BOT_TOKEN" gh pr create --base main --head chore/sync-localization' in sync
+    and 'GH_TOKEN="$BOT_TOKEN" gh pr edit chore/sync-localization --title "$TITLE" --body "$BODY"'
+    in sync
+    and 'GH_TOKEN="$BOT_TOKEN" gh pr view chore/sync-localization --json number' in sync
     and 'GH_TOKEN="$BOT_TOKEN" gh pr merge "$pr" --auto --merge' in sync
     and "gh workflow run" not in sync,
 )
@@ -766,6 +769,14 @@ harden_blocked = [
         ],
     ),
     (
+        "update_pinned_tools.yml",
+        "update-alert",
+        [
+            "github.com:443",
+            "api.github.com:443",
+        ],
+    ),
+    (
         "dependency_audit.yml",
         "audit",
         [
@@ -788,7 +799,9 @@ harden_blocked = [
             "*.actions.githubusercontent.com:443",
             "*.blob.core.windows.net:443",
             "tuf-repo-cdn.sigstore.dev:443",
+            "tuf-repo.github.com:443",
             "rekor.sigstore.dev:443",
+            "storage.googleapis.com:443",
             "*.itch.zone:443",
             "itch.io:443",
             "*.itch.io:443",
@@ -1255,7 +1268,23 @@ check(
     )
     and "\npermissions:\n  contents: read\n" in update_tools
     and "egress-policy: block" in update_tools_job
-    and "    permissions:\n      contents: read\n      issues: write\n" in update_tools_job,
+    and "    permissions:" not in update_tools_job,
+)
+update_tools_alert_job = job_block(update_tools, "update-alert")
+update_tools_alert_issue = dict(step_blocks(update_tools_alert_job)).get(
+    "Open or update the failure issue", ""
+)
+check(
+    "Update Pinned Tools reports a failed scheduled bump from its own job, so the bump job holds no write",
+    "needs: [update]" in update_tools_alert_job
+    and "if: ${{ always() && github.event_name == 'schedule' && (needs.update.result == 'failure'"
+    " || needs.update.result == 'cancelled') }}" in update_tools_alert_job
+    and "    permissions:\n      contents: read\n      issues: write\n" in update_tools_alert_job
+    and "Pinned tool bump failed in:title" in update_tools_alert_issue
+    and 'gh issue create --title "Pinned tool bump failed on ${GITHUB_SHA}"'
+    in update_tools_alert_issue
+    and 'gh issue comment "$EXISTING" --body "$BODY"' in update_tools_alert_issue,
+    update_tools_alert_job[:400],
 )
 
 
@@ -1324,13 +1353,15 @@ dependency_audit = read_workflow("dependency_audit.yml")
 dependency_audit_job = job_block(dependency_audit, "audit")
 dependency_audit_steps = dict(step_blocks(dependency_audit_job))
 dependency_audit_triggers = trigger_block(dependency_audit)
+dependency_audit_trigger_keys = {
+    line.strip()[:-1] for line in dependency_audit_triggers.splitlines() if re.fullmatch(r"  [A-Za-z_]+:\s*", line)
+}
 check(
     "dependency_audit runs weekly on a schedule and by dispatch, with a read-only workflow token",
-    "  schedule:" in dependency_audit_triggers
-    and "  workflow_dispatch:" in dependency_audit_triggers
-    and "  pull_request:" not in dependency_audit_triggers
+    dependency_audit_trigger_keys == {"schedule", "workflow_dispatch"}
     and "\npermissions:\n  contents: read\n" in dependency_audit
     and "    permissions:\n      contents: read\n      issues: write\n" in dependency_audit_job,
+    f"triggers={sorted(dependency_audit_trigger_keys)}",
 )
 check(
     "dependency_audit reads the osv-scanner pin out of validate_game_data.yml instead of pinning it twice",
@@ -1346,7 +1377,9 @@ check(
     checksum_verified_before_use(osv_install_step, "OSV_SHA")
     and 'curl -sSfL -o "${download}"' in osv_install_step
     and "https://github.com/google/osv-scanner/releases/download/v${OSV_VERSION}/osv-scanner_linux_amd64"
-    in osv_install_step,
+    in osv_install_step
+    and "timeout-minutes: 3" in osv_install_step
+    and "timeout-minutes: 5" in dependency_audit_steps.get("Scan the lockfiles", ""),
 )
 check(
     "dependency_audit scans the shared deno SBOM and both npm lockfiles and gates on the osv exit status",
@@ -1368,7 +1401,8 @@ check(
     and "exit 1" in audit_issue_step
     and "${GITHUB_SHA}" in audit_issue_step
     and "${{ github.sha }}" not in dependency_audit
-    and "if: ${{ !cancelled() && steps.scan.outputs.status != '0' }}" in audit_issue_step
+    and "if: ${{ !cancelled() && (steps.scan.outcome != 'success'"
+    " || steps.scan.outputs.status != '0') }}" in audit_issue_step
     and "steps.scan.outcome ==" not in audit_issue_step
     and "GH_REPO: ${{ github.repository }}" in audit_issue_step,
 )
@@ -1384,6 +1418,40 @@ check(
     sha_pins(dependency_audit, "actions/checkout", "step-security/harden-runner")
     and "persist-credentials: false" in dependency_audit
     and "egress-policy: block" in dependency_audit_job,
+)
+
+# ensure_main_validated: a failed run is not a pass, one retry, one deduped issue per head
+ensure_main = read_workflow("ensure_main_validated.yml")
+ensure_main_job = job_block(ensure_main, "ensure")
+ensure_main_steps = dict(step_blocks(ensure_main_job))
+ensure_check_step = ensure_main_steps.get("Check the main head commit", "")
+ensure_issue_step = ensure_main_steps.get("Open or update the failure issue", "")
+ensure_close_step = ensure_main_steps.get("Close the failure issue once a head passed", "")
+check(
+    "ensure_main_validated retries once and only a successful run counts as validated",
+    "if printf '%s\\n' \"$runs\" | awk -F '\\t' 'NF && $2 == \"success\" { found=1 } "
+    "END { exit !found }'; then" in ensure_check_step
+    and '[ "$count" -lt 2 ]' in ensure_check_step
+    and 'gh workflow run validate_game_data.yml --repo "$GITHUB_REPOSITORY" --ref main'
+    in ensure_check_step
+    and 'echo "verdict=failing" >> "$GITHUB_OUTPUT"' in ensure_check_step,
+    ensure_check_step[-400:],
+)
+check(
+    "ensure_main_validated's failure issue body carries the per-head marker and the lookup reads it too",
+    'MARKER="<!-- ensure-main-validated:${HEAD_SHA} -->"' in ensure_issue_step
+    and 'BODY="${MARKER}"' in ensure_issue_step
+    and "--json body,comments" in ensure_issue_step
+    and "[.body, (.comments[].body)] | map(select(contains(" in ensure_issue_step
+    and 'gh issue create --title "Validate Game Data failed on main ${HEAD_SHA}" --body "$BODY"'
+    in ensure_issue_step
+    and 'gh issue comment "$EXISTING" --body "$BODY"' in ensure_issue_step,
+    ensure_issue_step[-400:],
+)
+check(
+    "ensure_main_validated closes the failure issue once the head passes",
+    "if: steps.check.outputs.verdict == 'passed'" in ensure_close_step
+    and 'gh issue close "$EXISTING"' in ensure_close_step,
 )
 
 # deploy gates: the commit carries its own check runs; a failed probe rolls the function back
@@ -1771,13 +1839,21 @@ if bash_exec:
         "deploy_server's rollback re-probe trims a padded publishable key before curl sees it",
         rollback_padded[0] == 0
         and "curl-arg=[apikey: sb_publishable_x]" in rollback_padded[1]
-        and "curl-arg=[Authorization: Bearer sb_publishable_x]" in rollback_padded[1],
+        and "curl-arg=[Authorization: Bearer sb_publishable_x]" in rollback_padded[1]
+        and "curl-arg=[https://aaaaaaaaaaaaaaaaaaaa.supabase.co/functions/v1/telemetry-ingest]"
+        in rollback_padded[1]
+        and "curl-arg=[-X]" not in rollback_padded[1]
+        and "curl-arg=[--data]" not in rollback_padded[1],
         rollback_padded[1][-300:],
     )
     gateway_rollback_script = step_run_script(deploy_gateway_job, "Roll back a failed production deploy")
     gateway_rollback_stubs = (
         'npx() {\n  printf "npx %s\\n" "$*" >> "$CALL_LOG"\n}\n'
-        'curl() {\n  printf "%s" "${STUB_HTTP_CODE:-200}"\n  return 0\n}\n'
+        "curl() {\n"
+        '  for a in "$@"; do printf "curl-arg=[%s]\\n" "$a" >> "$CALL_LOG"; done\n'
+        '  printf "%s" "${STUB_HTTP_CODE:-200}"\n'
+        "  return 0\n"
+        "}\n"
         "sleep() {\n  :\n}\n"
     )
     gateway_rollback_env = {
@@ -1801,10 +1877,16 @@ if bash_exec:
         {"TARGET_ENVIRONMENT": "staging", "GATEWAY_PROBE_URL": "", "GATEWAY_PROBE_KEY": ""},
     )
     check(
-        "the gateway rollback re-probes the Worker and fails when the rolled-back version does not answer",
+        "the gateway rollback re-probes the Worker with the deploy probe's own request and fails when it does not answer",
         gateway_restored[0] == 0
         and "wrangler rollback --message" in gateway_restored[1]
         and "previous version is live" in gateway_restored[1]
+        and "curl-arg=[-X]" in gateway_restored[1]
+        and "curl-arg=[POST]" in gateway_restored[1]
+        and "curl-arg=[--data]" in gateway_restored[1]
+        and "curl-arg=[{}]" in gateway_restored[1]
+        and "curl-arg=[apikey: sb_publishable_x]" in gateway_restored[1]
+        and "curl-arg=[https://elsewhere.example/telemetry-ingest]" in gateway_restored[1]
         and gateway_broken[0] != 0
         and "the rollback did not restore service" in gateway_broken[1]
         and gateway_unprobeable[0] == 0
@@ -1825,14 +1907,31 @@ if bash_exec:
     (release_filled / "dist" / "SHA256SUMS.txt").write_text("", encoding="utf-8")
     (release_filled / "dist" / "HololiveTheProphecy-web.zip").write_text("", encoding="utf-8")
     verify_one_archive = run_workflow_script(verify_script, verify_prelude, {}, cwd=release_filled)
+    verify_sha_fail = run_workflow_script(
+        verify_script,
+        'sha256sum() {\n  printf "sha256sum %s\\n" "$*" >> "$CALL_LOG"\n  return 1\n}\n'
+        'gh() {\n  printf "gh %s\\n" "$*" >> "$CALL_LOG"\n  return 0\n}\n',
+        {},
+        cwd=release_filled,
+    )
+    verify_attest_fail = run_workflow_script(
+        verify_script,
+        'sha256sum() {\n  printf "sha256sum %s\\n" "$*" >> "$CALL_LOG"\n  return 0\n}\n'
+        'gh() {\n  printf "gh %s\\n" "$*" >> "$CALL_LOG"\n  return 1\n}\n',
+        {},
+        cwd=release_filled,
+    )
     check(
-        "publish's archive verification fails on an empty artifact set and verifies every archive",
+        "publish's archive verification fails on an empty artifact set, a bad checksum or an unattested archive",
         verify_no_archive[0] != 0
         and "no HololiveTheProphecy-*.zip archive in dist" in verify_no_archive[1]
         and verify_one_archive[0] == 0
         and "gh attestation verify dist/HololiveTheProphecy-web.zip --repo owner/repo"
-        in verify_one_archive[1],
-        f"empty={verify_no_archive} filled={verify_one_archive}",
+        in verify_one_archive[1]
+        and verify_sha_fail[0] != 0
+        and verify_attest_fail[0] != 0,
+        f"empty={verify_no_archive} filled={verify_one_archive}"
+        f" shafail={verify_sha_fail[0]} attestfail={verify_attest_fail[0]}",
     )
     guard_script = step_run_script(job_block(deploy_server, "supabase"), "Guard the staging target")
     pooler_url = (
@@ -2135,6 +2234,49 @@ if bash_exec:
         and "--skip-reason" in fresh_review_bot[1]
         and "--review review.md" not in fresh_review_bot[1],
         fresh_review_bot[1][-300:],
+    )
+    ensure_issue_script = step_run_script(ensure_main_job, "Open or update the failure issue")
+    ensure_issue_stubs = (
+        "gh() {\n"
+        '  printf "gh %s\\n" "$*" >> "$CALL_LOG"\n'
+        '  case "$1 $2" in\n'
+        '    "issue list") printf "%s\\n" "${STUB_EXISTING:-}" ;;\n'
+        '    "issue view") printf "%s\\n" "${STUB_SEEN:-0}" ;;\n'
+        "  esac\n"
+        "  return 0\n"
+        "}\n"
+    )
+    ensure_issue_env = {
+        "HEAD_SHA": "abc123",
+        "RUN_COUNT": "2",
+        "GITHUB_SERVER_URL": "https://github.example",
+        "GITHUB_RUN_ID": "99",
+    }
+    ensure_seen = run_workflow_script(
+        ensure_issue_script,
+        ensure_issue_stubs,
+        {**ensure_issue_env, "STUB_EXISTING": "42", "STUB_SEEN": "1"},
+    )
+    ensure_comment = run_workflow_script(
+        ensure_issue_script,
+        ensure_issue_stubs,
+        {**ensure_issue_env, "STUB_EXISTING": "42", "STUB_SEEN": "0"},
+    )
+    ensure_create = run_workflow_script(
+        ensure_issue_script, ensure_issue_stubs, {**ensure_issue_env, "STUB_EXISTING": ""}
+    )
+    check(
+        "ensure_main_validated's issue step comments once per head and creates the issue carrying the marker",
+        ensure_seen[0] == 0
+        and "already recorded on issue #42" in ensure_seen[1]
+        and "gh issue comment" not in ensure_seen[1]
+        and ensure_comment[0] == 0
+        and "gh issue comment 42 --body" in ensure_comment[1]
+        and "<!-- ensure-main-validated:abc123 -->" in ensure_comment[1]
+        and ensure_create[0] == 0
+        and "gh issue create --title Validate Game Data failed on main abc123" in ensure_create[1]
+        and "<!-- ensure-main-validated:abc123 -->" in ensure_create[1],
+        f"seen={ensure_seen} comment={ensure_comment} create={ensure_create}",
     )
 
 failures = [entry for entry in results if not entry[1]]

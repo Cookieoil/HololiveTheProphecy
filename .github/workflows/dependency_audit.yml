@@ -77,6 +77,7 @@ jobs:
 
       - name: Install osv-scanner (checksum-verified)
         id: tool
+        timeout-minutes: 3
         env:
           OSV_VERSION: ${{ steps.pin.outputs.version }}
           OSV_SHA: ${{ steps.pin.outputs.sha256 }}
@@ -106,6 +107,7 @@ jobs:
       # not run or found no packages - so the status is kept and both non-zero shapes are reported.
       - name: Scan the lockfiles
         id: scan
+        timeout-minutes: 5
         env:
           OSV_BIN: ${{ steps.tool.outputs.path }}
         run: |
@@ -132,12 +134,12 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # ORDER: !cancelled() alone, not scan.outcome == 'success' - a setup step that failed before
-      # the scan (pin read, download, SBOM) leaves the status unset and must open the issue too,
-      # because a sweep that cannot run at all is an alert and not silence. GH_REPO lets gh name
-      # the repository even when checkout was the step that failed.
+      # ORDER: a setup step that failed before the scan (pin read, download, SBOM) leaves the status
+      # unset, and `null != '0'` coerces to false - the outcome clause is what still opens the issue.
+      # The scan and download steps carry their own timeouts so a hang fails a step instead of
+      # cancelling the job, and GH_REPO lets gh name the repository when checkout failed.
       - name: Open or update the advisory issue
-        if: ${{ !cancelled() && steps.scan.outputs.status != '0' }}
+        if: ${{ !cancelled() && (steps.scan.outcome != 'success' || steps.scan.outputs.status != '0') }}
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

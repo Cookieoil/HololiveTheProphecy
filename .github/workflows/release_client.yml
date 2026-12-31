@@ -486,9 +486,10 @@ jobs:
     steps:
       # Block-mode egress: this job holds contents:write and BUTLER_API_KEY. The list covers every
       # host its steps reach - GitHub (artifact download, `gh release`, asset upload on
-      # uploads.github.com, and the release download the itch step makes), the Sigstore trusted
-      # root and transparency log `gh attestation verify` reads, and itch's butler broker the
-      # optional upload pushes to. A new host in a step below must be named here.
+      # uploads.github.com, and the release download the itch step makes), both Sigstore trusted
+      # roots and the transparency log `gh attestation verify` reads, and itch's butler broker
+      # plus the GCS bucket `butler push` uploads the build to. A new host in a step below must
+      # be named here.
       - name: Harden the runner (block egress)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
@@ -501,7 +502,9 @@ jobs:
             *.actions.githubusercontent.com:443
             *.blob.core.windows.net:443
             tuf-repo-cdn.sigstore.dev:443
+            tuf-repo.github.com:443
             rekor.sigstore.dev:443
+            storage.googleapis.com:443
             *.itch.zone:443
             itch.io:443
             *.itch.io:443
@@ -515,7 +518,8 @@ jobs:
       # An artifact handed over from an earlier job is not proof: the checksums the build wrote are
       # re-checked and the keyless provenance `build` attested is verified against this repository,
       # so a tampered or mismatched archive cannot become a release asset. Verification fetches the
-      # Sigstore trusted root (tuf-repo-cdn.sigstore.dev), which the audit-mode egress above logs.
+      # Sigstore trusted roots (tuf-repo-cdn.sigstore.dev, tuf-repo.github.com), which the
+      # block-mode egress above allows.
       - name: Verify the archives (SHA256SUMS and build provenance)
         timeout-minutes: 5
         env:

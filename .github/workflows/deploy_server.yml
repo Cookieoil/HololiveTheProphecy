@@ -128,7 +128,7 @@ jobs:
         run: |
           set -euo pipefail
           EXISTING="$(gh issue list --state open --search 'Deploy Server failed in:title' --json number --jq '.[0].number // ""')"
-          BODY="Deploy Server failed on ${GITHUB_SHA} (staging: ${STAGING_RESULT:-unknown}, production: ${PRODUCTION_RESULT:-unknown}). A failed post-deploy probe has already rolled the Edge Function back; SQL migrations are forward-only and stay applied - Server/OPS_RUNBOOK.md section 1. Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          BODY="Deploy Server failed on ${GITHUB_SHA} (staging: ${STAGING_RESULT:-unknown}, production: ${PRODUCTION_RESULT:-unknown}). A failed post-deploy probe attempts an automatic rollback of the Edge Function and SQL migrations are forward-only and stay applied, so read the run log before acting - Server/OPS_RUNBOOK.md section 1. Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           if [ -n "$EXISTING" ]; then
             gh issue comment "$EXISTING" --body "$BODY"
           else

@@ -88,8 +88,7 @@ check(
     "decide picks the matching asset and hashes it",
     decision.version == "1.1.0"
     and decision.sha256 == expected_sha
-    and "14.0 day(s) old" in decision.note
-    and not decision.blocking,
+    and "14.0 day(s) old" in decision.note,
     f"{decision}",
 )
 decision = bump.decide(
@@ -99,8 +98,8 @@ decision = bump.decide(
     lambda url: payload,
 )
 check(
-    "decide refuses a release with no matching asset and flags it blocking",
-    decision.version is None and "no asset named" in decision.note and decision.blocking,
+    "decide refuses a release with no matching asset",
+    decision.version is None and "no asset named" in decision.note,
     f"{decision}",
 )
 decision = bump.decide(
@@ -110,8 +109,8 @@ decision = bump.decide(
     lambda url: payload,
 )
 check(
-    "decide refuses an unreadable tag and flags it blocking",
-    decision.version is None and "unreadable" in decision.note and decision.blocking,
+    "decide refuses an unreadable tag",
+    decision.version is None and "unreadable" in decision.note,
     f"{decision}",
 )
 
@@ -179,6 +178,28 @@ check(
     and "published_at" in pick.reason,
     f"{pick}",
 )
+pick = bump.pick_release([], "1.0.0", NOW, 7)
+check(
+    "pick_release treats an empty release list as a lookup failure, not a current pin",
+    pick.release is None and "empty" in pick.reason and pick.unreadable != (),
+    f"{pick}",
+)
+
+single_pin = workflow_text({"ALPHA": ("1.0.0", SHA_A)})
+duplicated_pin = single_pin + single_pin
+check(
+    "current_pin refuses a pin whose lines appear more than once",
+    bump.current_pin(single_pin, "ALPHA") == ("1.0.0", SHA_A)
+    and bump.current_pin(duplicated_pin, "ALPHA") is None,
+)
+try:
+    bump.plan_updates(
+        duplicated_pin, NOW, 7, lambda repo: by_repo[repo], lambda url: payload, pins=(ALPHA,)
+    )
+except ValueError:
+    check("plan_updates refuses a duplicated pin pair even when no bump is due", True)
+else:
+    check("plan_updates refuses a duplicated pin pair even when no bump is due", False, "no ValueError")
 
 text = workflow_text({"ALPHA": ("1.0.0", SHA_A), "BETA": ("2.0.0", SHA_B)})
 rewritten = bump.rewrite_pin(text, "ALPHA", "1.1.0", "c" * 64)
@@ -269,6 +290,19 @@ check(
     "          ALPHA_VERSION=1.0.0\n" in new_text
     and len(changes) == 0
     and any("alpha" in failure and "not a readable version" in failure for failure in failures),
+    f"{changes} {failures}",
+)
+
+empty_releases = {"acme/alpha": [], "acme/beta": by_repo["acme/beta"]}
+new_text, changes, notes, failures = bump.plan_updates(
+    text, NOW, 7, lambda repo: empty_releases[repo], lambda url: payload, pins=(ALPHA, BETA)
+)
+check(
+    "plan_updates records an empty release list as a lookup failure instead of reporting the pin current",
+    "          ALPHA_VERSION=1.0.0\n" in new_text
+    and "          BETA_VERSION=2.0.0\n" in new_text
+    and len(changes) == 0
+    and any("alpha" in failure and "release list is empty" in failure for failure in failures),
     f"{changes} {failures}",
 )
 

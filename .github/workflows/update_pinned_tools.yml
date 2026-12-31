@@ -31,11 +31,6 @@ jobs:
     name: Bump the checksum-pinned CI tools
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # issues: write is for the failure-issue step at the end of this job only; the workflow
-    # level stays read-only so no other job (or a future one) inherits it.
-    permissions:
-      contents: read
-      issues: write
     steps:
       # Block-mode egress: this job pushes a branch and opens a pull request with the bot token,
       # and reaches only GitHub (the API, the release asset downloads and the push/pull-request
@@ -152,11 +147,30 @@ jobs:
           echo "::error::Tools/bump_pinned_tools.py exited ${BUMP_STATUS}: an upstream release list or asset could not be read, so a pinned tool may be ageing out. Bumps that did resolve were still proposed above."
           exit 1
 
-      # The scheduled run is the one nobody watches: a red Monday fails silently the moment a
-      # secret or the release list stops answering. One tracking issue (commented on when it
-      # repeats) is the shape release_client.yml, balance_sim.yml and dependency_audit.yml use.
+  # The scheduled run is the one nobody watches: a red Monday fails silently the moment a secret
+  # or the release list stops answering. A separate job (the shape release_client.yml's
+  # nightly-alert and both deploy-alert jobs use) keeps the bump job free of any job-level write
+  # permission, and its `always()` catches a timeout-cancelled bump too.
+  update-alert:
+    name: Report a failed pinned-tool bump
+    needs: [update]
+    if: ${{ always() && github.event_name == 'schedule' && (needs.update.result == 'failure' || needs.update.result == 'cancelled') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      # Block-mode egress: this job holds issues:write and reaches only the GitHub API through gh.
+      - name: Harden the runner (block egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+
       - name: Open or update the failure issue
-        if: failure() && github.event_name == 'schedule'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

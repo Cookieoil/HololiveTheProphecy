@@ -83,7 +83,7 @@ jobs:
           echo "verdict=failing" >> "$GITHUB_OUTPUT"
 
       # The marker keeps the half-hourly tick from repeating the same note for one head while
-      # main is still broken.
+      # main is still broken; the issue body carries it too, so the tick after the create finds it.
       - name: Open or update the failure issue
         if: steps.check.outputs.verdict == 'failing'
         env:
@@ -94,17 +94,17 @@ jobs:
         run: |
           set -euo pipefail
           EXISTING="$(gh issue list --state open --search 'Validate Game Data failed on main in:title' --json number --jq '.[0].number // ""')"
-          BODY="Validate Game Data has failed ${RUN_COUNT} time(s) on main head ${HEAD_SHA} and has not succeeded. Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          MARKER="<!-- ensure-main-validated:${HEAD_SHA} -->"
+          BODY="${MARKER}"$'\n'"Validate Game Data has failed ${RUN_COUNT} time(s) on main head ${HEAD_SHA} and has not succeeded. Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           if [ -n "$EXISTING" ]; then
-            MARKER="<!-- ensure-main-validated:${HEAD_SHA} -->"
-            SEEN="$(gh issue view "$EXISTING" --json comments --jq "[.comments[].body | select(contains(\"${MARKER}\"))] | length")"
+            SEEN="$(gh issue view "$EXISTING" --json body,comments --jq "[.body, (.comments[].body)] | map(select(contains(\"${MARKER}\"))) | length")"
             if [ "$SEEN" != "0" ]; then
               echo "main ${HEAD_SHA} is already recorded on issue #${EXISTING}."
               exit 0
             fi
-            gh issue comment "$EXISTING" --body "$(printf '%s\n%s' "$MARKER" "$BODY")"
+            gh issue comment "$EXISTING" --body "$BODY"
           else
-            gh issue create --title "Validate Game Data failed on main ${HEAD_SHA}" --body "${BODY}"
+            gh issue create --title "Validate Game Data failed on main ${HEAD_SHA}" --body "$BODY"
           fi
 
       - name: Close the failure issue once a head passed
