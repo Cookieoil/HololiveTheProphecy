@@ -960,6 +960,8 @@ check(
     'python3 Tools/bump_pinned_tools.py || status=$?' in update_bump
     and 'echo "status=$status" >> "$GITHUB_OUTPUT"' in update_bump
     and "steps.bump.outputs.status != '0'" in update_fail
+    and "BUMP_STATUS: ${{ steps.bump.outputs.status }}" in update_fail
+    and "exited ${BUMP_STATUS}:" in update_fail
     and "exit 1" in update_fail,
     update_fail,
 )
