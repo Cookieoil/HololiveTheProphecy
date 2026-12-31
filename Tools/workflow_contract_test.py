@@ -205,6 +205,7 @@ check(
     and "UI_RESULT: ${{ needs.ui.result }}" in project_step
     and 'if [ "${HEADLESS_RESULT}" != "success" ]; then' in project_step
     and 'if [ "${UI_RESULT}" != "success" ]; then' in project_step
+    and project_step.count("failed=1") == 2
     and 'exit "$failed"' in project_step,
     project_step[-200:],
 )
@@ -1045,6 +1046,29 @@ def gh_check_stub(rows: list[tuple[str, str]]) -> str:
 
 bash_exec = find_bash()
 if bash_exec:
+    aggregator = step_run_script(
+        job_block(validate, "project"), "Require every suite job to have passed"
+    )
+    aggregator_ok = run_workflow_script(
+        aggregator, "", {"HEADLESS_RESULT": "success", "UI_RESULT": "success"}
+    )[0]
+    aggregator_bad = {
+        (head, ui): run_workflow_script(
+            aggregator, "", {"HEADLESS_RESULT": head, "UI_RESULT": ui}
+        )[0]
+        for head, ui in (
+            ("failure", "success"),
+            ("success", "failure"),
+            ("skipped", "success"),
+            ("success", "skipped"),
+            ("failure", "failure"),
+        )
+    }
+    check(
+        "the Scripts and tests aggregator exits 0 only when both suite jobs succeeded",
+        aggregator_ok == 0 and all(code != 0 for code in aggregator_bad.values()),
+        f"ok={aggregator_ok} bad={aggregator_bad}",
+    )
     server_gate = step_run_script(job_block(deploy_server, "supabase"), "Require the commit's required checks")
     gateway_gate = step_run_script(deploy_gateway_job, "Require the commit's required checks")
     rollback_script = step_run_script(
