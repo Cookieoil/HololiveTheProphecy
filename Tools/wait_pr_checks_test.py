@@ -177,17 +177,31 @@ check("...quoting the message that explains it",
 gh = fixture([("[" + pending("Scripts and tests") + "]", 8),
               ("[" + pending("Scripts and tests") + "]", 8),
               ("[" + green("Scripts and tests") + "]", 0)])
-code, out = run("-Pr", "7", "-Interval", "1", "-GhPath", str(gh))
+code, out = run("-Pr", "7", "-AllowWait", "-Interval", "1", "-GhPath", str(gh))
 calls = int((gh.parent / "calls.txt").read_text(encoding="utf-8").strip())
-check("the wait polls until the checks finish instead of classifying once",
+check("the -AllowWait wait polls until the checks finish instead of classifying once",
       code == 0 and calls == 3, f"{code} {calls}")
 check("...and reports the number of polls beside the verdict", "3 poll(s)" in out, tail(out))
 
 gh = fixture([("[" + pending("Scripts and tests") + "]", 8)])
-code, out = run("-Pr", "7", "-Interval", "1", "-TimeoutSeconds", "1", "-GhPath", str(gh))
+code, out = run("-Pr", "7", "-AllowWait", "-Interval", "1", "-TimeoutSeconds", "1", "-GhPath", str(gh))
 check("a wait that times out exits 1: a stuck runner is a failure, not an infinite wait",
       code == 1, str(code))
 check("...saying it timed out rather than that the checks failed", "timeout 1s" in out, tail(out))
+
+# WHY: a bare wait held a turn for hours; auto-merge lands the PR, so the wait is refused.
+gh = fixture([("[" + pending("Scripts and tests") + "]", 8)])
+code, out = run("-Pr", "7", "-GhPath", str(gh))
+check("a blocking wait without -AllowWait is refused with exit 2",
+      code == 2 and "-AllowWait" in out, tail(out))
+check("...naming the auto-merge that ends the turn instead",
+      "gh pr merge 7 --auto --merge" in out, tail(out))
+check("...and never asking gh a single time", not (gh.parent / "calls.txt").exists(), tail(out))
+
+gh = fixture([("[" + green("validate") + "]", 0)])
+_, out = run("-Pr", "7", "-Once", "-GhPath", str(gh))
+check("-Once is not refused: it reads the verdict and returns",
+      "PASSED: PR #7" in out and "-AllowWait" not in out, tail(out))
 
 # --------------------------------------------------- the verdict survives a detached job's log
 # Tools/bg_run.ps1 surfaces only lines starting PASS/FAIL/SKIP/VERIFIED/OK, so a verdict line that
