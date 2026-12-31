@@ -37,6 +37,7 @@ import shutil
 import tempfile
 import threading
 from pathlib import Path
+from urllib.parse import urlsplit
 
 MODULE = Path(__file__).with_name("fetch_research.py")
 WORK = Path(tempfile.mkdtemp(prefix="fetch-research-test-"))
@@ -913,9 +914,21 @@ check("a blank --query is refused instead of reading as no filter",
 def _research_fetch(url: str, timeout: int) -> str:
     if url.startswith(fetch_research.SEARCH_URL):
         return BING_RSS
-    if url.startswith("https://docs.godotengine.org"):
+    parts = urlsplit(url)
+    if parts.scheme == "https" and parts.hostname == "docs.godotengine.org":
         return PAGE
     raise fetch_research.FetchError(f"could not fetch `{url}`: 404", 404)
+
+
+lookalike_refused = False
+try:
+    _research_fetch("https://docs.godotengine.org.evil.example/x.html", 10)
+except fetch_research.FetchError:
+    lookalike_refused = True
+check(
+    "the docs host is matched by hostname, so a lookalike prefix host is refused",
+    _research_fetch("https://docs.godotengine.org/en/stable/x.html", 10) == PAGE and lookalike_refused,
+)
 
 
 fetch_research.fetch_url = _research_fetch

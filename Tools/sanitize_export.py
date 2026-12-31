@@ -249,7 +249,7 @@ def build_pck(pack: Pck) -> bytes:
         offset = len(out) - file_base
         out.extend(entry.data)
         records.append((entry.path, offset, len(entry.data),
-                        hashlib.md5(entry.data).digest(), entry.flags))
+                        hashlib.md5(entry.data, usedforsecurity=False).digest(), entry.flags))
     out.extend(b"\x00" * ((PCK_PADDING - len(out) % PCK_PADDING) % PCK_PADDING))
     struct.pack_into("<Q", out, 32, len(out))
     out.extend(struct.pack("<I", len(records)))

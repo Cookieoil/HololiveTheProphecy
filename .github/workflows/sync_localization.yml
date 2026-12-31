@@ -48,12 +48,17 @@ jobs:
       # actions: write lets the final step dispatch Validate Game Data on the sync branch.
       actions: write
     steps:
-      # Audit-mode egress logging: this job pushes with a write token and arms auto-merge -
-      # blocking waits on an audited run to name its endpoints.
-      - name: Harden the runner (audit egress)
+      # Block-mode egress: this job pushes with a write token and arms auto-merge, so every
+      # host it may reach is named.
+      - name: Harden the runner (block egress)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            *.githubusercontent.com:443
+            *.actions.githubusercontent.com:443
 
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

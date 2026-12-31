@@ -303,6 +303,13 @@ check(
     "did not run" in report and "FRESH_REVIEW_API_KEY" in report,
     report,
 )
+fresh_review_source = MODULE.read_text(encoding="utf-8")
+check(
+    "the missing-key reason names FRESH_REVIEW_API_KEY literally, without interpolating API_KEY_ENV",
+    'reason = "no API key configured (`FRESH_REVIEW_API_KEY` is unset)"' in fresh_review_source
+    and "{API_KEY_ENV}" not in fresh_review_source,
+    "",
+)
 
 no_diff = FakeTransport(answer(high_finding()))
 code, report = fresh_review.run(review_text="", diff_text="   \n", api_key="k-test", transport=no_diff)

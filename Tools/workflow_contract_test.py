@@ -188,6 +188,45 @@ check(
     and 'if [ "${PR_AUTHOR:-}" = "dependabot[bot]" ]; then' in fresh_review_step,
 )
 
+# parallel-suite aggregator contract: the required "Scripts and tests" check name survives the split
+project_job = job_block(validate, "project")
+project_step = dict(step_blocks(project_job)).get("Require every suite job to have passed", "")
+check(
+    "the project job keeps the Scripts and tests name and waits on both suite jobs",
+    "  project:\n" in validate
+    and "    name: Scripts and tests" in project_job
+    and "    needs: [headless, ui]" in project_job
+    and "    if: ${{ !cancelled() }}" in project_job,
+    project_job[:200],
+)
+check(
+    "the aggregator fails unless both the headless and UI jobs succeeded",
+    "HEADLESS_RESULT: ${{ needs.headless.result }}" in project_step
+    and "UI_RESULT: ${{ needs.ui.result }}" in project_step
+    and 'if [ "${HEADLESS_RESULT}" != "success" ]; then' in project_step
+    and 'if [ "${UI_RESULT}" != "success" ]; then' in project_step
+    and project_step.count("failed=1") == 2
+    and 'exit "$failed"' in project_step,
+    project_step[-200:],
+)
+check(
+    "the headless and UI suites are two separate jobs carrying their own names",
+    "  headless:\n" in validate
+    and "    name: Headless Godot suites" in job_block(validate, "headless")
+    and "  ui:\n" in validate
+    and "    name: Rendered UI suites" in job_block(validate, "ui"),
+)
+codeql_workflow = read_workflow("codeql.yml")
+codeql_config = (ROOT / ".github" / "codeql" / "codeql-config.yml").read_text(encoding="utf-8")
+check(
+    "CodeQL passes the repo config file, which ignores addons/ and Trash/",
+    "config-file: ./.github/codeql/codeql-config.yml" in codeql_workflow
+    and re.search(r"(?m)^paths-ignore:\s*$", codeql_config) is not None
+    and "  - addons/**" in codeql_config
+    and "  - Trash/**" in codeql_config,
+    codeql_config,
+)
+
 # Dependabot auto-merge contract
 dependabot = read_workflow("dependabot_auto_merge.yml")
 dependabot_code = non_comment_lines(dependabot)
@@ -448,6 +487,16 @@ harden_blocked = [
             "security.ubuntu.com:80",
         ],
     ),
+    (
+        "sync_localization.yml",
+        "sync",
+        [
+            "github.com:443",
+            "api.github.com:443",
+            "*.githubusercontent.com:443",
+            "*.actions.githubusercontent.com:443",
+        ],
+    ),
 ]
 for workflow_name, job_name, expected_hosts in harden_blocked:
     harden_step = dict(step_blocks(job_block(read_workflow(workflow_name), job_name))).get(
@@ -461,7 +510,6 @@ for workflow_name, job_name, expected_hosts in harden_blocked:
     )
 for workflow_name, job_name in (
     ("health_check.yml", "health"),
-    ("sync_localization.yml", "sync"),
     ("release_client.yml", "publish"),
 ):
     audit_step = dict(step_blocks(job_block(read_workflow(workflow_name), job_name))).get(
@@ -998,6 +1046,29 @@ def gh_check_stub(rows: list[tuple[str, str]]) -> str:
 
 bash_exec = find_bash()
 if bash_exec:
+    aggregator = step_run_script(
+        job_block(validate, "project"), "Require every suite job to have passed"
+    )
+    aggregator_ok = run_workflow_script(
+        aggregator, "", {"HEADLESS_RESULT": "success", "UI_RESULT": "success"}
+    )[0]
+    aggregator_bad = {
+        (head, ui): run_workflow_script(
+            aggregator, "", {"HEADLESS_RESULT": head, "UI_RESULT": ui}
+        )[0]
+        for head, ui in (
+            ("failure", "success"),
+            ("success", "failure"),
+            ("skipped", "success"),
+            ("success", "skipped"),
+            ("failure", "failure"),
+        )
+    }
+    check(
+        "the Scripts and tests aggregator exits 0 only when both suite jobs succeeded",
+        aggregator_ok == 0 and all(code != 0 for code in aggregator_bad.values()),
+        f"ok={aggregator_ok} bad={aggregator_bad}",
+    )
     server_gate = step_run_script(job_block(deploy_server, "supabase"), "Require the commit's required checks")
     gateway_gate = step_run_script(deploy_gateway_job, "Require the commit's required checks")
     rollback_script = step_run_script(
