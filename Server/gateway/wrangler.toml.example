@@ -29,7 +29,7 @@ compatibility_date = "2025-01-01"
 # points at a custom route, turn it off - and never before, because a Worker with no route and
 # `workers_dev = false` answers on no hostname at all.
 #
-# `.github/workflows/deploy_gateway.yml` renders this file from repository variables at deploy
+# `.github/workflows/deploy_gateway_environment.yml` renders this file from repository variables at deploy
 # time (`GATEWAY_WORKERS_DEV`, `GATEWAY_ROUTE_PATTERN`, `GATEWAY_ZONE_NAME`, `GATEWAY_NAME`,
 # `EDGE_*`, `SUPABASE_INGEST_URL`), so this template is what that render is modelled on, not a
 # file the deploy reads.

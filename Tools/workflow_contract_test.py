@@ -36,6 +36,18 @@ def read_workflow(name: str) -> str:
     return (WORKFLOWS / name).read_text(encoding="utf-8")
 
 
+def project_godot_telemetry(key: str) -> str:
+    """One value out of project.godot's [telemetry] section, the way the probes read it."""
+    in_section = False
+    for line in (ROOT / "project.godot").read_text(encoding="utf-8").splitlines():
+        if line.startswith("["):
+            in_section = line.strip() == "[telemetry]"
+            continue
+        if in_section and line.startswith(f"{key}="):
+            return line.split("=", 1)[1].strip().strip('"')
+    return ""
+
+
 def job_block(text: str, job: str) -> str:
     """The text of one top-level job, from its header to the next job header or EOF."""
     marker = f"\n  {job}:\n"
@@ -199,8 +211,9 @@ check(
     all("--delete-branch" not in line for line in sync_code),
 )
 
-# gateway rollback contract
-gateway = read_workflow("deploy_gateway.yml")
+# gateway rollback contract: the job lives in the reusable workflow the entry calls per environment
+gateway = read_workflow("deploy_gateway_environment.yml")
+gateway_entry = read_workflow("deploy_gateway.yml")
 rollback_name = "- name: Roll back a failed production deploy"
 rollback_at = gateway.find(rollback_name)
 assert_at = gateway.find("- name: Assert a direct hit is refused")
@@ -209,8 +222,8 @@ check("the gateway rollback step exists", rollback_at >= 0)
 check("the rollback step sits after the post-deploy checks", 0 <= assert_at < rollback_at)
 rollback = gateway[rollback_at:rollback_at + 1200] if rollback_at >= 0 else ""
 check(
-    "the rollback condition requires failure, production, configuration and a successful deploy",
-    "        if: ${{ failure() && inputs.target_environment != 'staging' && steps.config.outputs.configured == 'true' && steps.deploy.outcome == 'success' }}"
+    "the rollback condition requires failure, configuration and a successful deploy",
+    "        if: ${{ failure() && steps.config.outputs.configured == 'true' && steps.deploy.outcome == 'success' }}"
     in rollback,
 )
 check(
@@ -538,7 +551,7 @@ check(
 )
 check(
     "the auto-merge guard uses the same prefix deploy_gateway pushes on",
-    '- "Server/gateway/**"' in gateway and "grep -q '^Server/gateway/'" in dependabot,
+    '- "Server/gateway/**"' in gateway_entry and "grep -q '^Server/gateway/'" in dependabot,
 )
 
 # repository security posture
@@ -648,7 +661,8 @@ for workflow_name, heavy_job, path_regex in gatekeeper_cases:
     )
 
 # deploy gates: the commit carries its own check runs; a failed probe rolls the function back
-deploy_server = read_workflow("deploy_server.yml")
+deploy_server = read_workflow("deploy_server_environment.yml")
+deploy_server_entry = read_workflow("deploy_server.yml")
 deploy_gateway_job = job_block(gateway, "gateway")
 deploy_server_steps = dict(step_blocks(job_block(deploy_server, "supabase")))
 deploy_rollback = deploy_server_steps.get("Roll back the Edge Function on a failed probe", "")
@@ -688,6 +702,128 @@ check(
     "--seeds 200 --max-turns 50" in balance
     and "if: github.event_name == 'schedule'" in balance,
 )
+
+def indented_block(text: str, header_pattern: str, indent: int) -> list[str]:
+    """Lines inside the block a header line opens, until a line at `indent` or shallower."""
+    lines = text.splitlines()
+    header = re.compile(header_pattern)
+    for index, line in enumerate(lines):
+        if not header.match(line):
+            continue
+        block: list[str] = []
+        for rest in lines[index + 1:]:
+            if rest.strip() and not rest.lstrip().startswith("#"):
+                if len(rest) - len(rest.lstrip()) <= indent:
+                    break
+            block.append(rest)
+        return block
+    return []
+
+
+def declared_call_secrets(text: str) -> set[str]:
+    """The secret names a reusable workflow declares under on.workflow_call.secrets."""
+    trigger = indented_block(text, r"^  workflow_call:\s*$", 2)
+    section = indented_block("\n".join(trigger), r"^    secrets:\s*$", 4)
+    return set(re.findall(r"(?m)^      ([A-Z0-9_]+):\s*$", "\n".join(section)))
+
+
+def passed_secrets(job_text: str) -> dict[str, str]:
+    """`NAME -> NAME` for the secrets a calling job passes by name from `secrets.<same name>`."""
+    section = indented_block(job_text, r"^    secrets:\s*$", 4)
+    return dict(
+        re.findall(
+            r"(?m)^      ([A-Z0-9_]+):\s*\$\{\{\s*secrets\.([A-Z0-9_]+)\s*\}\}\s*$",
+            "\n".join(section),
+        )
+    )
+
+
+# staging -> production promotion: a push rehearses on staging and promotes only a passing one
+promotion_cases = (
+    ("deploy_server.yml", "deploy_server_environment.yml", "supabase", "deploy-server"),
+    ("deploy_gateway.yml", "deploy_gateway_environment.yml", "gateway", "deploy-gateway"),
+)
+for entry_name, environment_name, job_name, lock_prefix in promotion_cases:
+    entry = read_workflow(entry_name)
+    environment_text = read_workflow(environment_name)
+    staging_caller = job_block(entry, "staging")
+    production_caller = job_block(entry, "production")
+    declared = declared_call_secrets(environment_text)
+    referenced = set(re.findall(r"secrets\.([A-Z0-9_]+)", environment_text))
+    check(
+        f"{entry_name}: a push promotes only a passing, configured rehearsal",
+        "    uses: ./.github/workflows/" + environment_name in staging_caller
+        and "    uses: ./.github/workflows/" + environment_name in production_caller
+        and "      target_environment: staging" in staging_caller
+        and "      target_environment: production" in production_caller
+        and re.search(r"^    needs: \[staging\]\s*$", production_caller, re.M) is not None
+        and "    if: ${{ github.event_name == 'push' || inputs.target_environment == 'staging' }}"
+        in staging_caller
+        and "    if: ${{ !cancelled() && (github.event_name == 'push' || inputs.target_environment == 'production') && (github.event_name != 'push' || (needs.staging.result == 'success' && needs.staging.outputs.configured == 'true')) }}"
+        in production_caller
+        and "    permissions:\n      contents: read\n      checks: read" in staging_caller
+        and "    permissions:\n      contents: read\n      checks: read" in production_caller,
+    )
+    check(
+        f"{entry_name}: each stage holds its own lock, so a rehearsal cannot evict a push run",
+        re.search(r"(?m)^concurrency:", entry) is None
+        and f"    concurrency:\n      group: {lock_prefix}-staging\n      cancel-in-progress: false"
+        in staging_caller
+        and f"    concurrency:\n      group: {lock_prefix}-production\n      cancel-in-progress: false"
+        in production_caller,
+    )
+    check(
+        f"{environment_name}: publishes whether the deploy ran, for the promotion gate",
+        "    outputs:\n      configured:\n" in environment_text
+        and f"        value: ${{{{ jobs.{job_name}.outputs.configured }}}}" in environment_text
+        and "    outputs:\n      configured: ${{ steps.config.outputs.configured }}"
+        in environment_text,
+    )
+    check(
+        f"{entry_name}: passes each deploy secret by name, never with secrets: inherit",
+        bool(declared)
+        and declared == referenced
+        and "    secrets: inherit" not in staging_caller
+        and "    secrets: inherit" not in production_caller
+        and passed_secrets(staging_caller) == {name: name for name in declared}
+        and passed_secrets(production_caller) == {name: name for name in declared},
+        f"declared={sorted(declared)} referenced={sorted(referenced)}",
+    )
+    check(
+        f"{entry_name}: the path filter covers the entry and the reusable workflow it calls",
+        f'      - ".github/workflows/{entry_name}"' in entry
+        and f'      - ".github/workflows/{environment_name}"' in entry,
+    )
+    triggers = trigger_block(environment_text)
+    check(
+        f"{environment_name}: is workflow_call only and binds the environment the caller names",
+        "workflow_call:" in triggers
+        and "push:" not in triggers
+        and "workflow_dispatch:" not in triggers
+        and "      target_environment:" in triggers
+        and "        required: true" in triggers
+        and "        type: string" in triggers
+        and "    environment: ${{ inputs.target_environment }}" in environment_text
+        and "inputs.target_environment || 'production'" not in environment_text
+        and f"  {job_name}:" in environment_text,
+    )
+
+check(
+    "a staging rehearsal is strict: an unproven probe or a production-default Worker fails it",
+    "Guard the staging target" in deploy_server
+    and "::error::no publishable key for the staging deployment" in deploy_server
+    and "::error::the staging Worker name is the production default" in gateway
+    and "::error::no probe endpoint/key for the staging deployment" in gateway
+    and "::error::no probe key for the staging deployment" in gateway,
+)
+check(
+    "a failed probe rolls the deployed function or Worker back on every environment",
+    "        if: ${{ failure() && steps.config.outputs.configured == 'true' && steps.deploy_function.outcome == 'success' && steps.probe.outcome == 'failure' }}"
+    in deploy_rollback
+    and "        if: ${{ failure() && steps.config.outputs.configured == 'true' && steps.deploy.outcome == 'success' }}"
+    in rollback,
+)
+
 
 def step_run_script(job_text: str, step_name: str) -> str:
     """The dedented `run: |` script of one named step, as YAML hands it to the shell."""
@@ -744,7 +880,7 @@ def run_workflow_script(script: str, prelude: str, env_extra: dict[str, str]) ->
     env["CALL_LOG"] = str(log)
     env.update(env_extra)
     proc = subprocess.run([bash_exec, str(step)], check=False, capture_output=True, text=True, env=env)
-    return proc.returncode, log.read_text(encoding="utf-8")
+    return proc.returncode, log.read_text(encoding="utf-8") + proc.stdout
 
 
 def gh_check_stub(rows: list[tuple[str, str]]) -> str:
@@ -817,6 +953,242 @@ if bash_exec:
             for rc, log in rolled_back.values()
         ),
         f"left={left_in_place} rolled={rolled_back}",
+    )
+    guard_script = step_run_script(job_block(deploy_server, "supabase"), "Guard the staging target")
+    pooler_url = (
+        "postgresql://postgres.{ref}:pw@aws-1-us-west-2.pooler.supabase.com:5432/postgres"
+    )
+    guard_match = run_workflow_script(
+        guard_script,
+        "",
+        {
+            "SUPABASE_DB_URL": pooler_url.format(ref="a" * 20),
+            "SUPABASE_PROJECT_REF": "a" * 20,
+        },
+    )
+    guard_mismatch = run_workflow_script(
+        guard_script,
+        "",
+        {
+            "SUPABASE_DB_URL": pooler_url.format(ref="b" * 20),
+            "SUPABASE_PROJECT_REF": "a" * 20,
+        },
+    )
+    check(
+        "deploy_server's staging guard refuses a database URL that names another project",
+        guard_match[0] == 0 and guard_mismatch[0] != 0,
+        f"match={guard_match} mismatch={guard_mismatch}",
+    )
+    guard_empty = run_workflow_script(
+        guard_script,
+        "",
+        {"SUPABASE_DB_URL": "", "SUPABASE_PROJECT_REF": "a" * 20},
+    )
+    guard_unparsed = run_workflow_script(
+        guard_script,
+        "",
+        {
+            "SUPABASE_DB_URL": "postgresql://postgres:pw@db.example.com:5432/postgres",
+            "SUPABASE_PROJECT_REF": "a" * 20,
+        },
+    )
+    check(
+        "deploy_server's staging guard refuses a missing or unreadable database URL",
+        guard_empty[0] != 0 and guard_unparsed[0] != 0,
+        f"empty={guard_empty} unparsed={guard_unparsed}",
+    )
+    server_job = job_block(deploy_server, "supabase")
+    server_probe = step_run_script(server_job, "Probe the deployed endpoint")
+    server_probe_nokey = run_workflow_script(
+        server_probe,
+        "",
+        {
+            "TARGET_ENVIRONMENT": "staging",
+            "SUPABASE_PUBLISHABLE_KEY": "",
+            "SUPABASE_PROJECT_REF": "a" * 20,
+        },
+    )
+    check(
+        "a staging deploy without a publishable key fails the probe instead of promoting",
+        server_probe_nokey[0] != 0
+        and "no publishable key for the staging deployment" in server_probe_nokey[1],
+        server_probe_nokey[1][-400:],
+    )
+    curl_stub = (
+        'curl() {\n  printf "%s" "${STUB_HTTP_CODE}"\n  return 0\n}\n'
+        "sleep() {\n  :\n}\n"
+    )
+    gateway_probe = step_run_script(deploy_gateway_job, "Probe the deployed gateway")
+    gateway_direct = step_run_script(deploy_gateway_job, "Assert a direct hit is refused")
+    gateway_validate = step_run_script(deploy_gateway_job, "Validate the rendered values")
+    gateway_config = step_run_script(deploy_gateway_job, "Check configuration")
+    probe_no_url = run_workflow_script(
+        gateway_probe,
+        curl_stub,
+        {
+            "TARGET_ENVIRONMENT": "staging",
+            "GATEWAY_PROBE_URL": "",
+            "GATEWAY_PROBE_KEY": "sb_publishable_x",
+            "STUB_HTTP_CODE": "200",
+        },
+    )
+    probe_no_key = run_workflow_script(
+        gateway_probe,
+        curl_stub,
+        {
+            "TARGET_ENVIRONMENT": "staging",
+            "GATEWAY_PROBE_URL": "https://elsewhere.example/telemetry-ingest",
+            "GATEWAY_PROBE_KEY": "",
+            "STUB_HTTP_CODE": "200",
+        },
+    )
+    direct_no_key = run_workflow_script(
+        gateway_direct,
+        curl_stub,
+        {
+            "TARGET_ENVIRONMENT": "staging",
+            "SUPABASE_INGEST_URL": "https://aaa.supabase.co/functions/v1/telemetry-ingest",
+            "GATEWAY_PROBE_KEY": "",
+            "SUPABASE_PROJECT_REF": "a" * 20,
+            "STUB_HTTP_CODE": "200",
+        },
+    )
+    worker_default = run_workflow_script(
+        gateway_validate, "", {"TARGET_ENVIRONMENT": "staging", "GATEWAY_NAME": ""}
+    )
+    worker_padded = run_workflow_script(
+        gateway_validate,
+        "",
+        {"TARGET_ENVIRONMENT": "staging", "GATEWAY_NAME": " telemetry-ingest-gateway "},
+    )
+    worker_staging = run_workflow_script(
+        gateway_validate,
+        "",
+        {"TARGET_ENVIRONMENT": "staging", "GATEWAY_NAME": "telemetry-ingest-gateway-staging"},
+    )
+    production_probe = run_workflow_script(
+        gateway_probe,
+        curl_stub,
+        {
+            "TARGET_ENVIRONMENT": "staging",
+            "GATEWAY_PROBE_URL": project_godot_telemetry("endpoint") + "/",
+            "GATEWAY_PROBE_KEY": "sb_publishable_x",
+            "STUB_HTTP_CODE": "200",
+        },
+    )
+    check(
+        "a staging gateway deploy without its probe pair or a non-default Worker name fails",
+        probe_no_url[0] != 0
+        and "no probe endpoint/key for the staging deployment" in probe_no_url[1]
+        and probe_no_key[0] != 0
+        and "no probe endpoint/key for the staging deployment" in probe_no_key[1]
+        and direct_no_key[0] != 0
+        and "no probe key for the staging deployment" in direct_no_key[1]
+        and worker_default[0] != 0
+        and "staging Worker name is the production default" in worker_default[1]
+        and worker_padded[0] != 0
+        and worker_staging[0] == 0,
+    )
+    check(
+        "a staging probe pointed at the production endpoint fails instead of probing live",
+        bool(project_godot_telemetry("endpoint"))
+        and production_probe[0] != 0
+        and "is the production endpoint" in production_probe[1],
+        production_probe[1][-300:],
+    )
+    gateway_config_push = run_workflow_script(
+        gateway_config,
+        "",
+        {
+            "GITHUB_EVENT_NAME": "push",
+            "TARGET_ENVIRONMENT": "staging",
+            "CLOUDFLARE_API_TOKEN": "",
+            "CLOUDFLARE_ACCOUNT_ID": "",
+            "SUPABASE_PROJECT_REF": "",
+        },
+    )
+    gateway_config_dispatch = run_workflow_script(
+        gateway_config,
+        "",
+        {
+            "GITHUB_EVENT_NAME": "workflow_dispatch",
+            "TARGET_ENVIRONMENT": "staging",
+            "CLOUDFLARE_API_TOKEN": "",
+            "CLOUDFLARE_ACCOUNT_ID": "",
+            "SUPABASE_PROJECT_REF": "",
+        },
+    )
+    check(
+        "an unconfigured staging gateway fails a push and skips a dispatch",
+        gateway_config_push[0] != 0
+        and "staging environment is not configured" in gateway_config_push[1]
+        and gateway_config_dispatch[0] == 0,
+    )
+    probe_staging = run_workflow_script(
+        gateway_probe,
+        curl_stub,
+        {
+            "TARGET_ENVIRONMENT": "staging",
+            "GATEWAY_PROBE_URL": "https://elsewhere.example/telemetry-ingest",
+            "GATEWAY_PROBE_KEY": "sb_publishable_x",
+            "STUB_HTTP_CODE": "503",
+        },
+    )
+    direct_staging = {
+        code: run_workflow_script(
+            gateway_direct,
+            curl_stub,
+            {
+                "TARGET_ENVIRONMENT": "staging",
+                "SUPABASE_INGEST_URL": "https://aaa.supabase.co/functions/v1/telemetry-ingest",
+                "GATEWAY_PROBE_KEY": "sb_publishable_x",
+                "SUPABASE_PROJECT_REF": "a" * 20,
+                "STUB_HTTP_CODE": code,
+            },
+        )
+        for code in ("000", "429", "503")
+    }
+    check(
+        "a staging gateway probe or direct-hit that cannot complete fails instead of warning",
+        probe_staging[0] != 0
+        and "answered HTTP 503" in probe_staging[1]
+        and all(
+            rc != 0 and "could not run on staging" in log
+            for rc, log in direct_staging.values()
+        ),
+        f"probe={probe_staging} direct={ {c: r for c, r in direct_staging.items()} }",
+    )
+    config_staging = step_run_script(server_job, "Check configuration")
+    config_push = run_workflow_script(
+        config_staging,
+        "",
+        {
+            "GITHUB_EVENT_NAME": "push",
+            "TARGET_ENVIRONMENT": "staging",
+            "SUPABASE_PROJECT_REF": "",
+            "SUPABASE_ACCESS_TOKEN": "",
+            "SUPABASE_DB_PASSWORD": "",
+            "SUPABASE_DB_URL": "",
+        },
+    )
+    config_dispatch = run_workflow_script(
+        config_staging,
+        "",
+        {
+            "GITHUB_EVENT_NAME": "workflow_dispatch",
+            "TARGET_ENVIRONMENT": "staging",
+            "SUPABASE_PROJECT_REF": "",
+            "SUPABASE_ACCESS_TOKEN": "",
+            "SUPABASE_DB_PASSWORD": "",
+            "SUPABASE_DB_URL": "",
+        },
+    )
+    check(
+        "an unconfigured staging environment fails a push instead of a green silent skip",
+        config_push[0] != 0
+        and "staging environment is not configured" in config_push[1]
+        and config_dispatch[0] == 0,
+        f"push={config_push} dispatch={config_dispatch}",
     )
 
 failures = [entry for entry in results if not entry[1]]
