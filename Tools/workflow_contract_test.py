@@ -777,6 +777,47 @@ harden_blocked = [
             "osv-vulnerabilities.storage.googleapis.com:443",
         ],
     ),
+    (
+        "release_client.yml",
+        "publish",
+        [
+            "github.com:443",
+            "api.github.com:443",
+            "uploads.github.com:443",
+            "*.githubusercontent.com:443",
+            "*.actions.githubusercontent.com:443",
+            "*.blob.core.windows.net:443",
+            "tuf-repo-cdn.sigstore.dev:443",
+            "rekor.sigstore.dev:443",
+            "*.itch.zone:443",
+            "itch.io:443",
+            "*.itch.io:443",
+        ],
+    ),
+    (
+        "ensure_main_validated.yml",
+        "ensure",
+        [
+            "github.com:443",
+            "api.github.com:443",
+        ],
+    ),
+    (
+        "deploy_server.yml",
+        "deploy-alert",
+        [
+            "github.com:443",
+            "api.github.com:443",
+        ],
+    ),
+    (
+        "deploy_gateway.yml",
+        "deploy-alert",
+        [
+            "github.com:443",
+            "api.github.com:443",
+        ],
+    ),
 ]
 for workflow_name, job_name, expected_hosts in harden_blocked:
     harden_step = dict(step_blocks(job_block(read_workflow(workflow_name), job_name))).get(
@@ -788,10 +829,7 @@ for workflow_name, job_name, expected_hosts in harden_blocked:
         "egress-policy: block" in harden_step and sorted(listed) == sorted(expected_hosts),
         f"expected={sorted(expected_hosts)} got={sorted(listed)}",
     )
-for workflow_name, job_name in (
-    ("health_check.yml", "health"),
-    ("release_client.yml", "publish"),
-):
+for workflow_name, job_name in (("health_check.yml", "health"),):
     audit_step = dict(step_blocks(job_block(read_workflow(workflow_name), job_name))).get(
         "Harden the runner (audit egress)", ""
     )
@@ -1217,7 +1255,7 @@ check(
     )
     and "\npermissions:\n  contents: read\n" in update_tools
     and "egress-policy: block" in update_tools_job
-    and "    permissions:\n" not in update_tools_job,
+    and "    permissions:\n      contents: read\n      issues: write\n" in update_tools_job,
 )
 
 

@@ -94,3 +94,43 @@ jobs:
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
       SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
       SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+
+  # A deploy that failed - or one whose post-deploy probe rolled the function back - leaves
+  # production behind `main`, and the only symptom is a red run in an Actions tab nobody
+  # watches. One tracking issue (commented on when it repeats) is the shape release_client.yml,
+  # balance_sim.yml and dependency_audit.yml use, and the stage results in the body say which
+  # half failed.
+  deploy-alert:
+    name: Report a failed deploy
+    needs: [staging, production]
+    if: ${{ always() && (needs.staging.result == 'failure' || needs.production.result == 'failure' || needs.staging.result == 'cancelled' || needs.production.result == 'cancelled') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      # Block-mode egress: this job holds issues:write and reaches only the GitHub API through gh.
+      - name: Harden the runner (block egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+
+      - name: Open or update the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          STAGING_RESULT: ${{ needs.staging.result }}
+          PRODUCTION_RESULT: ${{ needs.production.result }}
+        run: |
+          set -euo pipefail
+          EXISTING="$(gh issue list --state open --search 'Deploy Server failed in:title' --json number --jq '.[0].number // ""')"
+          BODY="Deploy Server failed on ${GITHUB_SHA} (staging: ${STAGING_RESULT:-unknown}, production: ${PRODUCTION_RESULT:-unknown}). A failed post-deploy probe has already rolled the Edge Function back; SQL migrations are forward-only and stay applied - Server/OPS_RUNBOOK.md section 1. Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --body "$BODY"
+          else
+            gh issue create --title "Deploy Server failed on ${GITHUB_SHA}" --body "$BODY"
+          fi

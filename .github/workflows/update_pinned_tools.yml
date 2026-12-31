@@ -31,6 +31,11 @@ jobs:
     name: Bump the checksum-pinned CI tools
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # issues: write is for the failure-issue step at the end of this job only; the workflow
+    # level stays read-only so no other job (or a future one) inherits it.
+    permissions:
+      contents: read
+      issues: write
     steps:
       # Block-mode egress: this job pushes a branch and opens a pull request with the bot token,
       # and reaches only GitHub (the API, the release asset downloads and the push/pull-request
@@ -146,3 +151,21 @@ jobs:
         run: |
           echo "::error::Tools/bump_pinned_tools.py exited ${BUMP_STATUS}: an upstream release list or asset could not be read, so a pinned tool may be ageing out. Bumps that did resolve were still proposed above."
           exit 1
+
+      # The scheduled run is the one nobody watches: a red Monday fails silently the moment a
+      # secret or the release list stops answering. One tracking issue (commented on when it
+      # repeats) is the shape release_client.yml, balance_sim.yml and dependency_audit.yml use.
+      - name: Open or update the failure issue
+        if: failure() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          EXISTING="$(gh issue list --state open --search 'Pinned tool bump failed in:title' --json number --jq '.[0].number // ""')"
+          BODY="The scheduled pinned-tool bump failed on ${GITHUB_SHA}, so the pinned scanners may be ageing out unseen. Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --body "$BODY"
+          else
+            gh issue create --title "Pinned tool bump failed on ${GITHUB_SHA}" --body "$BODY"
+          fi

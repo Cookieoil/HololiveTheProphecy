@@ -484,12 +484,27 @@ jobs:
     # feature branch cannot reach this job's secrets even through a workflow_dispatch.
     environment: release
     steps:
-      # Audit-mode egress logging: this job holds contents:write and BUTLER_API_KEY, and butler's
-      # itch.io upload has no post-change audit run yet - blocking waits on one.
-      - name: Harden the runner (audit egress)
+      # Block-mode egress: this job holds contents:write and BUTLER_API_KEY. The list covers every
+      # host its steps reach - GitHub (artifact download, `gh release`, asset upload on
+      # uploads.github.com, and the release download the itch step makes), the Sigstore trusted
+      # root and transparency log `gh attestation verify` reads, and itch's butler broker the
+      # optional upload pushes to. A new host in a step below must be named here.
+      - name: Harden the runner (block egress)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            uploads.github.com:443
+            *.githubusercontent.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            tuf-repo-cdn.sigstore.dev:443
+            rekor.sigstore.dev:443
+            *.itch.zone:443
+            itch.io:443
+            *.itch.io:443
 
       - name: Download release archives
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
