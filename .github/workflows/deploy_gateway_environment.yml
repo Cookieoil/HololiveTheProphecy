@@ -93,6 +93,10 @@ on:
         required: false
       GATEWAY_PROBE_KEY:
         required: false
+    outputs:
+      configured:
+        description: "true when the target environment carried the credentials the deploy reads"
+        value: ${{ jobs.gateway.outputs.configured }}
 
 permissions:
   contents: read
@@ -110,6 +114,10 @@ jobs:
     # id and settings apply. A repository with no such environment still works - the values fall
     # back to the repository level, and the config gate below skips loudly if even those are absent.
     environment: ${{ inputs.target_environment }}
+    # The promotion gate reads this: a skipped deploy (an unconfigured environment) must never
+    # count as a passed rehearsal, so `production` requires `configured == 'true'` on a push.
+    outputs:
+      configured: ${{ steps.config.outputs.configured }}
     # The Variables tab is the documented home for these (neither is sensitive), but a
     # repository that filed one under Secrets is read too - the alternative is a job that
     # skips with a notice nobody reads while the edge silently never updates.
@@ -233,6 +241,7 @@ jobs:
       - name: Validate the rendered values
         if: steps.config.outputs.configured == 'true'
         env:
+          TARGET_ENVIRONMENT: ${{ inputs.target_environment }}
           GATEWAY_NAME: ${{ vars.GATEWAY_NAME || secrets.GATEWAY_NAME }}
           GATEWAY_ROUTE_PATTERN: ${{ vars.GATEWAY_ROUTE_PATTERN || secrets.GATEWAY_ROUTE_PATTERN }}
           GATEWAY_ZONE_NAME: ${{ vars.GATEWAY_ZONE_NAME || secrets.GATEWAY_ZONE_NAME }}
@@ -252,6 +261,10 @@ jobs:
                 ;;
             esac
           done
+          if [ "${TARGET_ENVIRONMENT}" = "staging" ] && [ "${GATEWAY_NAME:-telemetry-ingest-gateway}" = "telemetry-ingest-gateway" ]; then
+            echo "::error::the staging Worker name is the production default (telemetry-ingest-gateway); set GATEWAY_NAME on the staging environment so a rehearsal cannot overwrite the live Worker."
+            exit 1
+          fi
 
       - name: Render wrangler.toml
         if: steps.config.outputs.configured == 'true'
@@ -375,6 +388,10 @@ jobs:
             [ -n "${key}" ] || key=$(awk -F'"' '/^\[telemetry\]/{s=1;next} /^\[/{s=0} s && /^anon_key=/{print $2; exit}' project.godot)
           fi
           if [ -z "${endpoint}" ] || [ -z "${key}" ]; then
+            if [ "${TARGET_ENVIRONMENT}" = "staging" ]; then
+              echo "::error::no probe endpoint/key for the staging deployment: set GATEWAY_PROBE_URL and GATEWAY_PROBE_KEY on the staging environment. A rehearsal that cannot probe the Worker must not promote production."
+              exit 1
+            fi
             echo "::warning::no probe endpoint/key for the ${TARGET_ENVIRONMENT} deployment: set GATEWAY_PROBE_URL and GATEWAY_PROBE_KEY on that GitHub Environment (production may keep using project.godot). The deploy above is unproven until one is set."
             exit 0
           fi
@@ -424,6 +441,10 @@ jobs:
             key=$(awk -F'"' '/^\[telemetry\]/{s=1;next} /^\[/{s=0} s && /^anon_key=/{print $2; exit}' project.godot)
           fi
           if [ -z "${key}" ]; then
+            if [ "${TARGET_ENVIRONMENT}" = "staging" ]; then
+              echo "::error::no probe key for the staging deployment: set GATEWAY_PROBE_KEY on the staging environment. A rehearsal that cannot assert the gateway secret must not promote production."
+              exit 1
+            fi
             echo "::warning::no probe key for the ${TARGET_ENVIRONMENT} deployment: set GATEWAY_PROBE_KEY on that GitHub Environment. The gateway secret is unproven until one is set."
             exit 0
           fi
@@ -467,14 +488,14 @@ jobs:
       # it. `--message` is the non-interactive form (the docs say it skips the confirmation and
       # message prompts) and with no version id it restores the deployment before this one.
       - name: Roll back a failed production deploy
-        if: ${{ failure() && inputs.target_environment != 'staging' && steps.config.outputs.configured == 'true' && steps.deploy.outcome == 'success' }}
+        if: ${{ failure() && steps.config.outputs.configured == 'true' && steps.deploy.outcome == 'success' }}
         working-directory: Server/gateway
         timeout-minutes: 5
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           set -euo pipefail
-          echo "::warning::a post-deploy check failed; rolling the production Worker back to its previous version"
+          echo "::warning::a post-deploy check failed; rolling the Worker back to its previous version"
           npx --no-install wrangler rollback --message "automated rollback: post-deploy check failed for ${GITHUB_SHA}"
-          echo "::notice::rolled back the production Worker; confirm it answers before the next merge - Server/OPS_RUNBOOK.md section 1."
+          echo "::notice::rolled back the Worker; confirm it answers before the next merge - Server/OPS_RUNBOOK.md section 1."
 

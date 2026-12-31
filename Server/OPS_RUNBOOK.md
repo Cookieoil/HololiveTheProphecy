@@ -455,13 +455,23 @@ stage.
 
 - **Create the environments** under Settings → Environments. Put a second Supabase project's
   `SUPABASE_PROJECT_REF` / `SUPABASE_ACCESS_TOKEN` / `SUPABASE_DB_PASSWORD` / `SUPABASE_DB_URL`
-  into `staging`, and the gateway's `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` /
-  `SUPABASE_INGEST_URL` (plus any `GATEWAY_*` / `EDGE_*` overrides) into `staging` too. Every
-  value may live in the Variables or the Secrets tab; the workflow reads whichever is set.
+  / `SUPABASE_PUBLISHABLE_KEY` into `staging`, and the gateway's `CLOUDFLARE_API_TOKEN` /
+  `CLOUDFLARE_ACCOUNT_ID` / `SUPABASE_INGEST_URL` (plus any `GATEWAY_*` / `EDGE_*` overrides,
+  including `GATEWAY_PROBE_URL` and `GATEWAY_PROBE_KEY`) into `staging` too. Every value may
+  live in the Variables or the Secrets tab; the workflow reads whichever is set.
+- **A staging rehearsal is strict: it fails rather than promote an unproven deploy.** The keyed
+  probe (`SUPABASE_PUBLISHABLE_KEY`), the gateway probe (`GATEWAY_PROBE_URL` +
+  `GATEWAY_PROBE_KEY`), and a project ref that agrees with `SUPABASE_DB_URL` (the URL names the
+  project it points at) are all required when `target_environment` is `staging`. `production`
+  runs only when the staging job passed and its `configured` output is true, so an unconfigured
+  `staging` environment blocks the promotion instead of counting as a passed rehearsal.
+- **Each stage holds its own deploy lock.** The concurrency group is per stage (`…-staging`,
+  `…-production`), so a manual staging rehearsal queues behind an in-flight staging job and
+  cannot evict the pending push run a queued production deploy is already waiting in.
 - **Give staging its own Worker name.** A `wrangler deploy` uses `GATEWAY_NAME` (default
-  `telemetry-ingest-gateway`); if staging shares the account, set `GATEWAY_NAME` in the
-  `staging` environment (e.g. `telemetry-ingest-gateway-staging`) so a rehearsal cannot overwrite
-  the production Worker.
+  `telemetry-ingest-gateway`); the workflow refuses a staging run whose Worker name is that
+  production default, so set `GATEWAY_NAME` in the `staging` environment (e.g.
+  `telemetry-ingest-gateway-staging`).
 - **Production reviewers gate the auto-deploy.** If the `production` environment has
   *Required reviewers* on, a push-to-`main` deploy now waits for an approval instead of shipping
   immediately. That is deliberate; turn it off if merges should deploy unattended.

@@ -210,8 +210,8 @@ check("the gateway rollback step exists", rollback_at >= 0)
 check("the rollback step sits after the post-deploy checks", 0 <= assert_at < rollback_at)
 rollback = gateway[rollback_at:rollback_at + 1200] if rollback_at >= 0 else ""
 check(
-    "the rollback condition requires failure, production, configuration and a successful deploy",
-    "        if: ${{ failure() && inputs.target_environment != 'staging' && steps.config.outputs.configured == 'true' && steps.deploy.outcome == 'success' }}"
+    "the rollback condition requires failure, configuration and a successful deploy",
+    "        if: ${{ failure() && steps.config.outputs.configured == 'true' && steps.deploy.outcome == 'success' }}"
     in rollback,
 )
 check(
@@ -728,10 +728,10 @@ def passed_secrets(job_text: str) -> dict[str, str]:
 
 # staging -> production promotion: a push rehearses on staging and promotes only a passing one
 promotion_cases = (
-    ("deploy_server.yml", "deploy_server_environment.yml", "supabase"),
-    ("deploy_gateway.yml", "deploy_gateway_environment.yml", "gateway"),
+    ("deploy_server.yml", "deploy_server_environment.yml", "supabase", "deploy-server"),
+    ("deploy_gateway.yml", "deploy_gateway_environment.yml", "gateway", "deploy-gateway"),
 )
-for entry_name, environment_name, job_name in promotion_cases:
+for entry_name, environment_name, job_name, lock_prefix in promotion_cases:
     entry = read_workflow(entry_name)
     environment_text = read_workflow(environment_name)
     staging_caller = job_block(entry, "staging")
@@ -739,19 +739,33 @@ for entry_name, environment_name, job_name in promotion_cases:
     declared = declared_call_secrets(environment_text)
     referenced = set(re.findall(r"secrets\.([A-Z0-9_]+)", environment_text))
     check(
-        f"{entry_name}: a push rehearses on staging and promotes only a passing rehearsal",
+        f"{entry_name}: a push promotes only a passing, configured rehearsal",
         "    uses: ./.github/workflows/" + environment_name in staging_caller
         and "    uses: ./.github/workflows/" + environment_name in production_caller
         and "      target_environment: staging" in staging_caller
         and "      target_environment: production" in production_caller
         and re.search(r"^    needs: \[staging\]\s*$", production_caller, re.M) is not None
-        and "needs.staging.result == 'success'" in production_caller
-        and "!cancelled()" in production_caller
         and "    if: ${{ github.event_name == 'push' || inputs.target_environment == 'staging' }}"
         in staging_caller
-        and "inputs.target_environment == 'production'" in production_caller
+        and "    if: ${{ !cancelled() && (github.event_name == 'push' || inputs.target_environment == 'production') && (github.event_name != 'push' || (needs.staging.result == 'success' && needs.staging.outputs.configured == 'true')) }}"
+        in production_caller
         and "    permissions:\n      contents: read\n      checks: read" in staging_caller
         and "    permissions:\n      contents: read\n      checks: read" in production_caller,
+    )
+    check(
+        f"{entry_name}: each stage holds its own lock, so a rehearsal cannot evict a push run",
+        re.search(r"(?m)^concurrency:", entry) is None
+        and f"    concurrency:\n      group: {lock_prefix}-staging\n      cancel-in-progress: false"
+        in staging_caller
+        and f"    concurrency:\n      group: {lock_prefix}-production\n      cancel-in-progress: false"
+        in production_caller,
+    )
+    check(
+        f"{environment_name}: publishes whether the deploy ran, for the promotion gate",
+        "    outputs:\n      configured:\n" in environment_text
+        and f"        value: ${{{{ jobs.{job_name}.outputs.configured }}}}" in environment_text
+        and "    outputs:\n      configured: ${{ steps.config.outputs.configured }}"
+        in environment_text,
     )
     check(
         f"{entry_name}: passes each deploy secret by name, never with secrets: inherit",
@@ -764,8 +778,9 @@ for entry_name, environment_name, job_name in promotion_cases:
         f"declared={sorted(declared)} referenced={sorted(referenced)}",
     )
     check(
-        f"{entry_name}: the path filter covers the reusable workflow it calls",
-        f'      - ".github/workflows/{environment_name}"' in entry,
+        f"{entry_name}: the path filter covers the entry and the reusable workflow it calls",
+        f'      - ".github/workflows/{entry_name}"' in entry
+        and f'      - ".github/workflows/{environment_name}"' in entry,
     )
     triggers = trigger_block(environment_text)
     check(
@@ -780,6 +795,20 @@ for entry_name, environment_name, job_name in promotion_cases:
         and "inputs.target_environment || 'production'" not in environment_text
         and f"  {job_name}:" in environment_text,
     )
+
+check(
+    "a staging rehearsal is strict: an unproven probe or a production-default Worker fails it",
+    "Guard the staging target" in deploy_server
+    and "::error::no publishable key for the staging deployment" in deploy_server
+    and "::error::the staging Worker name is the production default" in gateway
+    and "::error::no probe endpoint/key for the staging deployment" in gateway
+    and "::error::no probe key for the staging deployment" in gateway,
+)
+check(
+    "a failed probe rolls the deployed function or Worker back on every environment",
+    "inputs.target_environment != 'staging'" not in deploy_server
+    and "inputs.target_environment != 'staging'" not in gateway,
+)
 
 
 def step_run_script(job_text: str, step_name: str) -> str:
@@ -910,6 +939,31 @@ if bash_exec:
             for rc, log in rolled_back.values()
         ),
         f"left={left_in_place} rolled={rolled_back}",
+    )
+    guard_script = step_run_script(job_block(deploy_server, "supabase"), "Guard the staging target")
+    pooler_url = (
+        "postgresql://postgres.{ref}:pw@aws-1-us-west-2.pooler.supabase.com:5432/postgres"
+    )
+    guard_match = run_workflow_script(
+        guard_script,
+        "",
+        {
+            "SUPABASE_DB_URL": pooler_url.format(ref="a" * 20),
+            "SUPABASE_PROJECT_REF": "a" * 20,
+        },
+    )
+    guard_mismatch = run_workflow_script(
+        guard_script,
+        "",
+        {
+            "SUPABASE_DB_URL": pooler_url.format(ref="b" * 20),
+            "SUPABASE_PROJECT_REF": "a" * 20,
+        },
+    )
+    check(
+        "deploy_server's staging guard refuses a database URL that names another project",
+        guard_match[0] == 0 and guard_mismatch[0] != 0,
+        f"match={guard_match} mismatch={guard_mismatch}",
     )
 
 failures = [entry for entry in results if not entry[1]]

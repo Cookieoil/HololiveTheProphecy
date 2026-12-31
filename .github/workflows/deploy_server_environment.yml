@@ -19,10 +19,10 @@ name: Deploy Server (one environment)
 #
 # Two guarantees wrap that deploy. The commit must carry its own passing required checks
 # (`validate` and `Ingest end-to-end (local stack)`) before anything is applied, so a deploy can
-# never ship a commit the merge queue did not judge. And a production probe that fails after the
-# function deployed rolls `telemetry-ingest` back to the previous commit's function tree
-# automatically; a 401/403 is the publishable key or the platform gate rather than a bad
-# function, so that case leaves the deployed function in place and fails the run.
+# never ship a commit the merge queue did not judge. And a probe that fails after the function
+# deployed rolls `telemetry-ingest` back to the previous commit's function tree automatically;
+# a 401/403 is the publishable key or the platform gate rather than a bad function, so that case
+# leaves the deployed function in place and fails the run.
 #
 # It skips, loudly, on a repository that has not been given a project. The credentials are
 # per-environment and are not in the repository (gitleaks walks every commit), so with none
@@ -73,6 +73,10 @@ on:
         required: false
       SUPABASE_PUBLISHABLE_KEY:
         required: false
+    outputs:
+      configured:
+        description: "true when the target environment carried the credentials the deploy reads"
+        value: ${{ jobs.supabase.outputs.configured }}
 
 permissions:
   contents: read
@@ -90,6 +94,10 @@ jobs:
     # secrets and database URL apply. A repository with no such environment still works -
     # GitHub creates it empty and the repository-level values apply.
     environment: ${{ inputs.target_environment }}
+    # The promotion gate reads this: a skipped deploy (an unconfigured environment) must never
+    # count as a passed rehearsal, so `production` requires `configured == 'true'` on a push.
+    outputs:
+      configured: ${{ steps.config.outputs.configured }}
     # A job default rather than a per-step setting, so a step added later inherits it: the CLI
     # discovers the project from `./supabase/` relative to the working directory.
     defaults:
@@ -146,6 +154,27 @@ jobs:
             echo "configured=false" >> "$GITHUB_OUTPUT"
           else
             echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # A staging rehearsal must not be a production deploy in disguise. The environment is what
+      # scopes these credentials, and a repository-level value that leaked into `staging` would
+      # apply the migrations to the live project under the staging label. The environment's own
+      # database URL names the project it points at (the pooler user carries the ref, a direct
+      # host carries it in the hostname), so the URL and the ref disagreeing is the witness that
+      # they came from different places.
+      - name: Guard the staging target
+        if: steps.config.outputs.configured == 'true' && inputs.target_environment == 'staging' && steps.config.outputs.db_url == 'true'
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          url_ref="$(printf '%s\n' "$SUPABASE_DB_URL" | sed -nE 's#^postgres(ql)?://postgres\.([a-z0-9]{20}):.*#\2#p')"
+          if [ -z "$url_ref" ]; then
+            url_ref="$(printf '%s\n' "$SUPABASE_DB_URL" | sed -nE 's#^postgres(ql)?://.*@db\.([a-z0-9]{20})\.supabase\.co.*#\2#p')"
+          fi
+          if [ -n "$url_ref" ] && [ "$url_ref" != "$SUPABASE_PROJECT_REF" ]; then
+            echo "::error::SUPABASE_DB_URL names project ${url_ref} but SUPABASE_PROJECT_REF is ${SUPABASE_PROJECT_REF}; the staging environment's values disagree, so this rehearsal may be aimed at another project. Set both on the staging environment."
+            exit 1
           fi
 
       # The deployed commit has to carry its own passing evidence: the merge queue runs the
@@ -291,6 +320,10 @@ jobs:
             key=$(awk -F'"' '/^\[telemetry\]/{s=1;next} /^\[/{s=0} s && /^anon_key=/{print $2; exit}' ../project.godot)
           fi
           if [ -z "${key:-}" ]; then
+            if [ "${TARGET_ENVIRONMENT}" = "staging" ]; then
+              echo "::error::no publishable key for the staging deployment: set SUPABASE_PUBLISHABLE_KEY on the staging environment. A rehearsal whose probe cannot boot the function must not promote production."
+              exit 1
+            fi
             echo "::warning::no publishable key for the ${TARGET_ENVIRONMENT} deployment: set SUPABASE_PUBLISHABLE_KEY on that GitHub Environment (production falls back to project.godot). The probe falls back to the unkeyed pass rule, which proves the route and NOT that the function boots."
           fi
           code=000
@@ -334,7 +367,7 @@ jobs:
       # would only hide a config mismatch. SQL stays applied - migrations are forward-only and
       # Server/OPS_RUNBOOK.md section 1 walks a bad one back by hand.
       - name: Roll back the Edge Function on a failed probe
-        if: ${{ failure() && steps.config.outputs.configured == 'true' && steps.deploy_function.outcome == 'success' && steps.probe.outcome == 'failure' && inputs.target_environment != 'staging' }}
+        if: ${{ failure() && steps.config.outputs.configured == 'true' && steps.deploy_function.outcome == 'success' && steps.probe.outcome == 'failure' }}
         env:
           GH_TOKEN: ${{ github.token }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}

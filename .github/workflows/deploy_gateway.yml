@@ -37,17 +37,16 @@ permissions:
   contents: read
 
 # Never cancel a deploy part-way: a Worker torn down mid-upload is a route answering nothing, and
-# the next run would be indistinguishable from a healthy one until traffic noticed. One group
-# covers both stages, because every run of this workflow rehearses on staging first: a manual
-# staging rehearsal has to queue behind an in-flight push instead of racing its staging half.
-concurrency:
-  group: deploy-gateway
-  cancel-in-progress: false
-
+# the next run would be indistinguishable from a healthy one until traffic noticed. The lock is
+# per stage (below) rather than per workflow, so a manual staging rehearsal queues behind an
+# in-flight staging job without evicting the pending push run a production deploy waits in.
 jobs:
   staging:
     name: Rehearse on staging
     if: ${{ github.event_name == 'push' || inputs.target_environment == 'staging' }}
+    concurrency:
+      group: deploy-gateway-staging
+      cancel-in-progress: false
     uses: ./.github/workflows/deploy_gateway_environment.yml # zizmor: ignore[self-repository] actionlint 1.7.12 cannot parse the $/ form yet
     with:
       target_environment: staging
@@ -72,11 +71,15 @@ jobs:
 
   # A job that needs a skipped job is itself skipped, so the manual-production case spells its
   # own skip out: a dispatched production run expects `staging` to be skipped, while a push
-  # promotes only a rehearsal that passed (`!cancelled()` keeps a failed one from promoting).
+  # promotes only a rehearsal that both passed and actually ran (`configured`), because an
+  # unconfigured staging job succeeds with every deploy step skipped and proves nothing.
   production:
     name: Deploy to production
     needs: [staging]
-    if: ${{ !cancelled() && (github.event_name == 'push' || inputs.target_environment == 'production') && (github.event_name != 'push' || needs.staging.result == 'success') }}
+    if: ${{ !cancelled() && (github.event_name == 'push' || inputs.target_environment == 'production') && (github.event_name != 'push' || (needs.staging.result == 'success' && needs.staging.outputs.configured == 'true')) }}
+    concurrency:
+      group: deploy-gateway-production
+      cancel-in-progress: false
     uses: ./.github/workflows/deploy_gateway_environment.yml # zizmor: ignore[self-repository] actionlint 1.7.12 cannot parse the $/ form yet
     with:
       target_environment: production
