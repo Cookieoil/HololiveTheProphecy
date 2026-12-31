@@ -437,6 +437,15 @@ for tool_step_name, tool_digest_var in (
         and checksum_verified_before_use(tool_step, tool_digest_var),
         tool_step[:300],
     )
+    download_line = next(
+        (line.strip() for line in tool_step.splitlines() if line.strip().startswith("download=")),
+        "",
+    )
+    check(
+        f"validate-static's {tool_step_name} downloads into the cached ~/.cache/ci-tools directory",
+        download_line.startswith('download="$HOME/.cache/ci-tools/'),
+        download_line,
+    )
 
 # supply-chain hardening contract
 zizmor_step = static_steps.get("Workflow security (zizmor)", "")
@@ -869,25 +878,52 @@ check(
 )
 
 # ORDER: immutable releases lock a published tag and its assets; only the prerelease flag can move.
+publish_steps = dict(step_blocks(publish))
+release_step = publish_steps.get("Create or update GitHub release", "")
+mismatch_at = release_step.find('if [ "$EXISTING" != "$EXPECTED" ]; then')
+mismatch_branch = (
+    release_step[mismatch_at:release_step.find("is published with every asset", mismatch_at)]
+    if mismatch_at >= 0
+    else ""
+)
+draft_at = release_step.find('if [ "$IS_DRAFT" = "true" ]; then')
+draft_branch = (
+    release_step[draft_at:mismatch_at] if 0 <= draft_at < mismatch_at else ""
+)
 check(
     "release_client never rewrites a published release's assets (immutable releases)",
-    'IS_PRERELEASE="$(gh release view "$TAG"' in publish
-    and 'EXISTING="$(gh release view "$TAG"' in publish
-    and "refusing to write over a published release" in publish
-    and "immutable releases cannot be rewritten" in publish
+    'IS_DRAFT="$(gh release view "$TAG"' in release_step
+    and 'IS_PRERELEASE="$(gh release view "$TAG"' in release_step
+    and 'EXISTING="$(gh release view "$TAG"' in release_step
+    and mismatch_at >= 0
+    and "exit 1" in mismatch_branch
+    and "refusing to write over a published release" in mismatch_branch
+    and "immutable releases cannot be rewritten" in mismatch_branch
+    and "is published with every asset" not in mismatch_branch
     and "--clobber" not in publish
     and 'gh release edit "$TAG" --prerelease=false' in publish,
+    mismatch_branch or release_step[-300:],
+)
+check(
+    "release_client refuses a leftover draft release instead of treating it as published",
+    draft_at >= 0
+    and "exit 1" in draft_branch
+    and "draft" in draft_branch
+    and "immutable releases cannot be rewritten" not in draft_branch
+    and "already published" not in draft_branch,
+    draft_branch or release_step[:300],
 )
 check(
     "release_client scopes the publish job to the protected release environment",
     "    environment: release" in publish and "on the `release` environment" in release,
 )
-itch_step = dict(step_blocks(publish)).get("Push to itch.io (optional)", "")
+itch_step = publish_steps.get("Push to itch.io (optional)", "")
 check(
     "release_client's itch upload pushes the published release's own assets, checked against SHA256SUMS.txt",
-    'if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then' in itch_step
-    and 'gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$assets"' in itch_step
+    'gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$assets"' in itch_step
     and 'sha256sum -c SHA256SUMS.txt' in itch_step
+    and "if gh release view" not in itch_step
+    and "assets=dist" not in itch_step
     and itch_step.count('butler push "$assets/') == 3
     and "GH_TOKEN: ${{ github.token }}" in itch_step,
     itch_step[-300:],
@@ -917,14 +953,13 @@ update_mint = update_tools_steps.get("Mint the bot token", "")
 update_open = update_tools_steps.get("Open or update the pull request", "")
 update_fail = update_tools_steps.get("Fail when a release lookup failed", "")
 check(
-    "Update Pinned Tools' credential check disables minting and notices when either secret is unset",
-    "id: token" in update_check
-    and "APP_ID: ${{ secrets.CI_BOT_APP_ID }}" in update_check
+    "Update Pinned Tools' credential check fails the run when either bot app secret is unset",
+    "APP_ID: ${{ secrets.CI_BOT_APP_ID }}" in update_check
     and "APP_PRIVATE_KEY: ${{ secrets.CI_BOT_APP_PRIVATE_KEY }}" in update_check
     and 'if [ -z "${APP_ID:-}" ] || [ -z "${APP_PRIVATE_KEY:-}" ]; then' in update_check
-    and 'echo "enabled=false" >> "$GITHUB_OUTPUT"' in update_check
-    and 'echo "enabled=true" >> "$GITHUB_OUTPUT"' in update_check
-    and 'echo "::notice::CI_BOT_APP_ID or CI_BOT_APP_PRIVATE_KEY is unset' in update_check,
+    and 'echo "::error::CI_BOT_APP_ID or CI_BOT_APP_PRIVATE_KEY is unset' in update_check
+    and "exit 1" in update_check
+    and "::notice::" not in update_check,
     update_check,
 )
 check(
@@ -934,8 +969,7 @@ check(
     in update_mint
     and "app-id: ${{ secrets.CI_BOT_APP_ID }}" in update_mint
     and "private-key: ${{ secrets.CI_BOT_APP_PRIVATE_KEY }}" in update_mint
-    and "if: steps.token.outputs.enabled == 'true' && steps.bump.outputs.moved == 'true'"
-    in update_mint
+    and "        if: steps.bump.outputs.moved == 'true'\n" in update_mint
     and "continue-on-error: true" in update_mint
     and sorted(
         line.strip() for line in update_mint.splitlines() if line.strip().startswith("permission-")
@@ -949,28 +983,41 @@ check(
 )
 check(
     "Update Pinned Tools pushes and opens its pull request with the minted app token",
-    'if [ -z "${BOT_TOKEN:-}" ]; then' in update_open
+    "        if: steps.bump.outputs.moved == 'true'\n" in update_open
+    and 'if [ -z "${BOT_TOKEN:-}" ]; then' in update_open
     and 'GH_TOKEN="$BOT_TOKEN" gh auth setup-git' in update_open
     and 'GH_TOKEN="$BOT_TOKEN" git push --force --set-upstream origin "$branch"' in update_open
     and 'GH_TOKEN="$BOT_TOKEN" gh pr create' in update_open
     and 'GH_TOKEN="$BOT_TOKEN" gh pr merge "$pr" --auto --merge' in update_open,
+    update_open,
+)
+check(
+    "Update Pinned Tools fails the run rather than arming auto-merge with GITHUB_TOKEN",
+    "elif gh pr merge" not in update_open
+    and "::error::the GitHub App token could not arm auto-merge" in update_open
+    and "exit 1" in update_open,
+    update_open[-400:],
 )
 check(
     "Update Pinned Tools fails the run when the bump script could not read an upstream release",
     'python3 Tools/bump_pinned_tools.py || status=$?' in update_bump
     and 'echo "status=$status" >> "$GITHUB_OUTPUT"' in update_bump
-    and "steps.bump.outputs.status != '0'" in update_fail
+    and "        if: steps.bump.outputs.status != '0'\n" in update_fail
     and "BUMP_STATUS: ${{ steps.bump.outputs.status }}" in update_fail
     and "exited ${BUMP_STATUS}:" in update_fail
     and "exit 1" in update_fail,
     update_fail,
 )
+python_tooling = dict(step_blocks(validate_static)).get("Python tooling tests", "")
+python_tooling_runs = [
+    line.strip() for line in non_comment_lines(python_tooling) if line.strip()
+]
 check(
     "Update Pinned Tools bumps the pins with the script and opens nothing when no pin moved",
     "python3 Tools/bump_pinned_tools.py" in update_tools_job
-    and "steps.bump.outputs.moved == 'true'" in update_tools_job
-    and "Tools/bump_pinned_tools_test.py" in validate
+    and "Tools/bump_pinned_tools_test.py \\" in python_tooling_runs
     and "Tools/bump_pinned_tools_test.py" in preflight_text,
+    f"{python_tooling_runs[-6:]}",
 )
 check(
     "Update Pinned Tools pins its actions, blocks egress and keeps the top-level token read-only",

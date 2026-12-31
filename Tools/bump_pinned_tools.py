@@ -17,8 +17,9 @@ The Edge Function's own dependency (`index.ts` + `deno.lock`) and the deploy CLI
 touched here: merging a `Server/` path deploys production, so those bumps stay a human decision.
 
 Exit codes: 0 when every pin's releases were read and each is current or was bumped, 1 when a
-pin could not be read or rewritten or an upstream release or asset could not be fetched (the
-bumps that did resolve are still written), 2 for a bad command line.
+pin could not be read or rewritten, an upstream release or asset could not be fetched, or a
+newer release exists that cannot be used - a renamed asset, no download URL, an unreadable tag
+or date (the bumps that did resolve are still written), 2 for a bad command line.
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import hashlib
+import http.client
 import json
 import os
 import pathlib
@@ -94,6 +96,25 @@ def pick_asset(release: dict, asset_template: str, version: str) -> dict | None:
     return None
 
 
+@dataclass(frozen=True)
+class Decision:
+    """A bump for one eligible release, or the reason there is none and whether that hides one."""
+
+    version: str | None
+    sha256: str | None
+    note: str
+    blocking: bool = False
+
+
+@dataclass(frozen=True)
+class Pick:
+    """The release chosen for a pin, the reason when none was, and the releases left unjudged."""
+
+    release: dict | None
+    reason: str
+    unreadable: tuple[str, ...] = ()
+
+
 def decide(
     current_version: str,
     release: dict,
@@ -101,21 +122,36 @@ def decide(
     now: dt.datetime,
     min_age_days: int,
     fetch_asset,
-) -> tuple[str | None, str | None, str]:
-    """(new_version, new_sha256, note) for a bump, or (None, None, reason) when refused."""
+) -> Decision:
+    """The bump for one release, or the reason the pin stays - `blocking` when a newer release exists.
+
+    A release that is eligible (newer and past the cooldown) but unpinnable - renamed asset, no
+    download URL, unreadable tag or date - is blocking: exiting 0 there would report the pin as
+    current while it silently ages out.
+    """
     tag = str(release.get("tag_name", ""))
     parsed = parse_version(tag)
     current = parse_version(current_version)
     if parsed is None or current is None:
-        return None, None, f"unreadable release tag {tag!r} or pinned version {current_version!r}"
+        return Decision(
+            None,
+            None,
+            f"unreadable release tag {tag!r} or pinned version {current_version!r}",
+            True,
+        )
     if parsed <= current:
-        return None, None, f"release {tag} is not newer than the pinned {current_version}"
+        return Decision(None, None, f"release {tag} is not newer than the pinned {current_version}")
     published = parse_timestamp(str(release.get("published_at", "")))
     if published is None:
-        return None, None, f"release {tag} has no readable published_at, so its age is unknown"
+        return Decision(
+            None,
+            None,
+            f"release {tag} has no readable published_at, so its age is unknown",
+            True,
+        )
     age_days = (now - published).total_seconds() / 86400.0
     if age_days < min_age_days:
-        return (
+        return Decision(
             None,
             None,
             f"release {tag} is {age_days:.1f} day(s) old, inside the {min_age_days}-day cooldown",
@@ -123,12 +159,22 @@ def decide(
     version = ".".join(str(part) for part in parsed)
     asset = pick_asset(release, asset_template, version)
     if asset is None:
-        return None, None, f"release {tag} has no asset named {asset_template.format(version=version)}"
+        return Decision(
+            None,
+            None,
+            f"release {tag} has no asset named {asset_template.format(version=version)}",
+            True,
+        )
     download = str(asset.get("browser_download_url", ""))
     if not download:
-        return None, None, f"release {tag} asset {asset.get('name')} has no browser_download_url"
+        return Decision(
+            None,
+            None,
+            f"release {tag} asset {asset.get('name')} has no browser_download_url",
+            True,
+        )
     digest = hashlib.sha256(fetch_asset(download)).hexdigest()
-    return version, digest, f"release {tag} is {age_days:.1f} day(s) old"
+    return Decision(version, digest, f"release {tag} is {age_days:.1f} day(s) old")
 
 
 def pick_release(
@@ -136,45 +182,50 @@ def pick_release(
     current_version: str,
     now: dt.datetime,
     min_age_days: int,
-) -> tuple[dict | None, str]:
-    """(release, "") for the highest stable release past the cooldown, or (None, reason).
+) -> Pick:
+    """The highest stable release past the cooldown, and every release it could not judge.
 
     Drafts and prereleases are ignored, and the cooldown is judged on each release's own
     `published_at`: judging only the newest tag would stall a fast-releasing tool forever,
-    because every Monday its latest release is still younger than the cooldown.
+    because every Monday its latest release is still younger than the cooldown. A stable release
+    whose tag or date cannot be read is named in `unreadable` rather than dropped in silence - it
+    may be the newest release, and dropping it is how a pin stops moving unseen.
     """
     current = parse_version(current_version)
     if current is None:
-        return None, f"the pinned version {current_version!r} is not a readable version"
+        reason = f"the pinned version {current_version!r} is not a readable version"
+        return Pick(None, reason, (reason,))
     best: tuple[tuple[int, ...], dict] | None = None
-    skipped: list[str] = []
+    cooldown: list[str] = []
+    unreadable: list[str] = []
     for release in releases:
         if bool(release.get("draft", False)) or bool(release.get("prerelease", False)):
             continue
         tag = str(release.get("tag_name", ""))
         parsed = parse_version(tag)
         if parsed is None:
-            skipped.append(f"tag {tag!r} is not a readable version")
+            unreadable.append(f"tag {tag!r} is not a readable version")
             continue
         if parsed <= current:
             continue
         published = parse_timestamp(str(release.get("published_at", "")))
         if published is None:
-            skipped.append(f"release {tag} has no readable published_at, so its age is unknown")
+            unreadable.append(f"release {tag} has no readable published_at, so its age is unknown")
             continue
         age_days = (now - published).total_seconds() / 86400.0
         if age_days < min_age_days:
-            skipped.append(
+            cooldown.append(
                 f"release {tag} is {age_days:.1f} day(s) old, inside the {min_age_days}-day cooldown"
             )
             continue
         if best is None or parsed > best[0]:
             best = (parsed, release)
     if best is not None:
-        return best[1], ""
-    if skipped:
-        return None, "; ".join(skipped)
-    return None, f"no stable release is newer than the pinned {current_version}"
+        return Pick(best[1], "", tuple(unreadable))
+    reasons = [*unreadable, *cooldown]
+    if reasons:
+        return Pick(None, "; ".join(reasons), tuple(unreadable))
+    return Pick(None, f"no stable release is newer than the pinned {current_version}", ())
 
 
 def current_pin(text: str, prefix: str) -> tuple[str, str] | None:
@@ -206,9 +257,11 @@ def plan_updates(
 ) -> tuple[str, list[str], list[str], list[str]]:
     """(workflow text, bump summary, notes, lookup failures) for the pins with an eligible release.
 
-    A pin whose release list or asset could not be fetched is named in `failures` as well as in
-    `notes`: the other pins still bump, and the caller is the one that turns a failure into a
-    non-zero exit - a scanner ageing out unnoticed is the failure this script exists to prevent.
+    A release list that could not be fetched, and a newer release that cannot be used - a renamed
+    or missing asset, no download URL, a release whose tag or date cannot be read - are named in
+    `failures` as well as in `notes`: the other pins still bump, and the caller turns a failure
+    into a non-zero exit, because a scanner ageing out unnoticed is the failure this script exists
+    to prevent.
     """
     updates: list[tuple[Pin, str, str, str]] = []
     notes: list[str] = []
@@ -220,27 +273,45 @@ def plan_updates(
         current_version = pinned[0]
         try:
             releases = fetch_releases(pin.repo)
-        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as error:
+        except (
+            urllib.error.URLError,
+            http.client.HTTPException,
+            TimeoutError,
+            OSError,
+            ValueError,
+        ) as error:
             failures.append(f"{pin.name}: release lookup failed ({error})")
             notes.append(f"{pin.name}: release lookup failed ({error}); pin left at {current_version}")
             continue
-        release, reason = pick_release(releases, current_version, now, min_age_days)
-        if release is None:
-            notes.append(f"{pin.name}: {reason}; pin left at {current_version}")
+        pick = pick_release(releases, current_version, now, min_age_days)
+        if pick.unreadable:
+            failures.append(
+                f"{pin.name}: {'; '.join(pick.unreadable)} - cannot tell whether a newer release exists"
+            )
+        if pick.release is None:
+            notes.append(f"{pin.name}: {pick.reason}; pin left at {current_version}")
             continue
         try:
-            new_version, new_sha256, note = decide(
-                current_version, release, pin.asset, now, min_age_days, fetch_asset
+            decision = decide(
+                current_version, pick.release, pin.asset, now, min_age_days, fetch_asset
             )
-        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as error:
+        except (
+            urllib.error.URLError,
+            http.client.HTTPException,
+            TimeoutError,
+            OSError,
+            ValueError,
+        ) as error:
             failures.append(f"{pin.name}: asset download failed ({error})")
             notes.append(f"{pin.name}: asset download failed ({error}); pin left at {current_version}")
             continue
-        if new_version is None or new_sha256 is None:
-            notes.append(f"{pin.name}: {note}; pin left at {current_version}")
+        if decision.version is None or decision.sha256 is None:
+            notes.append(f"{pin.name}: {decision.note}; pin left at {current_version}")
+            if decision.blocking:
+                failures.append(f"{pin.name}: {decision.note} - the newer release cannot be pinned")
             continue
-        updates.append((pin, current_version, new_version, new_sha256))
-        notes.append(f"{pin.name}: {current_version} -> {new_version}: {note}")
+        updates.append((pin, current_version, decision.version, decision.sha256))
+        notes.append(f"{pin.name}: {current_version} -> {decision.version}: {decision.note}")
     for pin, _, new_version, new_sha256 in updates:
         text = rewrite_pin(text, pin.prefix, new_version, new_sha256)
     changes = [

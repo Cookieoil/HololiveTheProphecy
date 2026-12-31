@@ -17,6 +17,7 @@ from __future__ import annotations
 import contextlib
 import datetime as dt
 import hashlib
+import http.client
 import io
 import pathlib
 import shutil
@@ -81,15 +82,17 @@ check(
 
 payload = b"alpha-linux-binary"
 expected_sha = hashlib.sha256(payload).hexdigest()
-version, sha, note = bump.decide(
+decision = bump.decide(
     "1.0.0", asset_release, "alpha-{version}.tar.gz", NOW, 7, lambda url: payload
 )
 check(
     "decide bumps to a newer release older than the cooldown and hashes its asset",
-    version == "1.1.0" and sha == expected_sha and "14.0 day(s) old" in note,
-    f"{version} {sha} {note}",
+    decision.version == "1.1.0"
+    and decision.sha256 == expected_sha
+    and "14.0 day(s) old" in decision.note,
+    f"{decision}",
 )
-version, sha, note = bump.decide(
+decision = bump.decide(
     "1.0.0",
     release("v1.1.0", "2026-11-14T00:00:00Z", "alpha-1.1.0.tar.gz"),
     "alpha-{version}.tar.gz",
@@ -97,12 +100,23 @@ version, sha, note = bump.decide(
     7,
     lambda url: payload,
 )
-check("decide refuses a release inside the cooldown", version is None and sha is None and "cooldown" in note, note)
-version, sha, note = bump.decide(
+check(
+    "decide refuses a release inside the cooldown without flagging it blocking",
+    decision.version is None
+    and decision.sha256 is None
+    and "cooldown" in decision.note
+    and not decision.blocking,
+    f"{decision}",
+)
+decision = bump.decide(
     "1.1.0", asset_release, "alpha-{version}.tar.gz", NOW, 7, lambda url: payload
 )
-check("decide refuses a version that is not newer", version is None and "not newer" in note, note)
-version, sha, note = bump.decide(
+check(
+    "decide refuses a version that is not newer without flagging it blocking",
+    decision.version is None and "not newer" in decision.note and not decision.blocking,
+    f"{decision}",
+)
+decision = bump.decide(
     "1.0.0",
     release("v1.1.0", "2026-11-01T00:00:00Z", "something-else.tar.gz"),
     "alpha-{version}.tar.gz",
@@ -110,8 +124,12 @@ version, sha, note = bump.decide(
     7,
     lambda url: payload,
 )
-check("decide refuses a release with no matching asset", version is None and "no asset named" in note, note)
-version, sha, note = bump.decide(
+check(
+    "decide refuses a newer release with no matching asset and flags it blocking",
+    decision.version is None and "no asset named" in decision.note and decision.blocking,
+    f"{decision}",
+)
+decision = bump.decide(
     "1.0.0",
     {"tag_name": "nightly", "published_at": "2026-11-01T00:00:00Z", "assets": []},
     "alpha-{version}.tar.gz",
@@ -119,9 +137,26 @@ version, sha, note = bump.decide(
     7,
     lambda url: payload,
 )
-check("decide refuses an unreadable tag", version is None and "unreadable" in note, note)
+check(
+    "decide refuses an unreadable tag and flags it blocking",
+    decision.version is None and "unreadable" in decision.note and decision.blocking,
+    f"{decision}",
+)
+decision = bump.decide(
+    "1.0.0",
+    release("v1.1.0", "yesterday", "alpha-1.1.0.tar.gz"),
+    "alpha-{version}.tar.gz",
+    NOW,
+    7,
+    lambda url: payload,
+)
+check(
+    "decide refuses a newer release whose date cannot be read and flags it blocking",
+    decision.version is None and "published_at" in decision.note and decision.blocking,
+    f"{decision}",
+)
 
-picked, why = bump.pick_release(
+pick = bump.pick_release(
     [
         release("v1.3.0", "2026-11-13T00:00:00Z", "alpha-1.3.0.tar.gz"),
         release("v1.2.0", "2026-11-04T00:00:00Z", "alpha-1.2.0.tar.gz"),
@@ -133,10 +168,10 @@ picked, why = bump.pick_release(
 )
 check(
     "pick_release takes the highest release past the cooldown when the newest tag is still young",
-    (picked or {}).get("tag_name") == "v1.2.0",
-    f"{picked} {why}",
+    (pick.release or {}).get("tag_name") == "v1.2.0" and pick.unreadable == (),
+    f"{pick}",
 )
-picked, why = bump.pick_release(
+pick = bump.pick_release(
     [
         dict(release("v1.4.0", "2026-11-01T00:00:00Z", "alpha-1.4.0.tar.gz"), prerelease=True),
         dict(release("v1.5.0", "2026-11-01T00:00:00Z", "alpha-1.5.0.tar.gz"), draft=True),
@@ -148,24 +183,32 @@ picked, why = bump.pick_release(
 )
 check(
     "pick_release ignores drafts and prereleases",
-    (picked or {}).get("tag_name") == "v1.1.0",
-    f"{picked} {why}",
+    (pick.release or {}).get("tag_name") == "v1.1.0" and pick.unreadable == (),
+    f"{pick}",
 )
-picked, why = bump.pick_release(
+pick = bump.pick_release(
     [release("v1.1.0", "2026-11-14T00:00:00Z", "alpha-1.1.0.tar.gz")], "1.0.0", NOW, 7
 )
 check(
     "pick_release names the cooldown when every newer release is inside it",
-    picked is None and "cooldown" in why,
-    why,
+    pick.release is None and "cooldown" in pick.reason and pick.unreadable == (),
+    pick.reason,
 )
-picked, why = bump.pick_release(
+pick = bump.pick_release(
     [release("v1.0.0", "2026-11-01T00:00:00Z", "alpha-1.0.0.tar.gz")], "1.0.0", NOW, 7
 )
 check(
     "pick_release reports when no stable release is newer than the pinned version",
-    picked is None and "no stable release is newer" in why,
-    why,
+    pick.release is None and "no stable release is newer" in pick.reason and pick.unreadable == (),
+    pick.reason,
+)
+pick = bump.pick_release(
+    [release("tool-2.0.0", "2026-11-01T00:00:00Z", "alpha-2.0.0.tar.gz")], "1.0.0", NOW, 7
+)
+check(
+    "pick_release names a release whose tag cannot be read instead of dropping it",
+    pick.release is None and pick.unreadable != () and "tool-2.0.0" in pick.reason,
+    f"{pick}",
 )
 
 text = workflow_text({"ALPHA": ("1.0.0", SHA_A), "BETA": ("2.0.0", SHA_B)})
@@ -229,6 +272,65 @@ check(
     f"{changes} {notes} {failures}",
 )
 
+renamed = {
+    "acme/alpha": by_repo["acme/alpha"],
+    "acme/beta": [release("v2.1.0", "2026-11-01T00:00:00Z", "beta-2.1.0-renamed.tar.gz")],
+}
+new_text, changes, notes, failures = bump.plan_updates(
+    text, NOW, 7, lambda repo: renamed[repo], lambda url: payload, pins=(ALPHA, BETA)
+)
+check(
+    "plan_updates records a newer release with a renamed asset as a failure and still bumps the other pin",
+    "          ALPHA_VERSION=1.1.0\n" in new_text
+    and "          BETA_VERSION=2.0.0\n" in new_text
+    and len(changes) == 1
+    and any("beta" in failure and "no asset named" in failure for failure in failures),
+    f"{changes} {failures}",
+)
+
+unreadable_tags = {
+    "acme/alpha": [release("tool-2.0.0", "2026-11-01T00:00:00Z", "alpha-2.0.0.tar.gz")],
+    "acme/beta": by_repo["acme/beta"],
+}
+new_text, changes, notes, failures = bump.plan_updates(
+    text, NOW, 7, lambda repo: unreadable_tags[repo], lambda url: payload, pins=(ALPHA, BETA)
+)
+check(
+    "plan_updates records an unreadable release tag as a failure instead of reporting the pin current",
+    "          ALPHA_VERSION=1.0.0\n" in new_text
+    and len(changes) == 0
+    and any("alpha" in failure and "not a readable version" in failure for failure in failures),
+    f"{changes} {failures}",
+)
+
+two_eligible = {
+    "acme/alpha": [
+        release("v1.1.0", "2026-11-01T00:00:00Z", "alpha-1.1.0.tar.gz", "https://example.test/alpha")
+    ],
+    "acme/beta": [
+        release("v2.1.0", "2026-11-01T00:00:00Z", "beta-2.1.0.tar.gz", "https://example.test/beta")
+    ],
+}
+
+
+def truncated_asset(url: str) -> bytes:
+    if url.endswith("/beta"):
+        raise http.client.IncompleteRead(b"partial")
+    return payload
+
+
+new_text, changes, notes, failures = bump.plan_updates(
+    text, NOW, 7, lambda repo: two_eligible[repo], truncated_asset, pins=(ALPHA, BETA)
+)
+check(
+    "plan_updates turns a truncated download into that pin's failure and still writes the other bump",
+    "          ALPHA_VERSION=1.1.0\n" in new_text
+    and "          BETA_VERSION=2.0.0\n" in new_text
+    and len(changes) == 1
+    and any("beta" in failure and "asset download failed" in failure for failure in failures),
+    f"{changes} {failures}",
+)
+
 real_root = pathlib.Path(__file__).resolve().parent.parent
 real_text = (real_root / bump.WORKFLOW).read_text(encoding="utf-8")
 missing = [pin.name for pin in bump.PINS if bump.current_pin(real_text, pin.prefix) is None]
@@ -289,6 +391,22 @@ check(
     current_status == 0
     and "No pinned tool has a newer release outside the cooldown." in current_output.getvalue(),
     current_output.getvalue()[-200:],
+)
+
+bump.fetch_releases = lambda repo: [release("v9.9.9", "2026-10-01T00:00:00Z", "something-else.tar.gz")]
+renamed_output = io.StringIO()
+with contextlib.redirect_stdout(renamed_output):
+    renamed_status = bump.main(
+        ["--root", str(real_pin_fixture("renamed-asset")), "--now", "2026-11-15T00:00:00Z"]
+    )
+bump.fetch_releases = offline_fetch
+check(
+    "CLI exits 1 when a newer release has no matching asset and does not claim the pins are current",
+    renamed_status == 1
+    and "No pinned tool has a newer release" not in renamed_output.getvalue()
+    and "::error::" in renamed_output.getvalue()
+    and "has no asset named" in renamed_output.getvalue(),
+    renamed_output.getvalue()[-200:],
 )
 
 shutil.rmtree(WORK, ignore_errors=True)

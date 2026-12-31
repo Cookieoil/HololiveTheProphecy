@@ -517,6 +517,14 @@ jobs:
               echo "::error::release $TAG has tag $TAG_COMMIT; this run built $GITHUB_SHA, so its assets stay"
               exit 1
             fi
+            # ORDER: a leftover draft was never published - the run that created it died mid-upload -
+            # so it is refused before the immutable-release messages below, which describe a
+            # published release only.
+            IS_DRAFT="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft')"
+            if [ "$IS_DRAFT" = "true" ]; then
+              echo "::error::a draft release for $TAG is still open, so this tag was never published; delete the draft (gh release delete \"$TAG\" --yes) and re-run this workflow."
+              exit 1
+            fi
             # ORDER: immutable releases lock a published release's tag and assets, so nothing here
             # writes to one - the asset set is verified and only the prerelease flag can still move
             # (promotion), which the platform allows.
@@ -570,16 +578,13 @@ jobs:
             exit 0
           fi
           # ORDER: an immutable release keeps the assets it was published with, so itch gets
-          # those files - a fresh rebuild can differ byte-for-byte from what SHA256SUMS.txt
-          # describes, and the two stores would then serve different builds for one tag.
+          # those files - the step above has already published this tag, and a fresh rebuild can
+          # differ byte-for-byte from what SHA256SUMS.txt describes. A failed download or checksum
+          # fails the run rather than falling back to dist/.
           assets="$RUNNER_TEMP/release-assets"
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            mkdir -p "$assets"
-            gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$assets"
-            (cd "$assets" && sha256sum -c SHA256SUMS.txt)
-          else
-            assets=dist
-          fi
+          mkdir -p "$assets"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$assets"
+          (cd "$assets" && sha256sum -c SHA256SUMS.txt)
           curl -sSfL -o /tmp/butler.zip https://broth.itch.zone/butler/linux-amd64/15.26.0/archive/default
           echo "a425dfb5eb9a9fa5a628bceb91bcc04709660d1509302b9c58d23a7537219547  /tmp/butler.zip" | sha256sum -c -
           unzip -q -o /tmp/butler.zip -d /tmp/butler

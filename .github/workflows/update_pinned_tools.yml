@@ -48,21 +48,19 @@ jobs:
             *.githubusercontent.com:443
             *.actions.githubusercontent.com:443
 
+      # ORDER: the secrets are checked before anything runs and their absence fails the run -
+      # a notice here would leave every Monday green while the pinned scanners aged out.
       - name: Check the bot app credentials
-        id: token
         env:
           APP_ID: ${{ secrets.CI_BOT_APP_ID }}
           APP_PRIVATE_KEY: ${{ secrets.CI_BOT_APP_PRIVATE_KEY }}
         run: |
           if [ -z "${APP_ID:-}" ] || [ -z "${APP_PRIVATE_KEY:-}" ]; then
-            echo "::notice::CI_BOT_APP_ID or CI_BOT_APP_PRIVATE_KEY is unset, so no pull request can be opened; see this workflow's header."
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "::error::CI_BOT_APP_ID or CI_BOT_APP_PRIVATE_KEY is unset, so the weekly bump cannot open its pull request and the pinned scanners would age out; set both secrets as this workflow's header describes."
+            exit 1
           fi
 
       - name: Checkout
-        if: steps.token.outputs.enabled == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -71,7 +69,6 @@ jobs:
       # suite that pins it run the exact same code. GH_TOKEN only reads the latest releases.
       - name: Bump the pins
         id: bump
-        if: steps.token.outputs.enabled == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -94,7 +91,7 @@ jobs:
 
       - name: Mint the bot token
         id: bot_token
-        if: steps.token.outputs.enabled == 'true' && steps.bump.outputs.moved == 'true'
+        if: steps.bump.outputs.moved == 'true'
         continue-on-error: true
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
@@ -106,13 +103,14 @@ jobs:
 
       # The push and the pull request both go through the App token: a branch pushed with
       # GITHUB_TOKEN starts no `pull_request` workflow, so the required checks would never report
-      # on the bump the auto-merge waits for. Arming auto-merge with the App token first matters
-      # for the same reason on the merge-queue side. The push carries GH_TOKEN too, because the
-      # git credential helper reads it, and GITHUB_TOKEN cannot push a workflow-file change at
-      # all - this bump rewrites validate_game_data.yml, which needs `workflows` write.
+      # on the bump the auto-merge waits for. Arming auto-merge with the App token matters for the
+      # same reason on the merge-queue side, so this step fails rather than falling back to
+      # GITHUB_TOKEN. The push carries GH_TOKEN too, because the git credential helper reads it,
+      # and GITHUB_TOKEN cannot push a workflow-file change at all - this bump rewrites
+      # validate_game_data.yml, which needs `workflows` write.
       - name: Open or update the pull request
         id: open
-        if: steps.token.outputs.enabled == 'true' && steps.bump.outputs.moved == 'true'
+        if: steps.bump.outputs.moved == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           BOT_TOKEN: ${{ steps.bot_token.outputs.token }}
@@ -138,16 +136,15 @@ jobs:
           pr="$(GH_TOKEN="$BOT_TOKEN" gh pr view "$branch" --json number --jq .number)"
           if GH_TOKEN="$BOT_TOKEN" gh pr merge "$pr" --auto --merge; then
             echo "armed auto-merge on PR #$pr with the GitHub App token."
-          elif gh pr merge "$pr" --auto --merge; then
-            echo "::notice::the GitHub App token could not arm auto-merge; GITHUB_TOKEN armed PR #$pr instead."
           else
-            echo "::notice::could not arm auto-merge on PR #$pr; merge it when the required checks pass."
+            echo "::error::the GitHub App token could not arm auto-merge on PR #$pr; GITHUB_TOKEN would start no merge_group checks on the bump, so the pull request waits for a human."
+            exit 1
           fi
 
       # A release list or asset that could not be read means a pinned scanner may be ageing out
       # unseen: any bump the run did resolve was still proposed above, and the run then goes red.
       - name: Fail when a release lookup failed
-        if: steps.token.outputs.enabled == 'true' && steps.bump.outputs.status != '0'
+        if: steps.bump.outputs.status != '0'
         env:
           BUMP_STATUS: ${{ steps.bump.outputs.status }}
         run: |
