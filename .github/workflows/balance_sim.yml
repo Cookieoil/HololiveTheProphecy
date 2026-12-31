@@ -23,7 +23,6 @@ on:
 
 permissions:
   contents: read
-  issues: write
 
 concurrency:
   group: balance-sim-${{ github.ref }}
@@ -62,19 +61,20 @@ jobs:
     needs: version
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # `issues: write` is for the failure-issue step at the end of this job only; the workflow
+    # level stays read-only so no other job (or a future one) inherits it.
+    permissions:
+      contents: read
+      issues: write
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Setup Godot
-        uses: chickensoft-games/setup-godot@669df51f7f4c210f0b1d58fde5dd0a1b0f031c63 # v2
+      - name: Set up Godot and import the project
+        uses: ./.github/actions/setup-godot-project # zizmor: ignore[self-repository] actionlint 1.7.12 cannot parse the $/ form yet
         with:
-          version: ${{ needs.version.outputs.godot }}
-          use-dotnet: false
-      - name: Import project
-        timeout-minutes: 5
-        run: godot --headless --path . --import
+          godot-version: ${{ needs.version.outputs.godot }}
       # --max-turns is the soft-lock guard (a battle that never concludes blows the turn
       # count up); the win rate and turn averages are printed, not asserted, because a
       # balance re-tune legitimately moves them and only a human decides where they belong.
@@ -154,9 +154,9 @@ jobs:
         run: |
           set -euo pipefail
           EXISTING="$(gh issue list --state open --search 'Nightly balance fuzz failed in:title' --json number --jq '.[0].number // ""')"
-          BODY="Nightly balance or random fuzz failed on ${{ github.sha }}. Repro: ${FAILED_REPRO:-see the failed nightly sweep step}"
+          BODY="Nightly balance or random fuzz failed on ${GITHUB_SHA}. Repro: ${FAILED_REPRO:-see the failed nightly sweep step}"
           if [ -n "$EXISTING" ]; then
             gh issue comment "$EXISTING" --body "$BODY"
           else
-            gh issue create --title "Nightly balance fuzz failed on ${{ github.sha }}" --body "$BODY"
+            gh issue create --title "Nightly balance fuzz failed on ${GITHUB_SHA}" --body "$BODY"
           fi

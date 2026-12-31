@@ -1,0 +1,12 @@
+{
+  "name": "hololive-telemetry-gateway",
+  "private": true,
+  "type": "module",
+  "description": "Manifest for the deploy CLI only: wrangler is pinned in package-lock.json so deploy_gateway.yml runs npm ci instead of npx --yes, which downloads an unverified transitive tree beside CLOUDFLARE_API_TOKEN.",
+  "devDependencies": {
+    "wrangler": "4.171.0"
+  },
+  "overrides": {
+    "ws": "8.23.4"
+  }
+}

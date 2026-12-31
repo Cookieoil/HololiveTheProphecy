@@ -82,12 +82,6 @@ concurrency:
   group: deploy-gateway-${{ inputs.target_environment || 'production' }}
   cancel-in-progress: false
 
-env:
-  # Pinned, not a floating `wrangler@4`: the `[[ratelimits]]` binding, the deploy command and
-  # its exit codes are this workflow's whole interface, and a minor that changed them would
-  # otherwise change what ships without a commit here. Bump deliberately, with a run.
-  WRANGLER_VERSION: "4.171.0"
-
 jobs:
   gateway:
     name: Deploy the Cloudflare Worker
@@ -138,6 +132,19 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
+          package-manager-cache: false
+
+      # wrangler is pinned in Server/gateway/package-lock.json (the manifest Dependabot watches)
+      # rather than resolved by `npx --yes wrangler@x` inside the deploy step: a lockfile pins
+      # the whole transitive tree by integrity hash, and `npm ci` refuses a tree that does not
+      # match it - which matters most on the step that holds CLOUDFLARE_API_TOKEN. The
+      # `[[ratelimits]]` binding, the deploy command and its exit codes are this workflow's whole
+      # interface, so a wrangler bump is a committed lockfile change with a run to check it.
+      - name: Install wrangler from the committed lockfile
+        if: steps.config.outputs.configured == 'true'
+        working-directory: Server/gateway
+        timeout-minutes: 5
+        run: npm ci --ignore-scripts --no-audit --no-fund
 
       # The committed `wrangler.toml.example` is the template; the ids it leaves as
       # placeholders are the ones that name one environment, and the ingest URL is derived
@@ -289,7 +296,7 @@ jobs:
         working-directory: Server/gateway
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: npx --yes "wrangler@${WRANGLER_VERSION}" deploy
+        run: npx --no-install wrangler deploy
 
       # A deploy that reported success is not a deploy that works, and the edge is the one
       # layer no database check can see. The probe posts a batch with no events - the function
@@ -421,6 +428,6 @@ jobs:
         run: |
           set -euo pipefail
           echo "::warning::a post-deploy check failed; rolling the production Worker back to its previous version"
-          npx --yes "wrangler@${WRANGLER_VERSION}" rollback --message "automated rollback: post-deploy check failed for ${GITHUB_SHA}"
+          npx --no-install wrangler rollback --message "automated rollback: post-deploy check failed for ${GITHUB_SHA}"
           echo "::notice::rolled back the production Worker; confirm it answers before the next merge - Server/OPS_RUNBOOK.md section 1."
 

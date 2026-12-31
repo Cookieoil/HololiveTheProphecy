@@ -1,0 +1,8 @@
+{
+  "name": "hololive-web-smoke",
+  "private": true,
+  "description": "Playwright for release_client.yml's headless Web smoke boot, pinned in package-lock.json so the release workflow installs with npm ci instead of an ad-hoc npm install.",
+  "devDependencies": {
+    "playwright": "1.66.1"
+  }
+}

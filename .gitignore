@@ -35,6 +35,10 @@ SpineSource/
 __pycache__/
 *.pyc
 
+# npm trees beside the two committed lockfiles (Server/gateway wrangler,
+# Tools/web_smoke Playwright). The lockfiles are source; the installed trees are not.
+node_modules/
+
 # gdUnit4 test reports: regenerated on every test run, never commit them
 reports/
 

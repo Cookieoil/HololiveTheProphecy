@@ -13,6 +13,11 @@ on:
 permissions:
   contents: read
 
+# Two ticks must not both decide the head is unvalidated and dispatch the same workflow twice.
+concurrency:
+  group: ensure-main-validated
+  cancel-in-progress: false
+
 jobs:
   ensure:
     name: Dispatch validation for an unvalidated main head

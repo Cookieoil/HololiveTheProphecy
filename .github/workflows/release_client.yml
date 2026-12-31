@@ -149,16 +149,14 @@ jobs:
         timeout-minutes: 5
         run: python3 Tools/check_asset_budgets.py
 
-      - name: Setup Godot
-        uses: chickensoft-games/setup-godot@669df51f7f4c210f0b1d58fde5dd0a1b0f031c63 # v2
+      # No import cache here: a release-publishing workflow must not restore CI cache state
+      # (zizmor's cache-poisoning audit), so the composite runs with cache disabled.
+      - name: Set up Godot and import the project
+        uses: ./.github/actions/setup-godot-project # zizmor: ignore[self-repository] actionlint 1.7.12 cannot parse the $/ form yet
         with:
-          version: ${{ needs.version.outputs.godot }}
-          use-dotnet: false
-          include-templates: true
-
-      - name: Import project
-        timeout-minutes: 5
-        run: godot --headless --path . --import
+          godot-version: ${{ needs.version.outputs.godot }}
+          include-templates: "true"
+          cache: "false"
 
       - name: Install CI export presets
         run: cp Tools/export_presets.ci.cfg export_presets.cfg
@@ -342,10 +340,14 @@ jobs:
           name: release-client
           path: dist
 
+      # `package-manager-cache: false` is explicit: setup-node enables npm caching by default when
+      # a package.json names npm, and a release-publishing workflow must not restore CI cache
+      # state (zizmor's cache-poisoning audit).
       - name: Setup Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
+          package-manager-cache: false
 
       - name: Extract the Web archive
         run: |
@@ -354,19 +356,19 @@ jobs:
           unzip -q dist/HololiveTheProphecy-web.zip -d reports/release/web
           ls -l reports/release/web
 
-      # Playwright lives outside the checkout (reports/ is gitignored) so the runner gains no
-      # manifest or lockfile, and is pinned so a browser release cannot move under the gate.
+      # Playwright is installed from the committed lockfile at Tools/web_smoke (the manifest
+      # Dependabot watches), not an ad-hoc `npm install`: a lockfile pins the whole transitive
+      # tree by integrity hash and `npm ci` refuses a tree that does not match it. reports/ is
+      # gitignored, so the copy keeps node_modules out of the checkout.
       - name: Install Playwright Chromium
         timeout-minutes: 10
-        env:
-          PLAYWRIGHT_VERSION: "1.66.1"
         run: |
           set -euo pipefail
           mkdir -p reports/web-smoke
+          cp Tools/web_smoke/package.json Tools/web_smoke/package-lock.json reports/web-smoke/
           cd reports/web-smoke
-          npm init -y >/dev/null 2>&1
-          npm install --no-audit --no-fund "playwright@${PLAYWRIGHT_VERSION}"
-          npx playwright install --with-deps chromium
+          npm ci --no-audit --no-fund --ignore-scripts
+          npx --no-install playwright install --with-deps chromium
 
       - name: Boot the exported Web build in headless Chromium
         timeout-minutes: 5

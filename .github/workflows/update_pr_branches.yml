@@ -110,12 +110,17 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      - name: Setup Godot
+      # The import is left to the per-branch merge loop below, which imports (and compiles)
+      # each candidate tree it checks out, so the composite only installs the engine here. The
+      # import cache is off as well: a tree imported from a pull request branch must not save
+      # its .godot/imported under main's cache key.
+      - name: Set up Godot
         if: steps.token.outputs.enabled == 'true' && steps.list.outputs.count != '0'
-        uses: chickensoft-games/setup-godot@669df51f7f4c210f0b1d58fde5dd0a1b0f031c63 # v2
+        uses: ./.github/actions/setup-godot-project # zizmor: ignore[self-repository] actionlint 1.7.12 cannot parse the $/ form yet
         with:
-          version: ${{ steps.godot.outputs.version }}
-          use-dotnet: false
+          godot-version: ${{ steps.godot.outputs.version }}
+          import: "false"
+          cache: "false"
 
       # Decides which branches are safe to rebuild. It runs no bot token and runs no Godot, and it
       # records one line per rebuildable branch in rebuild.txt for the step below.
