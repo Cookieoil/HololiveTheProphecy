@@ -528,15 +528,50 @@ jobs:
       # no human in this loop to run wrangler rollback, and the next merge would stack on top of
       # it. `--message` is the non-interactive form (the docs say it skips the confirmation and
       # message prompts) and with no version id it restores the deployment before this one.
+      #
+      # The rolled-back Worker is probed with the same empty-batch POST the deploy probe uses, so
+      # a rollback that did not restore service fails the run here instead of being reported as
+      # done. A run with no probe pair cannot check it and says so in a notice.
       - name: Roll back a failed production deploy
         if: ${{ failure() && steps.config.outputs.configured == 'true' && steps.deploy.outcome == 'success' }}
         working-directory: Server/gateway
         timeout-minutes: 5
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          TARGET_ENVIRONMENT: ${{ inputs.target_environment }}
+          GATEWAY_PROBE_URL: ${{ vars.GATEWAY_PROBE_URL || secrets.GATEWAY_PROBE_URL }}
+          GATEWAY_PROBE_KEY: ${{ vars.GATEWAY_PROBE_KEY || secrets.GATEWAY_PROBE_KEY }}
         run: |
           set -euo pipefail
           echo "::warning::a post-deploy check failed; rolling the Worker back to its previous version"
           npx --no-install wrangler rollback --message "automated rollback: post-deploy check failed for ${GITHUB_SHA}"
-          echo "::notice::rolled back the Worker; confirm it answers before the next merge - Server/OPS_RUNBOOK.md section 1."
+          trim() { printf '%s' "$1" | tr -d '\r\n' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'; }
+          endpoint="$(trim "${GATEWAY_PROBE_URL:-}")"
+          key="$(trim "${GATEWAY_PROBE_KEY:-}")"
+          if [ "${TARGET_ENVIRONMENT:-}" = "production" ]; then
+            [ -n "${endpoint}" ] || endpoint=$(awk -F'"' '/^\[telemetry\]/{s=1;next} /^\[/{s=0} s && /^endpoint=/{print $2; exit}' ../../project.godot)
+            [ -n "${key}" ] || key=$(awk -F'"' '/^\[telemetry\]/{s=1;next} /^\[/{s=0} s && /^anon_key=/{print $2; exit}' ../../project.godot)
+          fi
+          if [ -z "${endpoint}" ] || [ -z "${key}" ]; then
+            echo "::notice::rolled back the Worker, but no probe endpoint/key is available to confirm it answers (set GATEWAY_PROBE_URL and GATEWAY_PROBE_KEY on the ${TARGET_ENVIRONMENT:-unknown} environment)."
+            exit 0
+          fi
+          code=000
+          for attempt in 1 2 3; do
+            if ! code=$(curl -sS -o rollback-probe.json -w '%{http_code}' --max-time 25 \
+              -X POST -H 'content-type: application/json' \
+              -H "apikey: ${key}" -H "Authorization: Bearer ${key}" \
+              --data '{}' "${endpoint}"); then
+              code=000
+            fi
+            if [ "$code" = "200" ]; then break; fi
+            echo "attempt ${attempt}: HTTP ${code} from ${endpoint} after the rollback"
+            [ "$attempt" = "3" ] || sleep 5
+          done
+          if [ "$code" = "200" ]; then
+            echo "::notice::rolled back the Worker and it answers 200 to an empty batch - the previous version is live."
+          else
+            echo "::error::the rollback did not restore service: ${endpoint} answered HTTP ${code} to an empty batch. Check the Worker logs and Server/OPS_RUNBOOK.md section 1."
+            exit 1
+          fi
 

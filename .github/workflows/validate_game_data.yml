@@ -438,13 +438,13 @@ jobs:
 
       # Every lockfile the server or the CI tooling ships, checked against published advisories:
       # the two npm lockfiles are read natively, and deno.lock has no osv-scanner extractor, so
-      # the jq filter below turns its esm.sh URLs into the CycloneDX SBOM it does read (the
-      # `*.cdx.json` name is how osv-scanner picks the extractor). Only `.remote` is read - it is
-      # the installed, integrity-hashed set; `redirects` maps range specifiers (`@^1.2.3`) to
-      # resolved URLs, so a range would be reported as a version nobody installed. The filter
-      # errors on a `.remote` URL it cannot read (beyond esm.sh's `/v<N>/` and `/stable/`
-      # prefixes) or a non-empty `.npm` section, so a reshaped lockfile fails the step instead of
-      # being scanned minus the packages the filter dropped.
+      # the shared `.github/osv/deno-lock-sbom.jq` filter turns its esm.sh URLs into the CycloneDX
+      # SBOM it does read (the `*.cdx.json` name is how osv-scanner picks the extractor). Only
+      # `.remote` is read - it is the installed, integrity-hashed set; `redirects` maps range
+      # specifiers (`@^1.2.3`) to resolved URLs, so a range would be reported as a version nobody
+      # installed. The filter errors on a `.remote` URL it cannot read (beyond esm.sh's `/v<N>/`
+      # and `/stable/` prefixes) or a non-empty `.npm` section, so a reshaped lockfile fails the
+      # step instead of being scanned minus the packages the filter dropped.
       - name: Dependency vulnerability scan (osv-scanner)
         timeout-minutes: 5
         run: |
@@ -461,24 +461,8 @@ jobs:
           chmod +x "$download"
           "$download" --version
           mkdir -p reports
-          jq '
-            def esm:
-              capture("^https?://esm\\.sh/(?:v[0-9]+/|stable/)?(?<name>@[^/@?]+/[^@/?]+|[^@/?]+)@(?<version>[0-9][^/?]*)");
-            ( (.remote // {}) | keys ) as $keys
-            | ( $keys | map(. as $k | {key: $k, hit: ([$k | esm] | .[0])}) ) as $parsed
-            | ( $parsed | map(select(.hit == null)) | map(.key) ) as $unmatched
-            | if (($unmatched | length) > 0) or (((.npm // {}) | keys | length) > 0) then
-                error("deno.lock entries this SBOM filter cannot read: \($unmatched | join(", ")); npm entries: \((.npm // {}) | keys | length)")
-              else
-                $parsed
-                | map(.hit)
-                | map({name: .name, version: .version})
-                | unique_by(.name + "@" + .version)
-                | map({type: "library", name: .name, version: .version,
-                       purl: ("pkg:npm/" + (if (.name | startswith("@")) then ((.name | split("/")) | ((.[0] | @uri) + "/" + .[1])) else .name end) + "@" + .version)})
-                | {bomFormat: "CycloneDX", specVersion: "1.5", version: 1, components: .}
-              end
-          ' Server/supabase/functions/telemetry-ingest/deno.lock > reports/deno-sbom.cdx.json
+          jq -f .github/osv/deno-lock-sbom.jq \
+            Server/supabase/functions/telemetry-ingest/deno.lock > reports/deno-sbom.cdx.json
           components="$(jq '.components | length' reports/deno-sbom.cdx.json)"
           if [ "${components:-0}" -lt 1 ]; then
             echo "::error::the deno.lock conversion produced no component; the lockfile shape changed and the scan would pass over it unread"
@@ -618,7 +602,8 @@ jobs:
   project:
     name: Scripts and tests
     needs: [headless, ui]
-    if: ${{ !cancelled() }}
+    # ORDER: always() so a cancelled or failed leg fails this required check, never a skipped pass.
+    if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

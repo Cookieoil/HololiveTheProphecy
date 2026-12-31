@@ -1,0 +1,168 @@
+# .github/workflows/dependency_audit.yml
+name: Dependency Audit
+
+# The weekly half of the advisory story. `validate_game_data.yml` runs osv-scanner over the three
+# lockfiles the repository ships on every pull request and push, but a merge is the last time a
+# quiet repository looks - the Edge Function's `deno.lock` is invisible to Dependabot, so an
+# advisory published against an already-merged dependency would sit unnoticed until somebody
+# opened a pull request. This schedule re-runs the same scan and turns a finding into one issue
+# (commented on when it repeats) while a red run is the alert, the same shape balance_sim.yml's
+# nightly sweep uses; once the lockfiles scan clean the issue is closed again.
+#
+# Nothing is pinned twice here: the osv-scanner version and sha256 are read out of
+# validate_game_data.yml (Tools/bump_pinned_tools.py keeps that pair current), and the
+# deno.lock -> CycloneDX filter is the shared `.github/osv/deno-lock-sbom.jq`, so this sweep and
+# the pull-request gate cannot scan different things.
+#
+# Actions are pinned to commit SHAs on purpose: a moving major tag is a supply chain risk.
+# The trailing comment records the version each SHA was verified at.
+on:
+  schedule:
+    # Mondays, 04:50 UTC: after CodeQL (04:30) and before Update Pinned Tools (05:00).
+    - cron: "50 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-audit
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: OSV advisory sweep
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # issues: write is for the two issue steps at the end of this job only; the workflow level
+    # stays read-only so no other job inherits it.
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      # Block-mode egress: this job holds issues:write. GitHub is checkout plus the issue calls,
+      # and the two Google hosts are what osv-scanner queries for advisories.
+      - name: Harden the runner (block egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            *.githubusercontent.com:443
+            *.actions.githubusercontent.com:443
+            api.osv.dev:443
+            osv-vulnerabilities.storage.googleapis.com:443
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # One pin, one home: these are the version and checksum validate_game_data.yml runs on every
+      # pull request, so the weekly bump script moves both workflows at once.
+      - name: Read the osv-scanner pin
+        id: pin
+        run: |
+          set -euo pipefail
+          source_file=.github/workflows/validate_game_data.yml
+          version="$(grep -oE '^[[:space:]]*OSV_VERSION=[^[:space:]]+$' "$source_file" | head -n 1 | cut -d= -f2 || true)"
+          digest="$(grep -oE '^[[:space:]]*OSV_SHA256=[0-9a-f]{64}$' "$source_file" | head -n 1 | cut -d= -f2 || true)"
+          if [ -z "$version" ] || [ -z "$digest" ]; then
+            echo "::error::could not read OSV_VERSION / OSV_SHA256 out of ${source_file}"
+            exit 1
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "sha256=${digest}" >> "$GITHUB_OUTPUT"
+
+      - name: Install osv-scanner (checksum-verified)
+        id: tool
+        env:
+          OSV_VERSION: ${{ steps.pin.outputs.version }}
+          OSV_SHA: ${{ steps.pin.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          download="${RUNNER_TEMP}/osv-scanner"
+          curl -sSfL -o "${download}" \
+            "https://github.com/google/osv-scanner/releases/download/v${OSV_VERSION}/osv-scanner_linux_amd64"
+          echo "${OSV_SHA}  ${download}" | sha256sum -c -
+          chmod +x "${download}"
+          "${download}" --version
+          echo "path=${download}" >> "$GITHUB_OUTPUT"
+
+      - name: Convert deno.lock to a CycloneDX SBOM
+        run: |
+          set -euo pipefail
+          mkdir -p reports
+          jq -f .github/osv/deno-lock-sbom.jq \
+            Server/supabase/functions/telemetry-ingest/deno.lock > reports/deno-sbom.cdx.json
+          components="$(jq '.components | length' reports/deno-sbom.cdx.json)"
+          if [ "${components:-0}" -lt 1 ]; then
+            echo "::error::the deno.lock conversion produced no component; the lockfile shape changed and the scan would pass over it unread"
+            exit 1
+          fi
+
+      # osv-scanner exits 0 clean, 1 when a vulnerability is found, and 127/128 when the scan could
+      # not run or found no packages - so the status is kept and both non-zero shapes are reported.
+      - name: Scan the lockfiles
+        id: scan
+        env:
+          OSV_BIN: ${{ steps.tool.outputs.path }}
+        run: |
+          set -uo pipefail
+          status=0
+          "${OSV_BIN}" scan source -L reports/deno-sbom.cdx.json \
+            -L Server/gateway/package-lock.json -L Tools/web_smoke/package-lock.json \
+            > osv.txt 2>&1 || status=$?
+          cat osv.txt
+          echo "status=${status}" >> "$GITHUB_OUTPUT"
+
+      - name: Summarise the scan
+        if: always()
+        env:
+          SCAN_STATUS: ${{ steps.scan.outputs.status }}
+        run: |
+          {
+            echo '### OSV advisory sweep'
+            echo ''
+            echo "osv-scanner exit status: ${SCAN_STATUS:-unset} (0 clean, 1 advisories found)"
+            echo ''
+            echo '```'
+            if [ -f osv.txt ]; then head -n 80 osv.txt; else echo '(no scan output)'; fi
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Open or update the advisory issue
+        if: ${{ !cancelled() && steps.scan.outcome == 'success' && steps.scan.outputs.status != '0' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SCAN_STATUS: ${{ steps.scan.outputs.status }}
+        run: |
+          set -euo pipefail
+          case "${SCAN_STATUS:-}" in
+            1) subject="advisories found in a shipped lockfile" ;;
+            *) subject="the osv-scanner sweep did not complete (exit ${SCAN_STATUS:-unset})" ;;
+          esac
+          EXISTING="$(gh issue list --state open --search 'Dependency advisory sweep in:title' --json number --jq '.[0].number // ""')"
+          BODY="The dependency advisory sweep reported ${subject} on ${GITHUB_SHA}. Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          BODY="${BODY}"$'\n\n```\n'"$(head -n 60 osv.txt 2>/dev/null || true)"$'\n```'
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --body "$BODY"
+          else
+            gh issue create --title "Dependency advisory sweep: ${subject}" --body "$BODY"
+          fi
+          exit 1
+
+      - name: Close the advisory issue when the lockfiles scan clean
+        if: ${{ !cancelled() && steps.scan.outcome == 'success' && steps.scan.outputs.status == '0' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          EXISTING="$(gh issue list --state open --search 'Dependency advisory sweep in:title' --json number --jq '.[0].number // ""')"
+          if [ -z "$EXISTING" ]; then
+            echo "The lockfiles scan clean and no advisory issue is open."
+            exit 0
+          fi
+          gh issue close "$EXISTING" --comment "osv-scanner is clean on ${GITHUB_SHA}; closing."
+

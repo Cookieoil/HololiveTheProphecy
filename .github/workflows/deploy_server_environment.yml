@@ -404,18 +404,22 @@ jobs:
       # the publishable key or the platform gate rather than a boot failure, and rolling back
       # would only hide a config mismatch. SQL stays applied - migrations are forward-only and
       # Server/OPS_RUNBOOK.md section 1 walks a bad one back by hand.
+      #
+      # A rollback that is not re-probed is not a rollback: the next merge would stack on top of a
+      # function still failing to boot. The keyed GET answers 405 only when the restored modules
+      # load (`handler.ts`), the same pass rule the probe step uses. A key the run does not hold
+      # leaves the re-probe a notice, because the job is already red from the failed probe.
       - name: Roll back the Edge Function on a failed probe
         if: ${{ failure() && steps.config.outputs.configured == 'true' && steps.deploy_function.outcome == 'success' && steps.probe.outcome == 'failure' }}
         env:
           GH_TOKEN: ${{ github.token }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY || secrets.SUPABASE_PUBLISHABLE_KEY }}
+          TARGET_ENVIRONMENT: ${{ inputs.target_environment }}
           PROBE_HTTP_CODE: ${{ steps.probe.outputs.http_code }}
         run: |
           set -euo pipefail
-          # Roll back only when the deployed function itself failed: a 5xx or no answer at all
-          # (000). Any other code - 401/403 the key or the platform gate, 429 a blip, an empty
-          # code from a probe that died before it answered - leaves the deployed function in place.
           code="${PROBE_HTTP_CODE:-}"
           case "$code" in
             5?? | 000) ;;
@@ -436,6 +440,31 @@ jobs:
           git checkout --no-overlay "$parent" -- supabase/functions
           supabase functions deploy telemetry-ingest --yes
           echo "::notice::rolled telemetry-ingest back to the function tree of ${parent}; the failed commit's SQL migrations stay applied - Server/OPS_RUNBOOK.md section 1."
+          key="${SUPABASE_PUBLISHABLE_KEY:-}"
+          if [ -z "$key" ] && [ "${TARGET_ENVIRONMENT:-}" = "production" ]; then
+            key=$(awk -F'"' '/^\[telemetry\]/{s=1;next} /^\[/{s=0} s && /^anon_key=/{print $2; exit}' ../project.godot)
+          fi
+          if [ -z "$key" ]; then
+            echo "::notice::the rollback was not re-probed: no publishable key for ${TARGET_ENVIRONMENT:-unknown} (set SUPABASE_PUBLISHABLE_KEY on that environment)."
+            exit 0
+          fi
+          url="https://${SUPABASE_PROJECT_REF}.supabase.co/functions/v1/telemetry-ingest"
+          code=000
+          for attempt in 1 2 3; do
+            if ! code=$(curl -sS -o rollback-probe.json -w '%{http_code}' --max-time 20 \
+              -H "apikey: ${key}" -H "Authorization: Bearer ${key}" "$url"); then
+              code=000
+            fi
+            if [ "$code" = "405" ]; then break; fi
+            echo "attempt ${attempt}: HTTP ${code} from ${url} after the rollback"
+            [ "$attempt" = "3" ] || sleep 5
+          done
+          if [ "$code" = "405" ]; then
+            echo "::notice::the re-probe answered 405 - the restored telemetry-ingest is live again."
+          else
+            echo "::error::the rollback did not restore service: ${url} answered HTTP ${code} to a keyed GET. Check the function logs and Server/OPS_RUNBOOK.md section 1."
+            exit 1
+          fi
 
       # The health check is the other half of "did the deploy take", and it needs a second secret
       # (`SUPABASE_DB_URL`, the Session pooler URI - see Server/OPS_RUNBOOK.md section 4). It is

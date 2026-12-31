@@ -216,11 +216,12 @@ check(
 project_job = job_block(validate, "project")
 project_step = dict(step_blocks(project_job)).get("Require every suite job to have passed", "")
 check(
-    "the project job keeps the Scripts and tests name and waits on both suite jobs",
+    "the project job keeps the Scripts and tests name, waits on both suite jobs and runs when a leg is cancelled",
     "  project:\n" in validate
     and "    name: Scripts and tests" in project_job
     and "    needs: [headless, ui]" in project_job
-    and "    if: ${{ !cancelled() }}" in project_job,
+    and "    if: ${{ always() }}" in project_job
+    and "!cancelled()" not in project_job,
     project_job[:200],
 )
 check(
@@ -427,6 +428,16 @@ check(
     "the rollback runs the pinned wrangler rollback non-interactively",
     "npx --no-install wrangler rollback --message" in rollback,
 )
+gateway_rollback = dict(step_blocks(job_block(gateway, "gateway"))).get(
+    "Roll back a failed production deploy", ""
+)
+check(
+    "the gateway rollback re-probes the rolled-back Worker and fails when it does not answer",
+    "GATEWAY_PROBE_URL: ${{ vars.GATEWAY_PROBE_URL || secrets.GATEWAY_PROBE_URL }}" in gateway_rollback
+    and "GATEWAY_PROBE_KEY: ${{ vars.GATEWAY_PROBE_KEY || secrets.GATEWAY_PROBE_KEY }}" in gateway_rollback
+    and 'if [ "$code" = "200" ]; then' in gateway_rollback
+    and "the rollback did not restore service" in gateway_rollback,
+)
 
 # release smoke-test contract
 release = read_workflow("release_client.yml")
@@ -586,18 +597,21 @@ check(
     and "-L Server/gateway/package-lock.json -L Tools/web_smoke/package-lock.json" in validate
     and checksum_verified_before_use(osv_step, "OSV_SHA256"),
 )
+jq_filter = (ROOT / ".github" / "osv" / "deno-lock-sbom.jq").read_text(encoding="utf-8")
 check(
     "the deno.lock to CycloneDX jq conversion reads only the installed remote set and refuses an empty SBOM",
     ".redirects" not in validate
+    and ".redirects" not in jq_filter
     and
-    r'esm\\.sh/(?:v[0-9]+/|stable/)?(?<name>@[^/@?]+/[^@/?]+|[^@/?]+)@(?<version>[0-9][^/?]*)' in validate
+    r'esm\\.sh/(?:v[0-9]+/|stable/)?(?<name>@[^/@?]+/[^@/?]+|[^@/?]+)@(?<version>[0-9][^/?]*)' in jq_filter
+    and "jq -f .github/osv/deno-lock-sbom.jq" in validate
     and "> reports/deno-sbom.cdx.json" in validate
     and "the deno.lock conversion produced no component" in validate,
 )
 check(
     "the SBOM filter errors on a remote key it cannot read and on npm entries instead of dropping them",
-    'error("deno.lock entries this SBOM filter cannot read' in validate
-    and "((.npm // {}) | keys | length)" in validate,
+    'error("deno.lock entries this SBOM filter cannot read' in jq_filter
+    and "((.npm // {}) | keys | length)" in jq_filter,
 )
 check(
     "validate installs ruff from the checksum-verified release tarball, not pip",
@@ -749,6 +763,18 @@ harden_blocked = [
             "api.github.com:443",
             "*.githubusercontent.com:443",
             "*.actions.githubusercontent.com:443",
+        ],
+    ),
+    (
+        "dependency_audit.yml",
+        "audit",
+        [
+            "github.com:443",
+            "api.github.com:443",
+            "*.githubusercontent.com:443",
+            "*.actions.githubusercontent.com:443",
+            "api.osv.dev:443",
+            "osv-vulnerabilities.storage.googleapis.com:443",
         ],
     ),
 ]
@@ -1011,6 +1037,17 @@ check(
 # ORDER: immutable releases lock a published tag and its assets; only the prerelease flag can move.
 publish_steps = dict(step_blocks(publish))
 release_step = publish_steps.get("Create or update GitHub release", "")
+verify_step = publish_steps.get("Verify the archives (SHA256SUMS and build provenance)", "")
+check(
+    "publish re-verifies the downloaded archives' checksums and provenance before creating a release",
+    "sha256sum -c SHA256SUMS.txt" in verify_step
+    and 'gh attestation verify "$archive" --repo "$GITHUB_REPOSITORY"' in verify_step
+    and "GH_TOKEN: ${{ github.token }}" in verify_step
+    and "      attestations: read" in publish
+    and 0 <= publish.find("- name: Verify the archives (SHA256SUMS and build provenance)")
+    < publish.find("- name: Create or update GitHub release"),
+    verify_step,
+)
 mismatch_at = release_step.find('if [ "$EXISTING" != "$EXPECTED" ]; then')
 mismatch_branch = (
     release_step[mismatch_at:release_step.find("is published with every asset", mismatch_at)]
@@ -1240,6 +1277,72 @@ for workflow_name, heavy_job, path_regex in gatekeeper_cases:
         and "the changed-paths job did not succeed" in heavy_block,
     )
 
+# weekly dependency audit: a scheduled sweep over the same three lockfiles validate scans
+dependency_audit = read_workflow("dependency_audit.yml")
+dependency_audit_job = job_block(dependency_audit, "audit")
+dependency_audit_steps = dict(step_blocks(dependency_audit_job))
+dependency_audit_triggers = trigger_block(dependency_audit)
+check(
+    "dependency_audit runs weekly on a schedule and by dispatch, with a read-only workflow token",
+    "  schedule:" in dependency_audit_triggers
+    and "  workflow_dispatch:" in dependency_audit_triggers
+    and "  pull_request:" not in dependency_audit_triggers
+    and "\npermissions:\n  contents: read\n" in dependency_audit
+    and "    permissions:\n      contents: read\n      issues: write\n" in dependency_audit_job,
+)
+check(
+    "dependency_audit reads the osv-scanner pin out of validate_game_data.yml instead of pinning it twice",
+    "validate_game_data.yml" in dependency_audit_job
+    and "OSV_VERSION" in dependency_audit_job
+    and "OSV_SHA256" in dependency_audit_job
+    and re.search(r"(?m)^\s*OSV_VERSION=[^\s]", dependency_audit) is None
+    and re.search(r"(?m)^\s*OSV_SHA256=[^\s]", dependency_audit) is None,
+)
+osv_install_step = dependency_audit_steps.get("Install osv-scanner (checksum-verified)", "")
+check(
+    "dependency_audit verifies the downloaded osv-scanner checksum before running it",
+    checksum_verified_before_use(osv_install_step, "OSV_SHA")
+    and 'curl -sSfL -o "${download}"' in osv_install_step
+    and "https://github.com/google/osv-scanner/releases/download/v${OSV_VERSION}/osv-scanner_linux_amd64"
+    in osv_install_step,
+)
+check(
+    "dependency_audit scans the shared deno SBOM and both npm lockfiles and gates on the osv exit status",
+    "jq -f .github/osv/deno-lock-sbom.jq" in dependency_audit_job
+    and "-L reports/deno-sbom.cdx.json" in dependency_audit_job
+    and "-L Server/gateway/package-lock.json -L Tools/web_smoke/package-lock.json" in dependency_audit_job
+    and 'echo "status=${status}" >> "$GITHUB_OUTPUT"' in dependency_audit_job
+    and "the deno.lock conversion produced no component" in dependency_audit_job,
+)
+audit_issue_step = dependency_audit_steps.get("Open or update the advisory issue", "")
+audit_close_step = dependency_audit_steps.get(
+    "Close the advisory issue when the lockfiles scan clean", ""
+)
+check(
+    "dependency_audit opens or comments on one issue and fails the run when the scan is not clean",
+    "Dependency advisory sweep in:title" in audit_issue_step
+    and "gh issue create --title" in audit_issue_step
+    and 'gh issue comment "$EXISTING"' in audit_issue_step
+    and "exit 1" in audit_issue_step
+    and "${GITHUB_SHA}" in audit_issue_step
+    and "${{ github.sha }}" not in dependency_audit
+    and "if: ${{ !cancelled() && steps.scan.outcome == 'success' && steps.scan.outputs.status != '0' }}"
+    in audit_issue_step,
+)
+check(
+    "dependency_audit closes the advisory issue once the lockfiles scan clean",
+    "Dependency advisory sweep in:title" in audit_close_step
+    and 'gh issue close "$EXISTING"' in audit_close_step
+    and "if: ${{ !cancelled() && steps.scan.outcome == 'success' && steps.scan.outputs.status == '0' }}"
+    in audit_close_step,
+)
+check(
+    "dependency_audit pins its actions and blocks egress",
+    sha_pins(dependency_audit, "actions/checkout", "step-security/harden-runner")
+    and "persist-credentials: false" in dependency_audit
+    and "egress-policy: block" in dependency_audit_job,
+)
+
 # deploy gates: the commit carries its own check runs; a failed probe rolls the function back
 deploy_server = read_workflow("deploy_server_environment.yml")
 deploy_server_entry = read_workflow("deploy_server.yml")
@@ -1260,6 +1363,15 @@ check(
     and "401 | 403)" not in deploy_rollback
     and 'git checkout --no-overlay "$parent" -- supabase/functions' in deploy_rollback
     and "supabase functions deploy telemetry-ingest --yes" in deploy_rollback,
+)
+check(
+    "deploy_server's rollback re-probes the restored function and fails when it still does not answer",
+    "SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY || secrets.SUPABASE_PUBLISHABLE_KEY }}"
+    in deploy_rollback
+    and "TARGET_ENVIRONMENT: ${{ inputs.target_environment }}" in deploy_rollback
+    and 'if [ "$code" = "405" ]; then' in deploy_rollback
+    and "the rollback did not restore service" in deploy_rollback
+    and "the rollback was not re-probed" in deploy_rollback,
 )
 check(
     "deploy_server's probe records the HTTP code the rollback keys on",
@@ -1560,6 +1672,74 @@ if bash_exec:
             for rc, log in rolled_back.values()
         ),
         f"left={left_in_place} rolled={rolled_back}",
+    )
+    rollback_probe_stubs = rollback_stubs + (
+        'curl() {\n  printf "%s" "${STUB_HTTP_CODE:-405}"\n  return 0\n}\n'
+        "sleep() {\n  :\n}\n"
+    )
+    rollback_probe_env = {
+        "PROBE_HTTP_CODE": "500",
+        "SUPABASE_PROJECT_REF": "a" * 20,
+        "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_x",
+        "TARGET_ENVIRONMENT": "staging",
+    }
+    rollback_restored = run_workflow_script(
+        rollback_script, rollback_probe_stubs, {**rollback_probe_env, "STUB_HTTP_CODE": "405"}
+    )
+    rollback_broken = run_workflow_script(
+        rollback_script, rollback_probe_stubs, {**rollback_probe_env, "STUB_HTTP_CODE": "503"}
+    )
+    rollback_nokey = run_workflow_script(
+        rollback_script,
+        rollback_probe_stubs,
+        {"PROBE_HTTP_CODE": "500", "SUPABASE_PROJECT_REF": "a" * 20, "TARGET_ENVIRONMENT": "staging"},
+    )
+    check(
+        "deploy_server's rollback re-probes the restored function and fails when it still does not answer",
+        rollback_restored[0] == 0
+        and "restored telemetry-ingest is live again" in rollback_restored[1]
+        and rollback_broken[0] != 0
+        and "the rollback did not restore service" in rollback_broken[1]
+        and rollback_nokey[0] == 0
+        and "the rollback was not re-probed" in rollback_nokey[1],
+        f"restored={rollback_restored} broken={rollback_broken} nokey={rollback_nokey}",
+    )
+    gateway_rollback_script = step_run_script(deploy_gateway_job, "Roll back a failed production deploy")
+    gateway_rollback_stubs = (
+        'npx() {\n  printf "npx %s\\n" "$*" >> "$CALL_LOG"\n}\n'
+        'curl() {\n  printf "%s" "${STUB_HTTP_CODE:-200}"\n  return 0\n}\n'
+        "sleep() {\n  :\n}\n"
+    )
+    gateway_rollback_env = {
+        "TARGET_ENVIRONMENT": "staging",
+        "GATEWAY_PROBE_URL": "https://elsewhere.example/telemetry-ingest",
+        "GATEWAY_PROBE_KEY": "sb_publishable_x",
+    }
+    gateway_restored = run_workflow_script(
+        gateway_rollback_script,
+        gateway_rollback_stubs,
+        {**gateway_rollback_env, "STUB_HTTP_CODE": "200"},
+    )
+    gateway_broken = run_workflow_script(
+        gateway_rollback_script,
+        gateway_rollback_stubs,
+        {**gateway_rollback_env, "STUB_HTTP_CODE": "503"},
+    )
+    gateway_unprobeable = run_workflow_script(
+        gateway_rollback_script,
+        gateway_rollback_stubs,
+        {"TARGET_ENVIRONMENT": "staging", "GATEWAY_PROBE_URL": "", "GATEWAY_PROBE_KEY": ""},
+    )
+    check(
+        "the gateway rollback re-probes the Worker and fails when the rolled-back version does not answer",
+        gateway_restored[0] == 0
+        and "wrangler rollback --message" in gateway_restored[1]
+        and "previous version is live" in gateway_restored[1]
+        and gateway_broken[0] != 0
+        and "the rollback did not restore service" in gateway_broken[1]
+        and gateway_unprobeable[0] == 0
+        and "no probe endpoint/key" in gateway_unprobeable[1],
+        f"restored={gateway_restored} broken={gateway_broken} unprobeable={gateway_unprobeable}",
     )
     guard_script = step_run_script(job_block(deploy_server, "supabase"), "Guard the staging target")
     pooler_url = (

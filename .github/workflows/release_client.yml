@@ -476,6 +476,8 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+      # The provenance check below reads this repository's attestations through gh.
+      attestations: read
     # The environment is what scopes the publish secrets: set BUTLER_API_KEY (and ITCH_TARGET)
     # on the `release` environment rather than the repository, whose values every workflow on
     # every branch can read. Its branch policy admits only `main` and `v*.*.*` tags, so a
@@ -494,6 +496,21 @@ jobs:
         with:
           name: release-client
           path: dist
+
+      # An artifact handed over from an earlier job is not proof: the checksums the build wrote are
+      # re-checked and the keyless provenance `build` attested is verified against this repository,
+      # so a tampered or mismatched archive cannot become a release asset. Verification fetches the
+      # Sigstore trusted root (tuf-repo-cdn.sigstore.dev), which the audit-mode egress above logs.
+      - name: Verify the archives (SHA256SUMS and build provenance)
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          (cd dist && sha256sum -c SHA256SUMS.txt)
+          for archive in dist/HololiveTheProphecy-*.zip; do
+            gh attestation verify "$archive" --repo "$GITHUB_REPOSITORY"
+          done
 
       - name: Create or update GitHub release
         env:
