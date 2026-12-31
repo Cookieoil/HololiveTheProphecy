@@ -859,6 +859,23 @@ jobs:
       contents: read
       pull-requests: write
     steps:
+      # Block-mode egress: this job holds pull-requests:write and the fresh-review API key, so
+      # every host it may reach is named - GitHub (checkout, gh, artifacts), the fresh-review
+      # endpoint (FRESH_REVIEW_API_URL, currently openrouter.ai) and the Ubuntu mirrors the
+      # Godot import never touches. A different FRESH_REVIEW_API_URL host must be added here.
+      - name: Harden the runner (block egress)
+        if: github.event_name != 'merge_group'
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            *.githubusercontent.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            openrouter.ai:443
+
       # The pull request already passed this review before it entered the queue; the merge-group
       # run only has to report the required check green so the queue can finish.
       - name: Merge queue pass
