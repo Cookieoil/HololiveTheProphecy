@@ -9,13 +9,20 @@ name: Server E2E
 # database, which is the only place the migrations, the `ingest_telemetry_batch` RPC, the local
 # secrets wiring and gzip decompression are exercised as one path.
 #
-# It is additive to branch protection: `validate` and `Scripts and tests` remain the required
-# checks, so a repository that never configures this job is not blocked by it.
+# It is a required status check on `main`: the pull request trigger carries no `paths:` filter
+# and the `changed` job reports whether a Server path moved, so the e2e reports (skipped =
+# passing) on every pull request and every merge queue entry instead of never running on the
+# ones that do not match.
 on:
+  # No `paths:` filter on the pull request trigger: a path-filtered workflow never reports on a
+  # pull request whose paths do not match, so this check could not be a required one (a required
+  # check that never reports blocks every pull request). The `changed` job below decides whether
+  # the paths match and `e2e` is skipped - which counts as passing - when they do not. A merge
+  # queue entry reports the same check, because a required check that only exists on pull_request
+  # leaves the queue waiting for a status nobody sends.
   pull_request:
-    paths:
-      - "Server/**"
-      - ".github/workflows/server_e2e.yml"
+    types: [opened, synchronize, reopened, ready_for_review]
+  merge_group:
   push:
     branches: [main]
     paths:
@@ -31,8 +38,53 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The paths the ingest path actually runs: a Server/ change and this workflow itself. It never
+  # skips - a job that needs a skipped job is skipped even when its `if` is true - so a tag push,
+  # the nightly run and a manual dispatch answer `matched=true`: there is no pull request base
+  # to diff against and the suite applies.
+  changed:
+    name: Ingest paths changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matched: ${{ steps.diff.outputs.matched }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Match the paths the ingest e2e guards
+        id: diff
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          MERGE_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+        run: |
+          set -euo pipefail
+          base="${PR_BASE_SHA:-${MERGE_BASE_SHA:-}}"
+          if [ -z "$base" ]; then
+            echo "matched=true" >> "$GITHUB_OUTPUT"
+            echo "not a pull request or merge queue event; the ingest e2e applies"
+            exit 0
+          fi
+          if ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            git fetch --no-tags --depth=1 origin "$base"
+          fi
+          changed="$(git diff --name-only "$base" HEAD)"
+          if printf '%s\n' "$changed" | grep -qE '^(Server/|\.github/workflows/server_e2e\.yml$)'; then
+            echo "matched=true" >> "$GITHUB_OUTPUT"
+            echo "a Server path changed; the ingest e2e runs"
+          else
+            echo "matched=false" >> "$GITHUB_OUTPUT"
+            echo "no Server path changed; the ingest e2e is skipped and reports as passing"
+          fi
+
   e2e:
     name: Ingest end-to-end (local stack)
+    needs: changed
+    # `!cancelled()` keeps the implicit success() off the condition: a failed path check has to
+    # run this job so the required check fails instead of reading as a skipped pass.
+    if: ${{ !cancelled() && (needs.changed.result == 'failure' || needs.changed.outputs.matched == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # Every command runs from Server/, because the CLI resolves `./supabase/` against the
@@ -46,6 +98,13 @@ jobs:
       # the function's env file below, so the test can present the header the gateway would.
       E2E_GATEWAY_SECRET: e2e-gateway-secret
     steps:
+      # A failed path check cannot tell whether this suite applies, so it fails rather than skips.
+      - name: Require the changed-paths check to have succeeded
+        if: ${{ needs.changed.result != 'success' }}
+        run: |
+          echo "::error::the changed-paths job did not succeed, so this suite cannot tell whether it applies"
+          exit 1
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

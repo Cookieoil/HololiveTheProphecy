@@ -10,7 +10,9 @@ name: Deploy Edge Gateway
 # `.github/workflows/deploy_server.yml` deploys the Supabase half on a merge that touches
 # `Server/supabase/`; this is the matching half for `Server/gateway/`. Both skip loudly on a
 # repository that has not been given the credentials, because a job that fails red on every
-# merge is a job everyone learns to ignore.
+# merge is a job everyone learns to ignore. Both also require the deployed commit to carry a
+# passing `validate` check run, so a Worker deploy never ships a tree the required checks did
+# not judge.
 #
 # `wrangler.toml` is deliberately NOT committed (the route, the KV id and the ratelimit
 # namespace id name one environment), so this workflow *renders* it from repository
@@ -87,6 +89,10 @@ jobs:
     name: Deploy the Cloudflare Worker
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # checks: read is the commit-check gate below; the workflow-level token stays read-only.
+    permissions:
+      contents: read
+      checks: read
     # Bind to a GitHub Environment so its scoped token, account id and settings apply: the input
     # selects one on a manual run (default staging) and a push to main deploys `production`. A
     # repository with no such environment still works - the values fall back to the repository
@@ -103,6 +109,12 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
       SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF || secrets.SUPABASE_PROJECT_REF }}
     steps:
+      # Audit-mode egress logging: this job holds the Cloudflare token that deploys the Worker.
+      - name: Harden the runner (audit egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -126,6 +138,29 @@ jobs:
           else
             echo "configured=true" >> "$GITHUB_OUTPUT"
           fi
+
+      # The deployed commit has to carry its own passing evidence: the merge queue runs the
+      # required checks on the commit that lands on main, so a missing or failed `validate` check
+      # run here means this Worker deploy is not the tree those checks judged (`validate` runs
+      # the gateway suite and the `wrangler deploy --dry-run` bundle proof).
+      - name: Require the commit's required checks
+        if: steps.config.outputs.configured == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          runs="$(gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?per_page=100" \
+            --jq '.check_runs[] | [.name, .conclusion] | @tsv')"
+          conclusions="$(printf '%s\n' "$runs" | awk -F '\t' -v n='validate' '$1 == n { print $2 }')"
+          if [ -z "$conclusions" ]; then
+            echo "::error::commit $GITHUB_SHA has no 'validate' check run; refusing to deploy a commit the required checks did not judge - Server/OPS_RUNBOOK.md section 1."
+            exit 1
+          fi
+          if printf '%s\n' "$conclusions" | grep -qvE '^(success|skipped)$'; then
+            echo "::error::commit $GITHUB_SHA has a 'validate' check run that did not pass: $(printf '%s' "$conclusions" | tr '\n' ' ')"
+            exit 1
+          fi
+          echo "commit $GITHUB_SHA carries a passing 'validate' check run"
 
       - name: Setup Node
         if: steps.config.outputs.configured == 'true'

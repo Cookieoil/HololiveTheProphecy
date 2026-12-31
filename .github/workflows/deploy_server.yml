@@ -12,6 +12,13 @@ name: Deploy Server
 # and the only symptom is telemetry quietly stopping - which the hourly health poll does not
 # report for up to 24 hours, and never at all on an intermittent-traffic project.
 #
+# Two guarantees wrap that deploy. The commit must carry its own passing required checks
+# (`validate` and `Ingest end-to-end (local stack)`) before anything is applied, so a deploy can
+# never ship a commit the merge queue did not judge. And a production probe that fails after the
+# function deployed rolls `telemetry-ingest` back to the previous commit's function tree
+# automatically; a 401/403 is the publishable key or the platform gate rather than a bad
+# function, so that case leaves the deployed function in place and fails the run.
+#
 # It skips, loudly, on a repository that has not been given a project. The credentials are
 # per-environment and are not in the repository (gitleaks walks every commit), so with none
 # of them set there is nowhere to deploy to - and a job that fails red on every merge is a
@@ -69,6 +76,10 @@ jobs:
     name: Deploy migrations and the Edge Function
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # checks: read is the commit-check gate below; the workflow-level token stays read-only.
+    permissions:
+      contents: read
+      checks: read
     # Bind to a GitHub Environment so its scoped project ref, secrets and database URL apply.
     # A push to main deploys `production` (the input is empty there); a manual run defaults to
     # `staging`, so a rehearsal does not touch the live project. A repository with no such
@@ -88,6 +99,13 @@ jobs:
     # steps that drive the CLI, so the probe step and the health report cannot read a credential
     # that can rewrite a production schema.
     steps:
+      # Audit-mode egress logging: this job holds credentials that can rewrite a production
+      # schema, so every host it reaches is recorded for the run.
+      - name: Harden the runner (audit egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -124,6 +142,35 @@ jobs:
           else
             echo "configured=true" >> "$GITHUB_OUTPUT"
           fi
+
+      # The deployed commit has to carry its own passing evidence: the merge queue runs the
+      # required checks on the commit that lands on main, so a missing or failed check run here
+      # means this deploy is not the tree those checks judged. `validate` proves the chain applies
+      # to a real PostgreSQL and the gateway and ingest suites pass; `Ingest end-to-end (local
+      # stack)` is the local-stack proof and reports `skipped` when no Server path changed.
+      - name: Require the commit's required checks
+        if: steps.config.outputs.configured == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          runs="$(gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?per_page=100" \
+            --jq '.check_runs[] | [.name, .conclusion] | @tsv')"
+          require_green() {
+            name="$1"
+            conclusions="$(printf '%s\n' "$runs" | awk -F '\t' -v n="$name" '$1 == n { print $2 }')"
+            if [ -z "$conclusions" ]; then
+              echo "::error::commit $GITHUB_SHA has no '$name' check run; refusing to deploy a commit the required checks did not judge - Server/OPS_RUNBOOK.md section 1."
+              return 1
+            fi
+            if printf '%s\n' "$conclusions" | grep -qvE '^(success|skipped)$'; then
+              echo "::error::commit $GITHUB_SHA has a '$name' check run that did not pass: $(printf '%s' "$conclusions" | tr '\n' ' ')"
+              return 1
+            fi
+            echo "commit $GITHUB_SHA carries a passing '$name' check run"
+          }
+          require_green validate
+          require_green "Ingest end-to-end (local stack)"
 
       # Pinned to the CLI version the deploy was verified against, not a floating range: the
       # migration and function commands below are the CLI's interface, and the pin is what
@@ -177,6 +224,7 @@ jobs:
       # It does need `--yes`, for the same no-TTY reason as `db push` above - the CLI asks for
       # confirmation before changing a hosted project and aborts with "stdout is not a terminal".
       - name: Deploy the Edge Function
+        id: deploy_function
         if: steps.config.outputs.configured == 'true'
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
@@ -219,6 +267,7 @@ jobs:
       # edge location has it, and a cold start can answer a 5xx once. Four attempts over ~15 s is
       # long enough for that and short enough that a genuinely broken deploy still fails fast.
       - name: Probe the deployed endpoint
+        id: probe
         if: steps.config.outputs.configured == 'true'
         env:
           TARGET_ENVIRONMENT: ${{ inputs.target_environment || 'production' }}
@@ -257,6 +306,7 @@ jobs:
             [ "$attempt" = "4" ] || sleep 5
           done
           echo "probe answered HTTP ${code}"
+          echo "http_code=${code}" >> "$GITHUB_OUTPUT"
           if [ -s probe.json ]; then head -c 400 probe.json; echo; fi
           if [ -z "${key:-}" ]; then
             if [ "$code" = "000" ] || [ "$code" -ge 500 ]; then
@@ -271,6 +321,38 @@ jobs:
             exit 1
           fi
           echo "::notice::telemetry-ingest answered HTTP 405 to a keyed GET - the request reached handler.ts, so the deployed modules load and the key the client ships is accepted."
+
+      # `supabase functions deploy` keeps no server-side version history to promote, so the
+      # rollback is redeploying the previous commit's function tree. It runs only when the probe
+      # reached the function and the function failed (a 5xx or no answer at all): a 401 or 403 is
+      # the publishable key or the platform gate rather than a boot failure, and rolling back
+      # would only hide a config mismatch. SQL stays applied - migrations are forward-only and
+      # Server/OPS_RUNBOOK.md section 1 walks a bad one back by hand.
+      - name: Roll back the Edge Function on a failed probe
+        if: ${{ failure() && steps.config.outputs.configured == 'true' && steps.deploy_function.outcome == 'success' && steps.probe.outcome == 'failure' && (inputs.target_environment || 'production') != 'staging' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          PROBE_HTTP_CODE: ${{ steps.probe.outputs.http_code }}
+        run: |
+          set -euo pipefail
+          case "${PROBE_HTTP_CODE:-000}" in
+            401 | 403)
+              echo "::notice::the probe answered HTTP ${PROBE_HTTP_CODE}, which is the publishable key or the platform gate rather than a function boot failure; the deployed function stays."
+              exit 0
+              ;;
+          esac
+          parent="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" --jq '.parents[0].sha')"
+          if [ -z "$parent" ]; then
+            echo "::error::could not resolve the parent commit of $GITHUB_SHA to roll back to - Server/OPS_RUNBOOK.md section 1."
+            exit 1
+          fi
+          echo "::warning::the post-deploy probe failed (HTTP ${PROBE_HTTP_CODE:-000}); redeploying telemetry-ingest from ${parent}"
+          git fetch --no-tags --depth=1 origin "$parent"
+          git checkout "$parent" -- supabase/functions
+          supabase functions deploy telemetry-ingest --yes
+          echo "::notice::rolled telemetry-ingest back to the function tree of ${parent}; the failed commit's SQL migrations stay applied - Server/OPS_RUNBOOK.md section 1."
 
       # The health check is the other half of "did the deploy take", and it needs a second secret
       # (`SUPABASE_DB_URL`, the Session pooler URI - see Server/OPS_RUNBOOK.md section 4). It is

@@ -558,6 +558,118 @@ check(
     and scorecard_text.count("id-token: write") == 1,
 )
 
+# least-privilege permissions: the top-level token is read-only, writes live on the job
+check(
+    "sync_localization keeps the top-level token read-only and scopes the writes to the job",
+    "\npermissions:\n  contents: read\n" in sync
+    and "    permissions:\n      contents: write\n      pull-requests: write\n" in sync
+    and "\n  contents: write\n" not in sync.split("jobs:", 1)[0],
+)
+update = read_workflow("update_pr_branches.yml")
+check(
+    "update_pr_branches keeps the top-level token read-only and scopes pull-requests write to the job",
+    "\npermissions:\n  contents: read\n" in update
+    and "    permissions:\n      contents: read\n      pull-requests: write\n" in update
+    and "\n  pull-requests: write\n" not in update.split("jobs:", 1)[0],
+)
+
+# published release assets are immutable evidence, not something a re-run overwrites
+check(
+    "release_client only rewrites assets on a prerelease and verifies a published release's asset set",
+    'IS_PRERELEASE="$(gh release view "$TAG"' in publish
+    and 'if [ "$IS_PRERELEASE" = "true" ]; then' in publish
+    and 'EXISTING="$(gh release view "$TAG"' in publish
+    and "refusing to write over a published release" in publish,
+)
+
+
+def trigger_block(text: str) -> str:
+    """The workflow's `on:` block, from its triggers to the next top-level key, comments removed."""
+    start = text.find("\non:\n")
+    if start < 0:
+        return ""
+    rest = text[start + 4:]
+    match = re.search(r"(?m)^[A-Za-z][A-Za-z0-9_-]*:\s*$", rest)
+    block = rest[: match.start()] if match else rest
+    return "\n".join(non_comment_lines(block))
+
+
+# gatekeeper: path filters never report, so `changed` decides and the heavy job skips as a pass
+gatekeeper_cases = (
+    (
+        "server_e2e.yml",
+        "e2e",
+        r"'^(Server/|\.github/workflows/server_e2e\.yml$)'",
+    ),
+    (
+        "balance_sim.yml",
+        "sweep",
+        r"'^(Data/json/|Skills/|Core/|\.github/workflows/balance_sim\.yml$)'",
+    ),
+    (
+        "release_client.yml",
+        "build",
+        r"'^(Tools/export_presets\.ci\.cfg|Tools/sanitize_export\.py|project\.godot|\.github/workflows/release_client\.yml)$'",
+    ),
+)
+for workflow_name, heavy_job, path_regex in gatekeeper_cases:
+    gate_text = read_workflow(workflow_name)
+    triggers = trigger_block(gate_text)
+    pull_trigger = triggers.split("  merge_group:", 1)[0]
+    changed_block = job_block(gate_text, "changed")
+    heavy_block = job_block(gate_text, heavy_job)
+    check(
+        f"{workflow_name}: pull_request has no paths filter and merge_group is listed",
+        "  pull_request:" in pull_trigger
+        and "paths:" not in pull_trigger
+        and "  merge_group:" in triggers,
+    )
+    check(
+        f"{workflow_name}: the changed job always runs and fast-paths a non-pull-request event",
+        "    outputs:\n      matched: ${{ steps.diff.outputs.matched }}" in changed_block
+        and "git diff --name-only \"$base\" HEAD" in changed_block
+        and path_regex in changed_block
+        and '          if [ -z "$base" ]; then\n            echo "matched=true" >> "$GITHUB_OUTPUT"' in changed_block
+        and "    if: ${{ github.event" not in changed_block,
+    )
+    check(
+        f"{workflow_name}: {heavy_job} needs the changed job and is fail-closed on a failed path check",
+        re.search(r"(?m)^    needs: .*\bchanged\b", heavy_block) is not None
+        and "needs.changed.result == 'failure' || needs.changed.outputs.matched == 'true'" in heavy_block
+        and "needs.changed.result != 'success'" in heavy_block
+        and "the changed-paths job did not succeed" in heavy_block,
+    )
+
+# deploy gates: the commit carries its own check runs; a failed probe rolls the function back
+deploy_server = read_workflow("deploy_server.yml")
+deploy_server_steps = dict(step_blocks(job_block(deploy_server, "supabase")))
+deploy_rollback = deploy_server_steps.get("Roll back the Edge Function on a failed probe", "")
+check(
+    "deploy_server requires the commit's validate and ingest e2e check runs before deploying",
+    "checks: read" in deploy_server
+    and "require_green validate" in deploy_server
+    and 'require_green "Ingest end-to-end (local stack)"' in deploy_server,
+)
+check(
+    "deploy_server rolls the Edge Function back only after a probe of the deployed function failed",
+    "steps.deploy_function.outcome == 'success'" in deploy_rollback
+    and "steps.probe.outcome == 'failure'" in deploy_rollback
+    and "401 | 403)" in deploy_rollback
+    and 'git checkout "$parent" -- supabase/functions' in deploy_rollback
+    and "supabase functions deploy telemetry-ingest --yes" in deploy_rollback,
+)
+check(
+    "deploy_server's probe records the HTTP code the rollback keys on",
+    "id: probe" in deploy_server
+    and 'echo "http_code=${code}" >> "$GITHUB_OUTPUT"' in deploy_server
+    and "PROBE_HTTP_CODE: ${{ steps.probe.outputs.http_code }}" in deploy_rollback,
+)
+check(
+    "deploy_gateway requires the commit's validate check run before deploying",
+    "checks: read" in gateway
+    and "awk -F '\\t' -v n='validate'" in gateway,
+)
+
 failures = [entry for entry in results if not entry[1]]
 for name, ok, detail in results:
     if not ok:
