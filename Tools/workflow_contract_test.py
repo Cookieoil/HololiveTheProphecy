@@ -15,7 +15,11 @@ than passing on absence.
 from __future__ import annotations
 
 import json
+import os
 import re
+import shutil
+import subprocess
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -557,6 +561,263 @@ check(
     and scorecard_text.count("security-events: write") == 1
     and scorecard_text.count("id-token: write") == 1,
 )
+
+# least-privilege permissions: the top-level token is read-only, writes live on the job
+check(
+    "sync_localization keeps the top-level token read-only and scopes the writes to the job",
+    "\npermissions:\n  contents: read\n" in sync
+    and "    permissions:\n      contents: write\n      pull-requests: write\n" in sync
+    and "\n  contents: write\n" not in sync.split("jobs:", 1)[0],
+)
+update = read_workflow("update_pr_branches.yml")
+check(
+    "update_pr_branches keeps the top-level token read-only and scopes pull-requests write to the job",
+    "\npermissions:\n  contents: read\n" in update
+    and "    permissions:\n      contents: read\n      pull-requests: write\n" in update
+    and "\n  pull-requests: write\n" not in update.split("jobs:", 1)[0],
+)
+
+# published release assets are immutable evidence, not something a re-run overwrites
+check(
+    "release_client only rewrites assets on a prerelease and verifies a published release's asset set",
+    'IS_PRERELEASE="$(gh release view "$TAG"' in publish
+    and 'if [ "$IS_PRERELEASE" = "true" ]; then' in publish
+    and 'EXISTING="$(gh release view "$TAG"' in publish
+    and "refusing to write over a published release" in publish,
+)
+
+
+def trigger_block(text: str) -> str:
+    """The workflow's `on:` block, from its triggers to the next top-level key, comments removed."""
+    start = text.find("\non:\n")
+    if start < 0:
+        return ""
+    rest = text[start + 4:]
+    match = re.search(r"(?m)^[A-Za-z][A-Za-z0-9_-]*:\s*$", rest)
+    block = rest[: match.start()] if match else rest
+    return "\n".join(non_comment_lines(block))
+
+
+# gatekeeper: path filters never report, so `changed` decides and the heavy job skips as a pass
+gatekeeper_cases = (
+    (
+        "server_e2e.yml",
+        "e2e",
+        r"'^(Server/|\.github/workflows/server_e2e\.yml$)'",
+    ),
+    (
+        "balance_sim.yml",
+        "sweep",
+        r"'^(Data/json/|Skills/|Core/|\.github/workflows/balance_sim\.yml$)'",
+    ),
+    (
+        "release_client.yml",
+        "build",
+        r"'^(Tools/export_presets\.ci\.cfg|Tools/sanitize_export\.py|project\.godot|\.github/workflows/release_client\.yml)$'",
+    ),
+)
+for workflow_name, heavy_job, path_regex in gatekeeper_cases:
+    gate_text = read_workflow(workflow_name)
+    triggers = trigger_block(gate_text)
+    pull_trigger = triggers.split("  merge_group:", 1)[0]
+    changed_block = job_block(gate_text, "changed")
+    heavy_block = job_block(gate_text, heavy_job)
+    check(
+        f"{workflow_name}: pull_request has no paths filter and merge_group is listed",
+        "  pull_request:" in pull_trigger
+        and "paths:" not in pull_trigger
+        and "  merge_group:" in triggers,
+    )
+    check(
+        f"{workflow_name}: the changed job always runs and fast-paths a non-pull-request event",
+        "    outputs:\n      matched: ${{ steps.diff.outputs.matched }}" in changed_block
+        and "git diff --no-renames --name-only \"$base\" HEAD" in changed_block
+        and path_regex in changed_block
+        and "grep -qE " in changed_block
+        and ' <<<"$changed"' in changed_block
+        and "| grep -qE" not in changed_block
+        and '          if [ -z "$base" ]; then\n            echo "matched=true" >> "$GITHUB_OUTPUT"' in changed_block
+        and "    if: ${{ github.event" not in changed_block,
+    )
+    check(
+        f"{workflow_name}: {heavy_job} needs the changed job and is fail-closed on a failed path check",
+        re.search(r"(?m)^    needs: .*\bchanged\b", heavy_block) is not None
+        and "needs.changed.result == 'failure' || needs.changed.outputs.matched == 'true'" in heavy_block
+        and "needs.changed.result != 'success'" in heavy_block
+        and "the changed-paths job did not succeed" in heavy_block,
+    )
+
+# deploy gates: the commit carries its own check runs; a failed probe rolls the function back
+deploy_server = read_workflow("deploy_server.yml")
+deploy_gateway_job = job_block(gateway, "gateway")
+deploy_server_steps = dict(step_blocks(job_block(deploy_server, "supabase")))
+deploy_rollback = deploy_server_steps.get("Roll back the Edge Function on a failed probe", "")
+check(
+    "deploy_server requires the commit's validate and ingest e2e check runs before deploying",
+    "checks: read" in deploy_server
+    and "require_green validate" in deploy_server
+    and 'require_green "Ingest end-to-end (local stack)"' in deploy_server,
+)
+check(
+    "deploy_server rolls the Edge Function back only after a probe of the deployed function failed",
+    "steps.deploy_function.outcome == 'success'" in deploy_rollback
+    and "steps.probe.outcome == 'failure'" in deploy_rollback
+    and "5?? | 000)" in deploy_rollback
+    and "401 | 403)" not in deploy_rollback
+    and 'git checkout --no-overlay "$parent" -- supabase/functions' in deploy_rollback
+    and "supabase functions deploy telemetry-ingest --yes" in deploy_rollback,
+)
+check(
+    "deploy_server's probe records the HTTP code the rollback keys on",
+    "id: probe" in deploy_server
+    and 'echo "http_code=${code}" >> "$GITHUB_OUTPUT"' in deploy_server
+    and "PROBE_HTTP_CODE: ${{ steps.probe.outputs.http_code }}" in deploy_rollback,
+)
+check(
+    "both deploy gates read only completed check runs, so an in-progress duplicate cannot refuse a commit",
+    deploy_server.count('select(.status == "completed")') == 1
+    and gateway.count('select(.status == "completed")') == 1,
+)
+check(
+    "deploy_gateway requires the commit's validate check run before deploying",
+    "checks: read" in gateway
+    and "awk -F '\\t' -v n='validate'" in gateway,
+)
+check(
+    "balance_sim still replays 200 seeds on the nightly schedule",
+    "--seeds 200 --max-turns 50" in balance
+    and "if: github.event_name == 'schedule'" in balance,
+)
+
+def step_run_script(job_text: str, step_name: str) -> str:
+    """The dedented `run: |` script of one named step, as YAML hands it to the shell."""
+    for name, block in step_blocks(job_text):
+        if name != step_name:
+            continue
+        lines = block.splitlines()
+        start = next((i for i, line in enumerate(lines) if re.match(r"^\s+run: \|\s*$", line)), -1)
+        if start < 0:
+            return ""
+        key_indent = len(lines[start]) - len(lines[start].lstrip())
+        body: list[str] = []
+        for line in lines[start + 1:]:
+            if line.strip() == "":
+                body.append("")
+                continue
+            if len(line) - len(line.lstrip()) <= key_indent:
+                break
+            body.append(line)
+        filled = [line for line in body if line.strip()]
+        if not filled:
+            return ""
+        strip = min(len(line) - len(line.lstrip()) for line in filled)
+        return "\n".join(line[strip:] if line.strip() else "" for line in body) + "\n"
+    return ""
+
+
+def find_bash() -> str:
+    """A POSIX shell to execute a workflow `run:` script with, or "" when the host has none."""
+    found = shutil.which("bash")
+    if found:
+        return found
+    for candidate in (
+        r"C:\Program Files\Git\bin\bash.exe",
+        r"C:\Program Files\Git\usr\bin\bash.exe",
+        "/bin/bash",
+    ):
+        if Path(candidate).is_file():
+            return candidate
+    return ""
+
+
+def run_workflow_script(script: str, prelude: str, env_extra: dict[str, str]) -> tuple[int, str]:
+    """Run a workflow `run:` script under bash with stub shell functions; (exit code, call log)."""
+    work = Path(tempfile.mkdtemp(prefix="wf-contract-"))
+    log = work / "calls.log"
+    log.write_text("", encoding="utf-8", newline="\n")
+    step = work / "step.sh"
+    step.write_text(prelude + "\n" + script, encoding="utf-8", newline="\n")
+    env = dict(os.environ)
+    env["GITHUB_REPOSITORY"] = "owner/repo"
+    env["GITHUB_SHA"] = "abc123"
+    env["GITHUB_OUTPUT"] = str(work / "github-output.txt")
+    env["CALL_LOG"] = str(log)
+    env.update(env_extra)
+    proc = subprocess.run([bash_exec, str(step)], check=False, capture_output=True, text=True, env=env)
+    return proc.returncode, log.read_text(encoding="utf-8")
+
+
+def gh_check_stub(rows: list[tuple[str, str]]) -> str:
+    """A `gh` shell function printing check runs as the gate's `--jq` would."""
+    body = "".join(f"{name}\\t{conclusion}\\n" for name, conclusion in rows)
+    return f"gh() {{\n  printf '{body}'\n}}\n"
+
+
+bash_exec = find_bash()
+if bash_exec:
+    server_gate = step_run_script(job_block(deploy_server, "supabase"), "Require the commit's required checks")
+    gateway_gate = step_run_script(deploy_gateway_job, "Require the commit's required checks")
+    rollback_script = step_run_script(
+        job_block(deploy_server, "supabase"), "Roll back the Edge Function on a failed probe"
+    )
+    check(
+        "deploy_server's commit-check gate exits 0 on passing or skipped runs and refuses the rest",
+        run_workflow_script(
+            server_gate,
+            gh_check_stub([("validate", "success"), ("Ingest end-to-end (local stack)", "success")]),
+            {},
+        )[0]
+        == 0
+        and run_workflow_script(
+            server_gate,
+            gh_check_stub([("validate", "success"), ("Ingest end-to-end (local stack)", "skipped")]),
+            {},
+        )[0]
+        == 0
+        and run_workflow_script(
+            server_gate,
+            gh_check_stub([("validate", "success"), ("Ingest end-to-end (local stack)", "failure")]),
+            {},
+        )[0]
+        != 0
+        and run_workflow_script(server_gate, gh_check_stub([("validate", "success")]), {})[0] != 0
+        and run_workflow_script(
+            server_gate,
+            gh_check_stub([("validate", "failure"), ("Ingest end-to-end (local stack)", "success")]),
+            {},
+        )[0]
+        != 0,
+    )
+    check(
+        "deploy_gateway's commit-check gate exits 0 only on a passing validate run",
+        run_workflow_script(gateway_gate, gh_check_stub([("validate", "success")]), {})[0] == 0
+        and run_workflow_script(gateway_gate, gh_check_stub([("Scripts and tests", "success")]), {})[0] != 0
+        and run_workflow_script(gateway_gate, gh_check_stub([("validate", "failure")]), {})[0] != 0,
+    )
+    rollback_stubs = (
+        'gh() {\n  printf "parentsha\\n"\n}\n'
+        'git() {\n  printf "git %s\\n" "$*" >> "$CALL_LOG"\n}\n'
+        'supabase() {\n  printf "supabase %s\\n" "$*" >> "$CALL_LOG"\n}\n'
+    )
+    left_in_place = {
+        code: run_workflow_script(rollback_script, rollback_stubs, {"PROBE_HTTP_CODE": code})
+        for code in ("401", "403", "429", "200", "")
+    }
+    rolled_back = {
+        code: run_workflow_script(rollback_script, rollback_stubs, {"PROBE_HTTP_CODE": code})
+        for code in ("500", "503", "000")
+    }
+    check(
+        "deploy_server's rollback script rolls back only on a 5xx or no answer",
+        all(rc == 0 and "supabase functions deploy" not in log for rc, log in left_in_place.values())
+        and all(
+            rc == 0
+            and "supabase functions deploy telemetry-ingest --yes" in log
+            and "git checkout --no-overlay" in log
+            for rc, log in rolled_back.values()
+        ),
+        f"left={left_in_place} rolled={rolled_back}",
+    )
 
 failures = [entry for entry in results if not entry[1]]
 for name, ok, detail in results:
