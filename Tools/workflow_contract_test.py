@@ -166,6 +166,12 @@ check(
     not unguarded,
     ", ".join(unguarded),
 )
+fresh_review_step = dict(review_steps).get("Fresh review (second model)", "")
+check(
+    "Fresh review skips a Dependabot pull request by author, not actor",
+    "PR_AUTHOR: ${{ github.event.pull_request.user.login }}" in fresh_review_step
+    and 'if [ "${PR_AUTHOR:-}" = "dependabot[bot]" ]; then' in fresh_review_step,
+)
 
 # Dependabot auto-merge contract
 dependabot = read_workflow("dependabot_auto_merge.yml")
