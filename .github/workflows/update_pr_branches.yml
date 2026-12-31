@@ -15,15 +15,16 @@ name: Update PR Branches
 #
 # Why a separate token: a push made with GITHUB_TOKEN starts no `pull_request` workflow, so the
 # merged head would carry no required check and the armed auto-merge would wait for it forever.
-# `secrets.PR_BRANCH_BOT_TOKEN` is a token whose push fires `pull_request: synchronize` just like
-# a person's push does. Grant it this repository only: Contents read/write, plus Workflows
-# read/write when the merge commit carries a `.github/workflows` change from `main`. Every `gh pr`
-# call here uses `github.token`, so the bot token needs no Pull requests scope. Unset, the run is a
-# notice and nothing is pushed.
+# The push token is a short-lived GitHub App installation token minted from `CI_BOT_APP_ID` and
+# `CI_BOT_APP_PRIVATE_KEY` by `actions/create-github-app-token`: a push it makes fires
+# `pull_request: synchronize` just like a person's push does. The App is installed on this
+# repository only with Contents write and Workflows write. Every `gh pr` call here uses
+# `github.token`, so the App token needs no Pull requests scope. With the credentials unset, the
+# run is a notice and nothing is pushed.
 #
 # The rebuild step is given no bot token: it runs Godot over a pull request's merged tree, so it
-# works with `github.token` and only records the commits it made. The short step after it is the
-# one place `PR_BRANCH_BOT_TOKEN` is used.
+# works with `github.token` and only records the commits it made. The one step that mints the App
+# token is gated on the same `enabled` flag.
 #
 # Each `run:` block stays under 4 KB: Tools/preflight.ps1 gate 10 records a 4,096-byte Windows
 # pipe buffer that deadlocks actionlint against shellcheck, so the work is split into short steps.
@@ -64,13 +65,14 @@ jobs:
             *.githubusercontent.com:443
             *.actions.githubusercontent.com:443
 
-      - name: Check the bot token
+      - name: Check the bot app credentials
         id: token
         env:
-          BOT_TOKEN: ${{ secrets.PR_BRANCH_BOT_TOKEN }}
+          APP_ID: ${{ secrets.CI_BOT_APP_ID }}
+          APP_PRIVATE_KEY: ${{ secrets.CI_BOT_APP_PRIVATE_KEY }}
         run: |
-          if [ -z "${BOT_TOKEN:-}" ]; then
-            echo "::notice::PR_BRANCH_BOT_TOKEN is unset, so no branch can be pushed; see this workflow's header."
+          if [ -z "${APP_ID:-}" ] || [ -z "${APP_PRIVATE_KEY:-}" ]; then
+            echo "::notice::CI_BOT_APP_ID or CI_BOT_APP_PRIVATE_KEY is unset, so no branch can be pushed; see this workflow's header."
             echo "enabled=false" >> "$GITHUB_OUTPUT"
           else
             echo "enabled=true" >> "$GITHUB_OUTPUT"
@@ -100,6 +102,16 @@ jobs:
           count="$(wc -l < "$RUNNER_TEMP/conflicted.txt" | tr -d ' ')"
           echo "count=${count}" >> "$GITHUB_OUTPUT"
           echo "Open pull requests into main with a conflict: ${count}."
+
+      - name: Mint the bot token
+        id: bot_token
+        if: steps.token.outputs.enabled == 'true' && steps.list.outputs.count != '0'
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ secrets.CI_BOT_APP_ID }}
+          private-key: ${{ secrets.CI_BOT_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-workflows: write
 
       - name: Checkout
         if: steps.token.outputs.enabled == 'true' && steps.list.outputs.count != '0'
@@ -305,16 +317,20 @@ jobs:
             exit 1
           fi
 
-      # The one step that holds PR_BRANCH_BOT_TOKEN (besides the empty check at the top): a push
-      # made with its own token is what starts `pull_request: synchronize`, so the required checks
-      # report on the merged head and the armed auto-merge can land the pull request.
+      # The one step that uses the minted App token: a push made with its own token is what starts
+      # `pull_request: synchronize`, so the required checks report on the merged head and the armed
+      # auto-merge can land the pull request.
       - name: Push the rebuilt merges
         if: ${{ !cancelled() && steps.token.outputs.enabled == 'true' && steps.list.outputs.count != '0' }}
         env:
           GH_TOKEN: ${{ github.token }}
-          BOT_TOKEN: ${{ secrets.PR_BRANCH_BOT_TOKEN }}
+          BOT_TOKEN: ${{ steps.bot_token.outputs.token }}
         run: |
           set -euo pipefail
+          if [ -z "${BOT_TOKEN:-}" ]; then
+            echo "::error::no GitHub App token was minted for this run; cannot push the rebuilt branches."
+            exit 1
+          fi
           touch "$RUNNER_TEMP/push.txt" "$RUNNER_TEMP/failed.txt"
           if [ -s "$RUNNER_TEMP/push.txt" ]; then
             GH_TOKEN="$BOT_TOKEN" gh auth setup-git
@@ -329,7 +345,7 @@ jobs:
               echo "::notice::${branch} moved while this sweep ran; the next sweep tries again."
             else
               tail -n 20 "$push_log"
-              echo "::error::could not push ${merged} onto ${branch}; the bot token may have expired or lack Workflows write."
+              echo "::error::could not push ${merged} onto ${branch}; the App token may lack Contents or Workflows write."
               echo "$pr" >> "$RUNNER_TEMP/failed.txt"
             fi
           done < "$RUNNER_TEMP/push.txt"

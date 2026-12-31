@@ -16,9 +16,10 @@ name: Dependabot Auto-Merge
 # repository's context with the write token declared below and executes no pull request code (no
 # checkout), so the event's own head branch and pull request number are all it reads. `--merge`
 # matches the branch's merge-commit policy (`.cline/workflows/ship.md` uses `gh pr merge --merge`).
-# The merge call uses `PR_BRANCH_BOT_TOKEN` (Contents, Pull requests and Workflows write) because
-# GITHUB_TOKEN cannot create or update `.github/workflows` files - which a github-actions bump
-# does - falling back to GITHUB_TOKEN with a notice when the secret is unset.
+# The merge call uses a short-lived GitHub App installation token minted from `CI_BOT_APP_ID` and
+# `CI_BOT_APP_PRIVATE_KEY` (Contents, Pull requests and Workflows write) because GITHUB_TOKEN
+# cannot create or update `.github/workflows` files - which a github-actions bump does - falling
+# back to GITHUB_TOKEN with a notice when the App credentials are unset.
 on:
   workflow_run: # zizmor: ignore[dangerous-triggers] runs in this repository's context, checks out no pull request code and reads only the event's head branch and PR number
     workflows: ["Validate Game Data"]
@@ -53,10 +54,34 @@ jobs:
             github.com:443
             api.github.com:443
 
+      - name: Check the bot app credentials
+        id: token
+        env:
+          APP_ID: ${{ secrets.CI_BOT_APP_ID }}
+          APP_PRIVATE_KEY: ${{ secrets.CI_BOT_APP_PRIVATE_KEY }}
+        run: |
+          if [ -z "${APP_ID:-}" ] || [ -z "${APP_PRIVATE_KEY:-}" ]; then
+            echo "::notice::CI_BOT_APP_ID or CI_BOT_APP_PRIVATE_KEY is unset; falling back to GITHUB_TOKEN, which cannot land a .github/workflows change, so an action bump stays unmerged."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Mint the bot token
+        id: bot_token
+        if: steps.token.outputs.enabled == 'true'
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ secrets.CI_BOT_APP_ID }}
+          private-key: ${{ secrets.CI_BOT_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
+
       - name: Arm auto-merge for a patch or minor Dependabot pull request
         env:
           GH_TOKEN: ${{ github.token }}
-          BOT_TOKEN: ${{ secrets.PR_BRANCH_BOT_TOKEN }}
+          BOT_TOKEN: ${{ steps.bot_token.outputs.token }}
           PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
         run: |
@@ -156,7 +181,7 @@ jobs:
           done <<< "$pairs"
           merge_token="${BOT_TOKEN:-$GH_TOKEN}"
           if [ -z "${BOT_TOKEN:-}" ]; then
-            echo "::notice::PR_BRANCH_BOT_TOKEN is unset; falling back to GITHUB_TOKEN, which cannot land a .github/workflows change, so an action bump stays unmerged."
+            echo "::notice::the GitHub App token is unavailable; falling back to GITHUB_TOKEN, which cannot land a .github/workflows change, so an action bump stays unmerged."
           fi
           # A merge queue rejects --delete-branch; branch deletion comes from the repository setting.
           if ! GH_TOKEN="$merge_token" gh pr merge "$pr" --repo "$GITHUB_REPOSITORY" --auto --merge; then

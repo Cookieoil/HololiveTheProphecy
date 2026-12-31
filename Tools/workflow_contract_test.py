@@ -231,16 +231,32 @@ check(
     re.search(r"(?m)^  merge_group:\s*$", codeql_workflow) is not None,
 )
 
-# Dependabot auto-merge contract
+# GitHub App bot-token contract: workflows mint a short-lived installation token
+app_token_uses = "uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0"
+app_token_with = (
+    "        with:\n"
+    "          app-id: ${{ secrets.CI_BOT_APP_ID }}\n"
+    "          private-key: ${{ secrets.CI_BOT_APP_PRIVATE_KEY }}\n"
+)
 dependabot = read_workflow("dependabot_auto_merge.yml")
 dependabot_code = non_comment_lines(dependabot)
+dependabot_steps = dict(step_blocks(job_block(dependabot, "dependabot")))
+dependabot_mint = dependabot_steps.get("Mint the bot token", "")
 check(
-    "Dependabot reads its merge token from the PR_BRANCH_BOT_TOKEN secret",
-    "BOT_TOKEN: ${{ secrets.PR_BRANCH_BOT_TOKEN }}" in dependabot,
+    "Dependabot mints its merge token from the CI_BOT_APP_ID app credentials",
+    app_token_uses in dependabot_mint
+    and app_token_with in dependabot_mint
+    and "id: bot_token" in dependabot_mint
+    and "if: steps.token.outputs.enabled == 'true'" in dependabot_mint
+    and "permission-contents: write" in dependabot_mint
+    and "permission-pull-requests: write" in dependabot_mint
+    and "permission-workflows: write" in dependabot_mint,
+    dependabot_mint,
 )
 check(
-    "Dependabot merges with that token",
-    'merge_token="${BOT_TOKEN:-$GH_TOKEN}"' in dependabot
+    "Dependabot merges with the minted app token",
+    "BOT_TOKEN: ${{ steps.bot_token.outputs.token }}" in dependabot
+    and 'merge_token="${BOT_TOKEN:-$GH_TOKEN}"' in dependabot
     and 'GH_TOKEN="$merge_token" gh pr merge' in dependabot,
 )
 check(
@@ -255,24 +271,62 @@ check(
 # localization auto-merge contract
 sync = read_workflow("sync_localization.yml")
 sync_code = non_comment_lines(sync)
+sync_steps = dict(step_blocks(job_block(sync, "sync")))
+sync_mint = sync_steps.get("Mint the bot token", "")
 check(
-    "Sync Localization reads the bot token secret",
-    "BOT_TOKEN: ${{ secrets.PR_BRANCH_BOT_TOKEN }}" in sync,
+    "Sync Localization mints its merge token from the CI_BOT_APP_ID app credentials",
+    app_token_uses in sync_mint
+    and app_token_with in sync_mint
+    and "id: bot_token" in sync_mint
+    and "if: steps.open.outputs.moved == 'true' && steps.token.outputs.enabled == 'true'" in sync_mint
+    and "permission-contents: write" in sync_mint
+    and "permission-pull-requests: write" in sync_mint,
+    sync_mint,
 )
 check(
-    "Sync Localization arms auto-merge with the bot token before falling back",
-    'if [ -n "${BOT_TOKEN:-}" ] && GH_TOKEN="$BOT_TOKEN" gh pr merge "$pr" --auto --merge; then' in sync
+    "Sync Localization arms auto-merge with the minted token before falling back",
+    "BOT_TOKEN: ${{ steps.bot_token.outputs.token }}" in sync
+    and 'if [ -n "${BOT_TOKEN:-}" ] && GH_TOKEN="$BOT_TOKEN" gh pr merge "$pr" --auto --merge; then' in sync
     and 'elif gh pr merge "$pr" --auto --merge; then' in sync,
 )
 check(
     "Sync Localization announces the GITHUB_TOKEN fallback",
     'elif gh pr merge "$pr" --auto --merge; then\n'
-    '            echo "::notice::PR_BRANCH_BOT_TOKEN was unset or could not arm auto-merge; GITHUB_TOKEN armed PR #$pr instead."'
+    '            echo "::notice::the GitHub App token was unavailable or could not arm auto-merge; GITHUB_TOKEN armed PR #$pr instead."'
     in sync,
 )
 check(
     "Sync Localization never passes --delete-branch on a command line",
     all("--delete-branch" not in line for line in sync_code),
+)
+
+# branch-update bot contract
+update_branch = read_workflow("update_pr_branches.yml")
+update_branch_steps = dict(step_blocks(job_block(update_branch, "update")))
+update_branch_mint = update_branch_steps.get("Mint the bot token", "")
+check(
+    "Update PR Branches mints its push token from the CI_BOT_APP_ID app credentials",
+    app_token_uses in update_branch_mint
+    and app_token_with in update_branch_mint
+    and "id: bot_token" in update_branch_mint
+    and "if: steps.token.outputs.enabled == 'true' && steps.list.outputs.count != '0'"
+    in update_branch_mint
+    and "permission-contents: write" in update_branch_mint
+    and "permission-workflows: write" in update_branch_mint,
+    update_branch_mint,
+)
+check(
+    "Update PR Branches pushes with the minted app token",
+    "BOT_TOKEN: ${{ steps.bot_token.outputs.token }}" in update_branch,
+)
+check(
+    "no workflow reads the retired PR_BRANCH_BOT_TOKEN secret",
+    not [
+        path.name
+        for path in sorted(WORKFLOWS.glob("*.yml"))
+        if "PR_BRANCH_BOT_TOKEN"
+        in "\n".join(non_comment_lines(path.read_text(encoding="utf-8")))
+    ],
 )
 
 # gateway rollback contract: the job lives in the reusable workflow the entry calls per environment
