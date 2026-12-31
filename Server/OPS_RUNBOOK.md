@@ -59,12 +59,12 @@ characters before it goes into a connection URI.
 | the function is live | `select count(*) from v_ops_ingest_daily;` | rows, not an error |
 | the edge limiter is on | look for `{"stage":"rate_limit","outcome":"misconfigured"}` in the function logs | absent — if present, `RATE_LIMIT_SALT` is unset and the limiter is **off** |
 | the edge counter is running | look for `{"stage":"edge_rate_limit","outcome":"misconfigured"}` in the Worker logs | absent — if present, `RATE_LIMIT_SALT` is unset, or no `[[ratelimits]]` / KV binding is configured, and the edge counter is **off** (the function and database layers still enforce every limit) |
-| the gateway secret is wired | the `Assert a direct hit is refused` step in `.github/workflows/deploy_gateway.yml`, or `curl` the `*.supabase.co` URL directly with the publishable key | `403 gateway required`, the function's own refusal body (only the gateway sends `X-Gateway-Secret`); a `200` fails the gateway deploy, because it means the secret is blank on both sides and the gateway is bypassable, and so does a `403` whose body is not `gateway required` (a WAF or another middlebox answered) and any other `4xx` (a `401` is the key, a `404` the URL, and the gateway probe above got `200` from the same function when it ran). Only `000`/`429`/`5xx` warn, because those are the codes a blip answers with and the secret stays unproven |
+| the gateway secret is wired | the `Assert a direct hit is refused` step in `.github/workflows/deploy_gateway_environment.yml`, or `curl` the `*.supabase.co` URL directly with the publishable key | `403 gateway required`, the function's own refusal body (only the gateway sends `X-Gateway-Secret`); a `200` fails the gateway deploy, because it means the secret is blank on both sides and the gateway is bypassable, and so does a `403` whose body is not `gateway required` (a WAF or another middlebox answered) and any other `4xx` (a `401` is the key, a `404` the URL, and the gateway probe above got `200` from the same function when it ran). Only `000`/`429`/`5xx` warn, because those are the codes a blip answers with and the secret stays unproven |
 | retention is scheduled | `select * from cron.job where jobname = 'telemetry-retention';` | one row, `schedule = '0 * * * *'`. Migration `013` creates it and `016` sets it to hourly, but only where `pg_cron` is enabled (**Dashboard → Database → Extensions**) — enabling the extension afterwards is healed by `028`, which schedules the job by name on the next deploy (it never deletes from `cron.job`, which pg_cron grants `select` only). Where the deploy role cannot insert either, `028`'s notice says so and the job is created once from **Integrations → Cron**, hourly, running `select public.prune_telemetry_data()` |
 | the prune is succeeding | `select status, start_time from cron.job_run_details order by start_time desc limit 5;` | the recent rows are `succeeded`. A `failed` row is the store growing while every other check stays green — `check_telemetry_health()` reports it as `retention_ran` (`016`), and `cron.job_run_details.return_message` says why |
 | the ingest is fast | the `duration_ms` on the gateway's `forward` line and the function's `stored` line in the logs | comfortably under the client's `REQUEST_TIMEOUT` (20s) and the gateway's `UPSTREAM_TIMEOUT_MS` (25s); a p95 that climbs is the earliest sign of a slowdown, before any request starts timing out. Past 25 s the Worker gives up and answers **`504`**, which is the line between "slow" and "wedged" |
-| the deploy actually took | the `Probe the deployed endpoint` step in `.github/workflows/deploy_server.yml` | `HTTP 405` from a **keyed** `GET`. The step sends the publishable key from `project.godot`, so the request passes Supabase's own `verify_jwt` gate and reaches `handler.ts`, which answers `405 POST only` - that is the answer that proves the deployed modules load. An unkeyed `GET` stops at the platform's `401` and only proves DNS, TLS and the route; a `401` *with* the key fails the run, because the client ships the same key. A 5xx is the deploy not taking, and the deploy job then rolls `telemetry-ingest` back to the previous commit's function tree automatically (§8) |
-| the edge deploy actually took | the `Probe the deployed gateway` step in `.github/workflows/deploy_gateway.yml` | `HTTP 200` to a `POST {}` at the `telemetry/endpoint` the client uses. The batch has no events, so the function writes nothing and answers `{"stored": {...}}`; the `200` therefore proves the Worker route, the forwarded `X-Gateway-Secret`, the function's boot path and the ingest path in one request. A `403` is a Worker with no (or a stale) `INGEST_GATEWAY_SECRET`; a `401` is a refused publishable key |
+| the deploy actually took | the `Probe the deployed endpoint` step in `.github/workflows/deploy_server_environment.yml` | `HTTP 405` from a **keyed** `GET`. The step sends the publishable key from `project.godot`, so the request passes Supabase's own `verify_jwt` gate and reaches `handler.ts`, which answers `405 POST only` - that is the answer that proves the deployed modules load. An unkeyed `GET` stops at the platform's `401` and only proves DNS, TLS and the route; a `401` *with* the key fails the run, because the client ships the same key. A 5xx is the deploy not taking, and the deploy job then rolls `telemetry-ingest` back to the previous commit's function tree automatically (§8) |
+| the edge deploy actually took | the `Probe the deployed gateway` step in `.github/workflows/deploy_gateway_environment.yml` | `HTTP 200` to a `POST {}` at the `telemetry/endpoint` the client uses. The batch has no events, so the function writes nothing and answers `{"stored": {...}}`; the `200` therefore proves the Worker route, the forwarded `X-Gateway-Secret`, the function's boot path and the ingest path in one request. A `403` is a Worker with no (or a stale) `INGEST_GATEWAY_SECRET`; a `401` is a refused publishable key |
 | a forward failed, and which way | `{"stage":"forward","outcome":"timeout"}` or `"error"` in the Worker logs | absent. `timeout` is the `504` above (the upstream never answered - retry, then look at latency); `error` is a `502` (the upstream could not be reached at all - check `SUPABASE_INGEST_URL`, DNS and the project's status). Both are retried by the client, so neither loses a run |
 
 ## 2. Retention policy
@@ -444,11 +444,14 @@ is a new endpoint, and only a client that ships with the new URL will ever reach
 
 ## 7. Staging and the deploy environment
 
-Both deploy workflows (`.github/workflows/deploy_server.yml` and `deploy_gateway.yml`) bind to a
-GitHub **Environment** (`environment:`), so the secrets a deploy reads can be scoped per target
-instead of shared at the repository level. A manual run (`workflow_dispatch`) takes a
-`target_environment` input — `staging` (the default) or `production`; a push to `main` deploys
-`production` (the input is empty there).
+Both deploy entry workflows (`.github/workflows/deploy_server.yml` and `deploy_gateway.yml`) bind
+every stage to a GitHub **Environment** (`environment:`, set on the job in the reusable
+`deploy_server_environment.yml` / `deploy_gateway_environment.yml` each stage calls), so the
+secrets and variables a deploy reads are scoped per target instead of shared at the repository
+level. A push to `main` rehearses on `staging` and promotes `production` only when that rehearsal
+passed — `production` needs `staging`, and a manual `workflow_dispatch` takes a
+`target_environment` input (`staging`, the default, or `production`) that runs just that one
+stage.
 
 - **Create the environments** under Settings → Environments. Put a second Supabase project's
   `SUPABASE_PROJECT_REF` / `SUPABASE_ACCESS_TOKEN` / `SUPABASE_DB_PASSWORD` / `SUPABASE_DB_URL`
@@ -463,8 +466,8 @@ instead of shared at the repository level. A manual run (`workflow_dispatch`) ta
   *Required reviewers* on, a push-to-`main` deploy now waits for an approval instead of shipping
   immediately. That is deliberate; turn it off if merges should deploy unattended.
 - **A workflow-file change triggers its own deploy.** Each deploy's `paths:` filter includes its
-  own workflow file, so editing `deploy_server.yml` fires `Deploy Server` on the merge — an
-  idempotent `db push` + `functions deploy` against `production`.
+  entry and environment workflow files, so editing either fires that deploy on the merge — a
+  staging rehearsal, then an idempotent `db push` + `functions deploy` against `production`.
 - **The poll is bound to `monitoring`, and that environment has no reviewers.** It must run
   unattended hourly, so `SUPABASE_DB_URL`, `ALERT_WEBHOOK_URL` and `HEALTHCHECK_PING_URL` live in
   `monitoring` (§4) rather than in a reviewed environment: a review gate there would park every
@@ -487,7 +490,7 @@ a redeploy; a database rollback costs data, so it is the last resort rather than
 | layer | roll back with | what it costs |
 | --- | --- | --- |
 | the Worker | `wrangler rollback` (`wrangler deployments list` names the versions), or redeploy the last good commit's `wrangler.toml` | one request window of `502`s at most; no state, no secret touched |
-| the Edge Function | check out the last good commit and `supabase functions deploy telemetry-ingest` from `Server/` — `.github/workflows/deploy_server.yml` does this automatically when a production probe fails after the function deployed (a 401/403 is the key or the platform gate, not the function) | a few seconds of cold starts; no state |
+| the Edge Function | check out the last good commit and `supabase functions deploy telemetry-ingest` from `Server/` — `.github/workflows/deploy_server_environment.yml` does this automatically when a production probe fails after the function deployed (a 401/403 is the key or the platform gate, not the function) | a few seconds of cold starts; no state |
 | the schema | a **new** numbered migration that reverses the change — never an edit to an applied file | nothing if the forward change was additive (expand/contract, below); a restore (§6) if it was not |
 
 The Edge Function's rollback unit is therefore the git commit, which is why it is deployed only
@@ -517,9 +520,9 @@ its server keeps uploading — but those events are discarded, and the only trac
 `dropped_schema` counter on the function's `stored` line (§4c). Roll a client back with the
 server, or expect the newer events to be missing from the store.
 
-**Staging rehearses what the `validate` job cannot.** The `staging` environment (§7) puts a
-change against a second project before `production` sees it: a schedule, a secret rotation (§3c)
-and a backup restore are tried there first. The `validate` job covers the schema half without a
+**Staging rehearses what the `validate` job cannot.** A push to `main` rehearses on the `staging`
+environment (§7) before it promotes `production`, and a schedule, a secret rotation (§3c) and a
+backup restore are tried there by hand first. The `validate` job covers the schema half without a
 deploy — it applies `001`–`027` to a plain PostgreSQL and asserts every view and ACL
 (`Server/supabase/tests/`), and the restore drill in §6 runs the same SQL against a copy of the
 real store. Anything that cannot be undone by one `wrangler rollback` or one `functions deploy`

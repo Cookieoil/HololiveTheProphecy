@@ -199,8 +199,9 @@ check(
     all("--delete-branch" not in line for line in sync_code),
 )
 
-# gateway rollback contract
-gateway = read_workflow("deploy_gateway.yml")
+# gateway rollback contract: the job lives in the reusable workflow the entry calls per environment
+gateway = read_workflow("deploy_gateway_environment.yml")
+gateway_entry = read_workflow("deploy_gateway.yml")
 rollback_name = "- name: Roll back a failed production deploy"
 rollback_at = gateway.find(rollback_name)
 assert_at = gateway.find("- name: Assert a direct hit is refused")
@@ -538,7 +539,7 @@ check(
 )
 check(
     "the auto-merge guard uses the same prefix deploy_gateway pushes on",
-    '- "Server/gateway/**"' in gateway and "grep -q '^Server/gateway/'" in dependabot,
+    '- "Server/gateway/**"' in gateway_entry and "grep -q '^Server/gateway/'" in dependabot,
 )
 
 # repository security posture
@@ -648,7 +649,8 @@ for workflow_name, heavy_job, path_regex in gatekeeper_cases:
     )
 
 # deploy gates: the commit carries its own check runs; a failed probe rolls the function back
-deploy_server = read_workflow("deploy_server.yml")
+deploy_server = read_workflow("deploy_server_environment.yml")
+deploy_server_entry = read_workflow("deploy_server.yml")
 deploy_gateway_job = job_block(gateway, "gateway")
 deploy_server_steps = dict(step_blocks(job_block(deploy_server, "supabase")))
 deploy_rollback = deploy_server_steps.get("Roll back the Edge Function on a failed probe", "")
@@ -688,6 +690,52 @@ check(
     "--seeds 200 --max-turns 50" in balance
     and "if: github.event_name == 'schedule'" in balance,
 )
+
+# staging -> production promotion: a push rehearses on staging and promotes only a passing one
+promotion_cases = (
+    ("deploy_server.yml", "deploy_server_environment.yml", "supabase"),
+    ("deploy_gateway.yml", "deploy_gateway_environment.yml", "gateway"),
+)
+for entry_name, environment_name, job_name in promotion_cases:
+    entry = read_workflow(entry_name)
+    environment_text = read_workflow(environment_name)
+    staging_caller = job_block(entry, "staging")
+    production_caller = job_block(entry, "production")
+    check(
+        f"{entry_name}: a push rehearses on staging and promotes only a passing rehearsal",
+        "    uses: ./.github/workflows/" + environment_name in staging_caller
+        and "    uses: ./.github/workflows/" + environment_name in production_caller
+        and "      target_environment: staging" in staging_caller
+        and "      target_environment: production" in production_caller
+        and re.search(r"^    needs: \[staging\]\s*$", production_caller, re.M) is not None
+        and "needs.staging.result == 'success'" in production_caller
+        and "!cancelled()" in production_caller
+        and "    if: ${{ github.event_name == 'push' || inputs.target_environment == 'staging' }}"
+        in staging_caller
+        and "inputs.target_environment == 'production'" in production_caller
+        and "    secrets: inherit" in staging_caller
+        and "    secrets: inherit" in production_caller
+        and "    permissions:\n      contents: read\n      checks: read" in staging_caller
+        and "    permissions:\n      contents: read\n      checks: read" in production_caller,
+    )
+    check(
+        f"{entry_name}: the path filter covers the reusable workflow it calls",
+        f'      - ".github/workflows/{environment_name}"' in entry,
+    )
+    triggers = trigger_block(environment_text)
+    check(
+        f"{environment_name}: is workflow_call only and binds the environment the caller names",
+        "workflow_call:" in triggers
+        and "push:" not in triggers
+        and "workflow_dispatch:" not in triggers
+        and "      target_environment:" in triggers
+        and "        required: true" in triggers
+        and "        type: string" in triggers
+        and "    environment: ${{ inputs.target_environment }}" in environment_text
+        and "inputs.target_environment || 'production'" not in environment_text
+        and f"  {job_name}:" in environment_text,
+    )
+
 
 def step_run_script(job_text: str, step_name: str) -> str:
     """The dedented `run: |` script of one named step, as YAML hands it to the shell."""

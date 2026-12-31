@@ -215,8 +215,10 @@ or over-expanding stream a `400`/`413`). The client sends the key as **both** `a
 a legacy anon JWT alike.
 
 That deploy also runs on its own: `.github/workflows/deploy_server.yml` applies the pending
-migrations and redeploys the function on every merge to `main` that touches
-`Server/supabase/`. It prints a notice instead of failing on a repository with no project
+migrations and redeploys the function on every merge to `main` that touches `Server/supabase/`,
+rehearsing on the `staging` environment before promoting `production` (the job itself is the
+reusable `.github/workflows/deploy_server_environment.yml`). It prints a notice instead of
+failing on a repository with no project
 configured; its header lists the project ref and the two secrets it reads, all of them
 per-environment and none of them in the repository. The ref is read from the Variables tab
 or the Secrets tab, whichever it was filed under, and every command runs from `Server/` —
@@ -229,7 +231,8 @@ Supabase's own `401` and into `handler.ts`, whose `405 POST only` is the only an
 proves the deployed modules loaded. A `401` there is a failure, not a pass: it means the
 key the client ships would be refused too.
 
-`.github/workflows/deploy_gateway.yml` is the same story for the edge: a merge that touches
+`.github/workflows/deploy_gateway.yml` is the same story for the edge (rehearse on `staging`,
+then promote `production`): a merge that touches
 `Server/gateway/` renders `wrangler.toml` from repository variables (the file names one
 environment and stays uncommitted), deploys the Worker with a pinned `wrangler`, then posts a
 batch with no events to the `telemetry/endpoint` `project.godot` names. A `200` is the only
