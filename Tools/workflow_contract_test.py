@@ -1203,6 +1203,31 @@ if bash_exec:
         and "is the production endpoint" in production_probe[1],
         production_probe[1][-300:],
     )
+    curl_recording_stub = (
+        "curl() {\n"
+        '  last=""; for a in "$@"; do last="$a"; done\n'
+        '  printf "curl-url=[%s]\\n" "$last" >> "$CALL_LOG"\n'
+        '  printf "%s" "${STUB_HTTP_CODE}"\n'
+        "  return 0\n"
+        "}\n"
+        "sleep() {\n  :\n}\n"
+    )
+    probe_padded = run_workflow_script(
+        gateway_probe,
+        curl_recording_stub,
+        {
+            "TARGET_ENVIRONMENT": "staging",
+            "GATEWAY_PROBE_URL": " https://elsewhere.example/telemetry-ingest\n",
+            "GATEWAY_PROBE_KEY": "sb_publishable_x\n",
+            "STUB_HTTP_CODE": "200",
+        },
+    )
+    check(
+        "a probe URL or key carrying a newline or a pad is trimmed before curl sees it",
+        probe_padded[0] == 0
+        and "curl-url=[https://elsewhere.example/telemetry-ingest]" in probe_padded[1],
+        probe_padded[1][-300:],
+    )
     gateway_config_push = run_workflow_script(
         gateway_config,
         "",

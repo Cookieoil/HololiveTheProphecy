@@ -403,8 +403,12 @@ jobs:
           # when this run deploys production. A staging run that fell back to it would post
           # production's URL with production's key and pass without touching the Worker it just
           # deployed, so staging must name its own pair or the probe is skipped loudly.
-          endpoint="${GATEWAY_PROBE_URL:-}"
-          key="${GATEWAY_PROBE_KEY:-}"
+          # A hand-pasted Environment value can carry a newline or a pad; curl rejects that as a
+          # malformed URL (3) and the deploy goes red over a secret that is actually fine. The
+          # direct-hit step below trims its pair for the same reason.
+          trim() { printf '%s' "$1" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'; }
+          endpoint="$(trim "${GATEWAY_PROBE_URL:-}")"
+          key="$(trim "${GATEWAY_PROBE_KEY:-}")"
           if [ "${TARGET_ENVIRONMENT}" = "production" ]; then
             # Section-scoped: an earlier `[section]` that happened to define `endpoint` or
             # `anon_key` would otherwise be probed as if it were `[telemetry]`.
