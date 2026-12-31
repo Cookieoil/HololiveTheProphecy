@@ -34,9 +34,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# The top-level token is read-only; the comment writes are granted on the job below.
 permissions:
   contents: read
-  pull-requests: write
 
 concurrency:
   group: update-pr-branches
@@ -47,6 +47,9 @@ jobs:
     name: Rebuild a generated-index conflict and update the branch
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
       - name: Check the bot token
         id: token

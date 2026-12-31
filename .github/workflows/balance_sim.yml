@@ -8,15 +8,20 @@ name: Balance Sweep
 # printing the win rate and turn averages to the job summary, so a balance-breaking edit is
 # caught before a human ever plays it.
 #
-# It is deliberately NOT a required status check: it is path-filtered to the inputs that can
-# move balance, and a required check that never runs would leave every unrelated PR waiting.
+# It is a required status check on `main`: the pull request trigger carries no `paths:` filter
+# and the `changed` job reports whether a balance input moved, so the sweep reports (skipped =
+# passing) on every pull request and every merge queue entry instead of never running on the
+# ones that do not match.
 on:
+  # No `paths:` filter on the pull request trigger: a path-filtered workflow never reports on a
+  # pull request whose paths do not match, so the sweep could not be a required check (a required
+  # check that never reports blocks every pull request). The `changed` job below decides whether
+  # the paths match and `sweep` is skipped - which counts as passing - when they do not. A merge
+  # queue entry reports the same check, because a required check that only exists on pull_request
+  # leaves the queue waiting for a status nobody sends.
   pull_request:
-    paths:
-      - "Data/json/**"
-      - "Skills/**"
-      - "Core/**"
-      - ".github/workflows/balance_sim.yml"
+    types: [opened, synchronize, reopened, ready_for_review]
+  merge_group:
   schedule:
     - cron: "0 4 * * *"
   workflow_dispatch:
@@ -29,6 +34,49 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The inputs a balance sweep reads. It never skips - a job that needs a skipped job is skipped
+  # even when its `if` is true - so the nightly run and a manual dispatch answer `matched=true`:
+  # there is no pull request base to diff against and the sweep applies. A docs-only pull request
+  # costs this one fast job instead of a replay.
+  changed:
+    name: Balance paths changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matched: ${{ steps.diff.outputs.matched }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Match the paths the balance sweep guards
+        id: diff
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          MERGE_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+        run: |
+          set -euo pipefail
+          base="${PR_BASE_SHA:-${MERGE_BASE_SHA:-}}"
+          if [ -z "$base" ]; then
+            echo "matched=true" >> "$GITHUB_OUTPUT"
+            echo "not a pull request or merge queue event; the 50-seed sweep applies"
+            exit 0
+          fi
+          if ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            git fetch --no-tags --depth=1 origin "$base"
+          fi
+          # --no-renames: a file moved out of a guarded directory must list its old path too, or
+          # the move would skip the suite the path (and its rules) guarded.
+          changed="$(git diff --no-renames --name-only "$base" HEAD)"
+          if grep -qE '^(Data/json/|Skills/|Core/|\.github/workflows/balance_sim\.yml$)' <<<"$changed"; then
+            echo "matched=true" >> "$GITHUB_OUTPUT"
+            echo "a balance input changed; the 50-seed sweep runs"
+          else
+            echo "matched=false" >> "$GITHUB_OUTPUT"
+            echo "no balance input changed; the 50-seed sweep is skipped and reports as passing"
+          fi
+
   version:
     name: Resolve Godot version
     runs-on: ubuntu-latest
@@ -58,7 +106,10 @@ jobs:
 
   sweep:
     name: 50-seed balance sweep
-    needs: version
+    needs: [version, changed]
+    # `!cancelled()` keeps the implicit success() off the condition: a failed path check has to
+    # run this job so the required check fails instead of reading as a skipped pass.
+    if: ${{ !cancelled() && (needs.changed.result == 'failure' || needs.changed.outputs.matched == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # `issues: write` is for the failure-issue step at the end of this job only; the workflow
@@ -67,6 +118,13 @@ jobs:
       contents: read
       issues: write
     steps:
+      # A failed path check cannot tell whether this suite applies, so it fails rather than skips.
+      - name: Require the changed-paths check to have succeeded
+        if: ${{ needs.changed.result != 'success' }}
+        run: |
+          echo "::error::the changed-paths job did not succeed, so this suite cannot tell whether it applies"
+          exit 1
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
