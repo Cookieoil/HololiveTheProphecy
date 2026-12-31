@@ -920,6 +920,17 @@ def _research_fetch(url: str, timeout: int) -> str:
     raise fetch_research.FetchError(f"could not fetch `{url}`: 404", 404)
 
 
+lookalike_refused = False
+try:
+    _research_fetch("https://docs.godotengine.org.evil.example/x.html", 10)
+except fetch_research.FetchError:
+    lookalike_refused = True
+check(
+    "the docs host is matched by hostname, so a lookalike prefix host is refused",
+    _research_fetch("https://docs.godotengine.org/en/stable/x.html", 10) == PAGE and lookalike_refused,
+)
+
+
 fetch_research.fetch_url = _research_fetch
 try:
     research_root = workspace("research")

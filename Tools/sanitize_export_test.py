@@ -326,6 +326,11 @@ check("pck round-trip keeps every byte", all(next(b.data for b in rebuilt.entrie
 file_base = struct.unpack_from("<Q", raw_pack, 24)[0]
 dir_offset = struct.unpack_from("<Q", raw_pack, 32)[0]
 check("pck header offsets are 16-byte aligned", file_base % 16 == 0 and dir_offset % 16 == 0, f"{file_base}/{dir_offset}")
+sanitize_source = (REPO_ROOT / "Tools" / "sanitize_export.py").read_text(encoding="utf-8")
+check(
+    "build_pck computes the PCK md5 checksum with usedforsecurity=False",
+    "hashlib.md5(entry.data, usedforsecurity=False)" in sanitize_source,
+)
 for label, corrupt in (
     ("pack header", raw_pack[:30]),
     ("pack directory", raw_pack[:dir_offset + 2]),

@@ -188,6 +188,44 @@ check(
     and 'if [ "${PR_AUTHOR:-}" = "dependabot[bot]" ]; then' in fresh_review_step,
 )
 
+# parallel-suite aggregator contract: the required "Scripts and tests" check name survives the split
+project_job = job_block(validate, "project")
+project_step = dict(step_blocks(project_job)).get("Require every suite job to have passed", "")
+check(
+    "the project job keeps the Scripts and tests name and waits on both suite jobs",
+    "  project:\n" in validate
+    and "    name: Scripts and tests" in project_job
+    and "    needs: [headless, ui]" in project_job
+    and "    if: ${{ !cancelled() }}" in project_job,
+    project_job[:200],
+)
+check(
+    "the aggregator fails unless both the headless and UI jobs succeeded",
+    "HEADLESS_RESULT: ${{ needs.headless.result }}" in project_step
+    and "UI_RESULT: ${{ needs.ui.result }}" in project_step
+    and 'if [ "${HEADLESS_RESULT}" != "success" ]; then' in project_step
+    and 'if [ "${UI_RESULT}" != "success" ]; then' in project_step
+    and 'exit "$failed"' in project_step,
+    project_step[-200:],
+)
+check(
+    "the headless and UI suites are two separate jobs carrying their own names",
+    "  headless:\n" in validate
+    and "    name: Headless Godot suites" in job_block(validate, "headless")
+    and "  ui:\n" in validate
+    and "    name: Rendered UI suites" in job_block(validate, "ui"),
+)
+codeql_workflow = read_workflow("codeql.yml")
+codeql_config = (ROOT / ".github" / "codeql" / "codeql-config.yml").read_text(encoding="utf-8")
+check(
+    "CodeQL passes the repo config file, which ignores addons/ and Trash/",
+    "config-file: ./.github/codeql/codeql-config.yml" in codeql_workflow
+    and re.search(r"(?m)^paths-ignore:\s*$", codeql_config) is not None
+    and "  - addons/**" in codeql_config
+    and "  - Trash/**" in codeql_config,
+    codeql_config,
+)
+
 # Dependabot auto-merge contract
 dependabot = read_workflow("dependabot_auto_merge.yml")
 dependabot_code = non_comment_lines(dependabot)
