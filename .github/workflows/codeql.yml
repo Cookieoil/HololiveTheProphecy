@@ -11,12 +11,17 @@ name: CodeQL
 # fails on permissions alone teaches nothing. `security-events: write` is scoped to the one
 # job that needs it, and every action is pinned to a verified commit SHA like the other
 # workflows.
+#
+# `merge_group` is listed so the three Analyze checks can be required on main without stalling
+# the merge queue: a required check that only exists on pull_request waits for a status nobody
+# sends on a queue entry.
 on:
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
+  merge_group:
   schedule:
     - cron: "30 4 * * 1"
   workflow_dispatch:

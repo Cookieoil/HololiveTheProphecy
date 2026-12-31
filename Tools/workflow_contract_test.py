@@ -226,6 +226,10 @@ check(
     and "  - Trash/**" in codeql_config,
     codeql_config,
 )
+check(
+    "codeql.yml triggers on merge_group so the Analyze checks can be required on main",
+    re.search(r"(?m)^  merge_group:\s*$", codeql_workflow) is not None,
+)
 
 # Dependabot auto-merge contract
 dependabot = read_workflow("dependabot_auto_merge.yml")
