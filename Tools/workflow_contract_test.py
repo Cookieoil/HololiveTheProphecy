@@ -868,7 +868,7 @@ def run_workflow_script(script: str, prelude: str, env_extra: dict[str, str]) ->
     env["CALL_LOG"] = str(log)
     env.update(env_extra)
     proc = subprocess.run([bash_exec, str(step)], check=False, capture_output=True, text=True, env=env)
-    return proc.returncode, log.read_text(encoding="utf-8")
+    return proc.returncode, log.read_text(encoding="utf-8") + proc.stdout
 
 
 def gh_check_stub(rows: list[tuple[str, str]]) -> str:
@@ -987,18 +987,20 @@ if bash_exec:
     )
     server_job = job_block(deploy_server, "supabase")
     server_probe = step_run_script(server_job, "Probe the deployed endpoint")
+    server_probe_nokey = run_workflow_script(
+        server_probe,
+        "",
+        {
+            "TARGET_ENVIRONMENT": "staging",
+            "SUPABASE_PUBLISHABLE_KEY": "",
+            "SUPABASE_PROJECT_REF": "a" * 20,
+        },
+    )
     check(
         "a staging deploy without a publishable key fails the probe instead of promoting",
-        run_workflow_script(
-            server_probe,
-            "",
-            {
-                "TARGET_ENVIRONMENT": "staging",
-                "SUPABASE_PUBLISHABLE_KEY": "",
-                "SUPABASE_PROJECT_REF": "a" * 20,
-            },
-        )[0]
-        != 0,
+        server_probe_nokey[0] != 0
+        and "no publishable key for the staging deployment" in server_probe_nokey[1],
+        server_probe_nokey[1][-400:],
     )
     gateway_probe = step_run_script(deploy_gateway_job, "Probe the deployed gateway")
     gateway_direct = step_run_script(deploy_gateway_job, "Assert a direct hit is refused")
@@ -1034,6 +1036,76 @@ if bash_exec:
             },
         )[0]
         == 0,
+    )
+    curl_stub = (
+        'curl() {\n  printf "%s" "${STUB_HTTP_CODE}"\n  return 0\n}\n'
+        "sleep() {\n  :\n}\n"
+    )
+    probe_staging = run_workflow_script(
+        gateway_probe,
+        curl_stub,
+        {
+            "TARGET_ENVIRONMENT": "staging",
+            "GATEWAY_PROBE_URL": "https://elsewhere.example/telemetry-ingest",
+            "GATEWAY_PROBE_KEY": "sb_publishable_x",
+            "STUB_HTTP_CODE": "503",
+        },
+    )
+    direct_staging = {
+        code: run_workflow_script(
+            gateway_direct,
+            curl_stub,
+            {
+                "TARGET_ENVIRONMENT": "staging",
+                "SUPABASE_INGEST_URL": "https://aaa.supabase.co/functions/v1/telemetry-ingest",
+                "GATEWAY_PROBE_KEY": "sb_publishable_x",
+                "SUPABASE_PROJECT_REF": "a" * 20,
+                "STUB_HTTP_CODE": code,
+            },
+        )
+        for code in ("000", "429", "503")
+    }
+    check(
+        "a staging gateway probe or direct-hit that cannot complete fails instead of warning",
+        probe_staging[0] != 0
+        and "answered HTTP 503" in probe_staging[1]
+        and all(
+            rc != 0 and "could not run on staging" in log
+            for rc, log in direct_staging.values()
+        ),
+        f"probe={probe_staging} direct={ {c: r for c, r in direct_staging.items()} }",
+    )
+    config_staging = step_run_script(server_job, "Check configuration")
+    config_push = run_workflow_script(
+        config_staging,
+        "",
+        {
+            "GITHUB_EVENT_NAME": "push",
+            "TARGET_ENVIRONMENT": "staging",
+            "SUPABASE_PROJECT_REF": "",
+            "SUPABASE_ACCESS_TOKEN": "",
+            "SUPABASE_DB_PASSWORD": "",
+            "SUPABASE_DB_URL": "",
+        },
+    )
+    config_dispatch = run_workflow_script(
+        config_staging,
+        "",
+        {
+            "GITHUB_EVENT_NAME": "workflow_dispatch",
+            "TARGET_ENVIRONMENT": "staging",
+            "SUPABASE_PROJECT_REF": "",
+            "SUPABASE_ACCESS_TOKEN": "",
+            "SUPABASE_DB_PASSWORD": "",
+            "SUPABASE_DB_URL": "",
+        },
+    )
+    check(
+        "an unconfigured staging environment fails a push instead of a green silent skip",
+        config_push[0] != 0
+        and "staging environment is not configured" in config_push[1]
+        and config_dispatch[0] == 0,
+        f"push={config_push} dispatch={config_dispatch}",
     )
 
 failures = [entry for entry in results if not entry[1]]

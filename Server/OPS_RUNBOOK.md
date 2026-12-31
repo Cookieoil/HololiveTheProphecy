@@ -502,7 +502,7 @@ a redeploy; a database rollback costs data, so it is the last resort rather than
 | layer | roll back with | what it costs |
 | --- | --- | --- |
 | the Worker | `wrangler rollback` (`wrangler deployments list` names the versions), or redeploy the last good commit's `wrangler.toml` | one request window of `502`s at most; no state, no secret touched |
-| the Edge Function | check out the last good commit and `supabase functions deploy telemetry-ingest` from `Server/` — `.github/workflows/deploy_server_environment.yml` does this automatically when a production probe fails after the function deployed (a 401/403 is the key or the platform gate, not the function) | a few seconds of cold starts; no state |
+| the Edge Function | check out the last good commit and `supabase functions deploy telemetry-ingest` from `Server/` — `.github/workflows/deploy_server_environment.yml` does this automatically when a probe fails after the function deployed, on either environment (a 401/403 is the key or the platform gate, not the function) | a few seconds of cold starts; no state |
 | the schema | a **new** numbered migration that reverses the change — never an edit to an applied file | nothing if the forward change was additive (expand/contract, below); a restore (§6) if it was not |
 
 The Edge Function's rollback unit is therefore the git commit, which is why it is deployed only

@@ -145,6 +145,7 @@ jobs:
       - name: Check configuration
         id: config
         env:
+          TARGET_ENVIRONMENT: ${{ inputs.target_environment }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           set -euo pipefail
@@ -153,6 +154,10 @@ jobs:
           [ -n "${CLOUDFLARE_ACCOUNT_ID:-}" ] || missing="${missing} CLOUDFLARE_ACCOUNT_ID(variable or secret)"
           [ -n "${SUPABASE_PROJECT_REF:-}" ] || missing="${missing} SUPABASE_PROJECT_REF(variable or secret)"
           if [ -n "${missing}" ]; then
+            if [ "${GITHUB_EVENT_NAME:-}" = "push" ] && [ "${TARGET_ENVIRONMENT}" = "staging" ]; then
+              echo "::error::a push to main needs the staging rehearsal, but the staging environment is not configured:${missing}. Set those on the staging environment - production is not promoted without a rehearsal."
+              exit 1
+            fi
             echo "::notice::Nothing to deploy to - not configured:${missing}"
             echo "configured=false" >> "$GITHUB_OUTPUT"
           else
@@ -396,6 +401,13 @@ jobs:
             fi
             echo "::warning::no probe endpoint/key for the ${TARGET_ENVIRONMENT} deployment: set GATEWAY_PROBE_URL and GATEWAY_PROBE_KEY on that GitHub Environment (production may keep using project.godot). The deploy above is unproven until one is set."
             exit 0
+          fi
+          if [ "${TARGET_ENVIRONMENT}" = "staging" ]; then
+            production_endpoint=$(awk -F'"' '/^\[telemetry\]/{s=1;next} /^\[/{s=0} s && /^endpoint=/{print $2; exit}' project.godot)
+            if [ -n "${production_endpoint}" ] && [ "${endpoint}" = "${production_endpoint}" ]; then
+              echo "::error::GATEWAY_PROBE_URL on staging is the production endpoint from project.godot; set the staging Worker's URL so the rehearsal probes the Worker it just deployed."
+              exit 1
+            fi
           fi
           code=000
           for attempt in 1 2 3 4; do
