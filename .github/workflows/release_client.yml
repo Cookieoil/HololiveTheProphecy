@@ -205,11 +205,26 @@ jobs:
           echo "::error::the changed-paths job did not succeed, so this suite cannot tell whether it applies"
           exit 1
 
-      # Audit-mode egress logging: this job holds the attestation identity and feeds a release.
-      - name: Harden the runner (audit egress)
+      # Block-mode egress: this job holds the attestation identity and feeds a release, so every
+      # host it may reach is named. The list is the audit run's logged destinations (40ee1341):
+      # GitHub (checkout, the Godot and template downloads, the results blobs and the artifact
+      # upload), the id-token exchange, Fulcio and Rekor for the provenance, and the Ubuntu
+      # mirrors the Linux smoke's `apt-get install xvfb` fallback reaches when xvfb is absent.
+      - name: Harden the runner (block egress)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            *.githubusercontent.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            token.actions.githubusercontent.com:443
+            fulcio.sigstore.dev:443
+            rekor.sigstore.dev:443
+            azure.archive.ubuntu.com:80
+            security.ubuntu.com:80
 
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -457,7 +472,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      # Audit-mode egress logging: this job holds contents:write and BUTLER_API_KEY.
+      # Audit-mode egress logging: this job holds contents:write and BUTLER_API_KEY, and butler's
+      # itch.io upload has no post-change audit run yet - blocking waits on one.
       - name: Harden the runner (audit egress)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:

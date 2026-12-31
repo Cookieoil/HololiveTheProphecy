@@ -116,6 +116,21 @@ def checksum_verified_before_use(step_text: str, digest_var: str) -> bool:
     return executed_after and not executed_before
 
 
+def harden_allowed_endpoints(step_text: str) -> list[str]:
+    """The hosts listed under a harden-runner step's `allowed-endpoints: >` block, in order."""
+    lines = step_text.splitlines()
+    start = next((i for i, line in enumerate(lines) if "allowed-endpoints: >" in line), -1)
+    if start < 0:
+        return []
+    key_indent = len(lines[start]) - len(lines[start].lstrip())
+    hosts: list[str] = []
+    for line in lines[start + 1:]:
+        if not line.strip() or len(line) - len(line.lstrip()) <= key_indent:
+            break
+        hosts.append(line.strip())
+    return hosts
+
+
 # merge-queue validation path
 validate = read_workflow("validate_game_data.yml")
 review = job_block(validate, "review")
@@ -375,6 +390,88 @@ check(
     not bare_npx,
     " | ".join(bare_npx),
 )
+
+# harden-runner egress: block jobs name their allowlist; audit jobs carry none yet.
+harden_blocked = [
+    (
+        "deploy_server_environment.yml",
+        "supabase",
+        [
+            "github.com:443",
+            "api.github.com:443",
+            "*.githubusercontent.com:443",
+            "*.actions.githubusercontent.com:443",
+            "*.blob.core.windows.net:443",
+            "registry.npmjs.org:443",
+            "api.supabase.com:443",
+            "*.supabase.co:443",
+            "*.supabase.co:5432",
+            "*.pooler.supabase.com:5432",
+            "*.pooler.supabase.com:6543",
+            "eu.i.posthog.com:443",
+            "d2glxqk2uabbnd.cloudfront.net:443",
+            "public.ecr.aws:443",
+            "esm.sh:443",
+            "azure.archive.ubuntu.com:80",
+            "security.ubuntu.com:80",
+        ],
+    ),
+    (
+        "deploy_gateway_environment.yml",
+        "gateway",
+        [
+            "github.com:443",
+            "api.github.com:443",
+            "*.githubusercontent.com:443",
+            "*.actions.githubusercontent.com:443",
+            "nodejs.org:443",
+            "registry.npmjs.org:443",
+            "api.cloudflare.com:443",
+            "sparrow.cloudflare.com:443",
+            "*.workers.dev:443",
+            "*.supabase.co:443",
+        ],
+    ),
+    (
+        "release_client.yml",
+        "build",
+        [
+            "github.com:443",
+            "api.github.com:443",
+            "*.githubusercontent.com:443",
+            "*.actions.githubusercontent.com:443",
+            "*.blob.core.windows.net:443",
+            "token.actions.githubusercontent.com:443",
+            "fulcio.sigstore.dev:443",
+            "rekor.sigstore.dev:443",
+            "azure.archive.ubuntu.com:80",
+            "security.ubuntu.com:80",
+        ],
+    ),
+]
+for workflow_name, job_name, expected_hosts in harden_blocked:
+    harden_step = dict(step_blocks(job_block(read_workflow(workflow_name), job_name))).get(
+        "Harden the runner (block egress)", ""
+    )
+    listed = harden_allowed_endpoints(harden_step)
+    check(
+        f"{workflow_name}:{job_name} blocks egress to exactly the audited allowlist",
+        "egress-policy: block" in harden_step and sorted(listed) == sorted(expected_hosts),
+        f"expected={sorted(expected_hosts)} got={sorted(listed)}",
+    )
+for workflow_name, job_name in (
+    ("health_check.yml", "health"),
+    ("sync_localization.yml", "sync"),
+    ("release_client.yml", "publish"),
+):
+    audit_step = dict(step_blocks(job_block(read_workflow(workflow_name), job_name))).get(
+        "Harden the runner (audit egress)", ""
+    )
+    check(
+        f"{workflow_name}:{job_name} still audits egress with no allowlist yet",
+        "egress-policy: audit" in audit_step and "allowed-endpoints" not in audit_step,
+        audit_step[-300:],
+    )
 
 # Shape, not a version: osv-scanner, not this file, keeps a Dependabot bump advisory-free.
 gateway_lock = json.loads(
