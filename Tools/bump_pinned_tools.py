@@ -116,53 +116,34 @@ class Pick:
 
 
 def decide(
-    current_version: str,
     release: dict,
     asset_template: str,
     now: dt.datetime,
-    min_age_days: int,
     fetch_asset,
 ) -> Decision:
-    """The bump for one release, or the reason the pin stays - `blocking` when a newer release exists.
+    """The bump for a release `pick_release` selected: asset, download URL and sha256, or why not.
 
-    A release that is eligible (newer and past the cooldown) but unpinnable - renamed asset, no
-    download URL, unreadable tag or date - is blocking: exiting 0 there would report the pin as
-    current while it silently ages out.
+    The newer-version, readable-date and cooldown rules live only in `pick_release`, so this
+    function does not repeat them: it names the version, picks the asset the workflow runs,
+    refuses one with no download URL, and hashes the published bytes.
     """
     tag = str(release.get("tag_name", ""))
     parsed = parse_version(tag)
-    current = parse_version(current_version)
-    if parsed is None or current is None:
-        return Decision(
-            None,
-            None,
-            f"unreadable release tag {tag!r} or pinned version {current_version!r}",
-            True,
-        )
-    if parsed <= current:
-        return Decision(None, None, f"release {tag} is not newer than the pinned {current_version}")
-    published = parse_timestamp(str(release.get("published_at", "")))
-    if published is None:
-        return Decision(
-            None,
-            None,
-            f"release {tag} has no readable published_at, so its age is unknown",
-            True,
-        )
-    age_days = (now - published).total_seconds() / 86400.0
-    if age_days < min_age_days:
-        return Decision(
-            None,
-            None,
-            f"release {tag} is {age_days:.1f} day(s) old, inside the {min_age_days}-day cooldown",
-        )
+    if parsed is None:
+        return Decision(None, None, f"unreadable release tag {tag!r}", True)
     version = ".".join(str(part) for part in parsed)
+    published = parse_timestamp(str(release.get("published_at", "")))
+    age_note = (
+        f"release {tag} has no readable published_at, so its age is unknown"
+        if published is None
+        else f"release {tag} is {(now - published).total_seconds() / 86400.0:.1f} day(s) old"
+    )
     asset = pick_asset(release, asset_template, version)
     if asset is None:
         return Decision(
             None,
             None,
-            f"release {tag} has no asset named {asset_template.format(version=version)}",
+            f"{age_note}; it has no asset named {asset_template.format(version=version)}",
             True,
         )
     download = str(asset.get("browser_download_url", ""))
@@ -170,11 +151,11 @@ def decide(
         return Decision(
             None,
             None,
-            f"release {tag} asset {asset.get('name')} has no browser_download_url",
+            f"{age_note}; asset {asset.get('name')} has no browser_download_url",
             True,
         )
     digest = hashlib.sha256(fetch_asset(download)).hexdigest()
-    return Decision(version, digest, f"release {tag} is {age_days:.1f} day(s) old")
+    return Decision(version, digest, age_note)
 
 
 def pick_release(
@@ -292,9 +273,7 @@ def plan_updates(
             notes.append(f"{pin.name}: {pick.reason}; pin left at {current_version}")
             continue
         try:
-            decision = decide(
-                current_version, pick.release, pin.asset, now, min_age_days, fetch_asset
-            )
+            decision = decide(pick.release, pin.asset, now, fetch_asset)
         except (
             urllib.error.URLError,
             http.client.HTTPException,

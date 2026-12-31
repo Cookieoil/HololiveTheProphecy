@@ -20,6 +20,7 @@ import hashlib
 import http.client
 import io
 import pathlib
+import re
 import shutil
 import tempfile
 import urllib.error
@@ -82,77 +83,35 @@ check(
 
 payload = b"alpha-linux-binary"
 expected_sha = hashlib.sha256(payload).hexdigest()
-decision = bump.decide(
-    "1.0.0", asset_release, "alpha-{version}.tar.gz", NOW, 7, lambda url: payload
-)
+decision = bump.decide(asset_release, "alpha-{version}.tar.gz", NOW, lambda url: payload)
 check(
-    "decide bumps to a newer release older than the cooldown and hashes its asset",
+    "decide picks the matching asset and hashes it",
     decision.version == "1.1.0"
     and decision.sha256 == expected_sha
-    and "14.0 day(s) old" in decision.note,
-    f"{decision}",
-)
-decision = bump.decide(
-    "1.0.0",
-    release("v1.1.0", "2026-11-14T00:00:00Z", "alpha-1.1.0.tar.gz"),
-    "alpha-{version}.tar.gz",
-    NOW,
-    7,
-    lambda url: payload,
-)
-check(
-    "decide refuses a release inside the cooldown without flagging it blocking",
-    decision.version is None
-    and decision.sha256 is None
-    and "cooldown" in decision.note
+    and "14.0 day(s) old" in decision.note
     and not decision.blocking,
     f"{decision}",
 )
 decision = bump.decide(
-    "1.1.0", asset_release, "alpha-{version}.tar.gz", NOW, 7, lambda url: payload
-)
-check(
-    "decide refuses a version that is not newer without flagging it blocking",
-    decision.version is None and "not newer" in decision.note and not decision.blocking,
-    f"{decision}",
-)
-decision = bump.decide(
-    "1.0.0",
     release("v1.1.0", "2026-11-01T00:00:00Z", "something-else.tar.gz"),
     "alpha-{version}.tar.gz",
     NOW,
-    7,
     lambda url: payload,
 )
 check(
-    "decide refuses a newer release with no matching asset and flags it blocking",
+    "decide refuses a release with no matching asset and flags it blocking",
     decision.version is None and "no asset named" in decision.note and decision.blocking,
     f"{decision}",
 )
 decision = bump.decide(
-    "1.0.0",
     {"tag_name": "nightly", "published_at": "2026-11-01T00:00:00Z", "assets": []},
     "alpha-{version}.tar.gz",
     NOW,
-    7,
     lambda url: payload,
 )
 check(
     "decide refuses an unreadable tag and flags it blocking",
     decision.version is None and "unreadable" in decision.note and decision.blocking,
-    f"{decision}",
-)
-decision = bump.decide(
-    "1.0.0",
-    release("v1.1.0", "yesterday", "alpha-1.1.0.tar.gz"),
-    "alpha-{version}.tar.gz",
-    NOW,
-    7,
-    lambda url: payload,
-)
-check(
-    "decide refuses a newer release whose date cannot be read and flags it blocking",
-    decision.version is None and "published_at" in decision.note and decision.blocking,
     f"{decision}",
 )
 
@@ -208,6 +167,16 @@ pick = bump.pick_release(
 check(
     "pick_release names a release whose tag cannot be read instead of dropping it",
     pick.release is None and pick.unreadable != () and "tool-2.0.0" in pick.reason,
+    f"{pick}",
+)
+pick = bump.pick_release(
+    [release("v1.1.0", "yesterday", "alpha-1.1.0.tar.gz")], "1.0.0", NOW, 7
+)
+check(
+    "pick_release names a release whose date cannot be read instead of dropping it",
+    pick.release is None
+    and any("published_at" in item for item in pick.unreadable)
+    and "published_at" in pick.reason,
     f"{pick}",
 )
 
@@ -407,6 +376,96 @@ check(
     and "::error::" in renamed_output.getvalue()
     and "has no asset named" in renamed_output.getvalue(),
     renamed_output.getvalue()[-200:],
+)
+
+workflow_prefixes = set(re.findall(r"(?m)^\s*([A-Z0-9]+)_SHA256=[0-9a-f]{64}$", real_text))
+check(
+    "PINS covers every checksum-pinned tool in the real workflow",
+    {pin.prefix for pin in bump.PINS} == workflow_prefixes,
+    f"pins={sorted(pin.prefix for pin in bump.PINS)} workflow={sorted(workflow_prefixes)}",
+)
+
+
+def every_pin_release(published: str, version: str = "1.1.0"):
+    def fetch(repo: str) -> list[dict]:
+        pin = next(item for item in bump.PINS if item.repo == repo)
+        return [release(f"v{version}", published, pin.asset.format(version=version))]
+
+    return fetch
+
+
+offline_asset = bump.fetch_asset
+bump.fetch_asset = lambda url: payload
+bump.fetch_releases = every_pin_release("2026-11-01T00:00:00Z")
+bump_output = io.StringIO()
+with contextlib.redirect_stdout(bump_output):
+    bump_status = bump.main(
+        ["--root", str(real_pin_fixture("cli-bump")), "--now", "2026-11-15T00:00:00Z"]
+    )
+bump.fetch_releases = offline_fetch
+bumped_text = (WORK / "cli-bump" / bump.WORKFLOW).read_text(encoding="utf-8")
+check(
+    "CLI writes a successful bump to the workflow file and reports it",
+    bump_status == 0
+    and "GITLEAKS_VERSION=1.1.0" in bumped_text
+    and f"GITLEAKS_SHA256={expected_sha}" in bumped_text
+    and "Bumping:" in bump_output.getvalue(),
+    f"{bump_status} {bump_output.getvalue()[-200:]}",
+)
+
+bump.fetch_releases = every_pin_release("2026-11-09T00:00:00Z")
+inside_root = real_pin_fixture("cli-cooldown-inside")
+inside_output = io.StringIO()
+with contextlib.redirect_stdout(inside_output):
+    inside_status = bump.main(["--root", str(inside_root), "--now", "2026-11-15T00:00:00Z"])
+bump.fetch_releases = offline_fetch
+inside_text = (inside_root / bump.WORKFLOW).read_text(encoding="utf-8")
+check(
+    "CLI keeps the default 7-day cooldown: a 6-day-old release leaves the pin unchanged",
+    inside_status == 0
+    and "GITLEAKS_VERSION=1.0.0" in inside_text
+    and f"GITLEAKS_SHA256={SHA_A}" in inside_text
+    and "No pinned tool has a newer release outside the cooldown." in inside_output.getvalue(),
+    inside_output.getvalue()[-200:],
+)
+
+bump.fetch_releases = every_pin_release("2026-11-07T00:00:00Z")
+past_root = real_pin_fixture("cli-cooldown-past")
+past_output = io.StringIO()
+with contextlib.redirect_stdout(past_output):
+    past_status = bump.main(["--root", str(past_root), "--now", "2026-11-15T00:00:00Z"])
+bump.fetch_releases = offline_fetch
+past_text = (past_root / bump.WORKFLOW).read_text(encoding="utf-8")
+check(
+    "CLI bumps with the default 7-day cooldown once a release is 8 days old",
+    past_status == 0
+    and "GITLEAKS_VERSION=1.1.0" in past_text
+    and f"GITLEAKS_SHA256={expected_sha}" in past_text,
+    past_output.getvalue()[-200:],
+)
+
+
+def one_lookup_fails(repo: str) -> list[dict]:
+    if repo == bump.PINS[0].repo:
+        raise urllib.error.URLError("rate limited")
+    return every_pin_release("2026-11-01T00:00:00Z")(repo)
+
+
+bump.fetch_releases = one_lookup_fails
+mixed_root = real_pin_fixture("cli-mixed")
+mixed_output = io.StringIO()
+with contextlib.redirect_stdout(mixed_output):
+    mixed_status = bump.main(["--root", str(mixed_root), "--now", "2026-11-15T00:00:00Z"])
+bump.fetch_releases = offline_fetch
+bump.fetch_asset = offline_asset
+mixed_text = (mixed_root / bump.WORKFLOW).read_text(encoding="utf-8")
+check(
+    "CLI exits 1 on a failed lookup while still writing the bump that resolved",
+    mixed_status == 1
+    and "GITLEAKS_VERSION=1.0.0" in mixed_text
+    and "ACTIONLINT_VERSION=1.1.0" in mixed_text
+    and "::error::" in mixed_output.getvalue(),
+    mixed_output.getvalue()[-200:],
 )
 
 shutil.rmtree(WORK, ignore_errors=True)
