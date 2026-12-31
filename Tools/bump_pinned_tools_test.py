@@ -83,6 +83,45 @@ check(
 
 payload = b"alpha-linux-binary"
 expected_sha = hashlib.sha256(payload).hexdigest()
+
+real_root = pathlib.Path(__file__).resolve().parent.parent
+real_text = (real_root / bump.WORKFLOW).read_text(encoding="utf-8")
+offline_fetch = bump.fetch_releases
+offline_asset = bump.fetch_asset
+
+
+def real_pin_fixture(name: str) -> pathlib.Path:
+    root = WORK / name
+    workflow = root / bump.WORKFLOW
+    workflow.parent.mkdir(parents=True, exist_ok=True)
+    prefix_versions = {pin.prefix: ("1.0.0", SHA_A) for pin in bump.PINS}
+    workflow.write_text(workflow_text(prefix_versions), encoding="utf-8")
+    return root
+
+
+def run_cli(name: str, fetch, asset: bool = False) -> tuple[int, str, str]:
+    root = real_pin_fixture(name)
+    bump.fetch_releases = fetch
+    if asset:
+        bump.fetch_asset = lambda url: payload
+    output = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(output):
+            status = bump.main(["--root", str(root), "--now", "2026-11-15T00:00:00Z"])
+    finally:
+        bump.fetch_releases = offline_fetch
+        bump.fetch_asset = offline_asset
+    return status, output.getvalue(), (root / bump.WORKFLOW).read_text(encoding="utf-8")
+
+
+def every_pin_release(published: str, version: str = "1.1.0"):
+    def fetch(repo: str) -> list[dict]:
+        pin = next(item for item in bump.PINS if item.repo == repo)
+        return [release(f"v{version}", published, pin.asset.format(version=version))]
+
+    return fetch
+
+
 decision = bump.decide(asset_release, "alpha-{version}.tar.gz", NOW, lambda url: payload)
 check(
     "decide picks the matching asset and hashes it",
@@ -334,8 +373,6 @@ check(
     f"{changes} {failures}",
 )
 
-real_root = pathlib.Path(__file__).resolve().parent.parent
-real_text = (real_root / bump.WORKFLOW).read_text(encoding="utf-8")
 missing = [pin.name for pin in bump.PINS if bump.current_pin(real_text, pin.prefix) is None]
 check(
     "every Pin in the script has its VERSION and SHA256 lines in the real workflow",
@@ -355,61 +392,36 @@ check("CLI exits 2 on an unreadable --now", bump.main(["--now", "yesterday"]) ==
 check("CLI exits 1 on a missing root", bump.main(["--root", str(WORK / "nowhere")]) == 1)
 
 
-def real_pin_fixture(name: str) -> pathlib.Path:
-    root = WORK / name
-    workflow = root / bump.WORKFLOW
-    workflow.parent.mkdir(parents=True, exist_ok=True)
-    prefix_versions = {pin.prefix: ("1.0.0", SHA_A) for pin in bump.PINS}
-    workflow.write_text(workflow_text(prefix_versions), encoding="utf-8")
-    return root
-
-
-offline_fetch = bump.fetch_releases
-
-
 def unreachable(repo: str) -> list[dict]:
     raise urllib.error.URLError("403 rate limited")
 
 
-bump.fetch_releases = unreachable
-lookup_failure_output = io.StringIO()
-with contextlib.redirect_stdout(lookup_failure_output):
-    lookup_failure_status = bump.main(["--root", str(real_pin_fixture("lookup-failure")), "--now", "2026-11-15T00:00:00Z"])
-bump.fetch_releases = offline_fetch
+status, output, _ = run_cli("lookup-failure", unreachable)
 check(
     "CLI exits 1 and does not claim the pins are current when a release lookup fails",
-    lookup_failure_status == 1
-    and "No pinned tool has a newer release" not in lookup_failure_output.getvalue()
-    and "::error::" in lookup_failure_output.getvalue(),
-    lookup_failure_output.getvalue()[-200:],
+    status == 1 and "No pinned tool has a newer release" not in output and "::error::" in output,
+    output[-200:],
 )
 
-bump.fetch_releases = lambda repo: [release("v1.0.0", "2026-10-01T00:00:00Z", "alpha-1.0.0.tar.gz")]
-current_output = io.StringIO()
-with contextlib.redirect_stdout(current_output):
-    current_status = bump.main(["--root", str(real_pin_fixture("all-current")), "--now", "2026-11-15T00:00:00Z"])
-bump.fetch_releases = offline_fetch
+status, output, _ = run_cli(
+    "all-current", lambda repo: [release("v1.0.0", "2026-10-01T00:00:00Z", "alpha-1.0.0.tar.gz")]
+)
 check(
     "CLI exits 0 and says so when every lookup succeeded and no release is newer",
-    current_status == 0
-    and "No pinned tool has a newer release outside the cooldown." in current_output.getvalue(),
-    current_output.getvalue()[-200:],
+    status == 0 and "No pinned tool has a newer release outside the cooldown." in output,
+    output[-200:],
 )
 
-bump.fetch_releases = lambda repo: [release("v9.9.9", "2026-10-01T00:00:00Z", "something-else.tar.gz")]
-renamed_output = io.StringIO()
-with contextlib.redirect_stdout(renamed_output):
-    renamed_status = bump.main(
-        ["--root", str(real_pin_fixture("renamed-asset")), "--now", "2026-11-15T00:00:00Z"]
-    )
-bump.fetch_releases = offline_fetch
+status, output, _ = run_cli(
+    "renamed-asset", lambda repo: [release("v9.9.9", "2026-10-01T00:00:00Z", "something-else.tar.gz")]
+)
 check(
     "CLI exits 1 when a newer release has no matching asset and does not claim the pins are current",
-    renamed_status == 1
-    and "No pinned tool has a newer release" not in renamed_output.getvalue()
-    and "::error::" in renamed_output.getvalue()
-    and "has no asset named" in renamed_output.getvalue(),
-    renamed_output.getvalue()[-200:],
+    status == 1
+    and "No pinned tool has a newer release" not in output
+    and "::error::" in output
+    and "has no asset named" in output,
+    output[-200:],
 )
 
 workflow_prefixes = set(re.findall(r"(?m)^\s*([A-Z0-9]+)_SHA256=[0-9a-f]{64}$", real_text))
@@ -420,62 +432,39 @@ check(
 )
 
 
-def every_pin_release(published: str, version: str = "1.1.0"):
-    def fetch(repo: str) -> list[dict]:
-        pin = next(item for item in bump.PINS if item.repo == repo)
-        return [release(f"v{version}", published, pin.asset.format(version=version))]
-
-    return fetch
-
-
-offline_asset = bump.fetch_asset
-bump.fetch_asset = lambda url: payload
-bump.fetch_releases = every_pin_release("2026-11-01T00:00:00Z")
-bump_output = io.StringIO()
-with contextlib.redirect_stdout(bump_output):
-    bump_status = bump.main(
-        ["--root", str(real_pin_fixture("cli-bump")), "--now", "2026-11-15T00:00:00Z"]
-    )
-bump.fetch_releases = offline_fetch
-bumped_text = (WORK / "cli-bump" / bump.WORKFLOW).read_text(encoding="utf-8")
+status, output, bumped_text = run_cli(
+    "cli-bump", every_pin_release("2026-11-01T00:00:00Z"), asset=True
+)
 check(
     "CLI writes a successful bump to the workflow file and reports it",
-    bump_status == 0
+    status == 0
     and "GITLEAKS_VERSION=1.1.0" in bumped_text
     and f"GITLEAKS_SHA256={expected_sha}" in bumped_text
-    and "Bumping:" in bump_output.getvalue(),
-    f"{bump_status} {bump_output.getvalue()[-200:]}",
+    and "Bumping:" in output,
+    f"{status} {output[-200:]}",
 )
 
-bump.fetch_releases = every_pin_release("2026-11-09T00:00:00Z")
-inside_root = real_pin_fixture("cli-cooldown-inside")
-inside_output = io.StringIO()
-with contextlib.redirect_stdout(inside_output):
-    inside_status = bump.main(["--root", str(inside_root), "--now", "2026-11-15T00:00:00Z"])
-bump.fetch_releases = offline_fetch
-inside_text = (inside_root / bump.WORKFLOW).read_text(encoding="utf-8")
+status, output, inside_text = run_cli(
+    "cli-cooldown-inside", every_pin_release("2026-11-09T00:00:00Z"), asset=True
+)
 check(
     "CLI keeps the default 7-day cooldown: a 6-day-old release leaves the pin unchanged",
-    inside_status == 0
+    status == 0
     and "GITLEAKS_VERSION=1.0.0" in inside_text
     and f"GITLEAKS_SHA256={SHA_A}" in inside_text
-    and "No pinned tool has a newer release outside the cooldown." in inside_output.getvalue(),
-    inside_output.getvalue()[-200:],
+    and "No pinned tool has a newer release outside the cooldown." in output,
+    output[-200:],
 )
 
-bump.fetch_releases = every_pin_release("2026-11-07T00:00:00Z")
-past_root = real_pin_fixture("cli-cooldown-past")
-past_output = io.StringIO()
-with contextlib.redirect_stdout(past_output):
-    past_status = bump.main(["--root", str(past_root), "--now", "2026-11-15T00:00:00Z"])
-bump.fetch_releases = offline_fetch
-past_text = (past_root / bump.WORKFLOW).read_text(encoding="utf-8")
+status, output, past_text = run_cli(
+    "cli-cooldown-past", every_pin_release("2026-11-07T00:00:00Z"), asset=True
+)
 check(
     "CLI bumps with the default 7-day cooldown once a release is 8 days old",
-    past_status == 0
+    status == 0
     and "GITLEAKS_VERSION=1.1.0" in past_text
     and f"GITLEAKS_SHA256={expected_sha}" in past_text,
-    past_output.getvalue()[-200:],
+    output[-200:],
 )
 
 
@@ -485,21 +474,14 @@ def one_lookup_fails(repo: str) -> list[dict]:
     return every_pin_release("2026-11-01T00:00:00Z")(repo)
 
 
-bump.fetch_releases = one_lookup_fails
-mixed_root = real_pin_fixture("cli-mixed")
-mixed_output = io.StringIO()
-with contextlib.redirect_stdout(mixed_output):
-    mixed_status = bump.main(["--root", str(mixed_root), "--now", "2026-11-15T00:00:00Z"])
-bump.fetch_releases = offline_fetch
-bump.fetch_asset = offline_asset
-mixed_text = (mixed_root / bump.WORKFLOW).read_text(encoding="utf-8")
+status, output, mixed_text = run_cli("cli-mixed", one_lookup_fails, asset=True)
 check(
     "CLI exits 1 on a failed lookup while still writing the bump that resolved",
-    mixed_status == 1
+    status == 1
     and "GITLEAKS_VERSION=1.0.0" in mixed_text
     and "ACTIONLINT_VERSION=1.1.0" in mixed_text
-    and "::error::" in mixed_output.getvalue(),
-    mixed_output.getvalue()[-200:],
+    and "::error::" in output,
+    output[-200:],
 )
 
 shutil.rmtree(WORK, ignore_errors=True)
