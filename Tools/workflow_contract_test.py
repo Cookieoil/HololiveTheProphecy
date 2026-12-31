@@ -376,6 +376,58 @@ check(
     " | ".join(bare_npx),
 )
 
+# harden-runner egress: block jobs name their allowlist; audit jobs carry none yet.
+harden_blocked = [
+    (
+        "deploy_server_environment.yml",
+        "supabase",
+        (
+            "api.supabase.com:443",
+            "*.pooler.supabase.com:5432",
+            "esm.sh:443",
+            "public.ecr.aws:443",
+        ),
+    ),
+    (
+        "deploy_gateway_environment.yml",
+        "gateway",
+        ("api.cloudflare.com:443", "*.workers.dev:443", "*.supabase.co:443"),
+    ),
+    (
+        "release_client.yml",
+        "build",
+        (
+            "token.actions.githubusercontent.com:443",
+            "fulcio.sigstore.dev:443",
+            "rekor.sigstore.dev:443",
+        ),
+    ),
+]
+for workflow_name, job_name, hosts in harden_blocked:
+    harden_step = dict(step_blocks(job_block(read_workflow(workflow_name), job_name))).get(
+        "Harden the runner (block egress)", ""
+    )
+    check(
+        f"{workflow_name}:{job_name} blocks egress to a named allowlist",
+        "egress-policy: block" in harden_step
+        and "allowed-endpoints: >" in harden_step
+        and all(host in harden_step for host in hosts),
+        harden_step[-300:],
+    )
+for workflow_name, job_name in (
+    ("health_check.yml", "health"),
+    ("sync_localization.yml", "sync"),
+    ("release_client.yml", "publish"),
+):
+    audit_step = dict(step_blocks(job_block(read_workflow(workflow_name), job_name))).get(
+        "Harden the runner (audit egress)", ""
+    )
+    check(
+        f"{workflow_name}:{job_name} still audits egress with no allowlist yet",
+        "egress-policy: audit" in audit_step and "allowed-endpoints" not in audit_step,
+        audit_step[-300:],
+    )
+
 # Shape, not a version: osv-scanner, not this file, keeps a Dependabot bump advisory-free.
 gateway_lock = json.loads(
     (ROOT / "Server" / "gateway" / "package-lock.json").read_text(encoding="utf-8")

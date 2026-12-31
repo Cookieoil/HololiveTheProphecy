@@ -84,6 +84,8 @@ jobs:
     environment: monitoring
     steps:
       # Audit-mode egress logging: this job reads the database and posts to the alert webhook.
+      # The webhook host only egresses when an alert fires, so a green run's log never names it:
+      # blocking waits on that host being known and listed here.
       - name: Harden the runner (audit egress)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:

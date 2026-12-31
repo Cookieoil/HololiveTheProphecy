@@ -129,11 +129,28 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
       SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF || secrets.SUPABASE_PROJECT_REF }}
     steps:
-      # Audit-mode egress logging: this job holds the Cloudflare token that deploys the Worker.
-      - name: Harden the runner (audit egress)
+      # Block-mode egress: this job holds the Cloudflare token that deploys the Worker, so every
+      # host it may reach is named. The list is the audit run's logged destinations (40ee1341)
+      # plus the two fallbacks: GitHub (checkout, the check-runs gate), npm for the locked
+      # wrangler install, Cloudflare's API and wrangler's telemetry, the Worker's workers.dev
+      # host (GATEWAY_PROBE_URL), the Supabase function host (the direct-hit assertion) and
+      # nodejs.org for setup-node when the image's tool cache misses the pinned Node.
+      # A GATEWAY_PROBE_URL on a custom domain rather than *.workers.dev must be added here.
+      - name: Harden the runner (block egress)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            *.githubusercontent.com:443
+            *.actions.githubusercontent.com:443
+            nodejs.org:443
+            registry.npmjs.org:443
+            api.cloudflare.com:443
+            sparrow.cloudflare.com:443
+            *.workers.dev:443
+            *.supabase.co:443
 
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
