@@ -263,10 +263,15 @@ for checker in install_completion_checker(noise):
     dated(checker, noise_mtime - 60)
 dated(noise / "Docs" / "CODEBASE_MAP.md", noise_mtime + 60)
 dated(noise / "HANDOFF.md", noise_mtime + 60)
+(noise / "Tools" / "__pycache__").mkdir()
+(noise / "Tools" / "__pycache__" / "session_health.cpython-314.pyc").write_bytes(b"\x00")
+dated(noise / "Tools" / "__pycache__" / "session_health.cpython-314.pyc", noise_mtime + 60)
 code, out = run(noise)
 check("generated Docs/ and a session HANDOFF.md cannot fail the gate", code == 0, str(code))
 check("...because a gate that fires on its own output gets switched off",
       "changed after the sweep" not in out, out)
+check("a nested Tools/__pycache__ bytecode file written after the sweep cannot fail the gate",
+      code == 0 and "changed after the sweep" not in out, out)
 
 missing = repo("missing-checker")
 missing_mtime = write_ledger(missing, full_header(missing) + "".join(REQUIRED))

@@ -59,7 +59,7 @@ $ignoredPaths = @(
     '^\.godot/',
     '^Trash/',
     '^Playground/',
-    '^__pycache__/',
+    '(^|/)__pycache__/',
     '^\.ruff_cache/',
     '^\.venv/',
     '^supabase/\.temp/',
