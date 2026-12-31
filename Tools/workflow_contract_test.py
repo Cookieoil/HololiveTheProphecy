@@ -22,6 +22,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+import bump_pinned_tools as bump
+
 ROOT = Path(__file__).resolve().parent.parent
 WORKFLOWS = ROOT / ".github" / "workflows"
 
@@ -136,17 +138,6 @@ def checksum_verified_before_use(step_text: str, digest_var: str) -> bool:
     executed_before = any(marker in line for line in lines[:verified[0]] for marker in markers)
     executed_after = any(marker in line for line in lines[verified[-1] + 1:] for marker in markers)
     return executed_after and not executed_before
-
-
-def pin_lines(text: str, prefix: str) -> bool:
-    """True when the text pins one tool by a dotted version and a 64-hex sha256 line.
-
-    The pin's value is deliberately not asserted: Tools/bump_pinned_tools.py rewrites both
-    lines on a weekly pull request, and a literal here would fail that pull request.
-    """
-    version = re.search(rf"(?m)^[ \t]*{re.escape(prefix)}_VERSION=v?[0-9][0-9A-Za-z.+_-]*$", text)
-    digest = re.search(rf"(?m)^[ \t]*{re.escape(prefix)}_SHA256=[0-9a-f]{{64}}$", text)
-    return version is not None and digest is not None
 
 
 def harden_allowed_endpoints(step_text: str) -> list[str]:
@@ -322,19 +313,22 @@ sync_steps = dict(step_blocks(job_block(sync, "sync")))
 sync_check = sync_steps.get("Check the bot app credentials", "")
 sync_mint = sync_steps.get("Mint the bot token", "")
 check(
-    "Sync Localization's credential check disables minting and notices when either secret is unset",
-    credential_check_step(
-        sync_check,
-        "CI_BOT_APP_ID or CI_BOT_APP_PRIVATE_KEY is unset; GITHUB_TOKEN will arm auto-merge instead.",
-    ),
+    "Sync Localization's credential check fails the run when either bot app secret is unset",
+    "id: token" in sync_check
+    and "APP_ID: ${{ secrets.CI_BOT_APP_ID }}" in sync_check
+    and "APP_PRIVATE_KEY: ${{ secrets.CI_BOT_APP_PRIVATE_KEY }}" in sync_check
+    and 'if [ -z "${APP_ID:-}" ] || [ -z "${APP_PRIVATE_KEY:-}" ]; then' in sync_check
+    and 'echo "::error::CI_BOT_APP_ID or CI_BOT_APP_PRIVATE_KEY is unset' in sync_check
+    and "exit 1" in sync_check
+    and "::notice::" not in sync_check,
     sync_check,
 )
 check(
-    "Sync Localization mints its merge token from the CI_BOT_APP_ID app credentials",
+    "Sync Localization mints its push token from the CI_BOT_APP_ID app credentials",
     app_token_uses in sync_mint
     and app_token_with in sync_mint
     and "id: bot_token" in sync_mint
-    and "if: steps.open.outputs.moved == 'true' && steps.token.outputs.enabled == 'true'" in sync_mint
+    and "if: steps.moved.outputs.moved == 'true'" in sync_mint
     and "continue-on-error: true" in sync_mint
     and mint_permissions(sync_mint)
     == {
@@ -344,16 +338,18 @@ check(
     sync_mint,
 )
 check(
-    "Sync Localization arms auto-merge with the minted token before falling back",
+    "Sync Localization pushes, opens the pull request and arms auto-merge with the minted app token",
     "BOT_TOKEN: ${{ steps.bot_token.outputs.token }}" in sync
-    and 'if [ -n "${BOT_TOKEN:-}" ] && GH_TOKEN="$BOT_TOKEN" gh pr merge "$pr" --auto --merge; then' in sync
-    and 'elif gh pr merge "$pr" --auto --merge; then' in sync,
+    and 'GH_TOKEN="$BOT_TOKEN" git push --force --set-upstream origin chore/sync-localization' in sync
+    and 'if ! GH_TOKEN="$BOT_TOKEN" gh pr create --base main --head chore/sync-localization' in sync
+    and 'GH_TOKEN="$BOT_TOKEN" gh pr merge "$pr" --auto --merge' in sync
+    and "gh workflow run" not in sync,
 )
 check(
-    "Sync Localization announces the GITHUB_TOKEN fallback",
-    'elif gh pr merge "$pr" --auto --merge; then\n'
-    '            echo "::notice::the GitHub App token was unavailable or could not arm auto-merge; GITHUB_TOKEN armed PR #$pr instead."'
-    in sync,
+    "Sync Localization fails the run when no app token was minted instead of falling back to GITHUB_TOKEN",
+    'if [ -z "${BOT_TOKEN:-}" ]; then' in sync
+    and 'echo "::error::no GitHub App token was minted for this run' in sync
+    and "elif gh pr merge" not in sync,
 )
 check(
     "Sync Localization never passes --delete-branch on a command line",
@@ -579,13 +575,13 @@ osv_step = static_steps.get("Dependency vulnerability scan (osv-scanner)", "")
 ruff_step = static_steps.get("Python lint (ruff)", "")
 check(
     "validate installs zizmor by version and verifies its sha256 before running it",
-    pin_lines(validate, "ZIZMOR")
+    bump.current_pin(validate, "ZIZMOR") is not None
     and "/tmp/zizmor --persona=regular ." in validate
     and checksum_verified_before_use(zizmor_step, "ZIZMOR_SHA256"),
 )
 check(
     "validate runs osv-scanner over the deno SBOM and both npm lockfiles",
-    pin_lines(validate, "OSV")
+    bump.current_pin(validate, "OSV") is not None
     and "-L reports/deno-sbom.cdx.json" in validate
     and "-L Server/gateway/package-lock.json -L Tools/web_smoke/package-lock.json" in validate
     and checksum_verified_before_use(osv_step, "OSV_SHA256"),
@@ -605,7 +601,7 @@ check(
 )
 check(
     "validate installs ruff from the checksum-verified release tarball, not pip",
-    pin_lines(validate, "RUFF")
+    bump.current_pin(validate, "RUFF") is not None
     and "/tmp/ruff check Tools/ --config Tools/ruff.toml" in validate
     and checksum_verified_before_use(ruff_step, "RUFF_SHA256")
     and not any("pip install" in line for line in non_comment_lines(validate)),
@@ -695,6 +691,14 @@ harden_blocked = [
             "rekor.sigstore.dev:443",
             "azure.archive.ubuntu.com:80",
             "security.ubuntu.com:80",
+        ],
+    ),
+    (
+        "release_client.yml",
+        "nightly-alert",
+        [
+            "github.com:443",
+            "api.github.com:443",
         ],
     ),
     (
@@ -990,10 +994,11 @@ check(
 
 # least-privilege permissions: the top-level token is read-only, writes live on the job
 check(
-    "sync_localization keeps the top-level token read-only and scopes the writes to the job",
+    "sync_localization keeps the token read-only and writes only through the minted app token",
     "\npermissions:\n  contents: read\n" in sync
-    and "    permissions:\n      contents: write\n      pull-requests: write\n" in sync
-    and "\n  contents: write\n" not in sync.split("jobs:", 1)[0],
+    and "    permissions:" not in sync.split("jobs:", 1)[1]
+    and "\n  contents: write\n" not in sync.split("jobs:", 1)[0]
+    and "actions: write" not in sync,
 )
 update = read_workflow("update_pr_branches.yml")
 check(
@@ -1057,15 +1062,19 @@ check(
 nightly_alert = job_block(release, "nightly-alert")
 nightly_issue = dict(step_blocks(nightly_alert)).get("Open or update the failure issue", "")
 check(
-    "release_client's nightly rehearsal opens or comments on a failure issue from GITHUB_SHA",
-    "    needs: [build, windows-smoke, web-smoke]" in nightly_alert
-    and "    if: ${{ failure() && github.event_name == 'schedule' }}" in nightly_alert
+    "release_client's nightly rehearsal reports a failed or cancelled job on one issue",
+    "    needs: [version, build, windows-smoke, web-smoke]" in nightly_alert
+    and "    if: ${{ always() && github.event_name == 'schedule' && (needs.version.result != 'success' || needs.build.result != 'success' || needs.windows-smoke.result != 'success' || needs.web-smoke.result != 'success') }}"
+    in nightly_alert
     and "Nightly release rehearsal failed in:title" in nightly_issue
     and "${GITHUB_SHA}" in nightly_issue
     and "${{ github.sha }}" not in nightly_alert
     and "GH_REPO: ${{ github.repository }}" in nightly_issue
-    and "gh issue create" in nightly_issue
-    and "gh issue comment" in nightly_issue,
+    and 'if [ -n "$EXISTING" ]; then\n'
+    '            gh issue comment "$EXISTING" --body "$BODY"\n'
+    "          else\n"
+    '            gh issue create --title "Nightly release rehearsal failed on ${GITHUB_SHA}" --body "$BODY"\n'
+    "          fi" in nightly_issue,
     nightly_alert[:300],
 )
 
@@ -1134,6 +1143,18 @@ check(
     and "exit 1" in update_fail,
     update_fail,
 )
+check(
+    "Update Pinned Tools computes moved from the workflow-file diff, not unconditionally",
+    'if git diff --quiet -- .github/workflows/validate_game_data.yml; then\n'
+    '            echo "moved=false" >> "$GITHUB_OUTPUT"\n'
+    "          else\n" in update_bump
+    and '            echo "moved=true" >> "$GITHUB_OUTPUT"\n'
+    "          fi" in update_bump
+    and update_bump.count('echo "moved=true" >> "$GITHUB_OUTPUT"') == 1
+    and update_bump.count('echo "moved=false" >> "$GITHUB_OUTPUT"') == 1
+    and update_bump.index('echo "moved=true"') > update_bump.index('echo "moved=false"'),
+    update_bump[-400:],
+)
 python_tooling = dict(step_blocks(validate_static)).get("Python tooling tests", "")
 python_tooling_runs = [
     line.strip() for line in non_comment_lines(python_tooling) if line.strip()
@@ -1154,7 +1175,8 @@ check(
         "actions/create-github-app-token",
     )
     and "\npermissions:\n  contents: read\n" in update_tools
-    and "egress-policy: block" in update_tools_job,
+    and "egress-policy: block" in update_tools_job
+    and "    permissions:\n" not in update_tools_job,
 )
 
 

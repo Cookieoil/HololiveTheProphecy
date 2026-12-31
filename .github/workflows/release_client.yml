@@ -600,14 +600,25 @@ jobs:
   # rehearsal, whichever job failed.
   nightly-alert:
     name: Report a failed nightly rehearsal
-    needs: [build, windows-smoke, web-smoke]
-    if: ${{ failure() && github.event_name == 'schedule' }}
+    needs: [version, build, windows-smoke, web-smoke]
+    # always() + the needs results: a job killed by timeout-minutes ends cancelled, and failure()
+    # would skip this report for exactly the hung smoke test it exists to surface.
+    if: ${{ always() && github.event_name == 'schedule' && (needs.version.result != 'success' || needs.build.result != 'success' || needs.windows-smoke.result != 'success' || needs.web-smoke.result != 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
       issues: write
     steps:
+      # Block-mode egress: this job holds issues:write and reaches only the GitHub API through gh.
+      - name: Harden the runner (block egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+
       - name: Open or update the failure issue
         env:
           GH_TOKEN: ${{ github.token }}

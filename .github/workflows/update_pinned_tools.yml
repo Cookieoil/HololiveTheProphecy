@@ -31,9 +31,6 @@ jobs:
     name: Bump the checksum-pinned CI tools
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    permissions:
-      contents: write
-      pull-requests: write
     steps:
       # Block-mode egress: this job pushes a branch and opens a pull request with the bot token,
       # and reaches only GitHub (the API, the release asset downloads and the push/pull-request
@@ -112,7 +109,6 @@ jobs:
         id: open
         if: steps.bump.outputs.moved == 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
           BOT_TOKEN: ${{ steps.bot_token.outputs.token }}
         run: |
           set -euo pipefail
