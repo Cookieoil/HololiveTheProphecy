@@ -9,8 +9,8 @@ name: Deploy Server (one environment)
 # and this is the same chain against the target project.
 #
 # `environment:` is set on the job here, in the called workflow, because that is what makes the
-# target environment's secrets resolve: the calling job passes them with `secrets: inherit`, and
-# an environment secret outranks a repository secret of the same name.
+# target environment's secrets resolve: the calling job passes them by name (`secrets:` on the
+# call), and an environment secret outranks a repository secret of the same name.
 #
 # It then probes the deployed endpoint, because a deploy that reported success is not a deploy
 # that works: `db push` and `functions deploy` both exit 0 for a function that fails to boot,
@@ -58,6 +58,21 @@ on:
         description: "GitHub Environment to deploy into (staging rehearses, production ships)"
         required: true
         type: string
+    # Passed by name from the entry workflow, never `secrets: inherit`: the called job binds the
+    # environment, so each name resolves to that environment's value, and a repository that has
+    # not set one yet reads an empty string (the config gate below reports it as unconfigured)
+    # instead of failing validation.
+    secrets:
+      SUPABASE_PROJECT_REF:
+        required: false
+      SUPABASE_ACCESS_TOKEN:
+        required: false
+      SUPABASE_DB_PASSWORD:
+        required: false
+      SUPABASE_DB_URL:
+        required: false
+      SUPABASE_PUBLISHABLE_KEY:
+        required: false
 
 permissions:
   contents: read

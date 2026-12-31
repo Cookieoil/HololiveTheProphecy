@@ -691,6 +691,41 @@ check(
     and "if: github.event_name == 'schedule'" in balance,
 )
 
+def indented_block(text: str, header_pattern: str, indent: int) -> list[str]:
+    """Lines inside the block a header line opens, until a line at `indent` or shallower."""
+    lines = text.splitlines()
+    header = re.compile(header_pattern)
+    for index, line in enumerate(lines):
+        if not header.match(line):
+            continue
+        block: list[str] = []
+        for rest in lines[index + 1:]:
+            if rest.strip() and not rest.lstrip().startswith("#"):
+                if len(rest) - len(rest.lstrip()) <= indent:
+                    break
+            block.append(rest)
+        return block
+    return []
+
+
+def declared_call_secrets(text: str) -> set[str]:
+    """The secret names a reusable workflow declares under on.workflow_call.secrets."""
+    trigger = indented_block(text, r"^  workflow_call:\s*$", 2)
+    section = indented_block("\n".join(trigger), r"^    secrets:\s*$", 4)
+    return set(re.findall(r"(?m)^      ([A-Z0-9_]+):\s*$", "\n".join(section)))
+
+
+def passed_secrets(job_text: str) -> dict[str, str]:
+    """`NAME -> NAME` for the secrets a calling job passes by name from `secrets.<same name>`."""
+    section = indented_block(job_text, r"^    secrets:\s*$", 4)
+    return dict(
+        re.findall(
+            r"(?m)^      ([A-Z0-9_]+):\s*\$\{\{\s*secrets\.([A-Z0-9_]+)\s*\}\}\s*$",
+            "\n".join(section),
+        )
+    )
+
+
 # staging -> production promotion: a push rehearses on staging and promotes only a passing one
 promotion_cases = (
     ("deploy_server.yml", "deploy_server_environment.yml", "supabase"),
@@ -701,6 +736,8 @@ for entry_name, environment_name, job_name in promotion_cases:
     environment_text = read_workflow(environment_name)
     staging_caller = job_block(entry, "staging")
     production_caller = job_block(entry, "production")
+    declared = declared_call_secrets(environment_text)
+    referenced = set(re.findall(r"secrets\.([A-Z0-9_]+)", environment_text))
     check(
         f"{entry_name}: a push rehearses on staging and promotes only a passing rehearsal",
         "    uses: ./.github/workflows/" + environment_name in staging_caller
@@ -713,10 +750,18 @@ for entry_name, environment_name, job_name in promotion_cases:
         and "    if: ${{ github.event_name == 'push' || inputs.target_environment == 'staging' }}"
         in staging_caller
         and "inputs.target_environment == 'production'" in production_caller
-        and "    secrets: inherit" in staging_caller
-        and "    secrets: inherit" in production_caller
         and "    permissions:\n      contents: read\n      checks: read" in staging_caller
         and "    permissions:\n      contents: read\n      checks: read" in production_caller,
+    )
+    check(
+        f"{entry_name}: passes each deploy secret by name, never with secrets: inherit",
+        bool(declared)
+        and declared == referenced
+        and "    secrets: inherit" not in staging_caller
+        and "    secrets: inherit" not in production_caller
+        and passed_secrets(staging_caller) == {name: name for name in declared}
+        and passed_secrets(production_caller) == {name: name for name in declared},
+        f"declared={sorted(declared)} referenced={sorted(referenced)}",
     )
     check(
         f"{entry_name}: the path filter covers the reusable workflow it calls",

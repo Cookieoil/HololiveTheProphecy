@@ -53,13 +53,20 @@ jobs:
   staging:
     name: Rehearse on staging
     if: ${{ github.event_name == 'push' || inputs.target_environment == 'staging' }}
-    uses: ./.github/workflows/deploy_server_environment.yml
+    uses: ./.github/workflows/deploy_server_environment.yml # zizmor: ignore[self-repository] actionlint 1.7.12 cannot parse the $/ form yet
     with:
       target_environment: staging
     permissions:
       contents: read
       checks: read
-    secrets: inherit
+    # By name, never `secrets: inherit`: the job binds the environment, so each name resolves to
+    # that environment's value, and only the five secrets the deploy reads are passed.
+    secrets:
+      SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
 
   # A job that needs a skipped job is itself skipped, so the manual-production case spells its
   # own skip out: a dispatched production run expects `staging` to be skipped, while a push
@@ -68,10 +75,17 @@ jobs:
     name: Deploy to production
     needs: [staging]
     if: ${{ !cancelled() && (github.event_name == 'push' || inputs.target_environment == 'production') && (github.event_name != 'push' || needs.staging.result == 'success') }}
-    uses: ./.github/workflows/deploy_server_environment.yml
+    uses: ./.github/workflows/deploy_server_environment.yml # zizmor: ignore[self-repository] actionlint 1.7.12 cannot parse the $/ form yet
     with:
       target_environment: production
     permissions:
       contents: read
       checks: read
-    secrets: inherit
+    # By name, never `secrets: inherit`: the job binds the environment, so each name resolves to
+    # that environment's value, and only the five secrets the deploy reads are passed.
+    secrets:
+      SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}

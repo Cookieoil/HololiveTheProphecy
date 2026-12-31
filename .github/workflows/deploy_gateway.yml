@@ -48,13 +48,27 @@ jobs:
   staging:
     name: Rehearse on staging
     if: ${{ github.event_name == 'push' || inputs.target_environment == 'staging' }}
-    uses: ./.github/workflows/deploy_gateway_environment.yml
+    uses: ./.github/workflows/deploy_gateway_environment.yml # zizmor: ignore[self-repository] actionlint 1.7.12 cannot parse the $/ form yet
     with:
       target_environment: staging
     permissions:
       contents: read
       checks: read
-    secrets: inherit
+    # By name, never `secrets: inherit`: the job binds the environment, so each name resolves to
+    # that environment's value, and only the secrets the deploy reads are passed.
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+      SUPABASE_INGEST_URL: ${{ secrets.SUPABASE_INGEST_URL }}
+      GATEWAY_NAME: ${{ secrets.GATEWAY_NAME }}
+      GATEWAY_ROUTE_PATTERN: ${{ secrets.GATEWAY_ROUTE_PATTERN }}
+      GATEWAY_ZONE_NAME: ${{ secrets.GATEWAY_ZONE_NAME }}
+      EDGE_WINDOW_SECONDS: ${{ secrets.EDGE_WINDOW_SECONDS }}
+      EDGE_MAX_REQUESTS: ${{ secrets.EDGE_MAX_REQUESTS }}
+      GATEWAY_WORKERS_DEV: ${{ secrets.GATEWAY_WORKERS_DEV }}
+      GATEWAY_PROBE_URL: ${{ secrets.GATEWAY_PROBE_URL }}
+      GATEWAY_PROBE_KEY: ${{ secrets.GATEWAY_PROBE_KEY }}
 
   # A job that needs a skipped job is itself skipped, so the manual-production case spells its
   # own skip out: a dispatched production run expects `staging` to be skipped, while a push
@@ -63,10 +77,24 @@ jobs:
     name: Deploy to production
     needs: [staging]
     if: ${{ !cancelled() && (github.event_name == 'push' || inputs.target_environment == 'production') && (github.event_name != 'push' || needs.staging.result == 'success') }}
-    uses: ./.github/workflows/deploy_gateway_environment.yml
+    uses: ./.github/workflows/deploy_gateway_environment.yml # zizmor: ignore[self-repository] actionlint 1.7.12 cannot parse the $/ form yet
     with:
       target_environment: production
     permissions:
       contents: read
       checks: read
-    secrets: inherit
+    # By name, never `secrets: inherit`: the job binds the environment, so each name resolves to
+    # that environment's value, and only the secrets the deploy reads are passed.
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+      SUPABASE_INGEST_URL: ${{ secrets.SUPABASE_INGEST_URL }}
+      GATEWAY_NAME: ${{ secrets.GATEWAY_NAME }}
+      GATEWAY_ROUTE_PATTERN: ${{ secrets.GATEWAY_ROUTE_PATTERN }}
+      GATEWAY_ZONE_NAME: ${{ secrets.GATEWAY_ZONE_NAME }}
+      EDGE_WINDOW_SECONDS: ${{ secrets.EDGE_WINDOW_SECONDS }}
+      EDGE_MAX_REQUESTS: ${{ secrets.EDGE_MAX_REQUESTS }}
+      GATEWAY_WORKERS_DEV: ${{ secrets.GATEWAY_WORKERS_DEV }}
+      GATEWAY_PROBE_URL: ${{ secrets.GATEWAY_PROBE_URL }}
+      GATEWAY_PROBE_KEY: ${{ secrets.GATEWAY_PROBE_KEY }}
