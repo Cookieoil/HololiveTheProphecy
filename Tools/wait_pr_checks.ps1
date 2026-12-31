@@ -9,8 +9,8 @@
 # polls the machine-readable answer, prints one verdict line in the shape Tools/bg_run.ps1 already
 # scans its log for, and exits with a code that tells "green", "red" and "cannot tell" apart.
 #
-#   pwsh -File Tools/bg_run.ps1 -Run 'Tools/wait_pr_checks.ps1 -Pr 198'
 #   pwsh -File Tools/wait_pr_checks.ps1 -Pr 198 -Once      # classify once, no waiting
+#   pwsh -File Tools/bg_run.ps1 -Run 'Tools/wait_pr_checks.ps1 -Pr 198 -AllowWait'
 #
 # Options:
 #   -Pr <n>              the pull request to watch (required)
@@ -19,17 +19,20 @@
 #                        `gh pr checks --watch` would otherwise wait for it forever
 #   -Once                one classification pass and exit - the inner step, for the work done
 #                        between two polls
+#   -AllowWait           permit the blocking poll loop, for a detached watch only: without it the
+#                        script refuses to wait (exit 2), because an agent turn arms auto-merge
 #   -GhPath <path>       the `gh` to run, so the suite can drive a stand-in without a network
 #
 # Exit codes: 0 every check passed, 1 a check failed (or the wait timed out), 2 the pull request
-# could not be read (no `gh`, an answer that is not JSON, an unknown PR), 3 `-Once` found checks
-# still pending. A pull request with no checks reported yet is *pending*: calling that green is the
-# false certificate this whole tool exists to refuse.
+# could not be read (no `gh`, an answer that is not JSON, an unknown PR) or a wait was refused for
+# want of -AllowWait, 3 `-Once` found checks still pending. A pull request with no checks reported
+# yet is *pending*: calling that green is the false certificate this whole tool exists to refuse.
 param(
     [int]$Pr = 0,
     [int]$Interval = 20,
     [int]$TimeoutSeconds = 1800,
     [switch]$Once,
+    [switch]$AllowWait,
     [string]$GhPath = ''
 )
 
@@ -41,8 +44,9 @@ $JsonFields = 'name,state,bucket,link'
 
 function Write-Usage {
     Write-Output 'wait_pr_checks.ps1: no pull request given.'
-    Write-Output 'Usage: pwsh -File Tools/wait_pr_checks.ps1 -Pr <number> [-Interval <seconds>] [-TimeoutSeconds <n>] [-Once]'
-    Write-Output '  e.g. pwsh -File Tools/bg_run.ps1 -Run ''Tools/wait_pr_checks.ps1 -Pr 198'''
+    Write-Output 'Usage: pwsh -File Tools/wait_pr_checks.ps1 -Pr <number> [-Once] [-AllowWait] [-Interval <seconds>] [-TimeoutSeconds <n>]'
+    Write-Output '  e.g. pwsh -File Tools/wait_pr_checks.ps1 -Pr 198 -Once'
+    Write-Output '  a detached watch: pwsh -File Tools/bg_run.ps1 -Run ''Tools/wait_pr_checks.ps1 -Pr 198 -AllowWait'''
 }
 
 function Resolve-Gh([string]$Explicit) {
@@ -151,6 +155,15 @@ function Get-VerdictCode($Verdict) {
 
 if ($Pr -le 0) {
     Write-Usage
+    exit 2
+}
+
+# WHY: a blocking wait held an agent turn for hours; GitHub lands the PR once auto-merge is armed.
+if (-not $Once -and -not $AllowWait) {
+    Write-Output 'wait_pr_checks.ps1: a blocking CI wait needs -AllowWait, and an agent turn never waits:'
+    Write-Output ('  arm it and end the turn: gh pr merge ' + $Pr + ' --auto --merge')
+    Write-Output ('  one status read:         pwsh -File Tools/wait_pr_checks.ps1 -Pr ' + $Pr + ' -Once')
+    Write-Output ('  a detached watch:        pwsh -File Tools/bg_run.ps1 -Run ''Tools/wait_pr_checks.ps1 -Pr ' + $Pr + ' -AllowWait''')
     exit 2
 }
 

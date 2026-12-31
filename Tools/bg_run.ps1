@@ -378,7 +378,7 @@ if ($Run.Trim()) {
         }
         # WHY: a hand-typed `gh pr checks` poll stopped the turn on #198 and again on #222.
         if ($head -match '^gh(\.exe)?$') {
-            Write-Output ("  wait on a PR detached instead: -Run 'Tools/wait_pr_checks.ps1 -Pr <n>'")
+            Write-Output ("  do not wait on CI: arm gh pr merge <n> --auto --merge and end the turn; one status read is -Run 'Tools/wait_pr_checks.ps1 -Pr <n> -Once'")
         }
         exit 2
     }
@@ -390,6 +390,17 @@ if ($Run.Trim()) {
         elseif ($text) { $Command += ' ' + $text }
     }
     if ($Godot) { $Command += " -Godot '" + ($Godot -replace "'", "''") + "'" }
+}
+
+# WHY: a blocking CI wait held an agent turn for hours; auto-merge lands the PR unwatched; judged
+# per command segment and only where the script is the invoked program, so an argument is not a wait.
+$ciWaitRefusal = ''
+$waitInvoked = @($Command -split '(?<!\S)&|[|;\r\n]' | Where-Object { $_ -match '(?i)^\s*(?:&?\s*[''"]?[^''"\s]*wait_pr_checks\.ps1[''"]?(?:\s|$)|(?:pwsh|powershell)(?:\.exe)?\s[^|;&\r\n]*-File\s+[''"]?[^''"\s]*wait_pr_checks\.ps1)' })
+if ($waitInvoked.Count -gt 0 -and $Command -notmatch '(?i)(^|\s)-(Once|AllowWait)\b') { $ciWaitRefusal = 'wait_pr_checks.ps1 waits on CI only with -AllowWait (a detached watch)' }
+elseif ($Command -match '(?i)\bgh(\.exe)?\s+(?:pr\s+checks\b[^|;&\r\n]*?\s(?:--watch|-w)(?=\s|$)|run\s+watch\b)') { $ciWaitRefusal = 'gh --watch waits on CI with no timeout' }
+if ($ciWaitRefusal) {
+    Write-Output ('bg_run: ' + $ciWaitRefusal + '; arm gh pr merge <n> --auto --merge and end the turn, or read once with -Run ''Tools/wait_pr_checks.ps1 -Pr <n> -Once''')
+    exit 2
 }
 
 Initialize-JobDir

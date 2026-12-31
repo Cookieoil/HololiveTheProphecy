@@ -83,7 +83,7 @@ if not PWSH:
 
 
 def run(*arguments: str, timeout: float = 60.0,
-        env: dict[str, str] | None = None) -> tuple[int, str]:
+        env: dict[str, str] | None = None, cwd: Path | None = None) -> tuple[int, str]:
     try:
         completed = subprocess.run(
             [PWSH, "-NoProfile", "-NonInteractive", "-File", str(SCRIPT), *arguments],
@@ -93,6 +93,7 @@ def run(*arguments: str, timeout: float = 60.0,
             errors="replace",
             check=False,
             env=env,
+            cwd=str(cwd) if cwd else None,
             timeout=timeout,
         )
     except subprocess.TimeoutExpired:
@@ -113,6 +114,10 @@ root = WORK / "repo"
 )
 (root / "Tools" / "failing.ps1").write_text(
     "Write-Output 'FAILED: stub gate'\nexit 1\n",
+    encoding="utf-8",
+)
+(root / "Tools" / "wait_pr_checks.ps1").write_text(
+    "Write-Output ('ci wait stub args=' + ($args -join ','))\nexit 0\n",
     encoding="utf-8",
 )
 
@@ -380,8 +385,60 @@ check("-Run says which spelling it wanted when handed a shell command line",
 
 # WHY: a hand-typed gh poll stopped the turn on #198 and again on #222.
 code, out = run("-Root", str(root), "-Run", "gh pr checks 222")
-check("...and names the detached PR wait when handed a gh command line",
-      code == 2 and "Tools/wait_pr_checks.ps1" in out, out)
+check("...and names the auto-merge that ends the turn when handed a gh command line",
+      code == 2 and "gh pr merge" in out and "--auto --merge" in out, out)
+
+# WHY: a blocking CI wait held an agent turn for hours; auto-merge lands the PR unwatched.
+jobs_before = {path.name for path in bg_dir.glob("bg-*.json")}
+code, out = run("-Root", str(root), "-Run", "Tools/wait_pr_checks.ps1 -Pr 7", cwd=WORK)
+check("a CI wait launched without -AllowWait is refused with exit 2",
+      code == 2 and "-AllowWait" in out and "gh pr merge" in out, out)
+check("...and launches nothing", {path.name for path in bg_dir.glob("bg-*.json")} == jobs_before, out)
+
+code, out = run("-Root", str(root), "-Command", "gh pr checks 7 --watch", cwd=WORK)
+check("a gh --watch command line is refused with exit 2", code == 2 and "gh pr merge" in out, out)
+check("...launching nothing either", {path.name for path in bg_dir.glob("bg-*.json")} == jobs_before, out)
+
+code, out = run("-Root", str(root), "-Command", "gh pr checks 7 -w", cwd=WORK)
+check("the gh pr checks -w short flag is refused with exit 2", code == 2 and "gh pr merge" in out, out)
+check("...and the -w refusal launches nothing", {path.name for path in bg_dir.glob("bg-*.json")} == jobs_before, out)
+
+code, out = run("-Root", str(root), "-Command", "gh run watch 222", cwd=WORK)
+check("a gh run watch command line is refused with exit 2", code == 2 and "gh pr merge" in out, out)
+
+# WHY: a path that is only an argument, or a -w after a ; or glued to a value, is not a CI wait.
+code, out = run("-Root", str(root), "-Command", "Write-Output 'Tools/wait_pr_checks.ps1'", cwd=WORK)
+named_id = job_id_from(out)
+if named_id:
+    wait_for(named_id)
+check("a command that only names wait_pr_checks.ps1 as an argument is not refused",
+      code == 0 and bool(named_id), out)
+
+code, out = run("-Root", str(root), "-Command", "gh pr checks 7; git diff -w", cwd=WORK)
+separated_id = job_id_from(out)
+if separated_id:
+    wait_for(separated_id)
+check("a -w after a command separator is not read as a gh pr checks watch",
+      code == 0 and bool(separated_id), out)
+
+code, out = run("-Root", str(root), "-Command", "gh pr checks 7 -R owner/tool-w", cwd=WORK)
+glued_id = job_id_from(out)
+if glued_id:
+    wait_for(glued_id)
+check("a -w glued to a flag value is not read as a gh pr checks watch",
+      code == 0 and bool(glued_id), out)
+
+code, out = run("-Root", str(root), "-Run", "Tools/wait_pr_checks.ps1 -Pr 7 -Once", cwd=WORK)
+once_id = launched(out)
+code, out = wait_for(once_id)
+check("...while -Once launches the one-shot read", code == 0, out)
+check("...with the flag handed to the script", "-Once" in read_log(bg_dir / f"{once_id}.log"), out)
+
+code, out = run("-Root", str(root), "-Run", "Tools/wait_pr_checks.ps1 -Pr 7 -AllowWait", cwd=WORK)
+watch_id = launched(out)
+code, out = wait_for(watch_id)
+check("...and -AllowWait launches the detached watch", code == 0, out)
+check("...with the flag handed to the script", "-AllowWait" in read_log(bg_dir / f"{watch_id}.log"), out)
 
 # A wait that outlives the caller's 30 s budget is the one poll shape with no output at all: the call
 # is killed before the report. The cap is therefore applied before the deadline is computed and
