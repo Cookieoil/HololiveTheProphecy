@@ -1,16 +1,54 @@
-# Dependency update automation for the one manifest the repository carries itself: the pinned
-# actions in `.github/workflows/`, which are SHA-pinned by hand today. Dependabot opens a
-# weekly grouped pull request when one of those SHAs has a newer verified release, so the
-# supply-chain pins do not silently age.
+# Dependency update automation for the manifests the repository carries itself: the pinned
+# actions in `.github/workflows/` and the two npm lockfiles the CI installs from -
+# `Server/gateway` (wrangler, for deploy_gateway.yml) and `Tools/web_smoke` (Playwright, for
+# release_client.yml). Dependabot opens a weekly grouped pull request when one of those pins
+# has a newer verified release, so the supply-chain pins do not silently age.
+#
+# `github-actions` uses `directories`: directory "/" covers `.github/workflows` and a root
+# action.yml only, not the composite action the workflows now load their engine from
+# (dependabot-core#6345), so `.github/actions/*` is named as well.
+#
+# `cooldown` is the minimum age (7 days) a release must have before it is proposed: a
+# compromised or withdrawn release is usually pulled within days, and the cooldown keeps this
+# repository from being the first consumer. zizmor's dependabot-cooldown audit requires at
+# least 7 implicit days.
 version: 2
 updates:
   - package-ecosystem: "github-actions"
-    directory: "/"
+    directories:
+      - "/"
+      - "/.github/actions/*"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: "ci"
     groups:
       github-actions:
+        patterns:
+          - "*"
+  - package-ecosystem: "npm"
+    directory: "/Server/gateway"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "ci"
+    groups:
+      gateway-tooling:
+        patterns:
+          - "*"
+  - package-ecosystem: "npm"
+    directory: "/Tools/web_smoke"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "ci"
+    groups:
+      web-smoke-tooling:
         patterns:
           - "*"

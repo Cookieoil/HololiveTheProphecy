@@ -1,12 +1,14 @@
 # .github/workflows/dependabot_auto_merge.yml
 name: Dependabot Auto-Merge
 
-# Every Dependabot pull request here bumps a SHA-pinned GitHub Action, and the required checks on
-# main (`validate`, `Scripts and tests`, `Second-pass review`) still run on it: the only thing
-# missing was someone clicking Merge. This arms auto-merge for a patch or minor Dependabot pull
-# request once its `Validate Game Data` run is green, and GitHub lands it when the remaining
-# required checks pass; a major bump, an unknown author, a truncated body or an unreadable /
-# missing version pair is left for a human (fail closed).
+# Every Dependabot pull request here bumps a SHA-pinned GitHub Action or Tools/web_smoke (the
+# release smoke test's Playwright), and the required checks on main (`validate`, `Scripts and
+# tests`, `Second-pass review`) still run on it: the only thing missing was someone clicking
+# Merge. This arms auto-merge for a patch or minor Dependabot pull request once its `Validate Game
+# Data` run is green, and GitHub lands it when the remaining required checks pass; a major bump,
+# an unknown author, a truncated body, an unreadable / missing version pair or a Server/gateway/
+# change - which deploy_gateway.yml deploys to production on merge - is left for a human (fail
+# closed).
 #
 # `workflow_run`, not `pull_request_target`: GitHub restricts `pull_request_target` on public
 # repositories by default (the run fails at startup without an Actions policy change), and a
@@ -15,15 +17,21 @@ name: Dependabot Auto-Merge
 # checkout), so the event's own head branch and pull request number are all it reads. `--merge`
 # matches the branch's merge-commit policy (`.cline/workflows/ship.md` uses `gh pr merge --merge`).
 # The merge call uses `PR_BRANCH_BOT_TOKEN` (Contents, Pull requests and Workflows write) because
-# GITHUB_TOKEN cannot create or update `.github/workflows` files - and every Dependabot pull
-# request here touches one - falling back to GITHUB_TOKEN with a notice when the secret is unset.
+# GITHUB_TOKEN cannot create or update `.github/workflows` files - which a github-actions bump
+# does - falling back to GITHUB_TOKEN with a notice when the secret is unset.
 on:
-  workflow_run:
+  workflow_run: # zizmor: ignore[dangerous-triggers] runs in this repository's context, checks out no pull request code and reads only the event's head branch and PR number
     workflows: ["Validate Game Data"]
     types: [completed]
 
 permissions:
   contents: read
+
+# One arming pass per Dependabot head branch; a second completed run for the same branch must
+# not race the first one's `gh pr merge --auto`.
+concurrency:
+  group: dependabot-auto-merge-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
 
 jobs:
   dependabot:
@@ -55,6 +63,15 @@ jobs:
           author="$(jq -r .user.login "$RUNNER_TEMP/dependabot-pr.json")"
           if [ "$author" != "dependabot[bot]" ]; then
             echo "::notice::PR #$pr author is ${author}, not dependabot[bot]; not arming auto-merge."
+            exit 0
+          fi
+          # Merging a Server/gateway/ change pushes to main and deploys the production Worker
+          # (deploy_gateway.yml, paths: Server/gateway/**); that blast radius is a human call.
+          # The list is read into a variable first so a failed API call aborts under `set -e`
+          # instead of reading as "no gateway file changed" and arming the merge.
+          changed_files="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr/files" --paginate --jq '.[].filename')"
+          if printf '%s\n' "$changed_files" | grep -q '^Server/gateway/'; then
+            echo "::notice::PR #$pr changes Server/gateway/, which deploys the production Worker on merge; leaving it for a human."
             exit 0
           fi
           if jq -r .body "$RUNNER_TEMP/dependabot-pr.json" | grep -qi 'Description has been truncated'; then

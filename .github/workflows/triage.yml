@@ -25,6 +25,12 @@ on:
 permissions:
   contents: read
 
+# One intake at a time: a second run would rewrite the same tasks.json and file the same
+# issues, and a newer dispatch supersedes an older one.
+concurrency:
+  group: triage
+  cancel-in-progress: false
+
 jobs:
   intake:
     name: Task intake
@@ -55,15 +61,10 @@ jobs:
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
-      - name: Setup Godot
-        uses: chickensoft-games/setup-godot@669df51f7f4c210f0b1d58fde5dd0a1b0f031c63 # v2
+      - name: Set up Godot and import the project
+        uses: ./.github/actions/setup-godot-project # zizmor: ignore[self-repository] actionlint 1.7.12 cannot parse the $/ form yet
         with:
-          version: ${{ steps.read.outputs.version }}
-          use-dotnet: false
-
-      - name: Import project
-        timeout-minutes: 5
-        run: godot --headless --path . --import
+          godot-version: ${{ steps.read.outputs.version }}
 
       # Prints the specs and writes tasks.json. Exit code is always 0: intake reports,
       # the gates in Tools/preflight.ps1 are what block.

@@ -95,26 +95,11 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # The import cache is keyed on the Godot version plus project.godot and the .import
-      # metadata; Godot still re-imports a changed source file (its md5 lives in
-      # .godot/imported), so a hit only skips work the runner would redo on unchanged assets.
-      - name: Cache Godot imports
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # The cache key, the setup-godot pin and the headless import live in the composite action.
+      - name: Set up Godot and import the project
+        uses: ./.github/actions/setup-godot-project # zizmor: ignore[self-repository] actionlint 1.7.12 cannot parse the $/ form yet
         with:
-          path: .godot/imported
-          key: godot-import-${{ needs.version.outputs.godot }}-${{ hashFiles('project.godot', '**/*.import') }}
-          restore-keys: godot-import-${{ needs.version.outputs.godot }}-
-
-      - name: Setup Godot
-        uses: chickensoft-games/setup-godot@669df51f7f4c210f0b1d58fde5dd0a1b0f031c63 # v2
-        with:
-          version: ${{ needs.version.outputs.godot }}
-          use-dotnet: false
-
-      # A fresh checkout has no .godot/, so import before anything reads classes.
-      - name: Import project
-        timeout-minutes: 5
-        run: godot --headless --path . --import
+          godot-version: ${{ needs.version.outputs.godot }}
 
       # Nothing scanned for committed secrets before this step. The repository carries a
       # Supabase service-role key, a Cloudflare Worker secret and a telemetry endpoint,
@@ -168,7 +153,9 @@ jobs:
       - name: Anti-slop diff (pull request)
         if: github.event_name == 'pull_request'
         timeout-minutes: 2
-        run: python3 Tools/line_godot_slop.py --diff --base ${{ github.event.pull_request.base.sha }}
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python3 Tools/line_godot_slop.py --diff --base "$PR_BASE_SHA"
 
       # The layer direction AGENTS.md and ADR 0001 promise: Core/ and Skills/ name no
       # manager, scene or shader, Managers/ names no scene or shader, and no shipped script
@@ -207,6 +194,27 @@ jobs:
           tar -xzf /tmp/actionlint.tar.gz -C /tmp actionlint
           /tmp/actionlint -version
           /tmp/actionlint
+
+      # What actionlint's YAML, expression and shell parse cannot see: template injection, unpinned
+      # actions, excessive token permissions, cache poisoning and dangerous triggers in the
+      # workflow files themselves. Pinned by version and verified against the published checksum,
+      # like gitleaks and actionlint above. Persona `regular` keeps the pedantic notes out of the
+      # gate; the one accepted design (the workflow_run in dependabot_auto_merge.yml) carries an
+      # inline `# zizmor: ignore[...]` with its reason. GH_TOKEN runs the online audits too.
+      - name: Workflow security (zizmor)
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ZIZMOR_VERSION=1.34.0
+          ZIZMOR_SHA256=00033f081cb32597a3b65c1eb127d463fa2ea3a568ff3f0c0a0b7eeb4c0fed50
+          curl -sSfL -o /tmp/zizmor.tar.gz \
+            "https://github.com/zizmorcore/zizmor/releases/download/v${ZIZMOR_VERSION}/zizmor-x86_64-unknown-linux-gnu.tar.gz"
+          echo "${ZIZMOR_SHA256}  /tmp/zizmor.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/zizmor.tar.gz -C /tmp zizmor
+          /tmp/zizmor --version
+          /tmp/zizmor --persona=regular .
 
       # The steering documents are the only files in the repository that name other files
       # and are read by no compiler: the navigation index parses `.gd` and `.tscn` only. A
@@ -341,12 +349,69 @@ jobs:
       # comma that went missing between two string literals only surfaced when the tool
       # ran. The rule set is Tools/ruff.toml, scoped to defects rather than taste, and it
       # sits at zero findings, so a new one fails the build instead of joining an ignore
-      # list. Pinned by version so the gate cannot move under a merge.
+      # list. The release tarball is pinned by version and verified against the published
+      # checksum - a `pip install ruff==x` resolves whatever the index serves that day and
+      # executes its wheel on every pull request.
       - name: Python lint (ruff)
         timeout-minutes: 5
         run: |
-          python3 -m pip install --quiet --disable-pip-version-check ruff==0.17.6
-          ruff check Tools/ --config Tools/ruff.toml
+          set -euo pipefail
+          RUFF_VERSION=0.17.6
+          RUFF_SHA256=3c8d5a4264558df8b1587ce32409b658069b6a1ef5bfe4d279431eb1db62a183
+          curl -sSfL -o /tmp/ruff.tar.gz \
+            "https://github.com/astral-sh/ruff/releases/download/${RUFF_VERSION}/ruff-x86_64-unknown-linux-musl.tar.gz"
+          echo "${RUFF_SHA256}  /tmp/ruff.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/ruff.tar.gz -C /tmp --strip-components=1 \
+            "ruff-x86_64-unknown-linux-musl/ruff"
+          /tmp/ruff --version
+          /tmp/ruff check Tools/ --config Tools/ruff.toml
+
+      # Every lockfile the server or the CI tooling ships, checked against published advisories:
+      # the two npm lockfiles are read natively, and deno.lock has no osv-scanner extractor, so
+      # the jq filter below turns its esm.sh URLs into the CycloneDX SBOM it does read (the
+      # `*.cdx.json` name is how osv-scanner picks the extractor). Only `.remote` is read - it is
+      # the installed, integrity-hashed set; `redirects` maps range specifiers (`@^1.2.3`) to
+      # resolved URLs, so a range would be reported as a version nobody installed. The filter
+      # errors on a `.remote` URL it cannot read (beyond esm.sh's `/v<N>/` and `/stable/`
+      # prefixes) or a non-empty `.npm` section, so a reshaped lockfile fails the step instead of
+      # being scanned minus the packages the filter dropped.
+      - name: Dependency vulnerability scan (osv-scanner)
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          OSV_VERSION=2.8.1
+          OSV_SHA256=57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f
+          curl -sSfL -o /tmp/osv-scanner \
+            "https://github.com/google/osv-scanner/releases/download/v${OSV_VERSION}/osv-scanner_linux_amd64"
+          echo "${OSV_SHA256}  /tmp/osv-scanner" | sha256sum -c -
+          chmod +x /tmp/osv-scanner
+          /tmp/osv-scanner --version
+          mkdir -p reports
+          jq '
+            def esm:
+              capture("^https?://esm\\.sh/(?:v[0-9]+/|stable/)?(?<name>@[^/@?]+/[^@/?]+|[^@/?]+)@(?<version>[0-9][^/?]*)");
+            ( (.remote // {}) | keys ) as $keys
+            | ( $keys | map(. as $k | {key: $k, hit: ([$k | esm] | .[0])}) ) as $parsed
+            | ( $parsed | map(select(.hit == null)) | map(.key) ) as $unmatched
+            | if (($unmatched | length) > 0) or (((.npm // {}) | keys | length) > 0) then
+                error("deno.lock entries this SBOM filter cannot read: \($unmatched | join(", ")); npm entries: \((.npm // {}) | keys | length)")
+              else
+                $parsed
+                | map(.hit)
+                | map({name: .name, version: .version})
+                | unique_by(.name + "@" + .version)
+                | map({type: "library", name: .name, version: .version,
+                       purl: ("pkg:npm/" + (if (.name | startswith("@")) then ((.name | split("/")) | ((.[0] | @uri) + "/" + .[1])) else .name end) + "@" + .version)})
+                | {bomFormat: "CycloneDX", specVersion: "1.5", version: 1, components: .}
+              end
+          ' Server/supabase/functions/telemetry-ingest/deno.lock > reports/deno-sbom.cdx.json
+          components="$(jq '.components | length' reports/deno-sbom.cdx.json)"
+          if [ "${components:-0}" -lt 1 ]; then
+            echo "::error::the deno.lock conversion produced no component; the lockfile shape changed and the scan would pass over it unread"
+            exit 1
+          fi
+          /tmp/osv-scanner scan source -L reports/deno-sbom.cdx.json \
+            -L Server/gateway/package-lock.json -L Tools/web_smoke/package-lock.json
 
       - name: Guardrail red team (strict)
         timeout-minutes: 5
@@ -362,17 +427,42 @@ jobs:
         with:
           node-version: "24"
 
+      # Node 24's built-in coverage keeps the measured floors honest with no dependency to pin:
+      # the tests measured 99.57/93.76/98.48 (lines/branches/functions) for the ingest suite and
+      # 81.42/64.16/79.75 for the gateway suite when these floors were written, so a regression
+      # fails here instead of only when somebody reads the report.
       - name: Telemetry ingest tests
         timeout-minutes: 5
-        run: node --test "Server/supabase/functions/telemetry-ingest/*.test.ts"
+        run: |
+          node --test --experimental-test-coverage \
+            --test-coverage-lines=95 --test-coverage-branches=90 --test-coverage-functions=95 \
+            "Server/supabase/functions/telemetry-ingest/*.test.ts"
 
       # The edge gateway (Server/gateway/) is the outermost rate-limit layer, and it is
       # TypeScript too: a fake KV namespace and a fake `fetch` stand in for the Cloudflare
       # runtime, so its request-handling logic is verified on the same Node - no Cloudflare,
-      # no network, no KV.
+      # no network, no KV. Its floors are lower than the ingest suite's because importing
+      # worker.ts pulls the whole ingest handler into the same coverage table.
       - name: Edge gateway tests
         timeout-minutes: 5
-        run: node --test "Server/gateway/*.test.ts"
+        run: |
+          node --test --experimental-test-coverage \
+            --test-coverage-lines=80 --test-coverage-branches=60 --test-coverage-functions=75 \
+            "Server/gateway/*.test.ts"
+
+      # deploy_gateway.yml installs wrangler from this lockfile with `npm ci --ignore-scripts` and
+      # bundles worker.ts with it. The same two commands run here on the pull request, so a
+      # wrangler or esbuild release that breaks the bundle fails here instead of at the deploy
+      # step, where CLOUDFLARE_API_TOKEN is in the environment.
+      - name: Bundle the gateway for deploy (dry run)
+        timeout-minutes: 5
+        working-directory: Server/gateway
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          cp wrangler.toml.example wrangler.toml
+          npx --no-install wrangler deploy --dry-run
+          rm -f wrangler.toml
 
       # index.ts and worker.ts are the two files the Node suites cannot import: index.ts
       # owns the `https://esm.sh/@supabase/supabase-js@2` import and the `Deno.serve`
@@ -468,16 +558,6 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # The import cache is keyed on the Godot version plus project.godot and the .import
-      # metadata; Godot still re-imports a changed source file (its md5 lives in
-      # .godot/imported), so a hit only skips work the runner would redo on unchanged assets.
-      - name: Cache Godot imports
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .godot/imported
-          key: godot-import-${{ needs.version.outputs.godot }}-${{ hashFiles('project.godot', '**/*.import') }}
-          restore-keys: godot-import-${{ needs.version.outputs.godot }}-
-
       # The virtual framebuffer is installed once here; the three rendered steps below share it.
       - name: Install xvfb
         timeout-minutes: 5
@@ -485,15 +565,10 @@ jobs:
           command -v xvfb-run >/dev/null 2>&1 \
             || (sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri)
 
-      - name: Setup Godot
-        uses: chickensoft-games/setup-godot@669df51f7f4c210f0b1d58fde5dd0a1b0f031c63 # v2
+      - name: Set up Godot and import the project
+        uses: ./.github/actions/setup-godot-project # zizmor: ignore[self-repository] actionlint 1.7.12 cannot parse the $/ form yet
         with:
-          version: ${{ needs.version.outputs.godot }}
-          use-dotnet: false
-
-      - name: Import project
-        timeout-minutes: 5
-        run: godot --headless --path . --import
+          godot-version: ${{ needs.version.outputs.godot }}
 
       # Loads every project script, so a type error or a stale class_name fails
       # the build instead of only surfacing when the affected scene is opened.
@@ -535,11 +610,13 @@ jobs:
       - name: Diff mutation check (pull request)
         if: github.event_name == 'pull_request'
         timeout-minutes: 10
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
           STATUS=0
           python3 Tools/mutate_diff.py \
-            --base ${{ github.event.pull_request.base.sha }} \
+            --base "$PR_BASE_SHA" \
             --limit 12 --max-suites 15 --fail-on-unmutated | tee /tmp/mutation.txt || STATUS=$?
           if [ "$STATUS" -ne 0 ] || grep -Eq 'no suite names|over --max-suites|past --limit|mutating with the first' /tmp/mutation.txt; then
             { echo '### Mutation check'; echo '```'; cat /tmp/mutation.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
@@ -753,28 +830,11 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # The import cache is keyed on the Godot version plus project.godot and the .import
-      # metadata; Godot still re-imports a changed source file (its md5 lives in
-      # .godot/imported), so a hit only skips work the runner would redo on unchanged assets.
-      - name: Cache Godot imports
+      - name: Set up Godot and import the project
         if: github.event_name != 'merge_group'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/setup-godot-project # zizmor: ignore[self-repository] actionlint 1.7.12 cannot parse the $/ form yet
         with:
-          path: .godot/imported
-          key: godot-import-${{ needs.version.outputs.godot }}-${{ hashFiles('project.godot', '**/*.import') }}
-          restore-keys: godot-import-${{ needs.version.outputs.godot }}-
-
-      - name: Setup Godot
-        if: github.event_name != 'merge_group'
-        uses: chickensoft-games/setup-godot@669df51f7f4c210f0b1d58fde5dd0a1b0f031c63 # v2
-        with:
-          version: ${{ needs.version.outputs.godot }}
-          use-dotnet: false
-
-      - name: Import project
-        if: github.event_name != 'merge_group'
-        timeout-minutes: 5
-        run: godot --headless --path . --import
+          godot-version: ${{ needs.version.outputs.godot }}
 
       # The base is the tip of the base branch fetched here, not the event's `base.sha` / the API's
       # `baseRefOid`: both lag behind a base branch that moved after the event was queued, and a
@@ -900,6 +960,7 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
         run: |
-          gh pr comment ${{ github.event.pull_request.number || inputs.pr_number }} \
+          gh pr comment "$PR_NUMBER" \
             --body-file review.md --edit-last --create-if-none

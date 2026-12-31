@@ -1,0 +1,60 @@
+name: Set up Godot and import the project
+description: Restore the Godot import cache, install the pinned engine and import the project.
+
+# One home for the engine setup every workflow repeats: validate_game_data.yml's three jobs and
+# release_client.yml, balance_sim.yml, triage.yml and update_pr_branches.yml all carried their own
+# copy of the cache key, the setup-godot pin and the headless import, and the copies drift the
+# moment one workflow bumps the pin or changes the cache key.
+#
+# The import cache is keyed on the Godot version plus project.godot and the .import metadata;
+# Godot still re-imports a changed source file (its md5 lives in .godot/imported), so a hit only
+# skips work the runner would redo on unchanged assets. A fresh checkout has no .godot/, so the
+# import runs before anything reads classes.
+#
+# `godot-version` comes from the calling workflow's own `version` job so an unreadable
+# project.godot still fails there; `include-templates` is true only for the release export.
+
+inputs:
+  godot-version:
+    description: "Engine version resolved from project.godot (major.minor.patch)"
+    required: true
+  include-templates:
+    description: "Install the export templates too (true for release exports)"
+    required: false
+    default: "false"
+  cache:
+    description: "Restore the import cache and the engine download cache (false in a release-publishing workflow: a cached build state must not feed a signed release)"
+    required: false
+    default: "true"
+  import:
+    description: "Import the project after setup (false when the caller imports a tree it checks out itself)"
+    required: false
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    - name: Cache Godot imports
+      if: inputs.cache == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .godot/imported
+        key: godot-import-${{ inputs.godot-version }}-${{ hashFiles('project.godot', '**/*.import') }}
+        restore-keys: godot-import-${{ inputs.godot-version }}-
+
+    - name: Setup Godot
+      uses: chickensoft-games/setup-godot@669df51f7f4c210f0b1d58fde5dd0a1b0f031c63 # v2
+      with:
+        version: ${{ inputs.godot-version }}
+        use-dotnet: false
+        include-templates: ${{ inputs.include-templates == 'true' }}
+        # setup-godot caches the engine download and templates by default (its `cache` input),
+        # so the composite has to turn that off too or a release would still restore cache state.
+        cache: ${{ inputs.cache == 'true' }}
+
+    - name: Import project
+      if: inputs.import == 'true'
+      shell: bash
+      # Composite steps have no timeout-minutes (the metadata syntax lists run, shell, name, id,
+      # env and working-directory), so the 5-minute bound the workflows each carried is kept here.
+      run: timeout 300 godot --headless --path . --import

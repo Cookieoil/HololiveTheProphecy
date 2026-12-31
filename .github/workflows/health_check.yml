@@ -255,13 +255,18 @@ jobs:
       # anyone opening the raw log.
       - name: Summarise
         if: always() && steps.config.outputs.configured == 'true'
+        env:
+          CRITICAL: ${{ steps.verdict.outputs.critical }}
+          WARNING: ${{ steps.verdict.outputs.warning }}
+          PROBE_OUTCOME: ${{ steps.probe.outcome }}
+          EXPECTED_TRAFFIC: ${{ steps.poll.outputs.expect || 'unknown' }}
         run: |
           {
             echo '### Telemetry health'
             echo ''
-            echo "**critical: ${{ steps.verdict.outputs.critical }}** · warning: ${{ steps.verdict.outputs.warning }}"
+            echo "**critical: ${CRITICAL}** · warning: ${WARNING}"
             echo ''
-            echo "ingest probe: ${{ steps.probe.outcome }} · traffic expected: ${{ steps.poll.outputs.expect || 'unknown' }}"
+            echo "ingest probe: ${PROBE_OUTCOME} · traffic expected: ${EXPECTED_TRAFFIC}"
             echo ''
             echo '```'
             if [ -f health.log ]; then cat health.log; else echo '(no log: the poll did not run)'; fi

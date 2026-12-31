@@ -14,6 +14,7 @@ than passing on absence.
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -59,6 +60,46 @@ def step_blocks(job_text: str) -> list[tuple[str, str]]:
     return blocks
 
 
+def sha_pins(text: str, *actions: str) -> bool:
+    """True when every named action is `uses: owner/repo@<40-hex sha>` in the text."""
+    pinned = {
+        match.group(1)
+        for match in re.finditer(
+            r"uses: ([A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+)@([0-9a-f]{40})(?=$|\s)", text
+        )
+    }
+    return all(action in pinned for action in actions)
+
+
+def lock_pins(lock: dict, name: str) -> bool:
+    """True when the lockfile pins one package by version and integrity hash."""
+    entry = lock.get("packages", {}).get(f"node_modules/{name}", {})
+    return bool(entry.get("version")) and bool(entry.get("integrity"))
+
+
+def checksum_verified_before_use(step_text: str, digest_var: str) -> bool:
+    """True when an unguarded `sha256sum -c -` on digest_var precedes every extract or execute."""
+    lines = [
+        line.strip()
+        for line in step_text.splitlines()
+        if line.strip() and not line.strip().startswith("#")
+    ]
+    digest_at = next(
+        (
+            index
+            for index, line in enumerate(lines)
+            if "sha256sum -c -" in line and digest_var in line and "|| true" not in line
+        ),
+        -1,
+    )
+    if digest_at < 0:
+        return False
+    markers = ("tar -x", "chmod +x", "--version", "--persona=regular", "scan source", "check Tools/")
+    executed_before = any(marker in line for line in lines[:digest_at] for marker in markers)
+    executed_after = any(marker in line for line in lines[digest_at + 1:] for marker in markers)
+    return executed_after and not executed_before
+
+
 # merge-queue validation path
 validate = read_workflow("validate_game_data.yml")
 review = job_block(validate, "review")
@@ -80,10 +121,22 @@ check(
     "- name: Merge queue pass\n        if: github.event_name == 'merge_group'" in review,
 )
 review_steps = step_blocks(review)
+review_names = [name for name, _ in review_steps]
 check(
-    "the review job lists its steps",
-    len(review_steps) >= 8,
-    str([name for name, _ in review_steps]),
+    "the review job carries every step the required check depends on",
+    all(
+        required in review_names
+        for required in (
+            "Merge queue pass",
+            "Checkout",
+            "Set up Godot and import the project",
+            "Review the diff",
+            "Fresh review (second model)",
+            "Upload the review",
+            "Comment on the pull request",
+        )
+    ),
+    str(review_names),
 )
 unguarded = []
 for name, block in review_steps:
@@ -158,7 +211,7 @@ check(
 )
 check(
     "the rollback runs the pinned wrangler rollback non-interactively",
-    'wrangler@${WRANGLER_VERSION}" rollback --message' in rollback,
+    "npx --no-install wrangler rollback --message" in rollback,
 )
 
 # release smoke-test contract
@@ -197,7 +250,7 @@ check(
 )
 check(
     "web-smoke installs the pinned Playwright Chromium",
-    "npx playwright install --with-deps chromium" in web_smoke,
+    "npx --no-install playwright install --with-deps chromium" in web_smoke,
 )
 check(
     "publish waits for both smoke jobs",
@@ -226,6 +279,283 @@ check(
     "workflow_contract_test.py is registered in the CI test list and the preflight gate table",
     "Tools/workflow_contract_test.py" in validate
     and "Tools/workflow_contract_test.py" in preflight_text,
+)
+
+# supply-chain hardening contract
+validate_steps = dict(step_blocks(job_block(validate, "validate")))
+zizmor_step = validate_steps.get("Workflow security (zizmor)", "")
+osv_step = validate_steps.get("Dependency vulnerability scan (osv-scanner)", "")
+ruff_step = validate_steps.get("Python lint (ruff)", "")
+check(
+    "validate installs zizmor by version and verifies its sha256 before running it",
+    "ZIZMOR_VERSION=1.34.0" in validate
+    and "ZIZMOR_SHA256=00033f081cb32597a3b65c1eb127d463fa2ea3a568ff3f0c0a0b7eeb4c0fed50"
+    in validate
+    and "/tmp/zizmor --persona=regular ." in validate
+    and checksum_verified_before_use(zizmor_step, "ZIZMOR_SHA256"),
+)
+check(
+    "validate runs osv-scanner over the deno SBOM and both npm lockfiles",
+    "OSV_VERSION=2.8.1" in validate
+    and "OSV_SHA256=57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f" in validate
+    and "-L reports/deno-sbom.cdx.json" in validate
+    and "-L Server/gateway/package-lock.json -L Tools/web_smoke/package-lock.json" in validate
+    and checksum_verified_before_use(osv_step, "OSV_SHA256"),
+)
+check(
+    "the deno.lock to CycloneDX jq conversion reads only the installed remote set and refuses an empty SBOM",
+    ".redirects" not in validate
+    and
+    r'esm\\.sh/(?:v[0-9]+/|stable/)?(?<name>@[^/@?]+/[^@/?]+|[^@/?]+)@(?<version>[0-9][^/?]*)' in validate
+    and "> reports/deno-sbom.cdx.json" in validate
+    and "the deno.lock conversion produced no component" in validate,
+)
+check(
+    "the SBOM filter errors on a remote key it cannot read and on npm entries instead of dropping them",
+    'error("deno.lock entries this SBOM filter cannot read' in validate
+    and "((.npm // {}) | keys | length)" in validate,
+)
+check(
+    "validate installs ruff from the checksum-verified release tarball, not pip",
+    "RUFF_VERSION=0.17.6" in validate
+    and "RUFF_SHA256=3c8d5a4264558df8b1587ce32409b658069b6a1ef5bfe4d279431eb1db62a183" in validate
+    and "/tmp/ruff check Tools/ --config Tools/ruff.toml" in validate
+    and checksum_verified_before_use(ruff_step, "RUFF_SHA256")
+    and not any("pip install" in line for line in non_comment_lines(validate)),
+)
+github_yamls: list[tuple[str, str]] = [
+    (workflow_name, read_workflow(workflow_name))
+    for workflow_name in sorted(path.name for path in WORKFLOWS.glob("*.yml"))
+] + [
+    (f".github/actions/{path.parent.name}/action.yml", path.read_text(encoding="utf-8"))
+    for path in sorted((ROOT / ".github" / "actions").glob("*/action.yml"))
+]
+offending_runs = [
+    f"{source_name}: {line.strip()}"
+    for source_name, source_text in github_yamls
+    for line in non_comment_lines(source_text)
+    if "npx --yes" in line or "npx -y" in line or "npm install" in line
+]
+check(
+    "no workflow or composite action resolves a tool with npx --yes or an ad-hoc npm install",
+    not offending_runs,
+    " | ".join(offending_runs),
+)
+bare_npx = [
+    f"{source_name}: {line.strip()}"
+    for source_name, source_text in github_yamls
+    for line in non_comment_lines(source_text)
+    if re.search(r"\bnpx\s", line) and "npx --no-install" not in line
+]
+check(
+    "every npx call in a workflow or composite action is --no-install",
+    not bare_npx,
+    " | ".join(bare_npx),
+)
+
+# Shape, not a version: osv-scanner, not this file, keeps a Dependabot bump advisory-free.
+gateway_lock = json.loads(
+    (ROOT / "Server" / "gateway" / "package-lock.json").read_text(encoding="utf-8")
+)
+gateway_manifest = json.loads(
+    (ROOT / "Server" / "gateway" / "package.json").read_text(encoding="utf-8")
+)
+web_smoke_lock = json.loads(
+    (ROOT / "Tools" / "web_smoke" / "package-lock.json").read_text(encoding="utf-8")
+)
+check(
+    "the gateway lockfile pins wrangler by version and integrity hash",
+    lock_pins(gateway_lock, "wrangler"),
+)
+gateway_ws_override = gateway_manifest.get("overrides", {}).get("ws")
+check(
+    "the gateway manifest's ws override is the version the lockfile pins, with an integrity hash",
+    isinstance(gateway_ws_override, str)
+    and lock_pins(gateway_lock, "ws")
+    and gateway_lock["packages"]["node_modules/ws"]["version"] == gateway_ws_override,
+)
+check(
+    "the web-smoke lockfile pins playwright by version and integrity hash",
+    lock_pins(web_smoke_lock, "playwright"),
+)
+check(
+    "deploy_gateway installs wrangler with npm ci and runs the local binary",
+    "npm ci --ignore-scripts --no-audit --no-fund" in gateway
+    and "npx --no-install wrangler deploy" in gateway,
+)
+check(
+    "release_client installs Playwright with npm ci from the committed lockfile",
+    "cp Tools/web_smoke/package.json Tools/web_smoke/package-lock.json reports/web-smoke/"
+    in release
+    and "npm ci --no-audit --no-fund --ignore-scripts" in release,
+)
+check(
+    "release_client disables setup-node's implicit package-manager cache",
+    "package-manager-cache: false" in release,
+)
+
+# composite Godot setup contract
+composite = (ROOT / ".github" / "actions" / "setup-godot-project" / "action.yml").read_text(
+    encoding="utf-8"
+)
+check(
+    "the composite Godot setup SHA-pins actions/cache and setup-godot",
+    sha_pins(composite, "actions/cache", "chickensoft-games/setup-godot"),
+)
+check(
+    "the composite Godot setup lets a release workflow disable the import cache",
+    "if: inputs.cache == 'true'" in composite and 'cache: "false"' in release,
+)
+check(
+    "the composite passes its cache decision to setup-godot's own download cache",
+    "cache: ${{ inputs.cache == 'true' }}" in composite,
+)
+for workflow_name in (
+    "validate_game_data.yml",
+    "release_client.yml",
+    "balance_sim.yml",
+    "triage.yml",
+    "update_pr_branches.yml",
+):
+    workflow_text = read_workflow(workflow_name)
+    check(
+        f"{workflow_name} sets Godot up through the composite action only",
+        "uses: ./.github/actions/setup-godot-project" in workflow_text
+        and "chickensoft-games/setup-godot@" not in workflow_text,
+    )
+check(
+    "the composite import keeps a 5-minute bound (composite steps cannot set timeout-minutes)",
+    "run: timeout 300 godot --headless --path . --import" in composite,
+)
+check(
+    "update_pr_branches disables the import cache so a branch tree cannot seed main's cache key",
+    'import: "false"' in read_workflow("update_pr_branches.yml")
+    and 'cache: "false"' in read_workflow("update_pr_branches.yml"),
+)
+check(
+    "validate proves the deploy bundle from the lockfile with wrangler deploy --dry-run",
+    "npm ci --ignore-scripts --no-audit --no-fund" in validate
+    and "cp wrangler.toml.example wrangler.toml" in validate
+    and "npx --no-install wrangler deploy --dry-run" in validate,
+)
+
+# Node coverage floors keep the measured basement with no dependency to pin
+check(
+    "the ingest suite enforces Node's coverage floors",
+    "--test-coverage-lines=95 --test-coverage-branches=90 --test-coverage-functions=95"
+    in validate,
+)
+check(
+    "the gateway suite enforces Node's coverage floors",
+    "--test-coverage-lines=80 --test-coverage-branches=60 --test-coverage-functions=75"
+    in validate,
+)
+
+# template-injection regressions: expressions stay out of run: blocks
+health_check = read_workflow("health_check.yml")
+check(
+    "the PR comment step passes the number through env instead of a run: expression",
+    'gh pr comment "$PR_NUMBER"' in validate
+    and "--body-file review.md --edit-last --create-if-none" in validate
+    and "gh pr comment ${{" not in validate,
+)
+check(
+    "the anti-slop diff and mutation steps read the base sha from env",
+    validate.count("PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}") == 2
+    and "--base ${{ github.event.pull_request.base.sha }}" not in validate,
+)
+balance = read_workflow("balance_sim.yml")
+check(
+    "balance_sim builds its issue text from GITHUB_SHA, not an expression",
+    "${GITHUB_SHA}" in balance and "${{ github.sha }}" not in balance,
+)
+check(
+    "health_check's Summarise step reads its step outputs through env",
+    "CRITICAL: ${{ steps.verdict.outputs.critical }}" in health_check
+    and "EXPECTED_TRAFFIC: ${{ steps.poll.outputs.expect || 'unknown' }}" in health_check
+    and "**critical: ${{ steps.verdict" not in health_check,
+)
+
+# dependency automation
+dependabot_config = (ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8")
+ecosystems = dependabot_config.count("- package-ecosystem:")
+check(
+    "dependabot sets a 7-day cooldown on every configured ecosystem",
+    ecosystems == 3 and dependabot_config.count("default-days: 7") == ecosystems,
+)
+check(
+    "dependabot watches both committed npm lockfiles",
+    'directory: "/Server/gateway"' in dependabot_config
+    and 'directory: "/Tools/web_smoke"' in dependabot_config,
+)
+check(
+    "dependabot's github-actions entry also scans the composite action directories",
+    "directories:" in dependabot_config
+    and '- "/.github/actions/*"' in dependabot_config
+    and (ROOT / ".github" / "actions" / "setup-godot-project" / "action.yml").is_file(),
+)
+
+dependabot_job = job_block(dependabot, "dependabot")
+auto_merge_script = next(
+    (block for _, block in step_blocks(dependabot_job) if "gh pr merge" in block), ""
+)
+arm_lines = [line.strip() for line in auto_merge_script.splitlines()]
+files_at = next(
+    (
+        index
+        for index, line in enumerate(arm_lines)
+        if line.startswith('changed_files="$(gh api') and "pulls/$pr/files" in line
+    ),
+    -1,
+)
+guard_at = next(
+    (
+        index
+        for index, line in enumerate(arm_lines)
+        if line.startswith("if ") and "grep -q '^Server/gateway/'" in line
+    ),
+    -1,
+)
+exit_at = (
+    next((index for index in range(guard_at + 1, len(arm_lines)) if arm_lines[index] == "exit 0"), -1)
+    if guard_at >= 0
+    else -1
+)
+merge_at = next((index for index, line in enumerate(arm_lines) if "gh pr merge" in line), -1)
+check(
+    "a Server/gateway/ change exits on the PR's file list before gh pr merge is reached",
+    files_at >= 0
+    and guard_at > files_at
+    and exit_at > guard_at
+    and merge_at > exit_at
+    and "--paginate" in arm_lines[files_at]
+    and "--jq '.[].filename'" in arm_lines[files_at]
+    and "deploys the production Worker" in arm_lines[guard_at + 1],
+)
+check(
+    "the auto-merge guard uses the same prefix deploy_gateway pushes on",
+    '- "Server/gateway/**"' in gateway and "grep -q '^Server/gateway/'" in dependabot,
+)
+
+# repository security posture
+check("SECURITY.md exists", (ROOT / "SECURITY.md").is_file())
+scorecard_text = read_workflow("scorecard.yml")
+check(
+    "the Scorecard workflow SHA-pins every action and publishes the result",
+    sha_pins(
+        scorecard_text,
+        "actions/checkout",
+        "ossf/scorecard-action",
+        "actions/upload-artifact",
+        "github/codeql-action/upload-sarif",
+    )
+    and "publish_results: true" in scorecard_text,
+)
+check(
+    "the Scorecard workflow keeps the top-level token read-only and scopes writes per job",
+    "\npermissions:\n  contents: read\n" in scorecard_text
+    and scorecard_text.count("security-events: write") == 1
+    and scorecard_text.count("id-token: write") == 1,
 )
 
 failures = [entry for entry in results if not entry[1]]
