@@ -404,8 +404,8 @@ jobs:
           fi
           if [ "${TARGET_ENVIRONMENT}" = "staging" ]; then
             production_endpoint=$(awk -F'"' '/^\[telemetry\]/{s=1;next} /^\[/{s=0} s && /^endpoint=/{print $2; exit}' project.godot)
-            probe_norm=$(printf '%s' "${endpoint}" | tr -d '\r' | tr 'A-Z' 'a-z' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's#/*$##')
-            production_norm=$(printf '%s' "${production_endpoint}" | tr -d '\r' | tr 'A-Z' 'a-z' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's#/*$##')
+            probe_norm=$(printf '%s' "${endpoint}" | tr -d '\r' | tr '[:upper:]' '[:lower:]' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's#/*$##')
+            production_norm=$(printf '%s' "${production_endpoint}" | tr -d '\r' | tr '[:upper:]' '[:lower:]' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's#/*$##')
             if [ -n "${production_norm}" ] && [ "${probe_norm}" = "${production_norm}" ]; then
               echo "::error::GATEWAY_PROBE_URL on staging is the production endpoint from project.godot; set the staging Worker's URL so the rehearsal probes the Worker it just deployed."
               exit 1
