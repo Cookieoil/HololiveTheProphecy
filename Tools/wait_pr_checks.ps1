@@ -175,7 +175,6 @@ if (-not $gh) {
 
 $started = Get-Date
 $deadline = $started.AddSeconds([Math]::Max(1, $TimeoutSeconds))
-$waiting = $AllowWait -and (-not $Once)
 $pollCount = 0
 $verdict = $null
 while ($true) {
@@ -185,7 +184,7 @@ while ($true) {
     if ($verdict.State -eq 'PASS' -or $verdict.State -eq 'FAIL' -or $verdict.State -eq 'UNREADABLE') { break }
     # EMPTY and PENDING both wait: a workflow that has not registered a job yet has nothing that
     # passed, and the timeout below reports that as the failure it is rather than as a green.
-    if (-not $waiting -or (Get-Date) -ge $deadline) { break }
+    if ($Once -or (Get-Date) -ge $deadline) { break }
     $waited = [int]((Get-Date) - $started).TotalSeconds
     Write-Output ('  poll ' + $pollCount + ' at ' + $waited + 's: ' + $verdict.Pending.Count + ' pending, ' +
         $verdict.Passing.Count + ' green')
@@ -193,7 +192,7 @@ while ($true) {
 }
 
 $elapsed = [int]((Get-Date) - $started).TotalSeconds
-if ($waiting -and ($verdict.State -eq 'PENDING' -or $verdict.State -eq 'EMPTY') -and $elapsed -ge $TimeoutSeconds) {
+if (-not $Once -and ($verdict.State -eq 'PENDING' -or $verdict.State -eq 'EMPTY') -and $elapsed -ge $TimeoutSeconds) {
     # A timeout is a failure, not a longer wait: a runner stuck for half an hour is what a reviewer
     # has to act on, and reporting it as "still pending" forever is how a branch sits unmerged.
     $verdict = [pscustomobject]@{

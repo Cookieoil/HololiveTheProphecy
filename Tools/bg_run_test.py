@@ -406,6 +406,28 @@ check("...and the -w refusal launches nothing", {path.name for path in bg_dir.gl
 code, out = run("-Root", str(root), "-Command", "gh run watch 222", cwd=WORK)
 check("a gh run watch command line is refused with exit 2", code == 2 and "gh pr merge" in out, out)
 
+# WHY: a path that is only an argument, or a -w after a ; or glued to a value, is not a CI wait.
+code, out = run("-Root", str(root), "-Command", "Write-Output 'Tools/wait_pr_checks.ps1'", cwd=WORK)
+named_id = job_id_from(out)
+if named_id:
+    wait_for(named_id)
+check("a command that only names wait_pr_checks.ps1 as an argument is not refused",
+      code == 0 and bool(named_id), out)
+
+code, out = run("-Root", str(root), "-Command", "gh pr checks 7; git diff -w", cwd=WORK)
+separated_id = job_id_from(out)
+if separated_id:
+    wait_for(separated_id)
+check("a -w after a command separator is not read as a gh pr checks watch",
+      code == 0 and bool(separated_id), out)
+
+code, out = run("-Root", str(root), "-Command", "gh pr checks 7 -R owner/tool-w", cwd=WORK)
+glued_id = job_id_from(out)
+if glued_id:
+    wait_for(glued_id)
+check("a -w glued to a flag value is not read as a gh pr checks watch",
+      code == 0 and bool(glued_id), out)
+
 code, out = run("-Root", str(root), "-Run", "Tools/wait_pr_checks.ps1 -Pr 7 -Once", cwd=WORK)
 once_id = launched(out)
 code, out = wait_for(once_id)

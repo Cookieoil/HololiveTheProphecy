@@ -521,6 +521,18 @@ for workflow_name, job_name in (
         audit_step[-300:],
     )
 
+# WHY: nothing else pins the steering docs that tell the agent to arm auto-merge, not wait on CI.
+for steering_doc in (
+    ".clinerules",
+    ".cline/workflows/ship.md",
+    ".agents/runbooks/windows-terminal.md",
+):
+    steering_text = (ROOT / steering_doc).read_text(encoding="utf-8")
+    check(
+        f"{steering_doc} tells the agent to arm --auto --merge and end the turn",
+        "--auto --merge" in steering_text and "end the turn" in steering_text,
+    )
+
 # Shape, not a version: osv-scanner, not this file, keeps a Dependabot bump advisory-free.
 gateway_lock = json.loads(
     (ROOT / "Server" / "gateway" / "package-lock.json").read_text(encoding="utf-8")
