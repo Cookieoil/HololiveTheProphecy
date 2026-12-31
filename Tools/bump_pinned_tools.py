@@ -6,17 +6,19 @@
 Why this exists: `.github/workflows/validate_game_data.yml` pins gitleaks, actionlint, zizmor,
 ruff and osv-scanner by exact version and published sha256, and Dependabot sees none of them -
 they are shell variables, not actions or lockfiles, so a security scanner would silently age out.
-The weekly `.github/workflows/update_pinned_tools.yml` runs this script: it asks each upstream
-repository for its latest release, refuses a release younger than the cooldown, downloads the
-Linux asset the workflow runs, hashes it, and rewrites the two pin lines together. A pin whose
-lines are not found exactly once fails the run rather than being half-rewritten, and the pull
-request the workflow opens runs the same validate workflow that re-verifies every checksum.
+The weekly `.github/workflows/update_pinned_tools.yml` runs this script: it reads each upstream
+repository's recent releases and takes the highest published one past the cooldown - a latest
+tag still inside it does not hide an older release that has cleared it - downloads the Linux
+asset the workflow runs, hashes it, and rewrites the two pin lines together. A pin whose lines
+are not found exactly once fails the run rather than being half-rewritten, and the pull request
+the workflow opens runs the same validate workflow that re-verifies every checksum.
 
 The Edge Function's own dependency (`index.ts` + `deno.lock`) and the deploy CLI pins are not
 touched here: merging a `Server/` path deploys production, so those bumps stay a human decision.
 
-Exit codes: 0 when every pin is current or was bumped, 1 when a pin could not be read or
-rewritten, 2 for a bad command line.
+Exit codes: 0 when every pin's releases were read and each is current or was bumped, 1 when a
+pin could not be read or rewritten or an upstream release or asset could not be fetched (the
+bumps that did resolve are still written), 2 for a bad command line.
 """
 
 from __future__ import annotations
@@ -129,6 +131,52 @@ def decide(
     return version, digest, f"release {tag} is {age_days:.1f} day(s) old"
 
 
+def pick_release(
+    releases: list[dict],
+    current_version: str,
+    now: dt.datetime,
+    min_age_days: int,
+) -> tuple[dict | None, str]:
+    """(release, "") for the highest stable release past the cooldown, or (None, reason).
+
+    Drafts and prereleases are ignored, and the cooldown is judged on each release's own
+    `published_at`: judging only the newest tag would stall a fast-releasing tool forever,
+    because every Monday its latest release is still younger than the cooldown.
+    """
+    current = parse_version(current_version)
+    if current is None:
+        return None, f"the pinned version {current_version!r} is not a readable version"
+    best: tuple[tuple[int, ...], dict] | None = None
+    skipped: list[str] = []
+    for release in releases:
+        if bool(release.get("draft", False)) or bool(release.get("prerelease", False)):
+            continue
+        tag = str(release.get("tag_name", ""))
+        parsed = parse_version(tag)
+        if parsed is None:
+            skipped.append(f"tag {tag!r} is not a readable version")
+            continue
+        if parsed <= current:
+            continue
+        published = parse_timestamp(str(release.get("published_at", "")))
+        if published is None:
+            skipped.append(f"release {tag} has no readable published_at, so its age is unknown")
+            continue
+        age_days = (now - published).total_seconds() / 86400.0
+        if age_days < min_age_days:
+            skipped.append(
+                f"release {tag} is {age_days:.1f} day(s) old, inside the {min_age_days}-day cooldown"
+            )
+            continue
+        if best is None or parsed > best[0]:
+            best = (parsed, release)
+    if best is not None:
+        return best[1], ""
+    if skipped:
+        return None, "; ".join(skipped)
+    return None, f"no stable release is newer than the pinned {current_version}"
+
+
 def current_pin(text: str, prefix: str) -> tuple[str, str] | None:
     """(version, sha256) as the workflow currently pins them, or None when either is missing."""
     version = re.search(rf"(?m)^[ \t]*{re.escape(prefix)}_VERSION=([^\s]+)$", text)
@@ -152,26 +200,42 @@ def plan_updates(
     text: str,
     now: dt.datetime,
     min_age_days: int,
-    fetch_release,
+    fetch_releases,
     fetch_asset,
     pins: tuple[Pin, ...] = PINS,
-) -> tuple[str, list[str], list[str]]:
-    """(rewritten workflow text, bump summary, notes) for every pin with an eligible release."""
+) -> tuple[str, list[str], list[str], list[str]]:
+    """(workflow text, bump summary, notes, lookup failures) for the pins with an eligible release.
+
+    A pin whose release list or asset could not be fetched is named in `failures` as well as in
+    `notes`: the other pins still bump, and the caller is the one that turns a failure into a
+    non-zero exit - a scanner ageing out unnoticed is the failure this script exists to prevent.
+    """
     updates: list[tuple[Pin, str, str, str]] = []
     notes: list[str] = []
+    failures: list[str] = []
     for pin in pins:
         pinned = current_pin(text, pin.prefix)
         if pinned is None:
             raise ValueError(f"{WORKFLOW} has no single {pin.prefix}_VERSION / {pin.prefix}_SHA256 pair")
         current_version = pinned[0]
         try:
-            release = fetch_release(pin.repo)
+            releases = fetch_releases(pin.repo)
         except (urllib.error.URLError, TimeoutError, OSError, ValueError) as error:
+            failures.append(f"{pin.name}: release lookup failed ({error})")
             notes.append(f"{pin.name}: release lookup failed ({error}); pin left at {current_version}")
             continue
-        new_version, new_sha256, note = decide(
-            current_version, release, pin.asset, now, min_age_days, fetch_asset
-        )
+        release, reason = pick_release(releases, current_version, now, min_age_days)
+        if release is None:
+            notes.append(f"{pin.name}: {reason}; pin left at {current_version}")
+            continue
+        try:
+            new_version, new_sha256, note = decide(
+                current_version, release, pin.asset, now, min_age_days, fetch_asset
+            )
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as error:
+            failures.append(f"{pin.name}: asset download failed ({error})")
+            notes.append(f"{pin.name}: asset download failed ({error}); pin left at {current_version}")
+            continue
         if new_version is None or new_sha256 is None:
             notes.append(f"{pin.name}: {note}; pin left at {current_version}")
             continue
@@ -183,7 +247,7 @@ def plan_updates(
         f"{pin.name} {current_version} -> {new_version} ({new_sha256})"
         for pin, current_version, new_version, new_sha256 in updates
     ]
-    return text, changes, notes
+    return text, changes, notes, failures
 
 
 def http_get(url: str, with_token: bool) -> bytes:
@@ -199,13 +263,17 @@ def http_get(url: str, with_token: bool) -> bytes:
         return response.read()
 
 
-def fetch_release(repo: str) -> dict:
-    """The latest published release of one GitHub repository."""
-    body = http_get(f"{GITHUB_API}/repos/{repo}/releases/latest", True)
+def fetch_releases(repo: str) -> list[dict]:
+    """One page (100, newest first) of a GitHub repository's releases, drafts included.
+
+    `/releases/latest` is deliberately not used: it names one tag, so a tool that ships every
+    few days is always inside the cooldown there and would never bump at all.
+    """
+    body = http_get(f"{GITHUB_API}/repos/{repo}/releases?per_page=100", True)
     data = json.loads(body.decode("utf-8"))
-    if not isinstance(data, dict):
-        raise ValueError(f"the latest release of {repo} is not a JSON object")
-    return data
+    if not isinstance(data, list):
+        raise ValueError(f"the release list of {repo} is not a JSON array")
+    return [item for item in data if isinstance(item, dict)]
 
 
 def fetch_asset(url: str) -> bytes:
@@ -229,8 +297,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     text = workflow_path.read_text(encoding="utf-8")
     try:
-        rewritten, changes, notes = plan_updates(
-            text, now, args.min_age_days, fetch_release, fetch_asset
+        rewritten, changes, notes, failures = plan_updates(
+            text, now, args.min_age_days, fetch_releases, fetch_asset
         )
     except ValueError as error:
         print(f"FAIL: {error}")
@@ -240,9 +308,11 @@ def main(argv: list[str] | None = None) -> int:
     if rewritten != text:
         workflow_path.write_text(rewritten, encoding="utf-8")
         print("Bumping: " + "; ".join(changes))
-    else:
+    elif not failures:
         print("No pinned tool has a newer release outside the cooldown.")
-    return 0
+    for failure in failures:
+        print(f"::error::{failure}")
+    return 1 if failures else 0
 
 
 if __name__ == "__main__":

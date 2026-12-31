@@ -7,13 +7,17 @@ Why this exists: the script is what keeps gitleaks, actionlint, zizmor, ruff and
 from silently ageing out, and it rewrites files CI then trusts by checksum. Every way it can be
 wrong is pinned here offline (the suite never opens a socket): a release inside the cooldown, a
 version that is not newer, a tag with no matching asset, a fetch failure, and a pin whose two
-lines cannot be found exactly once - the rewrite must refuse rather than half-apply.
+lines cannot be found exactly once - the rewrite must refuse rather than half-apply. A newest
+tag inside the cooldown must not hide an older release that cleared it, a failed lookup must
+not be reported as "all current", and the run must exit non-zero so CI goes red on it.
 """
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import hashlib
+import io
 import pathlib
 import shutil
 import tempfile
@@ -117,6 +121,53 @@ version, sha, note = bump.decide(
 )
 check("decide refuses an unreadable tag", version is None and "unreadable" in note, note)
 
+picked, why = bump.pick_release(
+    [
+        release("v1.3.0", "2026-11-13T00:00:00Z", "alpha-1.3.0.tar.gz"),
+        release("v1.2.0", "2026-11-04T00:00:00Z", "alpha-1.2.0.tar.gz"),
+        release("v1.1.0", "2026-10-20T00:00:00Z", "alpha-1.1.0.tar.gz"),
+    ],
+    "1.0.0",
+    NOW,
+    7,
+)
+check(
+    "pick_release takes the highest release past the cooldown when the newest tag is still young",
+    (picked or {}).get("tag_name") == "v1.2.0",
+    f"{picked} {why}",
+)
+picked, why = bump.pick_release(
+    [
+        dict(release("v1.4.0", "2026-11-01T00:00:00Z", "alpha-1.4.0.tar.gz"), prerelease=True),
+        dict(release("v1.5.0", "2026-11-01T00:00:00Z", "alpha-1.5.0.tar.gz"), draft=True),
+        release("v1.1.0", "2026-11-01T00:00:00Z", "alpha-1.1.0.tar.gz"),
+    ],
+    "1.0.0",
+    NOW,
+    7,
+)
+check(
+    "pick_release ignores drafts and prereleases",
+    (picked or {}).get("tag_name") == "v1.1.0",
+    f"{picked} {why}",
+)
+picked, why = bump.pick_release(
+    [release("v1.1.0", "2026-11-14T00:00:00Z", "alpha-1.1.0.tar.gz")], "1.0.0", NOW, 7
+)
+check(
+    "pick_release names the cooldown when every newer release is inside it",
+    picked is None and "cooldown" in why,
+    why,
+)
+picked, why = bump.pick_release(
+    [release("v1.0.0", "2026-11-01T00:00:00Z", "alpha-1.0.0.tar.gz")], "1.0.0", NOW, 7
+)
+check(
+    "pick_release reports when no stable release is newer than the pinned version",
+    picked is None and "no stable release is newer" in why,
+    why,
+)
+
 text = workflow_text({"ALPHA": ("1.0.0", SHA_A), "BETA": ("2.0.0", SHA_B)})
 rewritten = bump.rewrite_pin(text, "ALPHA", "1.1.0", "c" * 64)
 check(
@@ -139,10 +190,10 @@ for bad_name, bad_text in (
         check(f"rewrite_pin refuses a {bad_name}", False, "no ValueError raised")
 
 by_repo = {
-    "acme/alpha": release("v1.1.0", "2026-11-01T00:00:00Z", "alpha-1.1.0.tar.gz"),
-    "acme/beta": release("v2.1.0", "2026-11-14T00:00:00Z", "beta-2.1.0.tar.gz"),
+    "acme/alpha": [release("v1.1.0", "2026-11-01T00:00:00Z", "alpha-1.1.0.tar.gz")],
+    "acme/beta": [release("v2.1.0", "2026-11-14T00:00:00Z", "beta-2.1.0.tar.gz")],
 }
-new_text, changes, notes = bump.plan_updates(
+new_text, changes, notes, failures = bump.plan_updates(
     text, NOW, 7, lambda repo: by_repo[repo], lambda url: payload, pins=(ALPHA, BETA)
 )
 check(
@@ -153,27 +204,29 @@ check(
     and f"          BETA_SHA256={SHA_B}\n" in new_text
     and len(changes) == 1
     and "alpha 1.0.0 -> 1.1.0" in changes[0]
-    and any("beta" in note and "cooldown" in note for note in notes),
-    f"{changes} {notes}",
+    and any("beta" in note and "cooldown" in note for note in notes)
+    and failures == [],
+    f"{changes} {notes} {failures}",
 )
 
 
-def failing_release(repo: str) -> dict:
+def failing_release(repo: str) -> list[dict]:
     if repo == "acme/alpha":
         raise urllib.error.URLError("rate limited")
     return by_repo[repo]
 
 
-new_text, changes, notes = bump.plan_updates(
+new_text, changes, notes, failures = bump.plan_updates(
     text, NOW, 7, failing_release, lambda url: payload, pins=(ALPHA, BETA)
 )
 check(
-    "plan_updates reports a failed release lookup and still evaluates the other pins",
+    "plan_updates reports a failed release lookup in failures and still evaluates the other pins",
     "          ALPHA_VERSION=1.0.0\n" in new_text
     and "          BETA_VERSION=2.0.0\n" in new_text
     and any("alpha" in note and "lookup failed" in note for note in notes)
+    and any("alpha" in failure and "lookup failed" in failure for failure in failures)
     and len(changes) == 0,
-    f"{changes} {notes}",
+    f"{changes} {notes} {failures}",
 )
 
 real_root = pathlib.Path(__file__).resolve().parent.parent
@@ -195,6 +248,48 @@ check(
 )
 check("CLI exits 2 on an unreadable --now", bump.main(["--now", "yesterday"]) == 2)
 check("CLI exits 1 on a missing root", bump.main(["--root", str(WORK / "nowhere")]) == 1)
+
+
+def real_pin_fixture(name: str) -> pathlib.Path:
+    root = WORK / name
+    workflow = root / bump.WORKFLOW
+    workflow.parent.mkdir(parents=True, exist_ok=True)
+    prefix_versions = {pin.prefix: ("1.0.0", SHA_A) for pin in bump.PINS}
+    workflow.write_text(workflow_text(prefix_versions), encoding="utf-8")
+    return root
+
+
+offline_fetch = bump.fetch_releases
+
+
+def unreachable(repo: str) -> list[dict]:
+    raise urllib.error.URLError("403 rate limited")
+
+
+bump.fetch_releases = unreachable
+lookup_failure_output = io.StringIO()
+with contextlib.redirect_stdout(lookup_failure_output):
+    lookup_failure_status = bump.main(["--root", str(real_pin_fixture("lookup-failure")), "--now", "2026-11-15T00:00:00Z"])
+bump.fetch_releases = offline_fetch
+check(
+    "CLI exits 1 and does not claim the pins are current when a release lookup fails",
+    lookup_failure_status == 1
+    and "No pinned tool has a newer release" not in lookup_failure_output.getvalue()
+    and "::error::" in lookup_failure_output.getvalue(),
+    lookup_failure_output.getvalue()[-200:],
+)
+
+bump.fetch_releases = lambda repo: [release("v1.0.0", "2026-10-01T00:00:00Z", "alpha-1.0.0.tar.gz")]
+current_output = io.StringIO()
+with contextlib.redirect_stdout(current_output):
+    current_status = bump.main(["--root", str(real_pin_fixture("all-current")), "--now", "2026-11-15T00:00:00Z"])
+bump.fetch_releases = offline_fetch
+check(
+    "CLI exits 0 and says so when every lookup succeeded and no release is newer",
+    current_status == 0
+    and "No pinned tool has a newer release outside the cooldown." in current_output.getvalue(),
+    current_output.getvalue()[-200:],
+)
 
 shutil.rmtree(WORK, ignore_errors=True)
 failures = [entry for entry in results if not entry[1]]

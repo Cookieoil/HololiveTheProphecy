@@ -116,6 +116,17 @@ def checksum_verified_before_use(step_text: str, digest_var: str) -> bool:
     return executed_after and not executed_before
 
 
+def pin_lines(text: str, prefix: str) -> bool:
+    """True when the text pins one tool by a dotted version and a 64-hex sha256 line.
+
+    The pin's value is deliberately not asserted: Tools/bump_pinned_tools.py rewrites both
+    lines on a weekly pull request, and a literal here would fail that pull request.
+    """
+    version = re.search(rf"(?m)^[ \t]*{re.escape(prefix)}_VERSION=v?[0-9][0-9A-Za-z.+_-]*$", text)
+    digest = re.search(rf"(?m)^[ \t]*{re.escape(prefix)}_SHA256=[0-9a-f]{{64}}$", text)
+    return version is not None and digest is not None
+
+
 def harden_allowed_endpoints(step_text: str) -> list[str]:
     """The hosts listed under a harden-runner step's `allowed-endpoints: >` block, in order."""
     lines = step_text.splitlines()
@@ -375,9 +386,10 @@ check(
     validate_aggregate[:200],
 )
 check(
-    "the validate aggregator needs both the Godot and static jobs and runs even after a failure",
+    "the validate aggregator needs both the Godot and static jobs and runs even when one is cancelled",
     "    needs: [validate-godot, validate-static]" in validate_aggregate
-    and "    if: ${{ !cancelled() }}" in validate_aggregate,
+    and "    if: ${{ always() }}" in validate_aggregate
+    and "!cancelled()" not in validate_aggregate,
     validate_aggregate[:300],
 )
 check(
@@ -432,16 +444,13 @@ osv_step = static_steps.get("Dependency vulnerability scan (osv-scanner)", "")
 ruff_step = static_steps.get("Python lint (ruff)", "")
 check(
     "validate installs zizmor by version and verifies its sha256 before running it",
-    "ZIZMOR_VERSION=1.34.0" in validate
-    and "ZIZMOR_SHA256=00033f081cb32597a3b65c1eb127d463fa2ea3a568ff3f0c0a0b7eeb4c0fed50"
-    in validate
+    pin_lines(validate, "ZIZMOR")
     and "/tmp/zizmor --persona=regular ." in validate
     and checksum_verified_before_use(zizmor_step, "ZIZMOR_SHA256"),
 )
 check(
     "validate runs osv-scanner over the deno SBOM and both npm lockfiles",
-    "OSV_VERSION=2.8.1" in validate
-    and "OSV_SHA256=57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f" in validate
+    pin_lines(validate, "OSV")
     and "-L reports/deno-sbom.cdx.json" in validate
     and "-L Server/gateway/package-lock.json -L Tools/web_smoke/package-lock.json" in validate
     and checksum_verified_before_use(osv_step, "OSV_SHA256"),
@@ -461,8 +470,7 @@ check(
 )
 check(
     "validate installs ruff from the checksum-verified release tarball, not pip",
-    "RUFF_VERSION=0.17.6" in validate
-    and "RUFF_SHA256=3c8d5a4264558df8b1587ce32409b658069b6a1ef5bfe4d279431eb1db62a183" in validate
+    pin_lines(validate, "RUFF")
     and "/tmp/ruff check Tools/ --config Tools/ruff.toml" in validate
     and checksum_verified_before_use(ruff_step, "RUFF_SHA256")
     and not any("pip install" in line for line in non_comment_lines(validate)),
@@ -874,6 +882,16 @@ check(
     "release_client scopes the publish job to the protected release environment",
     "    environment: release" in publish and "on the `release` environment" in release,
 )
+itch_step = dict(step_blocks(publish)).get("Push to itch.io (optional)", "")
+check(
+    "release_client's itch upload pushes the published release's own assets, checked against SHA256SUMS.txt",
+    'if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then' in itch_step
+    and 'gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$assets"' in itch_step
+    and 'sha256sum -c SHA256SUMS.txt' in itch_step
+    and itch_step.count('butler push "$assets/') == 3
+    and "GH_TOKEN: ${{ github.token }}" in itch_step,
+    itch_step[-300:],
+)
 nightly_alert = job_block(release, "nightly-alert")
 nightly_issue = dict(step_blocks(nightly_alert)).get("Open or update the failure issue", "")
 check(
@@ -883,6 +901,7 @@ check(
     and "Nightly release rehearsal failed in:title" in nightly_issue
     and "${GITHUB_SHA}" in nightly_issue
     and "${{ github.sha }}" not in nightly_alert
+    and "GH_REPO: ${{ github.repository }}" in nightly_issue
     and "gh issue create" in nightly_issue
     and "gh issue comment" in nightly_issue,
     nightly_alert[:300],
@@ -893,8 +912,10 @@ update_tools = read_workflow("update_pinned_tools.yml")
 update_tools_job = job_block(update_tools, "update")
 update_tools_steps = dict(step_blocks(update_tools_job))
 update_check = update_tools_steps.get("Check the bot app credentials", "")
+update_bump = update_tools_steps.get("Bump the pins", "")
 update_mint = update_tools_steps.get("Mint the bot token", "")
 update_open = update_tools_steps.get("Open or update the pull request", "")
+update_fail = update_tools_steps.get("Fail when a release lookup failed", "")
 check(
     "Update Pinned Tools' credential check disables minting and notices when either secret is unset",
     "id: token" in update_check
@@ -930,8 +951,17 @@ check(
     "Update Pinned Tools pushes and opens its pull request with the minted app token",
     'if [ -z "${BOT_TOKEN:-}" ]; then' in update_open
     and 'GH_TOKEN="$BOT_TOKEN" gh auth setup-git' in update_open
+    and 'GH_TOKEN="$BOT_TOKEN" git push --force --set-upstream origin "$branch"' in update_open
     and 'GH_TOKEN="$BOT_TOKEN" gh pr create' in update_open
     and 'GH_TOKEN="$BOT_TOKEN" gh pr merge "$pr" --auto --merge' in update_open,
+)
+check(
+    "Update Pinned Tools fails the run when the bump script could not read an upstream release",
+    'python3 Tools/bump_pinned_tools.py || status=$?' in update_bump
+    and 'echo "status=$status" >> "$GITHUB_OUTPUT"' in update_bump
+    and "steps.bump.outputs.status != '0'" in update_fail
+    and "exit 1" in update_fail,
+    update_fail,
 )
 check(
     "Update Pinned Tools bumps the pins with the script and opens nothing when no pin moved",

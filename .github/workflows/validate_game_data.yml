@@ -87,7 +87,9 @@ jobs:
   # and project import - and the required check context is still `validate`.
   validate:
     needs: [validate-godot, validate-static]
-    if: ${{ !cancelled() }}
+    # ORDER: always() so a cancelled or failed leg still runs this required check to failure
+    # instead of leaving it skipped, which a required status check reads as satisfied.
+    if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

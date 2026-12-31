@@ -556,6 +556,7 @@ jobs:
         env:
           BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
           ITCH_TARGET: ${{ vars.ITCH_TARGET }}
+          GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.version.outputs.tag }}
           MODE: ${{ needs.version.outputs.mode }}
         run: |
@@ -568,13 +569,24 @@ jobs:
             echo "::notice::BUTLER_API_KEY or ITCH_TARGET unset; skipping itch.io upload."
             exit 0
           fi
+          # ORDER: an immutable release keeps the assets it was published with, so itch gets
+          # those files - a fresh rebuild can differ byte-for-byte from what SHA256SUMS.txt
+          # describes, and the two stores would then serve different builds for one tag.
+          assets="$RUNNER_TEMP/release-assets"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            mkdir -p "$assets"
+            gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$assets"
+            (cd "$assets" && sha256sum -c SHA256SUMS.txt)
+          else
+            assets=dist
+          fi
           curl -sSfL -o /tmp/butler.zip https://broth.itch.zone/butler/linux-amd64/15.26.0/archive/default
           echo "a425dfb5eb9a9fa5a628bceb91bcc04709660d1509302b9c58d23a7537219547  /tmp/butler.zip" | sha256sum -c -
           unzip -q -o /tmp/butler.zip -d /tmp/butler
           chmod +x /tmp/butler/butler
-          /tmp/butler/butler push dist/HololiveTheProphecy-windows-x86_64.zip "${ITCH_TARGET}:windows" --userversion "$TAG"
-          /tmp/butler/butler push dist/HololiveTheProphecy-linux-x86_64.zip "${ITCH_TARGET}:linux" --userversion "$TAG"
-          /tmp/butler/butler push dist/HololiveTheProphecy-web.zip "${ITCH_TARGET}:web" --userversion "$TAG"
+          /tmp/butler/butler push "$assets/HololiveTheProphecy-windows-x86_64.zip" "${ITCH_TARGET}:windows" --userversion "$TAG"
+          /tmp/butler/butler push "$assets/HololiveTheProphecy-linux-x86_64.zip" "${ITCH_TARGET}:linux" --userversion "$TAG"
+          /tmp/butler/butler push "$assets/HololiveTheProphecy-web.zip" "${ITCH_TARGET}:web" --userversion "$TAG"
 
   # The nightly rehearsal (03:00 UTC) is the one run nobody watches: a broken export template or
   # Playwright bump leaves it red until release day. One open issue, commented on when the
@@ -594,6 +606,8 @@ jobs:
       - name: Open or update the failure issue
         env:
           GH_TOKEN: ${{ github.token }}
+          # No checkout step in this job, so gh needs the repository named explicitly.
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           EXISTING="$(gh issue list --state open --search 'Nightly release rehearsal failed in:title' --json number --jq '.[0].number // ""')"

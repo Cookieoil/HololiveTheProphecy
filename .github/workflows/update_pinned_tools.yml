@@ -75,8 +75,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          set -euo pipefail
-          python3 Tools/bump_pinned_tools.py
+          set -uo pipefail
+          status=0
+          python3 Tools/bump_pinned_tools.py || status=$?
+          echo "status=$status" >> "$GITHUB_OUTPUT"
           if git diff --quiet -- .github/workflows/validate_game_data.yml; then
             echo "moved=false" >> "$GITHUB_OUTPUT"
           else
@@ -105,7 +107,9 @@ jobs:
       # The push and the pull request both go through the App token: a branch pushed with
       # GITHUB_TOKEN starts no `pull_request` workflow, so the required checks would never report
       # on the bump the auto-merge waits for. Arming auto-merge with the App token first matters
-      # for the same reason on the merge-queue side.
+      # for the same reason on the merge-queue side. The push carries GH_TOKEN too, because the
+      # git credential helper reads it, and GITHUB_TOKEN cannot push a workflow-file change at
+      # all - this bump rewrites validate_game_data.yml, which needs `workflows` write.
       - name: Open or update the pull request
         id: open
         if: steps.token.outputs.enabled == 'true' && steps.bump.outputs.moved == 'true'
@@ -127,7 +131,7 @@ jobs:
           git switch --force-create "$branch"
           git add .github/workflows/validate_game_data.yml
           git commit -m "$title"
-          git push --force --set-upstream origin "$branch"
+          GH_TOKEN="$BOT_TOKEN" git push --force --set-upstream origin "$branch"
           if ! GH_TOKEN="$BOT_TOKEN" gh pr create --base main --head "$branch" --title "$title" --body "$body"; then
             GH_TOKEN="$BOT_TOKEN" gh pr edit "$branch" --title "$title" --body "$body"
           fi
@@ -139,3 +143,11 @@ jobs:
           else
             echo "::notice::could not arm auto-merge on PR #$pr; merge it when the required checks pass."
           fi
+
+      # A release list or asset that could not be read means a pinned scanner may be ageing out
+      # unseen: any bump the run did resolve was still proposed above, and the run then goes red.
+      - name: Fail when a release lookup failed
+        if: steps.token.outputs.enabled == 'true' && steps.bump.outputs.status != '0'
+        run: |
+          echo "::error::Tools/bump_pinned_tools.py exited ${{ steps.bump.outputs.status }}: an upstream release list or asset could not be read, so a pinned tool may be ageing out. Bumps that did resolve were still proposed above."
+          exit 1
