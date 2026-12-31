@@ -82,7 +82,6 @@ jobs:
       # ORDER: the credential gate runs before anything is minted, and its absence fails the run -
       # a notice here would leave every merge green while the catalogs stopped syncing.
       - name: Check the bot app credentials
-        id: token
         if: steps.moved.outputs.moved == 'true'
         env:
           APP_ID: ${{ secrets.CI_BOT_APP_ID }}

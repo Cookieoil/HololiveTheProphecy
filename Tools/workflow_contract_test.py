@@ -314,7 +314,7 @@ sync_check = sync_steps.get("Check the bot app credentials", "")
 sync_mint = sync_steps.get("Mint the bot token", "")
 check(
     "Sync Localization's credential check fails the run when either bot app secret is unset",
-    "id: token" in sync_check
+    "id: token" not in sync_check
     and "APP_ID: ${{ secrets.CI_BOT_APP_ID }}" in sync_check
     and "APP_PRIVATE_KEY: ${{ secrets.CI_BOT_APP_PRIVATE_KEY }}" in sync_check
     and 'if [ -z "${APP_ID:-}" ] || [ -z "${APP_PRIVATE_KEY:-}" ]; then' in sync_check
