@@ -166,6 +166,12 @@ check(
     not unguarded,
     ", ".join(unguarded),
 )
+fresh_review_step = dict(review_steps).get("Fresh review (second model)", "")
+check(
+    "Fresh review skips a Dependabot pull request by author, not actor",
+    "PR_AUTHOR: ${{ github.event.pull_request.user.login }}" in fresh_review_step
+    and 'if [ "${PR_AUTHOR:-}" = "dependabot[bot]" ]; then' in fresh_review_step,
+)
 
 # Dependabot auto-merge contract
 dependabot = read_workflow("dependabot_auto_merge.yml")
@@ -866,7 +872,9 @@ def find_bash() -> str:
     return ""
 
 
-def run_workflow_script(script: str, prelude: str, env_extra: dict[str, str]) -> tuple[int, str]:
+def run_workflow_script(
+    script: str, prelude: str, env_extra: dict[str, str], cwd: Path | None = None
+) -> tuple[int, str]:
     """Run a workflow `run:` script under bash with stub shell functions; (exit code, call log)."""
     work = Path(tempfile.mkdtemp(prefix="wf-contract-"))
     log = work / "calls.log"
@@ -879,7 +887,9 @@ def run_workflow_script(script: str, prelude: str, env_extra: dict[str, str]) ->
     env["GITHUB_OUTPUT"] = str(work / "github-output.txt")
     env["CALL_LOG"] = str(log)
     env.update(env_extra)
-    proc = subprocess.run([bash_exec, str(step)], check=False, capture_output=True, text=True, env=env)
+    proc = subprocess.run(
+        [bash_exec, str(step)], check=False, capture_output=True, text=True, env=env, cwd=cwd
+    )
     return proc.returncode, log.read_text(encoding="utf-8") + proc.stdout
 
 
@@ -1189,6 +1199,46 @@ if bash_exec:
         and "staging environment is not configured" in config_push[1]
         and config_dispatch[0] == 0,
         f"push={config_push} dispatch={config_dispatch}",
+    )
+    fresh_review_script = step_run_script(review, "Fresh review (second model)")
+    fresh_review_stubs = (
+        'git() {\n  echo "git $*" >> "$CALL_LOG"\n  return 0\n}\n'
+        'python3() {\n  echo "python3 $*" >> "$CALL_LOG"\n  return "${STUB_PY_EXIT:-0}"\n}\n'
+    )
+    fresh_review_env = {
+        "GITHUB_EVENT_NAME": "pull_request",
+        "PR_DRAFT": "false",
+        "VALIDATE_RESULT": "success",
+        "FRESH_REVIEW_API_KEY": "test-key",
+        "PR_BASE": "abc123",
+        "GITHUB_EVENT_PATH": str(ROOT / "event.json"),
+    }
+    fresh_review_work = Path(tempfile.mkdtemp(prefix="wf-contract-fresh-"))
+    fresh_review_human = run_workflow_script(
+        fresh_review_script,
+        fresh_review_stubs,
+        {**fresh_review_env, "PR_AUTHOR": "octocat", "STUB_PY_EXIT": "1"},
+        cwd=fresh_review_work,
+    )
+    fresh_review_bot = run_workflow_script(
+        fresh_review_script,
+        fresh_review_stubs,
+        {**fresh_review_env, "PR_AUTHOR": "dependabot[bot]"},
+        cwd=fresh_review_work,
+    )
+    check(
+        "a human pull request still reaches fresh_review.py --fail-closed and passes its exit code through",
+        "python3 Tools/fresh_review.py --review review.md" in fresh_review_human[1]
+        and "--fail-closed" in fresh_review_human[1]
+        and fresh_review_human[0] == 1,
+        fresh_review_human[1][-300:],
+    )
+    check(
+        "a Dependabot-authored pull request is skipped before the model runs",
+        fresh_review_bot[0] == 0
+        and "--skip-reason" in fresh_review_bot[1]
+        and "--review review.md" not in fresh_review_bot[1],
+        fresh_review_bot[1][-300:],
     )
 
 failures = [entry for entry in results if not entry[1]]

@@ -864,7 +864,11 @@ jobs:
       # eyes (`Tools/fresh_review.py`). A same-repo human pull request with
       # `FRESH_REVIEW_API_KEY` unset fails closed, because a silent skip over a required check
       # is a green tick nobody read; a fork or Dependabot pull request gets no secret and
-      # writes a did-not-run note instead. The guard lives in `run:` because a step's `if:` is
+      # writes a did-not-run note instead. A Dependabot pull request is skipped by its author
+      # (`github.event.pull_request.user.login`), not by `github.actor`: a branch update by a
+      # human or the branch bot changes the actor, so the secret comes back while the body
+      # still has no `## Acceptance criteria` and the review fails closed (PR #272). The guard
+      # lives in `run:` because a step's `if:` is
       # evaluated before that step's own `env:`
       # block, so `env.FRESH_REVIEW_API_KEY` there would always read empty. A `high`-confidence
       # semantic finding exits 1, which fails this required check before merge; a missing diff
@@ -886,6 +890,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
           PR_DRAFT: ${{ github.event.pull_request.draft }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
           PR_NO_SECRET_ACCESS: ${{ github.event.pull_request.head.repo.full_name != github.repository || github.actor == 'dependabot[bot]' }}
           VALIDATE_RESULT: ${{ needs.validate.result }}
           FRESH_REVIEW_API_KEY: ${{ secrets.FRESH_REVIEW_API_KEY }}
@@ -922,6 +927,11 @@ jobs:
           fi
           if [ "${PR_DRAFT:-false}" = "true" ]; then
             python3 Tools/fresh_review.py --skip-reason "draft pull request" \
+              --out fresh_review.md --append-to review.md
+            exit 0
+          fi
+          if [ "${PR_AUTHOR:-}" = "dependabot[bot]" ]; then
+            python3 Tools/fresh_review.py --skip-reason "a Dependabot pull request carries no acceptance criteria to judge the diff against" \
               --out fresh_review.md --append-to review.md
             exit 0
           fi
