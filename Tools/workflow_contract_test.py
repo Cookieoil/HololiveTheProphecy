@@ -36,6 +36,18 @@ def read_workflow(name: str) -> str:
     return (WORKFLOWS / name).read_text(encoding="utf-8")
 
 
+def project_godot_telemetry(key: str) -> str:
+    """One value out of project.godot's [telemetry] section, the way the probes read it."""
+    in_section = False
+    for line in (ROOT / "project.godot").read_text(encoding="utf-8").splitlines():
+        if line.startswith("["):
+            in_section = line.strip() == "[telemetry]"
+            continue
+        if in_section and line.startswith(f"{key}="):
+            return line.split("=", 1)[1].strip().strip('"')
+    return ""
+
+
 def job_block(text: str, job: str) -> str:
     """The text of one top-level job, from its header to the next job header or EOF."""
     marker = f"\n  {job}:\n"
@@ -1002,44 +1014,115 @@ if bash_exec:
         and "no publishable key for the staging deployment" in server_probe_nokey[1],
         server_probe_nokey[1][-400:],
     )
-    gateway_probe = step_run_script(deploy_gateway_job, "Probe the deployed gateway")
-    gateway_direct = step_run_script(deploy_gateway_job, "Assert a direct hit is refused")
-    gateway_validate = step_run_script(deploy_gateway_job, "Validate the rendered values")
-    check(
-        "a staging gateway deploy without its probe pair or a non-default Worker name fails",
-        run_workflow_script(
-            gateway_probe, "", {"TARGET_ENVIRONMENT": "staging", "GATEWAY_PROBE_URL": "", "GATEWAY_PROBE_KEY": ""}
-        )[0]
-        != 0
-        and run_workflow_script(
-            gateway_direct, "", {"TARGET_ENVIRONMENT": "staging", "GATEWAY_PROBE_KEY": ""}
-        )[0]
-        != 0
-        and run_workflow_script(
-            gateway_validate,
-            "",
-            {"TARGET_ENVIRONMENT": "staging", "GATEWAY_NAME": ""},
-        )[0]
-        != 0
-        and run_workflow_script(
-            gateway_validate,
-            "",
-            {"TARGET_ENVIRONMENT": "staging", "GATEWAY_NAME": " telemetry-ingest-gateway "},
-        )[0]
-        != 0
-        and run_workflow_script(
-            gateway_validate,
-            "",
-            {
-                "TARGET_ENVIRONMENT": "staging",
-                "GATEWAY_NAME": "telemetry-ingest-gateway-staging",
-            },
-        )[0]
-        == 0,
-    )
     curl_stub = (
         'curl() {\n  printf "%s" "${STUB_HTTP_CODE}"\n  return 0\n}\n'
         "sleep() {\n  :\n}\n"
+    )
+    gateway_probe = step_run_script(deploy_gateway_job, "Probe the deployed gateway")
+    gateway_direct = step_run_script(deploy_gateway_job, "Assert a direct hit is refused")
+    gateway_validate = step_run_script(deploy_gateway_job, "Validate the rendered values")
+    gateway_config = step_run_script(deploy_gateway_job, "Check configuration")
+    probe_no_url = run_workflow_script(
+        gateway_probe,
+        curl_stub,
+        {
+            "TARGET_ENVIRONMENT": "staging",
+            "GATEWAY_PROBE_URL": "",
+            "GATEWAY_PROBE_KEY": "sb_publishable_x",
+            "STUB_HTTP_CODE": "200",
+        },
+    )
+    probe_no_key = run_workflow_script(
+        gateway_probe,
+        curl_stub,
+        {
+            "TARGET_ENVIRONMENT": "staging",
+            "GATEWAY_PROBE_URL": "https://elsewhere.example/telemetry-ingest",
+            "GATEWAY_PROBE_KEY": "",
+            "STUB_HTTP_CODE": "200",
+        },
+    )
+    direct_no_key = run_workflow_script(
+        gateway_direct,
+        curl_stub,
+        {
+            "TARGET_ENVIRONMENT": "staging",
+            "SUPABASE_INGEST_URL": "https://aaa.supabase.co/functions/v1/telemetry-ingest",
+            "GATEWAY_PROBE_KEY": "",
+            "SUPABASE_PROJECT_REF": "a" * 20,
+            "STUB_HTTP_CODE": "200",
+        },
+    )
+    worker_default = run_workflow_script(
+        gateway_validate, "", {"TARGET_ENVIRONMENT": "staging", "GATEWAY_NAME": ""}
+    )
+    worker_padded = run_workflow_script(
+        gateway_validate,
+        "",
+        {"TARGET_ENVIRONMENT": "staging", "GATEWAY_NAME": " telemetry-ingest-gateway "},
+    )
+    worker_staging = run_workflow_script(
+        gateway_validate,
+        "",
+        {"TARGET_ENVIRONMENT": "staging", "GATEWAY_NAME": "telemetry-ingest-gateway-staging"},
+    )
+    production_probe = run_workflow_script(
+        gateway_probe,
+        curl_stub,
+        {
+            "TARGET_ENVIRONMENT": "staging",
+            "GATEWAY_PROBE_URL": project_godot_telemetry("endpoint") + "/",
+            "GATEWAY_PROBE_KEY": "sb_publishable_x",
+            "STUB_HTTP_CODE": "200",
+        },
+    )
+    check(
+        "a staging gateway deploy without its probe pair or a non-default Worker name fails",
+        probe_no_url[0] != 0
+        and "no probe endpoint/key for the staging deployment" in probe_no_url[1]
+        and probe_no_key[0] != 0
+        and "no probe endpoint/key for the staging deployment" in probe_no_key[1]
+        and direct_no_key[0] != 0
+        and "no probe key for the staging deployment" in direct_no_key[1]
+        and worker_default[0] != 0
+        and "staging Worker name is the production default" in worker_default[1]
+        and worker_padded[0] != 0
+        and worker_staging[0] == 0,
+    )
+    check(
+        "a staging probe pointed at the production endpoint fails instead of probing live",
+        bool(project_godot_telemetry("endpoint"))
+        and production_probe[0] != 0
+        and "is the production endpoint" in production_probe[1],
+        production_probe[1][-300:],
+    )
+    gateway_config_push = run_workflow_script(
+        gateway_config,
+        "",
+        {
+            "GITHUB_EVENT_NAME": "push",
+            "TARGET_ENVIRONMENT": "staging",
+            "CLOUDFLARE_API_TOKEN": "",
+            "CLOUDFLARE_ACCOUNT_ID": "",
+            "SUPABASE_PROJECT_REF": "",
+        },
+    )
+    gateway_config_dispatch = run_workflow_script(
+        gateway_config,
+        "",
+        {
+            "GITHUB_EVENT_NAME": "workflow_dispatch",
+            "TARGET_ENVIRONMENT": "staging",
+            "CLOUDFLARE_API_TOKEN": "",
+            "CLOUDFLARE_ACCOUNT_ID": "",
+            "SUPABASE_PROJECT_REF": "",
+        },
+    )
+    check(
+        "an unconfigured staging gateway fails a push and skips a dispatch",
+        gateway_config_push[0] != 0
+        and "staging environment is not configured" in gateway_config_push[1]
+        and gateway_config_dispatch[0] == 0,
     )
     probe_staging = run_workflow_script(
         gateway_probe,
