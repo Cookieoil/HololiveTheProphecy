@@ -1205,8 +1205,7 @@ if bash_exec:
     )
     curl_recording_stub = (
         "curl() {\n"
-        '  last=""; for a in "$@"; do last="$a"; done\n'
-        '  printf "curl-url=[%s]\\n" "$last" >> "$CALL_LOG"\n'
+        '  for a in "$@"; do printf "curl-arg=[%s]\\n" "$a" >> "$CALL_LOG"; done\n'
         '  printf "%s" "${STUB_HTTP_CODE}"\n'
         "  return 0\n"
         "}\n"
@@ -1217,15 +1216,17 @@ if bash_exec:
         curl_recording_stub,
         {
             "TARGET_ENVIRONMENT": "staging",
-            "GATEWAY_PROBE_URL": " https://elsewhere.example/telemetry-ingest\n",
-            "GATEWAY_PROBE_KEY": "sb_publishable_x\n",
+            "GATEWAY_PROBE_URL": "\n https://elsewhere.example/telemetry-ingest\n",
+            "GATEWAY_PROBE_KEY": " sb_publishable_x\n",
             "STUB_HTTP_CODE": "200",
         },
     )
     check(
         "a probe URL or key carrying a newline or a pad is trimmed before curl sees it",
         probe_padded[0] == 0
-        and "curl-url=[https://elsewhere.example/telemetry-ingest]" in probe_padded[1],
+        and "curl-arg=[https://elsewhere.example/telemetry-ingest]" in probe_padded[1]
+        and "curl-arg=[apikey: sb_publishable_x]" in probe_padded[1]
+        and "curl-arg=[Authorization: Bearer sb_publishable_x]" in probe_padded[1],
         probe_padded[1][-300:],
     )
     gateway_config_push = run_workflow_script(

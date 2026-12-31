@@ -406,7 +406,7 @@ jobs:
           # A hand-pasted Environment value can carry a newline or a pad; curl rejects that as a
           # malformed URL (3) and the deploy goes red over a secret that is actually fine. The
           # direct-hit step below trims its pair for the same reason.
-          trim() { printf '%s' "$1" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'; }
+          trim() { printf '%s' "$1" | tr -d '\r\n' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'; }
           endpoint="$(trim "${GATEWAY_PROBE_URL:-}")"
           key="$(trim "${GATEWAY_PROBE_KEY:-}")"
           if [ "${TARGET_ENVIRONMENT}" = "production" ]; then
