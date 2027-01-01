@@ -983,6 +983,10 @@ else {
         # contract, its parser and its block-only-on-high threshold are pinned offline - the
         # suite never opens a socket, so a red gate here is this tool and not the network.
         @{ Name = 'Fresh review contract'; Script = 'Tools/fresh_review_test.py' },
+        # The agentic dispatcher supervises an external reviewer CLI, so every way that can stall
+        # or lie is silent: a hung child, a prompt nobody answers, an answer outside the JSON
+        # contract. Each failure mode and the secret hygiene are pinned offline against a stub CLI.
+        @{ Name = 'Agent dispatch supervisor'; Script = 'Tools/agent_dispatch_test.py' },
         # The pinned-tool bump rewrites the checksum pins CI trusts, so its cooldown, asset-pick
         # and rewrite rules are pinned offline - the suite never opens a socket.
         @{ Name = 'Pinned tool bump'; Script = 'Tools/bump_pinned_tools_test.py' },

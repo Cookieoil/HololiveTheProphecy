@@ -20,6 +20,7 @@ skill needs both files, and `GDTest/AgentReferenceLibraryTest.gd` fails if one i
 | [tdd](tdd.md) | you are building a feature or fixing a bug test-first |
 | [diagnose](diagnose.md) | a bug or a performance regression is reported |
 | [code-review](code-review.md) | a change is ready to review before opening a PR |
+| [agent-dispatch](agent-dispatch.md) | a committed branch should get a local agentic second opinion from a read-only reviewer CLI |
 | [verify](verify.md) | you changed behaviour and need to prove it the way a player meets it, then keep the proof |
 | [improve-architecture](improve-architecture.md) | the codebase feels hard to navigate, or after a surge of development |
 | [handoff](handoff.md) | a session is ending or starting, and the next one must resume from `HANDOFF.md` instead of re-deriving |

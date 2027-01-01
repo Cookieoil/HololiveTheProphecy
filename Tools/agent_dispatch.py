@@ -1,0 +1,464 @@
+#!/usr/bin/env python3
+"""Local agentic review dispatcher: hand a committed branch to a read-only reviewer CLI.
+
+    python Tools/agent_dispatch.py                # codex exec + openai/gpt-6.2-sol over OpenRouter
+    python Tools/agent_dispatch.py --visible      # also tail the live log in a Windows Terminal tab
+    python Tools/agent_dispatch.py --init-config  # append the OpenRouter block to ~/.codex/config.toml
+    python Tools/agent_dispatch.py --agent custom --cmd '"{python}" my_cli.py --schema {schema} --out {output}'
+
+Why this exists: `Tools/fresh_review.py` sends a diff to a chat-completions endpoint with no
+workspace, so its reviewer cannot open surrounding files, callers or tests. This tool supervises
+a read-only reviewer CLI instead: wall and idle timeouts, fail-fast on an interactive prompt or
+an auth error, a killed process tree, and the prompt, JSON schema, grounding and markdown
+rendering delegated to `Tools/fresh_review.py` so the two reviewers cannot drift apart.
+
+Setup: `npm install -g @openai/codex`, set `$env:OPENROUTER_API_KEY`, then run `--init-config`.
+
+Exit codes: 0 no `high` finding, 1 at least one `high` finding, 2 the dispatch failed (status
+named on the first line: `missing_cli`, `missing_api_key`, `config_missing`, `auth_required`,
+`permission_denied`, `rate_limited`, `idle_timeout`, `wall_timeout`, `invalid_output`, `crash`).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import pathlib
+import queue
+import re
+import shlex
+import shutil
+import signal
+import subprocess
+import sys
+import threading
+import time
+import types
+from typing import TextIO
+
+DEFAULT_AGENT = "codex"
+DEFAULT_MODEL = "openai/gpt-6.2-sol"
+DEFAULT_PROVIDER = "openrouter"
+DEFAULT_BASE = "origin/main"
+DEFAULT_TIMEOUT = 180.0
+DEFAULT_IDLE_TIMEOUT = 60.0
+OUT_DIR = pathlib.Path("reports") / "dispatch"
+CONFIG_FILE = pathlib.Path.home() / ".codex" / "config.toml"
+API_KEY_ENV = "OPENROUTER_API_KEY"
+FALLBACK_KEY_ENV = "FRESH_REVIEW_API_KEY"
+MODEL_ENV = "AGENT_DISPATCH_MODEL"
+PROVIDER_ENV = "AGENT_DISPATCH_PROVIDER"
+DISPATCH_EXIT_FAILURE = 2
+DISPATCH_EXIT_BLOCKING = 1
+MAX_SCAN_LINE_CHARS = 500
+PROVIDER_HEADER = "[model_providers.{provider}]"
+FAIL_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"(?i)\[y/n\]|approve\?|allow (?:this )?tool|requires approval|permission denied"), "permission_denied"),
+    (re.compile(r"(?i)401 unauthorized|invalid api key|not logged in|run [\w-]+ login|no api key"), "auth_required"),
+    (re.compile(r"(?i)rate limit|insufficient credits|quota exceeded|\b429\b"), "rate_limited"),
+)
+
+
+def fresh_review_module() -> types.ModuleType:
+    """`Tools/fresh_review.py` imported beside this script: one schema, parser and renderer."""
+    here = str(pathlib.Path(__file__).resolve().parent)
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import fresh_review
+
+    return fresh_review
+
+
+def persisted_windows_path() -> list[str]:
+    """The Machine and User PATH a fresh terminal inherits, read from the registry."""
+    if os.name != "nt":
+        return []
+    import winreg
+
+    entries: list[str] = []
+    locations = (
+        (winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"),
+        (winreg.HKEY_CURRENT_USER, "Environment"),
+    )
+    for root, subkey in locations:
+        try:
+            with winreg.OpenKey(root, subkey) as key:
+                value, _ = winreg.QueryValueEx(key, "Path")
+        except OSError:
+            continue
+        if isinstance(value, str):
+            entries.extend(os.path.expandvars(entry) for entry in value.split(";") if entry.strip())
+    return entries
+
+
+def search_path() -> str:
+    """Inherited PATH plus the persisted one, so a stripped harness PATH still finds codex."""
+    seen: set[str] = set()
+    merged: list[str] = []
+    inherited = [part for part in os.environ.get("PATH", "").split(os.pathsep) if part]
+    for entry in inherited + persisted_windows_path():
+        key = entry.strip().lower()
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        merged.append(entry)
+    return os.pathsep.join(merged)
+
+
+def api_key() -> str:
+    """The OpenRouter key from the environment: OPENROUTER_API_KEY, else FRESH_REVIEW_API_KEY."""
+    return (os.environ.get(API_KEY_ENV) or os.environ.get(FALLBACK_KEY_ENV) or "").strip()
+
+
+def child_env(key: str) -> dict[str, str]:
+    """Environment for the child: merged PATH plus OPENROUTER_API_KEY when only the fallback is set."""
+    env = dict(os.environ)
+    env["PATH"] = search_path()
+    if key and not env.get(API_KEY_ENV):
+        env[API_KEY_ENV] = key
+    return env
+
+
+def openrouter_config_text() -> str:
+    """The `[model_providers.openrouter]` block Codex reads from its user-level config.toml."""
+    if os.name == "nt":
+        auth = 'command = "powershell"\nargs = ["-NoProfile", "-Command", "Write-Output $env:OPENROUTER_API_KEY"]'
+    else:
+        auth = 'command = "sh"\nargs = ["-c", "echo $OPENROUTER_API_KEY"]'
+    return (
+        "\n[model_providers.openrouter]\n"
+        'name = "OpenRouter"\n'
+        'base_url = "https://openrouter.ai/api/v1"\n'
+        'wire_api = "responses"\n'
+        "\n[model_providers.openrouter.auth]\n"
+        + auth
+        + "\n"
+    )
+
+
+def write_openrouter_config(path: pathlib.Path) -> bool:
+    """Append the OpenRouter provider block; False when the file already declares it."""
+    existing = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
+    if "[model_providers.openrouter]" in existing:
+        return False
+    path.parent.mkdir(parents=True, exist_ok=True)
+    separator = "" if not existing or existing.endswith("\n") else "\n"
+    path.write_text(existing + separator + openrouter_config_text(), encoding="utf-8")
+    return True
+
+
+def has_provider_config(path: pathlib.Path, provider: str) -> bool:
+    """Whether `path` declares `[model_providers.<provider>]`."""
+    if not path.is_file():
+        return False
+    text = path.read_text(encoding="utf-8", errors="replace")
+    return PROVIDER_HEADER.format(provider=provider) in text
+
+
+def codex_command(binary: str, model: str, provider: str, schema_path: pathlib.Path, output_path: pathlib.Path) -> list[str]:
+    """The non-interactive, read-only Codex invocation with a strict JSON answer file."""
+    return [binary, "exec", "--sandbox", "read-only", "--ephemeral", "-m", model, "-c", f'model_provider="{provider}"',
+            "--output-schema", str(schema_path), "--output-last-message", str(output_path), "-"]
+
+
+def custom_command(template: str, schema_path: pathlib.Path, output_path: pathlib.Path) -> list[str]:
+    """A `--cmd` template split for the host shell, with the python, schema and answer placeholders filled."""
+    filled = (
+        template.replace("{python}", sys.executable)
+        .replace("{schema}", schema_path.as_posix())
+        .replace("{output}", output_path.as_posix())
+    )
+    return shlex.split(filled, posix=True)
+
+
+def build_prompt(fresh_review: types.ModuleType, title: str, spec: str, review: str, diff: str) -> str:
+    """The reviewer contract, a read-only workspace note, and the diff bundle from fresh_review."""
+    workspace = (
+        "## Workspace access\n"
+        "You are running in read-only mode inside the repository checkout.\n"
+        "You may read any file, inspect callers, docs under Docs/map/ and the tests to verify a\n"
+        "claim before reporting it. Do not modify any file.\n"
+        "Your final message must be the JSON answer only, with no prose around it.\n"
+    )
+    return "\n\n".join([fresh_review.system_prompt(), workspace, fresh_review.user_prompt(title, spec, review, diff)])
+
+
+def classify_line(line: str) -> str:
+    """A failure status when an output line is an interactive prompt, an auth or a quota error."""
+    stripped = line.strip()
+    if not stripped or stripped.startswith(("{", "[")) or len(stripped) > MAX_SCAN_LINE_CHARS:
+        return ""
+    for pattern, status in FAIL_PATTERNS:
+        if pattern.search(stripped):
+            return status
+    return ""
+
+
+def kill_tree(process: subprocess.Popen[str]) -> None:
+    """Kill the child and every descendant it spawned, on Windows and POSIX alike."""
+    if process.poll() is not None:
+        return
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"], check=False,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    else:
+        try:
+            os.killpg(os.getpgid(process.pid), signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+    try:
+        process.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        process.kill()
+
+
+def feed_stdin(stream: TextIO, payload: str) -> None:
+    """Write the prompt to the child's stdin and close it without blocking the watchdog."""
+    try:
+        stream.write(payload)
+        stream.flush()
+    except (BrokenPipeError, OSError):
+        pass
+    finally:
+        try:
+            stream.close()
+        except OSError:
+            pass
+
+
+def drain(stream: TextIO, events: queue.Queue[str | None]) -> None:
+    """Push every output line to the watchdog, then a None sentinel at end of stream."""
+    for line in stream:
+        events.put(line)
+    events.put(None)
+
+
+def watch_loop(events: queue.Queue[str | None], log: TextIO, wall_timeout: float, idle_timeout: float) -> str:
+    """Announce a failure status when the wall or idle budget runs out or a prompt appears."""
+    start = time.monotonic()
+    last_output = start
+    while True:
+        now = time.monotonic()
+        if now - start >= wall_timeout:
+            return "wall_timeout"
+        idle_left = idle_timeout - (now - last_output)
+        if idle_left <= 0:
+            return "idle_timeout"
+        try:
+            item = events.get(timeout=min(idle_left, wall_timeout - (now - start), 0.2))
+        except queue.Empty:
+            continue
+        if item is None:
+            return ""
+        log.write(item)
+        log.flush()
+        status = classify_line(item)
+        if status:
+            return status
+
+
+def launch_visible(log_path: pathlib.Path) -> bool:
+    """Open a Windows Terminal tab tailing the live log; False when no terminal is available."""
+    terminal = shutil.which("wt", path=search_path())
+    if not terminal:
+        return False
+    tail = ["pwsh", "-NoExit", "-Command", f"Get-Content -LiteralPath '{log_path.as_posix()}' -Wait"]
+    try:
+        subprocess.Popen([terminal, "-w", "0", "new-tab"] + tail, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        return False
+    return True
+
+
+def run_watched(
+    command: list[str], prompt: str, env: dict[str, str], log_path: pathlib.Path,
+    wall_timeout: float, idle_timeout: float,
+) -> tuple[str, int, str]:
+    """(failure status or "", return code, captured output) for one supervised run."""
+    events: queue.Queue[str | None] = queue.Queue()
+    with log_path.open("w", encoding="utf-8", errors="replace") as log:
+        process = subprocess.Popen(
+            command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            text=True, encoding="utf-8", errors="replace", env=env, start_new_session=os.name != "nt",
+        )
+        if process.stdin is None or process.stdout is None:
+            raise RuntimeError("piped stdio unavailable")
+        threading.Thread(target=feed_stdin, args=(process.stdin, prompt), daemon=True).start()
+        threading.Thread(target=drain, args=(process.stdout, events), daemon=True).start()
+        status = watch_loop(events, log, wall_timeout, idle_timeout)
+        if status:
+            kill_tree(process)
+        try:
+            returncode = process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            kill_tree(process)
+            returncode = process.returncode or 1
+            status = status or "crash"
+    output = log_path.read_text(encoding="utf-8", errors="replace")
+    if not status and returncode != 0:
+        status = "crash"
+    return status, returncode, output
+
+
+
+def collect_diff(base: str, staged: bool, diff_file: pathlib.Path | None) -> str:
+    """The unified diff to review: an explicit file, the index, or `base...HEAD`."""
+    if diff_file is not None:
+        return diff_file.read_text(encoding="utf-8", errors="replace")
+    args = ["git", "diff", "--cached"] if staged else ["git", "diff", f"{base}...HEAD"]
+    completed = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
+    if completed.returncode != 0:
+        print(f"error: {' '.join(args)} failed: {completed.stderr.strip()}", file=sys.stderr)
+        return ""
+    return completed.stdout
+
+
+def read_optional(path: pathlib.Path | None) -> str:
+    """The file's text, or "" when the path is unset or absent."""
+    if path is None or not path.is_file():
+        return ""
+    return path.read_text(encoding="utf-8", errors="replace")
+
+
+def describe_grounding(dropped: list[str], downgraded: int) -> list[str]:
+    """Notes naming what grounding removed or weakened instead of hiding it."""
+    notes: list[str] = []
+    if dropped:
+        notes.append(f"{len(dropped)} finding(s) named a file outside the diff and were dropped")
+    if downgraded:
+        notes.append(f"{downgraded} high-confidence finding(s) without evidence or a file were downgraded to advisory")
+    return notes
+
+
+def finish_failure(
+    status: str, detail: str, agent: str, model: str, result_path: pathlib.Path, log_path: pathlib.Path,
+) -> int:
+    """Write the failure result JSON, print one verdict line, and return the dispatch failure code."""
+    if not log_path.exists():
+        log_path.write_text("", encoding="utf-8")
+    payload = {"status": status, "agent": agent, "model": model, "detail": detail, "findings": 0,
+               "blocking": 0, "log_path": str(log_path), "exit_code": DISPATCH_EXIT_FAILURE}
+    result_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    print(f"agent_dispatch: {status} - {detail}")
+    print(f"log: {log_path}")
+    return DISPATCH_EXIT_FAILURE
+
+
+def write_success(
+    result_path: pathlib.Path, findings: list[dict[str, object]], blockers: list[dict[str, object]],
+    paths: dict[str, pathlib.Path], model: str, agent: str, duration: float, exit_code: int,
+) -> None:
+    """The structured verdict a caller reads instead of parsing the markdown report."""
+    payload = {"status": "ok", "agent": agent, "model": model, "duration_sec": round(duration, 1),
+               "findings": len(findings), "blocking": len(blockers), "exit_code": exit_code,
+               "log_path": str(paths["log"]), "report_path": str(paths["report"]), "items": findings}
+    result_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+
+
+def preflight_codex(binary_name: str, provider: str, config: pathlib.Path, key: str) -> tuple[str, str]:
+    """("", binary path) when Codex can run, else (failure status, one-line reason)."""
+    binary = shutil.which(binary_name, path=search_path())
+    if not binary:
+        return "missing_cli", f"`{binary_name}` not on PATH; install it with `npm install -g @openai/codex`"
+    if not has_provider_config(config, provider):
+        return "config_missing", (
+            f"{config} has no [model_providers.{provider}] block; run `python Tools/agent_dispatch.py --init-config`"
+        )
+    if not key:
+        return "missing_api_key", f"set {API_KEY_ENV} (or {FALLBACK_KEY_ENV}); the key is never stored or printed"
+    return "", binary
+
+
+def build_command(
+    args: argparse.Namespace, model: str, provider: str, schema_path: pathlib.Path, answer_path: pathlib.Path, key: str,
+) -> tuple[list[str], tuple[str, str]]:
+    """The reviewer command and a (status, reason) failure pair; ("", "") means ready."""
+    if args.agent == "custom":
+        if not args.cmd.strip():
+            return [], ("missing_cli", "`--agent custom` needs `--cmd` carrying {python}, {schema} and {output}")
+        return custom_command(args.cmd, schema_path, answer_path), ("", "")
+    status, detail = preflight_codex(args.codex or "codex", provider, args.config, key)
+    if status:
+        return [], (status, detail)
+    return codex_command(detail, model, provider, schema_path, answer_path), ("", "")
+
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """The command line: branch base, agent adapter, model, budgets and the init helper."""
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--agent", choices=("codex", "custom"), default=DEFAULT_AGENT, help="Reviewer CLI adapter (default: codex).")
+    parser.add_argument("--base", default=DEFAULT_BASE, help="Git ref the branch diff is taken against.")
+    parser.add_argument("--staged", action="store_true", help="Review the staged index instead of base...HEAD.")
+    parser.add_argument("--diff", type=pathlib.Path, default=None, help="Unified diff file to review.")
+    parser.add_argument("--spec", type=pathlib.Path, default=None, help="Spec or PLAN file the diff is judged against.")
+    parser.add_argument("--review", type=pathlib.Path, default=None, help="Second-pass review markdown (Tools/review_diff.gd output).")
+    parser.add_argument("--model", default="", help=f"Model id (default: {MODEL_ENV} or {DEFAULT_MODEL}).")
+    parser.add_argument("--provider", default="", help=f"Codex provider id (default: {PROVIDER_ENV} or {DEFAULT_PROVIDER}).")
+    parser.add_argument("--cmd", default="", help="Command template for --agent custom; {python}, {schema} and {output} are filled.")
+    parser.add_argument("--codex", default="", help="Codex binary name or path (default: codex on PATH).")
+    parser.add_argument("--config", type=pathlib.Path, default=CONFIG_FILE, help="Codex user config.toml path.")
+    parser.add_argument("--out-dir", type=pathlib.Path, default=OUT_DIR, help="Output folder for reports, results and logs.")
+    parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT, help="Wall-clock budget in seconds.")
+    parser.add_argument("--idle-timeout", type=float, default=DEFAULT_IDLE_TIMEOUT, help="Abort after this many silent seconds.")
+    parser.add_argument("--visible", action="store_true", help="Tail the live log in a Windows Terminal tab.")
+    parser.add_argument("--init-config", action="store_true", help="Append the OpenRouter block to the Codex config and exit.")
+    return parser
+
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Dispatch one review: preflight, supervise the CLI, grade and render the answer."""
+    args = build_parser().parse_args(argv)
+    if args.init_config:
+        created = write_openrouter_config(args.config)
+        print(f"{'appended' if created else 'already present'}: {args.config}")
+        return 0
+    fresh_review = fresh_review_module()
+    model = args.model or os.environ.get(MODEL_ENV, "").strip() or DEFAULT_MODEL
+    provider = args.provider or os.environ.get(PROVIDER_ENV, "").strip() or DEFAULT_PROVIDER
+    diff_text = collect_diff(args.base, args.staged, args.diff)
+    if not diff_text.strip():
+        print("agent_dispatch: no diff to review")
+        return 0
+    run_dir = args.out_dir / time.strftime("%Y%m%d_%H%M%S") / args.agent
+    run_dir.mkdir(parents=True, exist_ok=True)
+    paths = {name: run_dir / filename for name, filename in (
+        ("log", "run.log"), ("report", "review.md"), ("schema", "answer.schema.json"),
+        ("answer", "answer.json"), ("result", "result.json"))}
+    paths["schema"].write_text(json.dumps(fresh_review.ANSWER_SCHEMA, indent=2), encoding="utf-8")
+    key = api_key()
+    command, (status, detail) = build_command(args, model, provider, paths["schema"], paths["answer"], key)
+    if status:
+        return finish_failure(status, detail, args.agent, model, paths["result"], paths["log"])
+    prompt = build_prompt(fresh_review, args.base, read_optional(args.spec), read_optional(args.review), diff_text)
+    if args.visible and not launch_visible(paths["log"]):
+        print("agent_dispatch: no Windows Terminal (wt) found; continuing headless")
+    started = time.monotonic()
+    status, returncode, output = run_watched(command, prompt, child_env(key), paths["log"], args.timeout, args.idle_timeout)
+    duration = time.monotonic() - started
+    if status:
+        reason = f"the reviewer CLI stopped after {duration:.1f}s with status {status} (exit {returncode})"
+        return finish_failure(status, reason, args.agent, model, paths["result"], paths["log"])
+    answer = read_optional(paths["answer"]) or output
+    findings, readable = fresh_review.extract_findings(answer)
+    if not readable:
+        reason = f"the answer after {duration:.1f}s was outside the JSON contract; see the log"
+        return finish_failure("invalid_output", reason, args.agent, model, paths["result"], paths["log"])
+    kept, dropped, downgraded = fresh_review.ground_findings(findings, diff_text)
+    notes = describe_grounding(dropped, downgraded)
+    report = fresh_review.render(model, kept, notes=notes, usage=f"_Dispatched via `{args.agent}` in {duration:.1f}s._")
+    paths["report"].write_text(report, encoding="utf-8")
+    blockers = fresh_review.blocking(kept)
+    exit_code = DISPATCH_EXIT_BLOCKING if blockers else 0
+    write_success(paths["result"], kept, blockers, paths, model, args.agent, duration, exit_code)
+    print(report)
+    print(f"report: {paths['report']}")
+    print(f"log: {paths['log']}")
+    return exit_code
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+

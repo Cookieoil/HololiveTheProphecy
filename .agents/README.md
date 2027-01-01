@@ -39,6 +39,7 @@ parses only `.gd` and `.tscn`, so these `.md` files are invisible to every gate.
 | review a diff before pushing | [`standards/review.md`](standards/review.md) |
 | write or fix a test | [`standards/testing.md`](standards/testing.md) |
 | prove a change works the way a player meets it, then keep the proof | [`skills/verify.md`](skills/verify.md) |
+| get a second opinion from a local reviewer CLI that can read the checkout, not only the diff | [`skills/agent-dispatch.md`](skills/agent-dispatch.md) |
 | run a repeatable workflow (grill, tdd, diagnose, retro…) | [`skills/`](skills/README.md) |
 | end or resume a long session without re-deriving it | [`skills/handoff.md`](skills/handoff.md) |
 | keep a note that outgrew its budget, without losing its lessons | `pwsh -File Tools/session_context.ps1 -TrimHandoff` (archives the older bullets first) |
