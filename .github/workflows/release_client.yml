@@ -441,7 +441,9 @@ jobs:
       # Block-mode egress: this job installs Playwright and boots the published Web build in
       # Chromium, so only GitHub, the artifact store, npm, the Node and browser downloads and
       # the Ubuntu mirrors `--with-deps` reaches may be reached. `cdn.playwright.dev` 307s
-      # Chrome for Testing to `storage.googleapis.com`, so both hosts are named.
+      # Chrome for Testing to `storage.googleapis.com`, so both hosts are named. The apt mirror
+      # follows the runner's region (`azure.archive`, `archive`, `*.ec2.archive`) and its sources
+      # mix http with https, so each is named on both ports.
       - name: Harden the runner (block egress)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
@@ -461,6 +463,11 @@ jobs:
             playwright-verizon.azureedge.net:443
             azure.archive.ubuntu.com:80
             security.ubuntu.com:80
+            security.ubuntu.com:443
+            archive.ubuntu.com:80
+            archive.ubuntu.com:443
+            *.ec2.archive.ubuntu.com:80
+            *.ec2.archive.ubuntu.com:443
 
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

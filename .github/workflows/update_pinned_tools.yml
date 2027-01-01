@@ -9,9 +9,10 @@ name: Update Pinned Tools
 # downloads and hashes the Linux asset each workflow runs and rewrites both pin lines together; the
 # pull request then runs the workflows that re-verify every checksum.
 #
-# A Supabase CLI bump changes what deploy_server_environment.yml ships to production, so that pull
-# request is left for a human (auto-merge is disarmed if it was armed); every other pin arms
-# auto-merge. The Edge Function's own deno.lock is not touched: merging a Server/ path deploys
+# A Supabase CLI bump changes what deploy_server_environment.yml ships to production, so a run that
+# moves that pin leaves its pull request for a human, and the other pins it bumped wait with it
+# (auto-merge is disarmed if last week's run armed it). A run that leaves the Supabase CLI alone
+# arms auto-merge. The Edge Function's own deno.lock is not touched: merging a Server/ path deploys
 # production and regenerating the lock needs `deno cache`.
 #
 # Actions are pinned to commit SHAs on purpose: a moving major tag is a supply chain risk.
@@ -123,7 +124,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           branch="chore/bump-pinned-tools"
           title="ci: bump the checksum-pinned CI tools"
-          body="Tools/bump_pinned_tools.py bumped the pinned gitleaks, actionlint, zizmor, ruff, osv-scanner, squawk, Deno, Supabase CLI and butler pins to the newest releases older than the seven-day cooldown, recording each Linux asset's sha256. validate_game_data.yml and server_e2e.yml re-verify every checksum on this pull request."
+          body="Tools/bump_pinned_tools.py bumped the pinned gitleaks, actionlint, zizmor, ruff, osv-scanner, squawk, Deno, Supabase CLI and butler pins to the newest releases older than the seven-day cooldown, recording each Linux asset's sha256. validate_game_data.yml and server_e2e.yml re-verify their checksums on this pull request; the butler pin is verified by release_client.yml's publish job, which runs only when a release is cut."
           git switch --force-create "$branch"
           supabase_moved=false
           if [ -n "$(git diff --name-only -- .github/workflows/server_e2e.yml)" ]; then

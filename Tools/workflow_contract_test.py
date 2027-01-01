@@ -941,6 +941,11 @@ harden_blocked = [
             "playwright-verizon.azureedge.net:443",
             "azure.archive.ubuntu.com:80",
             "security.ubuntu.com:80",
+            "security.ubuntu.com:443",
+            "archive.ubuntu.com:80",
+            "archive.ubuntu.com:443",
+            "*.ec2.archive.ubuntu.com:80",
+            "*.ec2.archive.ubuntu.com:443",
         ],
     ),
     (
@@ -1141,17 +1146,6 @@ harden_blocked = [
     ),
     (
         "windows_nightly.yml",
-        "suites",
-        [
-            "github.com:443",
-            "api.github.com:443",
-            "*.githubusercontent.com:443",
-            "*.actions.githubusercontent.com:443",
-            "*.blob.core.windows.net:443",
-        ],
-    ),
-    (
-        "windows_nightly.yml",
         "nightly-alert",
         [
             "github.com:443",
@@ -1185,9 +1179,11 @@ for workflow_name, job_name, expected_hosts in harden_blocked:
         f"expected={sorted(expected_hosts)} got={sorted(listed)}",
     )
 # AUDIT EXCEPTION: block mode refused the local Supabase compose DNS (run 53119186281).
+# AUDIT EXCEPTION: harden-runner is audit-only on windows-latest, so `block` was never enforced.
 audit_exceptions = {
     ("health_check.yml", "health"),
     ("server_e2e.yml", "e2e"),
+    ("windows_nightly.yml", "suites"),
 }
 audit_jobs = {
     (path.name, job_name)
@@ -1750,6 +1746,8 @@ check(
     and 'GH_TOKEN="$BOT_TOKEN" gh pr merge "$pr" --auto --merge' in update_open,
     update_open,
 )
+supabase_guard = re.search(
+    r'if \[ "\$supabase_moved" = "true" \]; then(?P<body>.*?)\n\s+fi\n', update_open, re.S)
 check(
     "Update Pinned Tools leaves a Supabase CLI bump for a human instead of arming auto-merge",
     "supabase_moved=false" in update_open
@@ -1759,6 +1757,15 @@ check(
     and update_open.index("supabase_moved")
     < update_open.index('gh pr merge "$pr" --auto --merge'),
     update_open[-500:],
+)
+check(
+    "...and the moved Supabase pin ends the run before any auto-merge is armed",
+    supabase_guard is not None
+    and "exit 0" in supabase_guard.group("body")
+    and "--auto --merge" not in supabase_guard.group("body")
+    and supabase_guard.start() < update_open.index('gh pr merge "$pr" --auto --merge')
+    and 'gh pr merge "$pr" --auto --merge' in update_open,
+    (supabase_guard.group("body") if supabase_guard else update_open[-400:]),
 )
 check(
     "Update Pinned Tools disarms a previously armed auto-merge before force-pushing",
@@ -1908,22 +1915,29 @@ for workflow_name, issue_prefix in deploy_recover_cases:
 
 # self-healing alerts: a clean scheduled run closes the tracking issue its alert job opened
 recover_cases = (
-    ("release_client.yml", "nightly-recover", "Nightly release rehearsal failed"),
-    ("windows_nightly.yml", "nightly-recover", "Windows nightly CI failed"),
-    ("balance_sim.yml", "nightly-recover", "Nightly balance fuzz failed"),
-    ("scorecard.yml", "recover", "OpenSSF Scorecard failed"),
-    ("codeql.yml", "recover", "CodeQL scan failed"),
-    ("update_pinned_tools.yml", "update-recover", "Pinned tool bump failed"),
-    ("sync_localization.yml", "sync-recover", "Sync Localization failed"),
-    ("triage.yml", "intake-recover", "Task intake failed"),
-    ("update_pr_branches.yml", "update-recover", "Update PR Branches failed"),
+    ("release_client.yml", "nightly-alert", "nightly-recover", "Nightly release rehearsal failed"),
+    ("windows_nightly.yml", "nightly-alert", "nightly-recover", "Windows nightly CI failed"),
+    ("balance_sim.yml", "nightly-alert", "nightly-recover", "Nightly balance fuzz failed"),
+    ("scorecard.yml", "alert", "recover", "OpenSSF Scorecard failed"),
+    ("codeql.yml", "alert", "recover", "CodeQL scan failed"),
+    ("update_pinned_tools.yml", "update-alert", "update-recover", "Pinned tool bump failed"),
+    ("sync_localization.yml", "sync-alert", "sync-recover", "Sync Localization failed"),
+    ("triage.yml", "intake-alert", "intake-recover", "Task intake failed"),
+    ("update_pr_branches.yml", "update-alert", "update-recover", "Update PR Branches failed"),
 )
-for workflow_name, recover_job, issue_prefix in recover_cases:
+EVENT_GUARD = re.compile(r"github\.event_name\s*(?:==|!=)\s*'(\w+)'")
+for workflow_name, alert_job, recover_job, issue_prefix in recover_cases:
+    alert_block = job_block(read_workflow(workflow_name), alert_job)
     recover_block = job_block(read_workflow(workflow_name), recover_job)
     recover_step = dict(step_blocks(recover_block)).get("Close the failure issue", "")
     recover_conditions = [
         line for line in recover_block.splitlines() if line.startswith("    if: ")
     ]
+    alert_conditions = [line for line in alert_block.splitlines() if line.startswith("    if: ")]
+    alert_needs = next(
+        (line.split("[", 1)[1].rstrip("]") for line in alert_block.splitlines()
+         if line.strip().startswith("needs: [")), "")
+    needed = [name.strip() for name in alert_needs.split(",") if name.strip()]
     check(
         f"{workflow_name}: {recover_job} closes the alert issue once the run succeeds",
         len(recover_conditions) == 1
@@ -1936,6 +1950,17 @@ for workflow_name, recover_job, issue_prefix in recover_cases:
         and "gh issue create" not in recover_step
         and "GH_REPO: ${{ github.repository }}" in recover_step,
         (recover_conditions or [""])[0] or recover_block[:300],
+    )
+    check(
+        f"...and {recover_job} waits for every job {alert_job} watches, on the same events",
+        len(recover_conditions) == 1
+        and len(alert_conditions) == 1
+        and bool(needed)
+        and f"needs: [{', '.join(needed)}]" in recover_block
+        and all(f"needs.{name}.result == 'success'" in recover_conditions[0] for name in needed)
+        and set(EVENT_GUARD.findall(alert_conditions[0]))
+        == set(EVENT_GUARD.findall(recover_conditions[0])),
+        f"alert={(alert_conditions or [''])[0][:200]} recover={(recover_conditions or [''])[0][:200]}",
     )
 
 
