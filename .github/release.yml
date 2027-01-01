@@ -1,0 +1,27 @@
+# .github/release.yml
+# What `gh release create --generate-notes` reads when release_client.yml publishes a release.
+# Without it the generated notes are one flat list of every pull request into main, Dependabot's
+# action and npm bumps included. The two bot authors are excluded outright (a player cannot act
+# on either), and the categories are the labels this repository's labels list already carries;
+# a pull request carries no label by default, so anything unmatched falls to Other Changes.
+changelog:
+  exclude:
+    authors:
+      - dependabot[bot]
+      - github-actions[bot]
+  categories:
+    - title: Features
+      labels:
+        - enhancement
+    - title: Bug Fixes
+      labels:
+        - bug
+    - title: Documentation
+      labels:
+        - documentation
+    - title: Dependencies
+      labels:
+        - dependencies
+    - title: Other Changes
+      labels:
+        - "*"

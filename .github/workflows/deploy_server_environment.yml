@@ -246,15 +246,23 @@ jobs:
 
       # Pinned to the CLI version the deploy was verified against, not a floating range: the
       # migration and function commands below are the CLI's interface, and the pin is what
-      # holds that interface still. Bump it deliberately, with a run to check the commands.
+      # holds that interface still. The pin lives in server_e2e.yml - the pull request gate
+      # installs the same CLI - so the two cannot drift; this job reads it out of that file, and
+      # `../` is because this job's working directory is Server/.
       # Downloaded by version+sha256 rather than through supabase/setup-cli@v3, whose transitive
       # oven-sh/setup-bun this repository's Actions allowlist refuses.
       - name: Setup Supabase CLI
         if: steps.config.outputs.configured == 'true'
         run: |
           set -euo pipefail
-          SUPABASE_VERSION=3.5.0
-          SUPABASE_SHA256=bde26c74b368a8f564e931fd2094c1549405ed62e047e42238eb8e38a9fa869c
+          pin_file=../.github/workflows/server_e2e.yml
+          SUPABASE_VERSION="$(grep -oE '^[[:space:]]*SUPABASE_VERSION=[^[:space:]]+$' "$pin_file" | head -n 1 | cut -d= -f2 || true)"
+          SUPABASE_SHA256="$(grep -oE '^[[:space:]]*SUPABASE_SHA256=[0-9a-f]{64}$' "$pin_file" | head -n 1 | cut -d= -f2 || true)"
+          if [ -z "$SUPABASE_VERSION" ] || [ -z "$SUPABASE_SHA256" ]; then
+            echo "::error::could not read SUPABASE_VERSION / SUPABASE_SHA256 out of ${pin_file}"
+            exit 1
+          fi
+          echo "Supabase CLI ${SUPABASE_VERSION} (${SUPABASE_SHA256})"
           download="$HOME/.cache/ci-tools/supabase-${SUPABASE_VERSION}.tar.gz"
           install_dir="$HOME/.cache/ci-tools/supabase-${SUPABASE_VERSION}"
           if ! echo "${SUPABASE_SHA256}  ${download}" | sha256sum -c - >/dev/null 2>&1; then

@@ -48,12 +48,22 @@ jobs:
       matrix:
         language: [actions, javascript-typescript, python]
     steps:
-      # Audit-mode egress logging: this job runs CodeQL with security-events:write; audit first,
-      # then lock to the observed GitHub and download hosts.
-      - name: Harden the runner (audit egress)
+      # Block-mode egress: this job runs CodeQL with security-events:write, so only the hosts the
+      # audited run (53114254388) named are reachable - GitHub (checkout, the SARIF upload), the
+      # runner's results receiver and the blob store its logs upload to. The CodeQL bundle
+      # download resolves to *.githubusercontent.com, the same wildcard the other block jobs list;
+      # uploads.github.com:443 carries the code-scanning database upload on push and scheduled runs.
+      - name: Harden the runner (block egress)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            uploads.github.com:443
+            *.githubusercontent.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
 
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
