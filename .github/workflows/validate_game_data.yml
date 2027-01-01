@@ -81,12 +81,74 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
   # Job id stays `validate` (with no `name:`) so the branch-protection rule that
-  # requires the `validate` status check keeps matching this job.
+  # requires the `validate` status check keeps matching this job. It is an aggregator:
+  # the Godot data validation and the static/security gates are two jobs that run in
+  # parallel, so a lint or TypeScript failure does not wait behind the engine download
+  # and project import - and the required check context is still `validate`.
   validate:
+    needs: [validate-godot, validate-static]
+    # ORDER: always() so a cancelled or failed leg still runs this required check to failure
+    # instead of leaving it skipped, which a required status check reads as satisfied.
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require both validate jobs to have passed
+        env:
+          GODOT_RESULT: ${{ needs.validate-godot.result }}
+          STATIC_RESULT: ${{ needs.validate-static.result }}
+        run: |
+          set -euo pipefail
+          failed=0
+          if [ "${GODOT_RESULT}" != "success" ]; then
+            echo "::error::the Godot data validation job did not pass (result: ${GODOT_RESULT})"
+            failed=1
+          fi
+          if [ "${STATIC_RESULT}" != "success" ]; then
+            echo "::error::the static validation job did not pass (result: ${STATIC_RESULT})"
+            failed=1
+          fi
+          exit "$failed"
+
+  # Only the data validator needs the engine; nothing in the static job reads the
+  # imported tree. Splitting them keeps the long static gate off the Godot download path.
+  validate-godot:
+    name: Godot data validation
     needs: version
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The cache key, the setup-godot pin and the headless import live in the composite action.
+      - name: Set up Godot and import the project
+        uses: ./.github/actions/setup-godot-project # zizmor: ignore[self-repository] actionlint 1.7.12 cannot parse the $/ form yet
+        with:
+          godot-version: ${{ needs.version.outputs.godot }}
+
+      # Validates the raw JSON schema/semantics, the DataLoader path and the
+      # workbook. Errors and warnings are annotated inline on the PR and
+      # summarised on the job page; --strict makes warnings fatal as well, so a
+      # warning-free data set is the requirement to merge.
+      - name: Validate game data
+        timeout-minutes: 5
+        run: godot --headless --path . "res://Tools/validator.tscn" -- --strict
+
+  validate-static:
+    name: Static and security gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # Audit-mode egress logging: this job installs packages and fetches the checksum-pinned
+      # tools from several hosts, so the log records every destination without a fixed allowlist.
+      - name: Harden the runner (audit egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -95,11 +157,15 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # The cache key, the setup-godot pin and the headless import live in the composite action.
-      - name: Set up Godot and import the project
-        uses: ./.github/actions/setup-godot-project # zizmor: ignore[self-repository] actionlint 1.7.12 cannot parse the $/ form yet
+      # The binaries below are fetched from GitHub Releases on every run; the cache key
+      # hashes this workflow file, so a pin change can never reuse an older download, and
+      # each step re-verifies its own sha256 before use - a stale or tampered cache can
+      # only cost a re-download, never a pin that disagrees with the recorded checksum.
+      - name: Cache the checksum-verified CI tools
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          godot-version: ${{ needs.version.outputs.godot }}
+          path: ~/.cache/ci-tools
+          key: ci-tools-${{ hashFiles('.github/workflows/validate_game_data.yml') }}
 
       # Nothing scanned for committed secrets before this step. The repository carries a
       # Supabase service-role key, a Cloudflare Worker secret and a telemetry endpoint,
@@ -116,20 +182,16 @@ jobs:
           set -euo pipefail
           GITLEAKS_VERSION=8.30.1
           GITLEAKS_SHA256=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
-          curl -sSfL -o /tmp/gitleaks.tar.gz \
-            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
-          echo "${GITLEAKS_SHA256}  /tmp/gitleaks.tar.gz" | sha256sum -c -
-          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          download="$HOME/.cache/ci-tools/gitleaks-${GITLEAKS_VERSION}.tar.gz"
+          mkdir -p "$(dirname "$download")"
+          if ! echo "${GITLEAKS_SHA256}  ${download}" | sha256sum -c - >/dev/null 2>&1; then
+            curl -sSfL -o "$download" \
+              "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+            echo "${GITLEAKS_SHA256}  ${download}" | sha256sum -c -
+          fi
+          tar -xzf "$download" -C /tmp gitleaks
           /tmp/gitleaks version
           /tmp/gitleaks git . --no-banner --redact
-
-      # Validates the raw JSON schema/semantics, the DataLoader path and the
-      # workbook. Errors and warnings are annotated inline on the PR and
-      # summarised on the job page; --strict makes warnings fatal as well, so a
-      # warning-free data set is the requirement to merge.
-      - name: Validate game data
-        timeout-minutes: 5
-        run: godot --headless --path . "res://Tools/validator.tscn" -- --strict
 
       # Static and deterministic: per-file size, texture-edge, authoring-source and total
       # payload budgets over everything the export plugin ships. Same script preflight.ps1 runs.
@@ -188,10 +250,14 @@ jobs:
           set -euo pipefail
           ACTIONLINT_VERSION=1.7.12
           ACTIONLINT_SHA256=8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
-          curl -sSfL -o /tmp/actionlint.tar.gz \
-            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
-          echo "${ACTIONLINT_SHA256}  /tmp/actionlint.tar.gz" | sha256sum -c -
-          tar -xzf /tmp/actionlint.tar.gz -C /tmp actionlint
+          download="$HOME/.cache/ci-tools/actionlint-${ACTIONLINT_VERSION}.tar.gz"
+          mkdir -p "$(dirname "$download")"
+          if ! echo "${ACTIONLINT_SHA256}  ${download}" | sha256sum -c - >/dev/null 2>&1; then
+            curl -sSfL -o "$download" \
+              "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+            echo "${ACTIONLINT_SHA256}  ${download}" | sha256sum -c -
+          fi
+          tar -xzf "$download" -C /tmp actionlint
           /tmp/actionlint -version
           /tmp/actionlint
 
@@ -209,10 +275,14 @@ jobs:
           set -euo pipefail
           ZIZMOR_VERSION=1.34.0
           ZIZMOR_SHA256=00033f081cb32597a3b65c1eb127d463fa2ea3a568ff3f0c0a0b7eeb4c0fed50
-          curl -sSfL -o /tmp/zizmor.tar.gz \
-            "https://github.com/zizmorcore/zizmor/releases/download/v${ZIZMOR_VERSION}/zizmor-x86_64-unknown-linux-gnu.tar.gz"
-          echo "${ZIZMOR_SHA256}  /tmp/zizmor.tar.gz" | sha256sum -c -
-          tar -xzf /tmp/zizmor.tar.gz -C /tmp zizmor
+          download="$HOME/.cache/ci-tools/zizmor-${ZIZMOR_VERSION}.tar.gz"
+          mkdir -p "$(dirname "$download")"
+          if ! echo "${ZIZMOR_SHA256}  ${download}" | sha256sum -c - >/dev/null 2>&1; then
+            curl -sSfL -o "$download" \
+              "https://github.com/zizmorcore/zizmor/releases/download/v${ZIZMOR_VERSION}/zizmor-x86_64-unknown-linux-gnu.tar.gz"
+            echo "${ZIZMOR_SHA256}  ${download}" | sha256sum -c -
+          fi
+          tar -xzf "$download" -C /tmp zizmor
           /tmp/zizmor --version
           /tmp/zizmor --persona=regular .
 
@@ -302,6 +372,8 @@ jobs:
       # The fresh review is the one gate whose answer comes from a model, so its prompt
       # contract, its parser and its block-only-on-high threshold are pinned offline: the
       # suite never opens a socket, so a red check is this tool and not the network.
+      # The pinned-tool bump moves the security scanners Dependabot cannot see, so its cooldown,
+      # asset-pick and rewrite rules are pinned offline too.
       # The batch runs with xargs -P "$(nproc)" because each suite is an independent process
       # writing its own temp tree; bg_run_test.py asserts wall-clock timing (the same
       # Sequential rule preflight.ps1's table applies) so it runs after the batch, alone.
@@ -336,6 +408,7 @@ jobs:
             Tools/devloop_test.py \
             Tools/sprint_tracker_test.py \
             Tools/fresh_review_test.py \
+            Tools/bump_pinned_tools_test.py \
             Tools/workflow_contract_test.py \
             Tools/clone_check_test.py \
             Tools/mutate_diff_test.py \
@@ -358,59 +431,51 @@ jobs:
           set -euo pipefail
           RUFF_VERSION=0.17.6
           RUFF_SHA256=3c8d5a4264558df8b1587ce32409b658069b6a1ef5bfe4d279431eb1db62a183
-          curl -sSfL -o /tmp/ruff.tar.gz \
-            "https://github.com/astral-sh/ruff/releases/download/${RUFF_VERSION}/ruff-x86_64-unknown-linux-musl.tar.gz"
-          echo "${RUFF_SHA256}  /tmp/ruff.tar.gz" | sha256sum -c -
-          tar -xzf /tmp/ruff.tar.gz -C /tmp --strip-components=1 \
+          download="$HOME/.cache/ci-tools/ruff-${RUFF_VERSION}.tar.gz"
+          mkdir -p "$(dirname "$download")"
+          if ! echo "${RUFF_SHA256}  ${download}" | sha256sum -c - >/dev/null 2>&1; then
+            curl -sSfL -o "$download" \
+              "https://github.com/astral-sh/ruff/releases/download/${RUFF_VERSION}/ruff-x86_64-unknown-linux-musl.tar.gz"
+            echo "${RUFF_SHA256}  ${download}" | sha256sum -c -
+          fi
+          tar -xzf "$download" -C /tmp --strip-components=1 \
             "ruff-x86_64-unknown-linux-musl/ruff"
           /tmp/ruff --version
           /tmp/ruff check Tools/ --config Tools/ruff.toml
 
       # Every lockfile the server or the CI tooling ships, checked against published advisories:
       # the two npm lockfiles are read natively, and deno.lock has no osv-scanner extractor, so
-      # the jq filter below turns its esm.sh URLs into the CycloneDX SBOM it does read (the
-      # `*.cdx.json` name is how osv-scanner picks the extractor). Only `.remote` is read - it is
-      # the installed, integrity-hashed set; `redirects` maps range specifiers (`@^1.2.3`) to
-      # resolved URLs, so a range would be reported as a version nobody installed. The filter
-      # errors on a `.remote` URL it cannot read (beyond esm.sh's `/v<N>/` and `/stable/`
-      # prefixes) or a non-empty `.npm` section, so a reshaped lockfile fails the step instead of
-      # being scanned minus the packages the filter dropped.
+      # the shared `.github/osv/deno-lock-sbom.jq` filter turns its esm.sh URLs into the CycloneDX
+      # SBOM it does read (the `*.cdx.json` name is how osv-scanner picks the extractor). Only
+      # `.remote` is read - it is the installed, integrity-hashed set; `redirects` maps range
+      # specifiers (`@^1.2.3`) to resolved URLs, so a range would be reported as a version nobody
+      # installed. The filter errors on a `.remote` URL it cannot read (beyond esm.sh's `/v<N>/`
+      # and `/stable/` prefixes) or a non-empty `.npm` section, so a reshaped lockfile fails the
+      # step instead of being scanned minus the packages the filter dropped.
       - name: Dependency vulnerability scan (osv-scanner)
         timeout-minutes: 5
         run: |
           set -euo pipefail
           OSV_VERSION=2.8.1
           OSV_SHA256=57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f
-          curl -sSfL -o /tmp/osv-scanner \
-            "https://github.com/google/osv-scanner/releases/download/v${OSV_VERSION}/osv-scanner_linux_amd64"
-          echo "${OSV_SHA256}  /tmp/osv-scanner" | sha256sum -c -
-          chmod +x /tmp/osv-scanner
-          /tmp/osv-scanner --version
+          download="$HOME/.cache/ci-tools/osv-scanner-${OSV_VERSION}"
+          mkdir -p "$(dirname "$download")"
+          if ! echo "${OSV_SHA256}  ${download}" | sha256sum -c - >/dev/null 2>&1; then
+            curl -sSfL -o "$download" \
+              "https://github.com/google/osv-scanner/releases/download/v${OSV_VERSION}/osv-scanner_linux_amd64"
+            echo "${OSV_SHA256}  ${download}" | sha256sum -c -
+          fi
+          chmod +x "$download"
+          "$download" --version
           mkdir -p reports
-          jq '
-            def esm:
-              capture("^https?://esm\\.sh/(?:v[0-9]+/|stable/)?(?<name>@[^/@?]+/[^@/?]+|[^@/?]+)@(?<version>[0-9][^/?]*)");
-            ( (.remote // {}) | keys ) as $keys
-            | ( $keys | map(. as $k | {key: $k, hit: ([$k | esm] | .[0])}) ) as $parsed
-            | ( $parsed | map(select(.hit == null)) | map(.key) ) as $unmatched
-            | if (($unmatched | length) > 0) or (((.npm // {}) | keys | length) > 0) then
-                error("deno.lock entries this SBOM filter cannot read: \($unmatched | join(", ")); npm entries: \((.npm // {}) | keys | length)")
-              else
-                $parsed
-                | map(.hit)
-                | map({name: .name, version: .version})
-                | unique_by(.name + "@" + .version)
-                | map({type: "library", name: .name, version: .version,
-                       purl: ("pkg:npm/" + (if (.name | startswith("@")) then ((.name | split("/")) | ((.[0] | @uri) + "/" + .[1])) else .name end) + "@" + .version)})
-                | {bomFormat: "CycloneDX", specVersion: "1.5", version: 1, components: .}
-              end
-          ' Server/supabase/functions/telemetry-ingest/deno.lock > reports/deno-sbom.cdx.json
+          jq -f .github/osv/deno-lock-sbom.jq \
+            Server/supabase/functions/telemetry-ingest/deno.lock > reports/deno-sbom.cdx.json
           components="$(jq '.components | length' reports/deno-sbom.cdx.json)"
           if [ "${components:-0}" -lt 1 ]; then
             echo "::error::the deno.lock conversion produced no component; the lockfile shape changed and the scan would pass over it unread"
             exit 1
           fi
-          /tmp/osv-scanner scan source -L reports/deno-sbom.cdx.json \
+          "$download" scan source -L reports/deno-sbom.cdx.json \
             -L Server/gateway/package-lock.json -L Tools/web_smoke/package-lock.json
 
       - name: Guardrail red team (strict)
@@ -544,7 +609,8 @@ jobs:
   project:
     name: Scripts and tests
     needs: [headless, ui]
-    if: ${{ !cancelled() }}
+    # ORDER: always() so a cancelled or failed leg fails this required check, never a skipped pass.
+    if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -574,6 +640,13 @@ jobs:
       contents: read
       checks: write
     steps:
+      # Audit-mode egress logging: this job holds checks:write, so the engine download and the
+      # report upload are recorded even though no fixed allowlist is pinned yet.
+      - name: Harden the runner (audit egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

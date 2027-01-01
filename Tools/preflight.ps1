@@ -983,6 +983,9 @@ else {
         # contract, its parser and its block-only-on-high threshold are pinned offline - the
         # suite never opens a socket, so a red gate here is this tool and not the network.
         @{ Name = 'Fresh review contract'; Script = 'Tools/fresh_review_test.py' },
+        # The pinned-tool bump rewrites the checksum pins CI trusts, so its cooldown, asset-pick
+        # and rewrite rules are pinned offline - the suite never opens a socket.
+        @{ Name = 'Pinned tool bump'; Script = 'Tools/bump_pinned_tools_test.py' },
         @{ Name = 'Workflow contract'; Script = 'Tools/workflow_contract_test.py' }
     )
     if ($script:scopeDomains -contains 'tools') {

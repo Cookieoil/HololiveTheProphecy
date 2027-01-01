@@ -5,6 +5,13 @@ name: Ensure Main Validated
 # workflows, so its merge commit on main can have no Validate Game Data run at all. This
 # half-hourly check dispatches Validate Game Data on main when the head commit has no run,
 # so the release tag guard and the UI pixel-diff baseline always find a validated main head.
+#
+# A failed run is not a pass: the release guard and the pixel-diff baseline search for a
+# *successful* run, so a head whose only run failed is still unvalidated. One retry is
+# dispatched first (a transient runner or download failure is the common cause), a second
+# failure opens - or comments once on - one tracking issue in the shape balance_sim.yml,
+# release_client.yml and dependency_audit.yml use, because nobody watches a red scheduled
+# run. The issue closes again once the head carries a passing run.
 on:
   schedule:
     - cron: "23,53 * * * *"
@@ -26,17 +33,91 @@ jobs:
     permissions:
       contents: read
       actions: write
+      issues: write
     steps:
+      # Block-mode egress: this job holds actions:write and issues:write, and reaches only the
+      # GitHub API through gh - no checkout, no downloads.
+      - name: Harden the runner (block egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+
+      # Only a successful run validates the head: a failed one leaves the release guard and the
+      # pixel-diff baseline with nothing to find, which is why the old count alone was the wrong
+      # witness. One retry covers the transient failure; a second opens the issue instead of
+      # dispatching forever.
       - name: Check the main head commit
+        id: check
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           sha="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
-          count="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/validate_game_data.yml/runs?head_sha=${sha}&per_page=1" --jq .total_count)"
-          if [ "$count" -gt 0 ]; then
-            echo "main ${sha} already has ${count} Validate Game Data run(s); nothing to dispatch."
+          runs="$(gh api --paginate \
+            "repos/$GITHUB_REPOSITORY/actions/workflows/validate_game_data.yml/runs?head_sha=${sha}&per_page=50" \
+            --jq '.workflow_runs[] | [.status, .conclusion] | @tsv')"
+          if printf '%s\n' "$runs" | awk -F '\t' 'NF && $1 != "completed" { found=1 } END { exit !found }'; then
+            echo "main ${sha} has a Validate Game Data run still in flight; nothing to dispatch."
+            echo "verdict=inflight" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          gh workflow run validate_game_data.yml --repo "$GITHUB_REPOSITORY" --ref main
-          echo "dispatched Validate Game Data on main (${sha})"
+          if printf '%s\n' "$runs" | awk -F '\t' 'NF && $2 == "success" { found=1 } END { exit !found }'; then
+            echo "main ${sha} already has a successful Validate Game Data run."
+            echo "verdict=passed" >> "$GITHUB_OUTPUT"
+            echo "sha=${sha}" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          count="$(printf '%s\n' "$runs" | awk -F '\t' 'NF { n++ } END { print n + 0 }')"
+          echo "main ${sha} has ${count} completed Validate Game Data run(s) and none succeeded."
+          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
+          echo "count=${count}" >> "$GITHUB_OUTPUT"
+          if [ "$count" -lt 2 ]; then
+            gh workflow run validate_game_data.yml --repo "$GITHUB_REPOSITORY" --ref main
+            echo "verdict=retried" >> "$GITHUB_OUTPUT"
+            echo "dispatched a retry of Validate Game Data on main (${sha})"
+            exit 0
+          fi
+          echo "verdict=failing" >> "$GITHUB_OUTPUT"
+
+      # The marker keeps the half-hourly tick from repeating the same note for one head while
+      # main is still broken; the issue body carries it too, so the tick after the create finds it.
+      - name: Open or update the failure issue
+        if: steps.check.outputs.verdict == 'failing'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ steps.check.outputs.sha }}
+          RUN_COUNT: ${{ steps.check.outputs.count }}
+        run: |
+          set -euo pipefail
+          EXISTING="$(gh issue list --state open --search 'Validate Game Data failed on main in:title' --json number --jq '.[0].number // ""')"
+          MARKER="<!-- ensure-main-validated:${HEAD_SHA} -->"
+          BODY="${MARKER}"$'\n'"Validate Game Data has failed ${RUN_COUNT} time(s) on main head ${HEAD_SHA} and has not succeeded. Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          if [ -n "$EXISTING" ]; then
+            SEEN="$(gh issue view "$EXISTING" --json body,comments --jq "[.body, (.comments[].body)] | map(select(contains(\"${MARKER}\"))) | length")"
+            if [ "$SEEN" != "0" ]; then
+              echo "main ${HEAD_SHA} is already recorded on issue #${EXISTING}."
+              exit 0
+            fi
+            gh issue comment "$EXISTING" --body "$BODY"
+          else
+            gh issue create --title "Validate Game Data failed on main ${HEAD_SHA}" --body "$BODY"
+          fi
+
+      - name: Close the failure issue once a head passed
+        if: steps.check.outputs.verdict == 'passed'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ steps.check.outputs.sha }}
+        run: |
+          set -euo pipefail
+          EXISTING="$(gh issue list --state open --search 'Validate Game Data failed on main in:title' --json number --jq '.[0].number // ""')"
+          if [ -z "$EXISTING" ]; then
+            echo "main ${HEAD_SHA} passed and no failure issue is open."
+            exit 0
+          fi
+          gh issue close "$EXISTING" --comment "Validate Game Data passed on main head ${HEAD_SHA}; closing."

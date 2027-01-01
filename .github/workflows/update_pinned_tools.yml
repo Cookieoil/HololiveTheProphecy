@@ -1,0 +1,185 @@
+# .github/workflows/update_pinned_tools.yml
+name: Update Pinned Tools
+
+# The five checksum-verified binaries in validate_game_data.yml (gitleaks, actionlint, zizmor,
+# ruff, osv-scanner) are shell variables pinned by version and sha256, and Dependabot sees none
+# of them - so a security scanner silently ages out of its rules. Weekly this runs
+# Tools/bump_pinned_tools.py: a release younger than the seven-day cooldown is refused, the
+# Linux asset the workflow runs is downloaded and hashed, and both pin lines are rewritten
+# together. The pull request then runs the same validate workflow that re-verifies every
+# checksum, and auto-merge lands it only once the required checks pass.
+#
+# Only the validate workflow's tool pins move here. A Server/ path (the Edge Function's
+# deno.lock, the deploy CLI) deploys production on merge, so those bumps stay a human decision.
+#
+# Actions are pinned to commit SHAs on purpose: a moving major tag is a supply chain risk.
+# The trailing comment records the version each SHA was verified at.
+on:
+  schedule:
+    - cron: "0 5 * * 1" # Mondays, 05:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-pinned-tools
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Bump the checksum-pinned CI tools
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # Block-mode egress: this job pushes a branch and opens a pull request with the bot token,
+      # and reaches only GitHub (the API, the release asset downloads and the push/pull-request
+      # endpoints). No third host is named because none is needed.
+      - name: Harden the runner (block egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            *.githubusercontent.com:443
+            *.actions.githubusercontent.com:443
+
+      # ORDER: the secrets are checked before anything runs and their absence fails the run -
+      # a notice here would leave every Monday green while the pinned scanners aged out.
+      - name: Check the bot app credentials
+        env:
+          APP_ID: ${{ secrets.CI_BOT_APP_ID }}
+          APP_PRIVATE_KEY: ${{ secrets.CI_BOT_APP_PRIVATE_KEY }}
+        run: |
+          if [ -z "${APP_ID:-}" ] || [ -z "${APP_PRIVATE_KEY:-}" ]; then
+            echo "::error::CI_BOT_APP_ID or CI_BOT_APP_PRIVATE_KEY is unset, so the weekly bump cannot open its pull request and the pinned scanners would age out; set both secrets as this workflow's header describes."
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The script is standard library only, so there is no install step: the bump and the
+      # suite that pins it run the exact same code. GH_TOKEN only reads the latest releases.
+      - name: Bump the pins
+        id: bump
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          status=0
+          python3 Tools/bump_pinned_tools.py || status=$?
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          if git diff --quiet -- .github/workflows/validate_game_data.yml; then
+            echo "moved=false" >> "$GITHUB_OUTPUT"
+          else
+            {
+              echo '### Pinned tool bump'
+              echo ''
+              echo '```diff'
+              git diff -- .github/workflows/validate_game_data.yml
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "moved=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Mint the bot token
+        id: bot_token
+        if: steps.bump.outputs.moved == 'true'
+        continue-on-error: true
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ secrets.CI_BOT_APP_ID }}
+          private-key: ${{ secrets.CI_BOT_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
+
+      # The push and the pull request both go through the App token: a branch pushed with
+      # GITHUB_TOKEN starts no `pull_request` workflow, so the required checks would never report
+      # on the bump the auto-merge waits for. Arming auto-merge with the App token matters for the
+      # same reason on the merge-queue side, so this step fails rather than falling back to
+      # GITHUB_TOKEN. The push carries GH_TOKEN too, because the git credential helper reads it,
+      # and GITHUB_TOKEN cannot push a workflow-file change at all - this bump rewrites
+      # validate_game_data.yml, which needs `workflows` write.
+      - name: Open or update the pull request
+        id: open
+        if: steps.bump.outputs.moved == 'true'
+        env:
+          BOT_TOKEN: ${{ steps.bot_token.outputs.token }}
+        run: |
+          set -euo pipefail
+          if [ -z "${BOT_TOKEN:-}" ]; then
+            echo "::error::no GitHub App token was minted for this run; cannot push the bump branch."
+            exit 1
+          fi
+          GH_TOKEN="$BOT_TOKEN" gh auth setup-git
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          branch="chore/bump-pinned-tools"
+          title="ci: bump the checksum-pinned CI tools"
+          body="Tools/bump_pinned_tools.py bumped the pinned gitleaks, actionlint, zizmor, ruff and osv-scanner pins to the newest releases older than the seven-day cooldown, recording each Linux asset's sha256. validate_game_data.yml re-verifies every checksum on this pull request."
+          git switch --force-create "$branch"
+          git add .github/workflows/validate_game_data.yml
+          git commit -m "$title"
+          GH_TOKEN="$BOT_TOKEN" git push --force --set-upstream origin "$branch"
+          if ! GH_TOKEN="$BOT_TOKEN" gh pr create --base main --head "$branch" --title "$title" --body "$body"; then
+            GH_TOKEN="$BOT_TOKEN" gh pr edit "$branch" --title "$title" --body "$body"
+          fi
+          pr="$(GH_TOKEN="$BOT_TOKEN" gh pr view "$branch" --json number --jq .number)"
+          if GH_TOKEN="$BOT_TOKEN" gh pr merge "$pr" --auto --merge; then
+            echo "armed auto-merge on PR #$pr with the GitHub App token."
+          else
+            echo "::error::the GitHub App token could not arm auto-merge on PR #$pr; GITHUB_TOKEN would start no merge_group checks on the bump, so the pull request waits for a human."
+            exit 1
+          fi
+
+      # A release list or asset that could not be read means a pinned scanner may be ageing out
+      # unseen: any bump the run did resolve was still proposed above, and the run then goes red.
+      - name: Fail when a release lookup failed
+        if: steps.bump.outputs.status != '0'
+        env:
+          BUMP_STATUS: ${{ steps.bump.outputs.status }}
+        run: |
+          echo "::error::Tools/bump_pinned_tools.py exited ${BUMP_STATUS}: an upstream release list or asset could not be read, so a pinned tool may be ageing out. Bumps that did resolve were still proposed above."
+          exit 1
+
+  # The scheduled run is the one nobody watches: a red Monday fails silently the moment a secret
+  # or the release list stops answering. A separate job (the shape release_client.yml's
+  # nightly-alert and both deploy-alert jobs use) keeps the bump job free of any job-level write
+  # permission, and its `always()` catches a timeout-cancelled bump too.
+  update-alert:
+    name: Report a failed pinned-tool bump
+    needs: [update]
+    if: ${{ always() && github.event_name == 'schedule' && (needs.update.result == 'failure' || needs.update.result == 'cancelled') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      # Block-mode egress: this job holds issues:write and reaches only the GitHub API through gh.
+      - name: Harden the runner (block egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+
+      - name: Open or update the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          EXISTING="$(gh issue list --state open --search 'Pinned tool bump failed in:title' --json number --jq '.[0].number // ""')"
+          BODY="The scheduled pinned-tool bump failed on ${GITHUB_SHA}, so the pinned scanners may be ageing out unseen. Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --body "$BODY"
+          else
+            gh issue create --title "Pinned tool bump failed on ${GITHUB_SHA}" --body "$BODY"
+          fi

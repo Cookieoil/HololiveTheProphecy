@@ -22,6 +22,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+import bump_pinned_tools as bump
+
 ROOT = Path(__file__).resolve().parent.parent
 WORKFLOWS = ROOT / ".github" / "workflows"
 
@@ -122,19 +124,19 @@ def checksum_verified_before_use(step_text: str, digest_var: str) -> bool:
         for line in step_text.splitlines()
         if line.strip() and not line.strip().startswith("#")
     ]
-    digest_at = next(
-        (
-            index
-            for index, line in enumerate(lines)
-            if "sha256sum -c -" in line and digest_var in line and "|| true" not in line
-        ),
-        -1,
-    )
-    if digest_at < 0:
+    verified = [
+        index
+        for index, line in enumerate(lines)
+        if "sha256sum -c -" in line
+        and digest_var in line
+        and "|| true" not in line
+        and ">/dev/null" not in line
+    ]
+    if not verified:
         return False
     markers = ("tar -x", "chmod +x", "--version", "--persona=regular", "scan source", "check Tools/")
-    executed_before = any(marker in line for line in lines[:digest_at] for marker in markers)
-    executed_after = any(marker in line for line in lines[digest_at + 1:] for marker in markers)
+    executed_before = any(marker in line for line in lines[:verified[0]] for marker in markers)
+    executed_after = any(marker in line for line in lines[verified[-1] + 1:] for marker in markers)
     return executed_after and not executed_before
 
 
@@ -214,11 +216,12 @@ check(
 project_job = job_block(validate, "project")
 project_step = dict(step_blocks(project_job)).get("Require every suite job to have passed", "")
 check(
-    "the project job keeps the Scripts and tests name and waits on both suite jobs",
+    "the project job keeps the Scripts and tests name, waits on both suite jobs and runs when a leg is cancelled",
     "  project:\n" in validate
     and "    name: Scripts and tests" in project_job
     and "    needs: [headless, ui]" in project_job
-    and "    if: ${{ !cancelled() }}" in project_job,
+    and "    if: ${{ always() }}" in project_job
+    and "!cancelled()" not in project_job,
     project_job[:200],
 )
 check(
@@ -310,20 +313,24 @@ sync_code = non_comment_lines(sync)
 sync_steps = dict(step_blocks(job_block(sync, "sync")))
 sync_check = sync_steps.get("Check the bot app credentials", "")
 sync_mint = sync_steps.get("Mint the bot token", "")
+sync_checkout = sync_steps.get("Checkout", "")
 check(
-    "Sync Localization's credential check disables minting and notices when either secret is unset",
-    credential_check_step(
-        sync_check,
-        "CI_BOT_APP_ID or CI_BOT_APP_PRIVATE_KEY is unset; GITHUB_TOKEN will arm auto-merge instead.",
-    ),
+    "Sync Localization's credential check fails the run when either bot app secret is unset",
+    "id: token" not in sync_check
+    and "APP_ID: ${{ secrets.CI_BOT_APP_ID }}" in sync_check
+    and "APP_PRIVATE_KEY: ${{ secrets.CI_BOT_APP_PRIVATE_KEY }}" in sync_check
+    and 'if [ -z "${APP_ID:-}" ] || [ -z "${APP_PRIVATE_KEY:-}" ]; then' in sync_check
+    and 'echo "::error::CI_BOT_APP_ID or CI_BOT_APP_PRIVATE_KEY is unset' in sync_check
+    and "exit 1" in sync_check
+    and "::notice::" not in sync_check,
     sync_check,
 )
 check(
-    "Sync Localization mints its merge token from the CI_BOT_APP_ID app credentials",
+    "Sync Localization mints its push token from the CI_BOT_APP_ID app credentials",
     app_token_uses in sync_mint
     and app_token_with in sync_mint
     and "id: bot_token" in sync_mint
-    and "if: steps.open.outputs.moved == 'true' && steps.token.outputs.enabled == 'true'" in sync_mint
+    and "if: steps.moved.outputs.moved == 'true'" in sync_mint
     and "continue-on-error: true" in sync_mint
     and mint_permissions(sync_mint)
     == {
@@ -333,16 +340,23 @@ check(
     sync_mint,
 )
 check(
-    "Sync Localization arms auto-merge with the minted token before falling back",
+    "Sync Localization pushes, opens the pull request and arms auto-merge with the minted app token",
     "BOT_TOKEN: ${{ steps.bot_token.outputs.token }}" in sync
-    and 'if [ -n "${BOT_TOKEN:-}" ] && GH_TOKEN="$BOT_TOKEN" gh pr merge "$pr" --auto --merge; then' in sync
-    and 'elif gh pr merge "$pr" --auto --merge; then' in sync,
+    and "persist-credentials: false" in sync_checkout
+    and 'GH_TOKEN="$BOT_TOKEN" gh auth setup-git' in sync
+    and 'GH_TOKEN="$BOT_TOKEN" git push --force --set-upstream origin chore/sync-localization' in sync
+    and 'if ! GH_TOKEN="$BOT_TOKEN" gh pr create --base main --head chore/sync-localization' in sync
+    and 'GH_TOKEN="$BOT_TOKEN" gh pr edit chore/sync-localization --title "$TITLE" --body "$BODY"'
+    in sync
+    and 'GH_TOKEN="$BOT_TOKEN" gh pr view chore/sync-localization --json number' in sync
+    and 'GH_TOKEN="$BOT_TOKEN" gh pr merge "$pr" --auto --merge' in sync
+    and "gh workflow run" not in sync,
 )
 check(
-    "Sync Localization announces the GITHUB_TOKEN fallback",
-    'elif gh pr merge "$pr" --auto --merge; then\n'
-    '            echo "::notice::the GitHub App token was unavailable or could not arm auto-merge; GITHUB_TOKEN armed PR #$pr instead."'
-    in sync,
+    "Sync Localization fails the run when no app token was minted instead of falling back to GITHUB_TOKEN",
+    'if [ -z "${BOT_TOKEN:-}" ]; then' in sync
+    and 'echo "::error::no GitHub App token was minted for this run' in sync
+    and "elif gh pr merge" not in sync,
 )
 check(
     "Sync Localization never passes --delete-branch on a command line",
@@ -420,6 +434,16 @@ check(
     "the rollback runs the pinned wrangler rollback non-interactively",
     "npx --no-install wrangler rollback --message" in rollback,
 )
+gateway_rollback = dict(step_blocks(job_block(gateway, "gateway"))).get(
+    "Roll back a failed production deploy", ""
+)
+check(
+    "the gateway rollback re-probes the rolled-back Worker and fails when it does not answer",
+    "GATEWAY_PROBE_URL: ${{ vars.GATEWAY_PROBE_URL || secrets.GATEWAY_PROBE_URL }}" in gateway_rollback
+    and "GATEWAY_PROBE_KEY: ${{ vars.GATEWAY_PROBE_KEY || secrets.GATEWAY_PROBE_KEY }}" in gateway_rollback
+    and 'if [ "$code" = "200" ]; then' in gateway_rollback
+    and "the rollback did not restore service" in gateway_rollback,
+)
 
 # release smoke-test contract
 release = read_workflow("release_client.yml")
@@ -488,44 +512,116 @@ check(
     and "Tools/workflow_contract_test.py" in preflight_text,
 )
 
+# ORDER: validate-static never waits on Godot; the `validate` aggregator keeps the check name.
+validate_aggregate = job_block(validate, "validate")
+validate_godot = job_block(validate, "validate-godot")
+validate_static = job_block(validate, "validate-static")
+validate_gate = dict(step_blocks(validate_aggregate)).get(
+    "Require both validate jobs to have passed", ""
+)
+check(
+    "the validate job keeps its id and has no name override, so the required check stays `validate`",
+    "  validate:\n" in validate and "\n    name:" not in validate_aggregate,
+    validate_aggregate[:200],
+)
+check(
+    "the validate aggregator needs both the Godot and static jobs and runs even when one is cancelled",
+    "    needs: [validate-godot, validate-static]" in validate_aggregate
+    and "    if: ${{ always() }}" in validate_aggregate
+    and "!cancelled()" not in validate_aggregate,
+    validate_aggregate[:300],
+)
+check(
+    "the validate aggregator fails unless both the Godot and static jobs succeeded",
+    "GODOT_RESULT: ${{ needs.validate-godot.result }}" in validate_gate
+    and "STATIC_RESULT: ${{ needs.validate-static.result }}" in validate_gate
+    and 'if [ "${GODOT_RESULT}" != "success" ]; then' in validate_gate
+    and 'if [ "${STATIC_RESULT}" != "success" ]; then' in validate_gate
+    and validate_gate.count("failed=1") == 2
+    and 'exit "$failed"' in validate_gate,
+    validate_gate[-200:],
+)
+check(
+    "the Godot data validation is its own job and the static job sets up no engine",
+    "    name: Godot data validation" in validate_godot
+    and 'run: godot --headless --path . "res://Tools/validator.tscn" -- --strict' in validate_godot
+    and "uses: ./.github/actions/setup-godot-project" not in validate_static
+    and "run: godot " not in validate_static,
+)
+static_steps = dict(step_blocks(validate_static))
+tool_cache = static_steps.get("Cache the checksum-verified CI tools", "")
+check(
+    "validate-static caches the pinned tool downloads under a workflow-file hash key",
+    "uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9" in tool_cache
+    and "path: ~/.cache/ci-tools" in tool_cache
+    and "key: ci-tools-${{ hashFiles('.github/workflows/validate_game_data.yml') }}" in tool_cache,
+    tool_cache,
+)
+for tool_step_name, tool_digest_var in (
+    ("Secret scan (gitleaks)", "GITLEAKS_SHA256"),
+    ("Workflow lint (actionlint)", "ACTIONLINT_SHA256"),
+    ("Workflow security (zizmor)", "ZIZMOR_SHA256"),
+    ("Python lint (ruff)", "RUFF_SHA256"),
+    ("Dependency vulnerability scan (osv-scanner)", "OSV_SHA256"),
+):
+    tool_step = static_steps.get(tool_step_name, "")
+    guard_at = tool_step.find(
+        f'if ! echo "${{{tool_digest_var}}}  ${{download}}" | sha256sum -c - >/dev/null 2>&1; then'
+    )
+    fetch_at = tool_step.find('curl -sSfL -o "$download"')
+    verify_at = tool_step.find(f'echo "${{{tool_digest_var}}}  ${{download}}" | sha256sum -c -\n')
+    check(
+        f"validate-static's {tool_step_name} fetches only when the cached download fails its sha256",
+        0 <= guard_at < fetch_at < verify_at
+        and checksum_verified_before_use(tool_step, tool_digest_var),
+        tool_step[:300],
+    )
+    download_line = next(
+        (line.strip() for line in tool_step.splitlines() if line.strip().startswith("download=")),
+        "",
+    )
+    check(
+        f"validate-static's {tool_step_name} downloads into the cached ~/.cache/ci-tools directory",
+        download_line.startswith('download="$HOME/.cache/ci-tools/'),
+        download_line,
+    )
+
 # supply-chain hardening contract
-validate_steps = dict(step_blocks(job_block(validate, "validate")))
-zizmor_step = validate_steps.get("Workflow security (zizmor)", "")
-osv_step = validate_steps.get("Dependency vulnerability scan (osv-scanner)", "")
-ruff_step = validate_steps.get("Python lint (ruff)", "")
+zizmor_step = static_steps.get("Workflow security (zizmor)", "")
+osv_step = static_steps.get("Dependency vulnerability scan (osv-scanner)", "")
+ruff_step = static_steps.get("Python lint (ruff)", "")
 check(
     "validate installs zizmor by version and verifies its sha256 before running it",
-    "ZIZMOR_VERSION=1.34.0" in validate
-    and "ZIZMOR_SHA256=00033f081cb32597a3b65c1eb127d463fa2ea3a568ff3f0c0a0b7eeb4c0fed50"
-    in validate
+    bump.current_pin(validate, "ZIZMOR") is not None
     and "/tmp/zizmor --persona=regular ." in validate
     and checksum_verified_before_use(zizmor_step, "ZIZMOR_SHA256"),
 )
 check(
     "validate runs osv-scanner over the deno SBOM and both npm lockfiles",
-    "OSV_VERSION=2.8.1" in validate
-    and "OSV_SHA256=57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f" in validate
+    bump.current_pin(validate, "OSV") is not None
     and "-L reports/deno-sbom.cdx.json" in validate
     and "-L Server/gateway/package-lock.json -L Tools/web_smoke/package-lock.json" in validate
     and checksum_verified_before_use(osv_step, "OSV_SHA256"),
 )
+jq_filter = (ROOT / ".github" / "osv" / "deno-lock-sbom.jq").read_text(encoding="utf-8")
 check(
     "the deno.lock to CycloneDX jq conversion reads only the installed remote set and refuses an empty SBOM",
     ".redirects" not in validate
+    and ".redirects" not in jq_filter
     and
-    r'esm\\.sh/(?:v[0-9]+/|stable/)?(?<name>@[^/@?]+/[^@/?]+|[^@/?]+)@(?<version>[0-9][^/?]*)' in validate
+    r'esm\\.sh/(?:v[0-9]+/|stable/)?(?<name>@[^/@?]+/[^@/?]+|[^@/?]+)@(?<version>[0-9][^/?]*)' in jq_filter
+    and "jq -f .github/osv/deno-lock-sbom.jq" in validate
     and "> reports/deno-sbom.cdx.json" in validate
     and "the deno.lock conversion produced no component" in validate,
 )
 check(
     "the SBOM filter errors on a remote key it cannot read and on npm entries instead of dropping them",
-    'error("deno.lock entries this SBOM filter cannot read' in validate
-    and "((.npm // {}) | keys | length)" in validate,
+    'error("deno.lock entries this SBOM filter cannot read' in jq_filter
+    and "((.npm // {}) | keys | length)" in jq_filter,
 )
 check(
     "validate installs ruff from the checksum-verified release tarball, not pip",
-    "RUFF_VERSION=0.17.6" in validate
-    and "RUFF_SHA256=3c8d5a4264558df8b1587ce32409b658069b6a1ef5bfe4d279431eb1db62a183" in validate
+    bump.current_pin(validate, "RUFF") is not None
     and "/tmp/ruff check Tools/ --config Tools/ruff.toml" in validate
     and checksum_verified_before_use(ruff_step, "RUFF_SHA256")
     and not any("pip install" in line for line in non_comment_lines(validate)),
@@ -618,6 +714,14 @@ harden_blocked = [
         ],
     ),
     (
+        "release_client.yml",
+        "nightly-alert",
+        [
+            "github.com:443",
+            "api.github.com:443",
+        ],
+    ),
+    (
         "sync_localization.yml",
         "sync",
         [
@@ -657,6 +761,109 @@ harden_blocked = [
             "*.actions.githubusercontent.com:443",
         ],
     ),
+    (
+        "update_pinned_tools.yml",
+        "update",
+        [
+            "github.com:443",
+            "api.github.com:443",
+            "*.githubusercontent.com:443",
+            "*.actions.githubusercontent.com:443",
+        ],
+    ),
+    (
+        "update_pinned_tools.yml",
+        "update-alert",
+        [
+            "github.com:443",
+            "api.github.com:443",
+        ],
+    ),
+    (
+        "dependency_audit.yml",
+        "audit",
+        [
+            "github.com:443",
+            "api.github.com:443",
+            "*.githubusercontent.com:443",
+            "*.actions.githubusercontent.com:443",
+            "api.osv.dev:443",
+            "osv-vulnerabilities.storage.googleapis.com:443",
+        ],
+    ),
+    (
+        "release_client.yml",
+        "publish",
+        [
+            "github.com:443",
+            "api.github.com:443",
+            "uploads.github.com:443",
+            "*.githubusercontent.com:443",
+            "*.actions.githubusercontent.com:443",
+            "*.blob.core.windows.net:443",
+            "tuf-repo-cdn.sigstore.dev:443",
+            "tuf-repo.github.com:443",
+            "rekor.sigstore.dev:443",
+            "storage.googleapis.com:443",
+            "*.itch.zone:443",
+            "itch.io:443",
+            "*.itch.io:443",
+        ],
+    ),
+    (
+        "ensure_main_validated.yml",
+        "ensure",
+        [
+            "github.com:443",
+            "api.github.com:443",
+        ],
+    ),
+    (
+        "deploy_server.yml",
+        "deploy-alert",
+        [
+            "github.com:443",
+            "api.github.com:443",
+        ],
+    ),
+    (
+        "deploy_gateway.yml",
+        "deploy-alert",
+        [
+            "github.com:443",
+            "api.github.com:443",
+        ],
+    ),
+    (
+        "balance_sim.yml",
+        "sweep",
+        [
+            "github.com:443",
+            "api.github.com:443",
+            "*.githubusercontent.com:443",
+            "*.actions.githubusercontent.com:443",
+            "*.blob.core.windows.net:443",
+        ],
+    ),
+    (
+        "balance_sim.yml",
+        "nightly-alert",
+        [
+            "github.com:443",
+            "api.github.com:443",
+        ],
+    ),
+    (
+        "triage.yml",
+        "intake",
+        [
+            "github.com:443",
+            "api.github.com:443",
+            "*.githubusercontent.com:443",
+            "*.actions.githubusercontent.com:443",
+            "*.blob.core.windows.net:443",
+        ],
+    ),
 ]
 for workflow_name, job_name, expected_hosts in harden_blocked:
     harden_step = dict(step_blocks(job_block(read_workflow(workflow_name), job_name))).get(
@@ -670,7 +877,8 @@ for workflow_name, job_name, expected_hosts in harden_blocked:
     )
 for workflow_name, job_name in (
     ("health_check.yml", "health"),
-    ("release_client.yml", "publish"),
+    ("validate_game_data.yml", "headless"),
+    ("validate_game_data.yml", "validate-static"),
 ):
     audit_step = dict(step_blocks(job_block(read_workflow(workflow_name), job_name))).get(
         "Harden the runner (audit egress)", ""
@@ -815,6 +1023,54 @@ check(
     and "EXPECTED_TRAFFIC: ${{ steps.poll.outputs.expect || 'unknown' }}" in health_check
     and "**critical: ${{ steps.verdict" not in health_check,
 )
+balance_sweep = job_block(balance, "sweep")
+balance_alert = job_block(balance, "nightly-alert")
+balance_alert_steps = dict(step_blocks(balance_alert))
+check(
+    "balance_sim keeps issues: write off the sweep job that runs pull-request code",
+    "    permissions:" not in balance_sweep
+    and all("issues: write" not in line for line in non_comment_lines(balance_sweep))
+    and "outputs:\n      repro: ${{ steps.repro.outputs.repro }}" in balance_sweep
+    and "id: repro" in balance_sweep
+    and "REPRO: ${{ needs.sweep.outputs.repro }}"
+    in balance_alert_steps.get("Open or update the failure issue", ""),
+    balance_sweep[:300],
+)
+check(
+    "balance_sim reports a failed or timed-out nightly sweep from its own issues: write job",
+    "    needs: [sweep]" in balance_alert
+    and "if: ${{ always() && github.event_name == 'schedule' && (needs.sweep.result == 'failure'"
+    " || needs.sweep.result == 'cancelled') }}" in balance_alert
+    and "    permissions:\n      contents: read\n      issues: write\n" in balance_alert
+    and "GH_REPO: ${{ github.repository }}"
+    in balance_alert_steps.get("Open or update the failure issue", ""),
+    balance_alert[:400],
+)
+health_steps = dict(step_blocks(job_block(health_check, "health")))
+health_issue_step = health_steps.get("Open or update the health issue", "")
+health_close_step = health_steps.get("Close the health issue when no critical check fires", "")
+check(
+    "health_check files one tracking issue for a failed probe, poll or critical finding even when ALERT_WEBHOOK_URL is unset",
+    "    permissions:\n      contents: read\n      issues: write\n" in job_block(health_check, "health")
+    and "Telemetry health check firing in:title" in health_issue_step
+    and 'gh issue create --title "Telemetry health check firing: ${subject}"' in health_issue_step
+    and 'gh issue comment "$EXISTING" --body "$BODY"' in health_issue_step
+    and "${GITHUB_SHA}" in health_issue_step
+    and "${{ github.sha }}" not in health_check
+    and "GH_REPO: ${{ github.repository }}" in health_issue_step
+    and "steps.verdict.outputs.warning" not in health_issue_step,
+    health_issue_step[-300:],
+)
+check(
+    "health_check closes the tracking issue once the probe, poll and critical checks are quiet",
+    "Telemetry health check firing in:title" in health_close_step
+    and "steps.probe.outcome == 'success'" in health_close_step
+    and "steps.poll.outcome == 'success'" in health_close_step
+    and "steps.verdict.outputs.critical == '0'" in health_close_step
+    and "steps.verdict.outputs.warning" not in health_close_step
+    and 'gh issue close "$EXISTING"' in health_close_step,
+    health_close_step[-300:],
+)
 
 # dependency automation
 dependabot_config = (ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8")
@@ -900,10 +1156,11 @@ check(
 
 # least-privilege permissions: the top-level token is read-only, writes live on the job
 check(
-    "sync_localization keeps the top-level token read-only and scopes the writes to the job",
+    "sync_localization keeps the token read-only and writes only through the minted app token",
     "\npermissions:\n  contents: read\n" in sync
-    and "    permissions:\n      contents: write\n      pull-requests: write\n" in sync
-    and "\n  contents: write\n" not in sync.split("jobs:", 1)[0],
+    and "    permissions:" not in sync.split("jobs:", 1)[1]
+    and "\n  contents: write\n" not in sync.split("jobs:", 1)[0]
+    and "actions: write" not in sync,
 )
 update = read_workflow("update_pr_branches.yml")
 check(
@@ -913,14 +1170,233 @@ check(
     and "\n  pull-requests: write\n" not in update.split("jobs:", 1)[0],
 )
 
-# published release assets are immutable evidence, not something a re-run overwrites
+# ORDER: immutable releases lock a published tag and its assets; only the prerelease flag can move.
+publish_steps = dict(step_blocks(publish))
+release_step = publish_steps.get("Create or update GitHub release", "")
+verify_step = publish_steps.get("Verify the archives (SHA256SUMS and build provenance)", "")
 check(
-    "release_client only rewrites assets on a prerelease and verifies a published release's asset set",
-    'IS_PRERELEASE="$(gh release view "$TAG"' in publish
-    and 'if [ "$IS_PRERELEASE" = "true" ]; then' in publish
-    and 'EXISTING="$(gh release view "$TAG"' in publish
-    and "refusing to write over a published release" in publish,
+    "publish re-verifies the downloaded archives' checksums and provenance before creating a release",
+    "sha256sum -c SHA256SUMS.txt" in verify_step
+    and 'gh attestation verify "$archive" --repo "$GITHUB_REPOSITORY"' in verify_step
+    and "shopt -s nullglob" in verify_step
+    and "archives=(dist/HololiveTheProphecy-*.zip)" in verify_step
+    and '[ "${#archives[@]}" -lt 1 ]' in verify_step
+    and 'for archive in "${archives[@]}"' in verify_step
+    and "GH_TOKEN: ${{ github.token }}" in verify_step
+    and "      attestations: read" in publish
+    and 0 <= publish.find("- name: Verify the archives (SHA256SUMS and build provenance)")
+    < publish.find("- name: Create or update GitHub release"),
+    verify_step,
 )
+mismatch_at = release_step.find('if [ "$EXISTING" != "$EXPECTED" ]; then')
+mismatch_branch = (
+    release_step[mismatch_at:release_step.find("is published with every asset", mismatch_at)]
+    if mismatch_at >= 0
+    else ""
+)
+draft_at = release_step.find('if [ "$IS_DRAFT" = "true" ]; then')
+draft_branch = (
+    release_step[draft_at:mismatch_at] if 0 <= draft_at < mismatch_at else ""
+)
+check(
+    "release_client never rewrites a published release's assets (immutable releases)",
+    'IS_DRAFT="$(gh release view "$TAG"' in release_step
+    and 'IS_PRERELEASE="$(gh release view "$TAG"' in release_step
+    and 'EXISTING="$(gh release view "$TAG"' in release_step
+    and mismatch_at >= 0
+    and "exit 1" in mismatch_branch
+    and "refusing to write over a published release" in mismatch_branch
+    and "immutable releases cannot be rewritten" in mismatch_branch
+    and "is published with every asset" not in mismatch_branch
+    and "--clobber" not in publish
+    and 'gh release edit "$TAG" --prerelease=false' in publish,
+    mismatch_branch or release_step[-300:],
+)
+check(
+    "release_client refuses a leftover draft release instead of treating it as published",
+    draft_at >= 0
+    and "exit 1" in draft_branch
+    and "draft" in draft_branch
+    and "immutable releases cannot be rewritten" not in draft_branch
+    and "already published" not in draft_branch,
+    draft_branch or release_step[:300],
+)
+check(
+    "release_client scopes the publish job to the protected release environment",
+    "    environment: release" in publish and "on the `release` environment" in release,
+)
+itch_step = publish_steps.get("Push to itch.io (optional)", "")
+check(
+    "release_client's itch upload pushes the published release's own assets, checked against SHA256SUMS.txt",
+    'gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$assets"' in itch_step
+    and 'sha256sum -c SHA256SUMS.txt' in itch_step
+    and "if gh release view" not in itch_step
+    and "assets=dist" not in itch_step
+    and itch_step.count('butler push "$assets/') == 3
+    and "GH_TOKEN: ${{ github.token }}" in itch_step,
+    itch_step[-300:],
+)
+nightly_alert = job_block(release, "nightly-alert")
+nightly_issue = dict(step_blocks(nightly_alert)).get("Open or update the failure issue", "")
+check(
+    "release_client's nightly rehearsal reports a failed or cancelled job on one issue",
+    "    needs: [version, build, windows-smoke, web-smoke]" in nightly_alert
+    and "    if: ${{ always() && github.event_name == 'schedule' && (needs.version.result != 'success' || needs.build.result != 'success' || needs.windows-smoke.result != 'success' || needs.web-smoke.result != 'success') }}"
+    in nightly_alert
+    and "Nightly release rehearsal failed in:title" in nightly_issue
+    and "${GITHUB_SHA}" in nightly_issue
+    and "${{ github.sha }}" not in nightly_alert
+    and "GH_REPO: ${{ github.repository }}" in nightly_issue
+    and 'if [ -n "$EXISTING" ]; then\n'
+    '            gh issue comment "$EXISTING" --body "$BODY"\n'
+    "          else\n"
+    '            gh issue create --title "Nightly release rehearsal failed on ${GITHUB_SHA}" --body "$BODY"\n'
+    "          fi" in nightly_issue,
+    nightly_alert[:300],
+)
+
+# ORDER: the weekly bump pushes and opens its PR with the App token so required checks run on it.
+update_tools = read_workflow("update_pinned_tools.yml")
+update_tools_job = job_block(update_tools, "update")
+update_tools_steps = dict(step_blocks(update_tools_job))
+update_check = update_tools_steps.get("Check the bot app credentials", "")
+update_checkout = update_tools_steps.get("Checkout", "")
+update_bump = update_tools_steps.get("Bump the pins", "")
+update_mint = update_tools_steps.get("Mint the bot token", "")
+update_open = update_tools_steps.get("Open or update the pull request", "")
+update_fail = update_tools_steps.get("Fail when a release lookup failed", "")
+check(
+    "Update Pinned Tools' credential check fails the run when either bot app secret is unset",
+    "APP_ID: ${{ secrets.CI_BOT_APP_ID }}" in update_check
+    and "APP_PRIVATE_KEY: ${{ secrets.CI_BOT_APP_PRIVATE_KEY }}" in update_check
+    and 'if [ -z "${APP_ID:-}" ] || [ -z "${APP_PRIVATE_KEY:-}" ]; then' in update_check
+    and 'echo "::error::CI_BOT_APP_ID or CI_BOT_APP_PRIVATE_KEY is unset' in update_check
+    and "exit 1" in update_check
+    and "::notice::" not in update_check,
+    update_check,
+)
+check(
+    "Update Pinned Tools mints its push token from the CI_BOT_APP_ID app credentials",
+    "id: bot_token" in update_mint
+    and "uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0"
+    in update_mint
+    and "app-id: ${{ secrets.CI_BOT_APP_ID }}" in update_mint
+    and "private-key: ${{ secrets.CI_BOT_APP_PRIVATE_KEY }}" in update_mint
+    and "        if: steps.bump.outputs.moved == 'true'\n" in update_mint
+    and "continue-on-error: true" in update_mint
+    and sorted(
+        line.strip() for line in update_mint.splitlines() if line.strip().startswith("permission-")
+    )
+    == [
+        "permission-contents: write",
+        "permission-pull-requests: write",
+        "permission-workflows: write",
+    ],
+    update_mint,
+)
+check(
+    "Update Pinned Tools pushes and opens its pull request with the minted app token",
+    "        if: steps.bump.outputs.moved == 'true'\n" in update_open
+    and "persist-credentials: false" in update_checkout
+    and 'if [ -z "${BOT_TOKEN:-}" ]; then' in update_open
+    and 'GH_TOKEN="$BOT_TOKEN" gh auth setup-git' in update_open
+    and 'GH_TOKEN="$BOT_TOKEN" git push --force --set-upstream origin "$branch"' in update_open
+    and 'GH_TOKEN="$BOT_TOKEN" gh pr create' in update_open
+    and 'GH_TOKEN="$BOT_TOKEN" gh pr merge "$pr" --auto --merge' in update_open,
+    update_open,
+)
+check(
+    "Update Pinned Tools fails the run rather than arming auto-merge with GITHUB_TOKEN",
+    "elif gh pr merge" not in update_open
+    and "::error::the GitHub App token could not arm auto-merge" in update_open
+    and "exit 1" in update_open,
+    update_open[-400:],
+)
+check(
+    "Update Pinned Tools fails the run when the bump script could not read an upstream release",
+    'python3 Tools/bump_pinned_tools.py || status=$?' in update_bump
+    and 'echo "status=$status" >> "$GITHUB_OUTPUT"' in update_bump
+    and "        if: steps.bump.outputs.status != '0'\n" in update_fail
+    and "BUMP_STATUS: ${{ steps.bump.outputs.status }}" in update_fail
+    and "exited ${BUMP_STATUS}:" in update_fail
+    and "exit 1" in update_fail,
+    update_fail,
+)
+check(
+    "Update Pinned Tools computes moved from the workflow-file diff, not unconditionally",
+    'if git diff --quiet -- .github/workflows/validate_game_data.yml; then\n'
+    '            echo "moved=false" >> "$GITHUB_OUTPUT"\n'
+    "          else\n" in update_bump
+    and '            echo "moved=true" >> "$GITHUB_OUTPUT"\n'
+    "          fi" in update_bump
+    and update_bump.count('echo "moved=true" >> "$GITHUB_OUTPUT"') == 1
+    and update_bump.count('echo "moved=false" >> "$GITHUB_OUTPUT"') == 1
+    and update_bump.index('echo "moved=true"') > update_bump.index('echo "moved=false"'),
+    update_bump[-400:],
+)
+python_tooling = dict(step_blocks(validate_static)).get("Python tooling tests", "")
+python_tooling_runs = [
+    line.strip() for line in non_comment_lines(python_tooling) if line.strip()
+]
+check(
+    "Update Pinned Tools bumps the pins with the script and opens nothing when no pin moved",
+    "python3 Tools/bump_pinned_tools.py" in update_tools_job
+    and "Tools/bump_pinned_tools_test.py \\" in python_tooling_runs
+    and "Tools/bump_pinned_tools_test.py" in preflight_text,
+    f"{python_tooling_runs[-6:]}",
+)
+check(
+    "Update Pinned Tools pins its actions, blocks egress and keeps the top-level token read-only",
+    sha_pins(
+        update_tools,
+        "actions/checkout",
+        "step-security/harden-runner",
+        "actions/create-github-app-token",
+    )
+    and "\npermissions:\n  contents: read\n" in update_tools
+    and "egress-policy: block" in update_tools_job
+    and "    permissions:" not in update_tools_job,
+)
+update_tools_alert_job = job_block(update_tools, "update-alert")
+update_tools_alert_issue = dict(step_blocks(update_tools_alert_job)).get(
+    "Open or update the failure issue", ""
+)
+check(
+    "Update Pinned Tools reports a failed scheduled bump from its own job, so the bump job holds no write",
+    "needs: [update]" in update_tools_alert_job
+    and "if: ${{ always() && github.event_name == 'schedule' && (needs.update.result == 'failure'"
+    " || needs.update.result == 'cancelled') }}" in update_tools_alert_job
+    and "    permissions:\n      contents: read\n      issues: write\n" in update_tools_alert_job
+    and "Pinned tool bump failed in:title" in update_tools_alert_issue
+    and 'gh issue create --title "Pinned tool bump failed on ${GITHUB_SHA}"'
+    in update_tools_alert_issue
+    and 'gh issue comment "$EXISTING" --body "$BODY"' in update_tools_alert_issue,
+    update_tools_alert_job[:400],
+)
+deploy_alert_cases = (
+    ("deploy_server.yml", "Deploy Server failed"),
+    ("deploy_gateway.yml", "Deploy Edge Gateway failed"),
+)
+for workflow_name, issue_prefix in deploy_alert_cases:
+    deploy_alert_job = job_block(read_workflow(workflow_name), "deploy-alert")
+    deploy_alert_issue = dict(step_blocks(deploy_alert_job)).get(
+        "Open or update the failure issue", ""
+    )
+    check(
+        f"{workflow_name}'s deploy-alert job files one issue for a failed or cancelled deploy, with its own issues: write",
+        "    needs: [staging, production]" in deploy_alert_job
+        and "    if: ${{ always() && (needs.staging.result == 'failure'"
+        " || needs.production.result == 'failure' || needs.staging.result == 'cancelled'"
+        " || needs.production.result == 'cancelled') }}" in deploy_alert_job
+        and "    permissions:\n      contents: read\n      issues: write\n" in deploy_alert_job
+        and f"'{issue_prefix} in:title'" in deploy_alert_issue
+        and f'gh issue create --title "{issue_prefix} on ${{GITHUB_SHA}}"' in deploy_alert_issue
+        and 'gh issue comment "$EXISTING" --body "$BODY"' in deploy_alert_issue
+        and "STAGING_RESULT: ${{ needs.staging.result }}" in deploy_alert_issue
+        and "PRODUCTION_RESULT: ${{ needs.production.result }}" in deploy_alert_issue
+        and "GH_REPO: ${{ github.repository }}" in deploy_alert_issue,
+        deploy_alert_job[:400],
+    )
 
 
 def trigger_block(text: str) -> str:
@@ -983,6 +1459,123 @@ for workflow_name, heavy_job, path_regex in gatekeeper_cases:
         and "the changed-paths job did not succeed" in heavy_block,
     )
 
+# weekly dependency audit: a scheduled sweep over the same three lockfiles validate scans
+dependency_audit = read_workflow("dependency_audit.yml")
+dependency_audit_job = job_block(dependency_audit, "audit")
+dependency_audit_steps = dict(step_blocks(dependency_audit_job))
+dependency_audit_triggers = trigger_block(dependency_audit)
+dependency_audit_trigger_keys = {
+    line.strip()[:-1] for line in dependency_audit_triggers.splitlines() if re.fullmatch(r"  [A-Za-z_]+:\s*", line)
+}
+check(
+    "dependency_audit runs weekly on a schedule and by dispatch, with a read-only workflow token",
+    dependency_audit_trigger_keys == {"schedule", "workflow_dispatch"}
+    and '- cron: "50 4 * * 1"' in dependency_audit_triggers
+    and "\npermissions:\n  contents: read\n" in dependency_audit
+    and "    permissions:\n      contents: read\n      issues: write\n" in dependency_audit_job,
+    f"triggers={sorted(dependency_audit_trigger_keys)}",
+)
+update_tools_triggers = trigger_block(update_tools)
+update_tools_trigger_keys = {
+    line.strip()[:-1] for line in update_tools_triggers.splitlines() if re.fullmatch(r"  [A-Za-z_]+:\s*", line)
+}
+check(
+    "update_pinned_tools runs weekly on a schedule and by dispatch",
+    update_tools_trigger_keys == {"schedule", "workflow_dispatch"}
+    and '- cron: "0 5 * * 1"' in update_tools_triggers,
+    update_tools_triggers,
+)
+check(
+    "dependency_audit reads the osv-scanner pin out of validate_game_data.yml instead of pinning it twice",
+    "validate_game_data.yml" in dependency_audit_job
+    and "OSV_VERSION" in dependency_audit_job
+    and "OSV_SHA256" in dependency_audit_job
+    and re.search(r"(?m)^\s*OSV_VERSION=[^\s]", dependency_audit) is None
+    and re.search(r"(?m)^\s*OSV_SHA256=[^\s]", dependency_audit) is None,
+)
+osv_install_step = dependency_audit_steps.get("Install osv-scanner (checksum-verified)", "")
+check(
+    "dependency_audit verifies the downloaded osv-scanner checksum before running it",
+    checksum_verified_before_use(osv_install_step, "OSV_SHA")
+    and 'curl -sSfL -o "${download}"' in osv_install_step
+    and "https://github.com/google/osv-scanner/releases/download/v${OSV_VERSION}/osv-scanner_linux_amd64"
+    in osv_install_step
+    and "timeout-minutes: 3" in osv_install_step
+    and "timeout-minutes: 5" in dependency_audit_steps.get("Scan the lockfiles", ""),
+)
+check(
+    "dependency_audit scans the shared deno SBOM and both npm lockfiles and gates on the osv exit status",
+    "jq -f .github/osv/deno-lock-sbom.jq" in dependency_audit_job
+    and "-L reports/deno-sbom.cdx.json" in dependency_audit_job
+    and "-L Server/gateway/package-lock.json -L Tools/web_smoke/package-lock.json" in dependency_audit_job
+    and 'echo "status=${status}" >> "$GITHUB_OUTPUT"' in dependency_audit_job
+    and "the deno.lock conversion produced no component" in dependency_audit_job,
+)
+audit_issue_step = dependency_audit_steps.get("Open or update the advisory issue", "")
+audit_close_step = dependency_audit_steps.get(
+    "Close the advisory issue when the lockfiles scan clean", ""
+)
+check(
+    "dependency_audit opens or comments on one issue and fails the run when the scan is not clean",
+    "Dependency advisory sweep in:title" in audit_issue_step
+    and "gh issue create --title" in audit_issue_step
+    and 'gh issue comment "$EXISTING"' in audit_issue_step
+    and "exit 1" in audit_issue_step
+    and "${GITHUB_SHA}" in audit_issue_step
+    and "${{ github.sha }}" not in dependency_audit
+    and "if: ${{ !cancelled() && (steps.scan.outcome != 'success'"
+    " || steps.scan.outputs.status != '0') }}" in audit_issue_step
+    and "steps.scan.outcome ==" not in audit_issue_step
+    and "GH_REPO: ${{ github.repository }}" in audit_issue_step,
+)
+check(
+    "dependency_audit closes the advisory issue once the lockfiles scan clean",
+    "Dependency advisory sweep in:title" in audit_close_step
+    and 'gh issue close "$EXISTING"' in audit_close_step
+    and "if: ${{ !cancelled() && steps.scan.outcome == 'success' && steps.scan.outputs.status == '0' }}"
+    in audit_close_step,
+)
+check(
+    "dependency_audit pins its actions and blocks egress",
+    sha_pins(dependency_audit, "actions/checkout", "step-security/harden-runner")
+    and "persist-credentials: false" in dependency_audit
+    and "egress-policy: block" in dependency_audit_job,
+)
+
+# ensure_main_validated: a failed run is not a pass, one retry, one deduped issue per head
+ensure_main = read_workflow("ensure_main_validated.yml")
+ensure_main_job = job_block(ensure_main, "ensure")
+ensure_main_steps = dict(step_blocks(ensure_main_job))
+ensure_check_step = ensure_main_steps.get("Check the main head commit", "")
+ensure_issue_step = ensure_main_steps.get("Open or update the failure issue", "")
+ensure_close_step = ensure_main_steps.get("Close the failure issue once a head passed", "")
+check(
+    "ensure_main_validated retries once and only a successful run counts as validated",
+    "if printf '%s\\n' \"$runs\" | awk -F '\\t' 'NF && $2 == \"success\" { found=1 } "
+    "END { exit !found }'; then" in ensure_check_step
+    and '[ "$count" -lt 2 ]' in ensure_check_step
+    and 'gh workflow run validate_game_data.yml --repo "$GITHUB_REPOSITORY" --ref main'
+    in ensure_check_step
+    and 'echo "verdict=failing" >> "$GITHUB_OUTPUT"' in ensure_check_step,
+    ensure_check_step[-400:],
+)
+check(
+    "ensure_main_validated's failure issue body carries the per-head marker and the lookup reads it too",
+    'MARKER="<!-- ensure-main-validated:${HEAD_SHA} -->"' in ensure_issue_step
+    and 'BODY="${MARKER}"' in ensure_issue_step
+    and "--json body,comments" in ensure_issue_step
+    and "[.body, (.comments[].body)] | map(select(contains(" in ensure_issue_step
+    and 'gh issue create --title "Validate Game Data failed on main ${HEAD_SHA}" --body "$BODY"'
+    in ensure_issue_step
+    and 'gh issue comment "$EXISTING" --body "$BODY"' in ensure_issue_step,
+    ensure_issue_step[-400:],
+)
+check(
+    "ensure_main_validated closes the failure issue once the head passes",
+    "if: steps.check.outputs.verdict == 'passed'" in ensure_close_step
+    and 'gh issue close "$EXISTING"' in ensure_close_step,
+)
+
 # deploy gates: the commit carries its own check runs; a failed probe rolls the function back
 deploy_server = read_workflow("deploy_server_environment.yml")
 deploy_server_entry = read_workflow("deploy_server.yml")
@@ -1005,6 +1598,18 @@ check(
     and "supabase functions deploy telemetry-ingest --yes" in deploy_rollback,
 )
 check(
+    "deploy_server's rollback re-probes the restored function and fails when it still does not answer",
+    "SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY || secrets.SUPABASE_PUBLISHABLE_KEY }}"
+    in deploy_rollback
+    and "TARGET_ENVIRONMENT: ${{ inputs.target_environment }}" in deploy_rollback
+    and 'if [ "$code" = "405" ]; then' in deploy_rollback
+    and "the rollback did not restore service" in deploy_rollback
+    and "the rollback was not re-probed" in deploy_rollback
+    and 'key="$(trim "${SUPABASE_PUBLISHABLE_KEY:-}")"' in deploy_rollback
+    and 'key="$(trim "${SUPABASE_PUBLISHABLE_KEY:-}")"'
+    in deploy_server_steps.get("Probe the deployed endpoint", ""),
+)
+check(
     "deploy_server's probe records the HTTP code the rollback keys on",
     "id: probe" in deploy_server
     and 'echo "http_code=${code}" >> "$GITHUB_OUTPUT"' in deploy_server
@@ -1024,6 +1629,17 @@ check(
     "balance_sim still replays 200 seeds on the nightly schedule",
     "--seeds 200 --max-turns 50" in balance
     and "if: github.event_name == 'schedule'" in balance,
+)
+server_e2e = read_workflow("server_e2e.yml")
+supabase_cli_pins = [
+    re.search(r"supabase/setup-cli@([0-9a-f]{40})[^\n]*\n\s+with:\n\s+version:\s*([0-9.]+)", text)
+    for text in (server_e2e, deploy_server)
+]
+check(
+    "server_e2e and deploy_server_environment pin the same supabase/setup-cli commit and version",
+    all(pin is not None for pin in supabase_cli_pins)
+    and len({pin.groups() for pin in supabase_cli_pins if pin is not None}) == 1,
+    f"pins={[pin.groups() if pin else None for pin in supabase_cli_pins]}",
 )
 
 def indented_block(text: str, header_pattern: str, indent: int) -> list[str]:
@@ -1303,6 +1919,152 @@ if bash_exec:
             for rc, log in rolled_back.values()
         ),
         f"left={left_in_place} rolled={rolled_back}",
+    )
+    rollback_probe_stubs = rollback_stubs + (
+        'curl() {\n  printf "%s" "${STUB_HTTP_CODE:-405}"\n  return 0\n}\n'
+        "sleep() {\n  :\n}\n"
+    )
+    rollback_probe_env = {
+        "PROBE_HTTP_CODE": "500",
+        "SUPABASE_PROJECT_REF": "a" * 20,
+        "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_x",
+        "TARGET_ENVIRONMENT": "staging",
+    }
+    rollback_restored = run_workflow_script(
+        rollback_script, rollback_probe_stubs, {**rollback_probe_env, "STUB_HTTP_CODE": "405"}
+    )
+    rollback_broken = run_workflow_script(
+        rollback_script, rollback_probe_stubs, {**rollback_probe_env, "STUB_HTTP_CODE": "503"}
+    )
+    rollback_nokey = run_workflow_script(
+        rollback_script,
+        rollback_probe_stubs,
+        {"PROBE_HTTP_CODE": "500", "SUPABASE_PROJECT_REF": "a" * 20, "TARGET_ENVIRONMENT": "staging"},
+    )
+    check(
+        "deploy_server's rollback re-probes the restored function and fails when it still does not answer",
+        rollback_restored[0] == 0
+        and "restored telemetry-ingest is live again" in rollback_restored[1]
+        and rollback_broken[0] != 0
+        and "the rollback did not restore service" in rollback_broken[1]
+        and rollback_nokey[0] == 0
+        and "the rollback was not re-probed" in rollback_nokey[1],
+        f"restored={rollback_restored} broken={rollback_broken} nokey={rollback_nokey}",
+    )
+    rollback_curl_recording_stubs = rollback_stubs + (
+        "curl() {\n"
+        '  for a in "$@"; do printf "curl-arg=[%s]\\n" "$a" >> "$CALL_LOG"; done\n'
+        '  printf "%s" "${STUB_HTTP_CODE:-405}"\n'
+        "  return 0\n"
+        "}\n"
+        "sleep() {\n  :\n}\n"
+    )
+    rollback_padded = run_workflow_script(
+        rollback_script,
+        rollback_curl_recording_stubs,
+        {
+            **rollback_probe_env,
+            "SUPABASE_PUBLISHABLE_KEY": " sb_publishable_x\n",
+            "STUB_HTTP_CODE": "405",
+        },
+    )
+    check(
+        "deploy_server's rollback re-probe trims a padded publishable key before curl sees it",
+        rollback_padded[0] == 0
+        and "curl-arg=[apikey: sb_publishable_x]" in rollback_padded[1]
+        and "curl-arg=[Authorization: Bearer sb_publishable_x]" in rollback_padded[1]
+        and "curl-arg=[https://aaaaaaaaaaaaaaaaaaaa.supabase.co/functions/v1/telemetry-ingest]"
+        in rollback_padded[1]
+        and "curl-arg=[-X]" not in rollback_padded[1]
+        and "curl-arg=[--data]" not in rollback_padded[1],
+        rollback_padded[1][-300:],
+    )
+    gateway_rollback_script = step_run_script(deploy_gateway_job, "Roll back a failed production deploy")
+    gateway_rollback_stubs = (
+        'npx() {\n  printf "npx %s\\n" "$*" >> "$CALL_LOG"\n}\n'
+        "curl() {\n"
+        '  for a in "$@"; do printf "curl-arg=[%s]\\n" "$a" >> "$CALL_LOG"; done\n'
+        '  printf "%s" "${STUB_HTTP_CODE:-200}"\n'
+        "  return 0\n"
+        "}\n"
+        "sleep() {\n  :\n}\n"
+    )
+    gateway_rollback_env = {
+        "TARGET_ENVIRONMENT": "staging",
+        "GATEWAY_PROBE_URL": "https://elsewhere.example/telemetry-ingest",
+        "GATEWAY_PROBE_KEY": "sb_publishable_x",
+    }
+    gateway_restored = run_workflow_script(
+        gateway_rollback_script,
+        gateway_rollback_stubs,
+        {**gateway_rollback_env, "STUB_HTTP_CODE": "200"},
+    )
+    gateway_broken = run_workflow_script(
+        gateway_rollback_script,
+        gateway_rollback_stubs,
+        {**gateway_rollback_env, "STUB_HTTP_CODE": "503"},
+    )
+    gateway_unprobeable = run_workflow_script(
+        gateway_rollback_script,
+        gateway_rollback_stubs,
+        {"TARGET_ENVIRONMENT": "staging", "GATEWAY_PROBE_URL": "", "GATEWAY_PROBE_KEY": ""},
+    )
+    check(
+        "the gateway rollback re-probes the Worker with the deploy probe's own request and fails when it does not answer",
+        gateway_restored[0] == 0
+        and "wrangler rollback --message" in gateway_restored[1]
+        and "previous version is live" in gateway_restored[1]
+        and "curl-arg=[-X]" in gateway_restored[1]
+        and "curl-arg=[POST]" in gateway_restored[1]
+        and "curl-arg=[--data]" in gateway_restored[1]
+        and "curl-arg=[{}]" in gateway_restored[1]
+        and "curl-arg=[apikey: sb_publishable_x]" in gateway_restored[1]
+        and "curl-arg=[https://elsewhere.example/telemetry-ingest]" in gateway_restored[1]
+        and gateway_broken[0] != 0
+        and "the rollback did not restore service" in gateway_broken[1]
+        and gateway_unprobeable[0] == 0
+        and "no probe endpoint/key" in gateway_unprobeable[1],
+        f"restored={gateway_restored} broken={gateway_broken} unprobeable={gateway_unprobeable}",
+    )
+    verify_script = step_run_script(publish, "Verify the archives (SHA256SUMS and build provenance)")
+    verify_prelude = (
+        'sha256sum() {\n  printf "sha256sum %s\\n" "$*" >> "$CALL_LOG"\n  return 0\n}\n'
+        'gh() {\n  printf "gh %s\\n" "$*" >> "$CALL_LOG"\n  return 0\n}\n'
+    )
+    release_empty = Path(tempfile.mkdtemp(prefix="wf-contract-release-"))
+    (release_empty / "dist").mkdir()
+    (release_empty / "dist" / "SHA256SUMS.txt").write_text("", encoding="utf-8")
+    verify_no_archive = run_workflow_script(verify_script, verify_prelude, {}, cwd=release_empty)
+    release_filled = Path(tempfile.mkdtemp(prefix="wf-contract-release-"))
+    (release_filled / "dist").mkdir()
+    (release_filled / "dist" / "SHA256SUMS.txt").write_text("", encoding="utf-8")
+    (release_filled / "dist" / "HololiveTheProphecy-web.zip").write_text("", encoding="utf-8")
+    verify_one_archive = run_workflow_script(verify_script, verify_prelude, {}, cwd=release_filled)
+    verify_sha_fail = run_workflow_script(
+        verify_script,
+        'sha256sum() {\n  printf "sha256sum %s\\n" "$*" >> "$CALL_LOG"\n  return 1\n}\n'
+        'gh() {\n  printf "gh %s\\n" "$*" >> "$CALL_LOG"\n  return 0\n}\n',
+        {},
+        cwd=release_filled,
+    )
+    verify_attest_fail = run_workflow_script(
+        verify_script,
+        'sha256sum() {\n  printf "sha256sum %s\\n" "$*" >> "$CALL_LOG"\n  return 0\n}\n'
+        'gh() {\n  printf "gh %s\\n" "$*" >> "$CALL_LOG"\n  return 1\n}\n',
+        {},
+        cwd=release_filled,
+    )
+    check(
+        "publish's archive verification fails on an empty artifact set, a bad checksum or an unattested archive",
+        verify_no_archive[0] != 0
+        and "no HololiveTheProphecy-*.zip archive in dist" in verify_no_archive[1]
+        and verify_one_archive[0] == 0
+        and "gh attestation verify dist/HololiveTheProphecy-web.zip --repo owner/repo"
+        in verify_one_archive[1]
+        and verify_sha_fail[0] != 0
+        and verify_attest_fail[0] != 0,
+        f"empty={verify_no_archive} filled={verify_one_archive}"
+        f" shafail={verify_sha_fail[0]} attestfail={verify_attest_fail[0]}",
     )
     guard_script = step_run_script(job_block(deploy_server, "supabase"), "Guard the staging target")
     pooler_url = (
@@ -1605,6 +2367,49 @@ if bash_exec:
         and "--skip-reason" in fresh_review_bot[1]
         and "--review review.md" not in fresh_review_bot[1],
         fresh_review_bot[1][-300:],
+    )
+    ensure_issue_script = step_run_script(ensure_main_job, "Open or update the failure issue")
+    ensure_issue_stubs = (
+        "gh() {\n"
+        '  printf "gh %s\\n" "$*" >> "$CALL_LOG"\n'
+        '  case "$1 $2" in\n'
+        '    "issue list") printf "%s\\n" "${STUB_EXISTING:-}" ;;\n'
+        '    "issue view") printf "%s\\n" "${STUB_SEEN:-0}" ;;\n'
+        "  esac\n"
+        "  return 0\n"
+        "}\n"
+    )
+    ensure_issue_env = {
+        "HEAD_SHA": "abc123",
+        "RUN_COUNT": "2",
+        "GITHUB_SERVER_URL": "https://github.example",
+        "GITHUB_RUN_ID": "99",
+    }
+    ensure_seen = run_workflow_script(
+        ensure_issue_script,
+        ensure_issue_stubs,
+        {**ensure_issue_env, "STUB_EXISTING": "42", "STUB_SEEN": "1"},
+    )
+    ensure_comment = run_workflow_script(
+        ensure_issue_script,
+        ensure_issue_stubs,
+        {**ensure_issue_env, "STUB_EXISTING": "42", "STUB_SEEN": "0"},
+    )
+    ensure_create = run_workflow_script(
+        ensure_issue_script, ensure_issue_stubs, {**ensure_issue_env, "STUB_EXISTING": ""}
+    )
+    check(
+        "ensure_main_validated's issue step comments once per head and creates the issue carrying the marker",
+        ensure_seen[0] == 0
+        and "already recorded on issue #42" in ensure_seen[1]
+        and "gh issue comment" not in ensure_seen[1]
+        and ensure_comment[0] == 0
+        and "gh issue comment 42 --body" in ensure_comment[1]
+        and "<!-- ensure-main-validated:abc123 -->" in ensure_comment[1]
+        and ensure_create[0] == 0
+        and "gh issue create --title Validate Game Data failed on main abc123" in ensure_create[1]
+        and "<!-- ensure-main-validated:abc123 -->" in ensure_create[1],
+        f"seen={ensure_seen} comment={ensure_comment} create={ensure_create}",
     )
 
 failures = [entry for entry in results if not entry[1]]

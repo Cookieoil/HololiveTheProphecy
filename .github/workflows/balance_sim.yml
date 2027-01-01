@@ -112,12 +112,25 @@ jobs:
     if: ${{ !cancelled() && (needs.changed.result == 'failure' || needs.changed.outputs.matched == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # `issues: write` is for the failure-issue step at the end of this job only; the workflow
-    # level stays read-only so no other job (or a future one) inherits it.
-    permissions:
-      contents: read
-      issues: write
+    # The failure-issue job below reads this output: the repro command lives in $GITHUB_ENV
+    # inside this job and would not cross a job boundary without it.
+    outputs:
+      repro: ${{ steps.repro.outputs.repro }}
     steps:
+      # Block-mode egress: this job runs pull-request code under Godot, so only checkout, the
+      # engine download and the import cache are reachable. `issues: write` lives on the
+      # schedule-only `nightly-alert` job instead, so no pull-request run holds a write token.
+      - name: Harden the runner (block egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            *.githubusercontent.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+
       # A failed path check cannot tell whether this suite applies, so it fails rather than skips.
       - name: Require the changed-paths check to have succeeded
         if: ${{ needs.changed.result != 'success' }}
@@ -205,14 +218,44 @@ jobs:
           fi
           exit "$SOAK_STATUS"
 
-      - name: Open or update failure issue
-        if: failure() && github.event_name == 'schedule'
+      # ORDER: always() so a cancelled (timed-out) sweep still reports its partial repro to the
+      # alert job below instead of skipping the recorded output.
+      - name: Record the failing repro command
+        id: repro
+        if: always() && github.event_name == 'schedule'
+        run: |
+          echo "repro=${FAILED_REPRO:-see the failed nightly sweep step}" >> "$GITHUB_OUTPUT"
+
+  # The schedule-only alert job: it is the only holder of `issues: write`, so a pull-request or
+  # merge-queue sweep can never write to the repository, and a timed-out sweep is reported too.
+  nightly-alert:
+    name: Report a failed nightly sweep
+    needs: [sweep]
+    if: ${{ always() && github.event_name == 'schedule' && (needs.sweep.result == 'failure' || needs.sweep.result == 'cancelled') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      # Block-mode egress: this job holds issues:write and reaches only the GitHub API through gh.
+      - name: Harden the runner (block egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+
+      - name: Open or update the failure issue
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          REPRO: ${{ needs.sweep.outputs.repro }}
         run: |
           set -euo pipefail
           EXISTING="$(gh issue list --state open --search 'Nightly balance fuzz failed in:title' --json number --jq '.[0].number // ""')"
-          BODY="Nightly balance or random fuzz failed on ${GITHUB_SHA}. Repro: ${FAILED_REPRO:-see the failed nightly sweep step}"
+          BODY="Nightly balance or random fuzz failed on ${GITHUB_SHA}. Repro: ${REPRO:-see the failed nightly sweep step}"
           if [ -n "$EXISTING" ]; then
             gh issue comment "$EXISTING" --body "$BODY"
           else

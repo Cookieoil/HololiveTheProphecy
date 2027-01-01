@@ -16,9 +16,10 @@ name: Release Client
 # The pull request trigger has no `paths:` filter: the `changed` job decides whether a
 # release-sensitive path moved and `build` is skipped (which counts as passing) when it did not,
 # so the rehearsal can be a required check that still reports on every pull request and every
-# merge queue entry. A published release is immutable evidence - a re-run of the publish job
-# verifies its assets and refuses to overwrite them, and only a prerelease stays replaceable
-# until it is promoted.
+# merge queue entry. GitHub's immutable releases are enabled on the repository, so a
+# published release's tag and assets cannot be rewritten by anything: this job re-verifies
+# the full asset set and never writes over one - the only edit an existing release still
+# accepts is a prerelease's `--prerelease=false` promotion, which the platform allows.
 #
 # Why the presets are copied from `Tools/export_presets.ci.cfg`: the real
 # `export_presets.cfg` is gitignored because Godot can store signing/encryption material in
@@ -26,9 +27,13 @@ name: Release Client
 #
 # Optional itch.io delivery is off until configured, the same rule `deploy_server.yml`
 # follows for its credentials: set the `BUTLER_API_KEY` secret and the `ITCH_TARGET`
-# variable (`user/game`) and the publish job pushes the three archives to the `windows`,
-# `linux` and `web` channels. With either unset the job prints a notice and ships only the
-# GitHub release.
+# variable (`user/game`) on the `release` environment - not at the repository level, whose
+# values every workflow on every branch can read - and the publish job pushes the three
+# archives to the `windows`, `linux` and `web` channels. With either unset the job prints a
+# notice and ships only the GitHub release.
+#
+# A failed nightly rehearsal opens (or comments on) one open issue instead of leaving a red
+# scheduled run for someone to notice on the Actions tab.
 #
 # Release tags must match `config/version` in project.godot (`v0.1.0` <->
 # `config/version="0.1.0"`), so a binary cannot claim a version the telemetry it emits does
@@ -471,19 +476,66 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+      # The provenance check below reads this repository's attestations through gh.
+      attestations: read
+    # The environment is what scopes the publish secrets: set BUTLER_API_KEY (and ITCH_TARGET)
+    # on the `release` environment rather than the repository, whose values every workflow on
+    # every branch can read. Its branch policy admits only `main` and `v*.*.*` tags, so a
+    # feature branch cannot reach this job's secrets even through a workflow_dispatch.
+    environment: release
     steps:
-      # Audit-mode egress logging: this job holds contents:write and BUTLER_API_KEY, and butler's
-      # itch.io upload has no post-change audit run yet - blocking waits on one.
-      - name: Harden the runner (audit egress)
+      # Block-mode egress: this job holds contents:write and BUTLER_API_KEY. The list covers every
+      # host its steps reach - GitHub (artifact download, `gh release`, asset upload on
+      # uploads.github.com, and the release download the itch step makes), both Sigstore trusted
+      # roots and the transparency log `gh attestation verify` reads, and itch's butler broker
+      # plus the GCS bucket `butler push` uploads the build to. A new host in a step below must
+      # be named here.
+      - name: Harden the runner (block egress)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            uploads.github.com:443
+            *.githubusercontent.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            tuf-repo-cdn.sigstore.dev:443
+            tuf-repo.github.com:443
+            rekor.sigstore.dev:443
+            storage.googleapis.com:443
+            *.itch.zone:443
+            itch.io:443
+            *.itch.io:443
 
       - name: Download release archives
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-client
           path: dist
+
+      # An artifact handed over from an earlier job is not proof: the checksums the build wrote are
+      # re-checked and the keyless provenance `build` attested is verified against this repository,
+      # so a tampered or mismatched archive cannot become a release asset. Verification fetches the
+      # Sigstore trusted roots (tuf-repo-cdn.sigstore.dev, tuf-repo.github.com), which the
+      # block-mode egress above allows.
+      - name: Verify the archives (SHA256SUMS and build provenance)
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          (cd dist && sha256sum -c SHA256SUMS.txt)
+          archives=(dist/HololiveTheProphecy-*.zip)
+          if [ "${#archives[@]}" -lt 1 ]; then
+            echo "::error::no HololiveTheProphecy-*.zip archive in dist; refusing to publish a release with no verified asset."
+            exit 1
+          fi
+          for archive in "${archives[@]}"; do
+            gh attestation verify "$archive" --repo "$GITHUB_REPOSITORY"
+          done
 
       - name: Create or update GitHub release
         env:
@@ -507,22 +559,30 @@ jobs:
               echo "::error::release $TAG has tag $TAG_COMMIT; this run built $GITHUB_SHA, so its assets stay"
               exit 1
             fi
-            # ORDER: a prerelease stays replaceable until it is promoted, but a published release's
-            # assets are immutable evidence: they are verified here and never overwritten.
-            IS_PRERELEASE="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isPrerelease --jq '.isPrerelease')"
-            if [ "$IS_PRERELEASE" = "true" ]; then
-              gh release upload "$TAG" dist/HololiveTheProphecy-*.zip dist/SHA256SUMS.txt \
-                --clobber --repo "$GITHUB_REPOSITORY"
-            else
-              EXISTING="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | sort)"
-              EXPECTED="$(printf '%s\n' HololiveTheProphecy-web.zip HololiveTheProphecy-linux-x86_64.zip HololiveTheProphecy-windows-x86_64.zip SHA256SUMS.txt | sort)"
-              if [ "$EXISTING" != "$EXPECTED" ]; then
-                echo "::error::release $TAG is already published without the full asset set; refusing to write over a published release"
-                printf 'expected:\n%s\nfound:\n%s\n' "$EXPECTED" "$EXISTING"
-                exit 1
-              fi
-              echo "release $TAG is published with every asset; leaving it untouched"
+            # ORDER: a leftover draft was never published - the run that created it died mid-upload -
+            # so it is refused before the immutable-release messages below, which describe a
+            # published release only.
+            IS_DRAFT="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft')"
+            if [ "$IS_DRAFT" = "true" ]; then
+              echo "::error::a draft release for $TAG is still open, so this tag was never published; delete the draft (gh release delete \"$TAG\" --yes) and re-run this workflow."
+              exit 1
             fi
+            # ORDER: immutable releases lock a published release's tag and assets, so nothing here
+            # writes to one - the asset set is verified and only the prerelease flag can still move
+            # (promotion), which the platform allows.
+            IS_PRERELEASE="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isPrerelease --jq '.isPrerelease')"
+            EXISTING="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | sort)"
+            EXPECTED="$(printf '%s\n' HololiveTheProphecy-web.zip HololiveTheProphecy-linux-x86_64.zip HololiveTheProphecy-windows-x86_64.zip SHA256SUMS.txt | sort)"
+            if [ "$EXISTING" != "$EXPECTED" ]; then
+              if [ "$IS_PRERELEASE" = "true" ]; then
+                echo "::error::prerelease $TAG is already published with a different asset set, and immutable releases cannot be rewritten. Bump config/version for a new prerelease, or publish this one as a release; deleting the release does not free the tag."
+              else
+                echo "::error::release $TAG is already published without the full asset set; refusing to write over a published release"
+              fi
+              printf 'expected:\n%s\nfound:\n%s\n' "$EXPECTED" "$EXISTING"
+              exit 1
+            fi
+            echo "release $TAG is published with every asset; leaving it untouched"
             if [ "$MODE" = "release" ] && [ "$IS_PRERELEASE" = "true" ]; then
               gh release edit "$TAG" --prerelease=false --repo "$GITHUB_REPOSITORY"
             fi
@@ -546,6 +606,7 @@ jobs:
         env:
           BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
           ITCH_TARGET: ${{ vars.ITCH_TARGET }}
+          GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.version.outputs.tag }}
           MODE: ${{ needs.version.outputs.mode }}
         run: |
@@ -558,11 +619,60 @@ jobs:
             echo "::notice::BUTLER_API_KEY or ITCH_TARGET unset; skipping itch.io upload."
             exit 0
           fi
+          # ORDER: an immutable release keeps the assets it was published with, so itch gets
+          # those files - the step above has already published this tag, and a fresh rebuild can
+          # differ byte-for-byte from what SHA256SUMS.txt describes. A failed download or checksum
+          # fails the run rather than falling back to dist/.
+          assets="$RUNNER_TEMP/release-assets"
+          mkdir -p "$assets"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$assets"
+          (cd "$assets" && sha256sum -c SHA256SUMS.txt)
           curl -sSfL -o /tmp/butler.zip https://broth.itch.zone/butler/linux-amd64/15.26.0/archive/default
           echo "a425dfb5eb9a9fa5a628bceb91bcc04709660d1509302b9c58d23a7537219547  /tmp/butler.zip" | sha256sum -c -
           unzip -q -o /tmp/butler.zip -d /tmp/butler
           chmod +x /tmp/butler/butler
-          /tmp/butler/butler push dist/HololiveTheProphecy-windows-x86_64.zip "${ITCH_TARGET}:windows" --userversion "$TAG"
-          /tmp/butler/butler push dist/HololiveTheProphecy-linux-x86_64.zip "${ITCH_TARGET}:linux" --userversion "$TAG"
-          /tmp/butler/butler push dist/HololiveTheProphecy-web.zip "${ITCH_TARGET}:web" --userversion "$TAG"
+          /tmp/butler/butler push "$assets/HololiveTheProphecy-windows-x86_64.zip" "${ITCH_TARGET}:windows" --userversion "$TAG"
+          /tmp/butler/butler push "$assets/HololiveTheProphecy-linux-x86_64.zip" "${ITCH_TARGET}:linux" --userversion "$TAG"
+          /tmp/butler/butler push "$assets/HololiveTheProphecy-web.zip" "${ITCH_TARGET}:web" --userversion "$TAG"
+
+  # The nightly rehearsal (03:00 UTC) is the one run nobody watches: a broken export template or
+  # Playwright bump leaves it red until release day. One open issue, commented on when the
+  # failure repeats, is the same shape balance_sim.yml uses for its nightly sweep, and the body
+  # carries the run URL so the failed job is one click away. It runs after any failed scheduled
+  # rehearsal, whichever job failed.
+  nightly-alert:
+    name: Report a failed nightly rehearsal
+    needs: [version, build, windows-smoke, web-smoke]
+    # always() + the needs results: a job killed by timeout-minutes ends cancelled, and failure()
+    # would skip this report for exactly the hung smoke test it exists to surface.
+    if: ${{ always() && github.event_name == 'schedule' && (needs.version.result != 'success' || needs.build.result != 'success' || needs.windows-smoke.result != 'success' || needs.web-smoke.result != 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      # Block-mode egress: this job holds issues:write and reaches only the GitHub API through gh.
+      - name: Harden the runner (block egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+
+      - name: Open or update the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # No checkout step in this job, so gh needs the repository named explicitly.
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          EXISTING="$(gh issue list --state open --search 'Nightly release rehearsal failed in:title' --json number --jq '.[0].number // ""')"
+          BODY="The nightly release rehearsal failed on ${GITHUB_SHA}. Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --body "$BODY"
+          else
+            gh issue create --title "Nightly release rehearsal failed on ${GITHUB_SHA}" --body "$BODY"
+          fi
 
