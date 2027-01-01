@@ -1577,10 +1577,17 @@ check(
 release_build = job_block(release, "build")
 release_build_steps = dict(step_blocks(release_build))
 attest_sbom_step = release_build_steps.get("Attest the release SBOM", "")
+sbom_step = release_build_steps.get("Generate the release SBOM (CycloneDX)", "")
+check(
+    "release_client passes the engine version through env, never inline into the run block",
+    "GODOT_VERSION: ${{ needs.version.outputs.godot }}" in sbom_step
+    and '${{' not in sbom_step.split("run:", 1)[-1],
+    sbom_step,
+)
 check(
     "release_client generates a CycloneDX SBOM, ships it in dist and attests it with the archives",
-    'python3 Tools/make_release_sbom.py --godot-version "${{ needs.version.outputs.godot }}" --out reports/release/sbom.cdx.json'
-    in release_build_steps.get("Generate the release SBOM (CycloneDX)", "")
+    'python3 Tools/make_release_sbom.py --godot-version "$GODOT_VERSION" --out reports/release/sbom.cdx.json'
+    in sbom_step
     and "cp reports/release/sbom.cdx.json dist/sbom.cdx.json" in release_build
     and "(cd dist && sha256sum ./*.zip ./sbom.cdx.json > SHA256SUMS.txt)" in release_build
     and "uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2" in attest_sbom_step

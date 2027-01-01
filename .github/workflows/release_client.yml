@@ -322,7 +322,9 @@ jobs:
       # that survive sanitize_export.py) and is attested and published beside the archives.
       - name: Generate the release SBOM (CycloneDX)
         timeout-minutes: 2
-        run: python3 Tools/make_release_sbom.py --godot-version "${{ needs.version.outputs.godot }}" --out reports/release/sbom.cdx.json
+        env:
+          GODOT_VERSION: ${{ needs.version.outputs.godot }}
+        run: python3 Tools/make_release_sbom.py --godot-version "$GODOT_VERSION" --out reports/release/sbom.cdx.json
 
       - name: Package builds
         timeout-minutes: 5
