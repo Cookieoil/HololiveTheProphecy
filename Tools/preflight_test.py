@@ -118,9 +118,48 @@ check("...and the start and the stop each carry the clock that bounds them",
 
 # LAUNCH: Start-Process -NoNewWindow leaves a Godot gate unable to spawn its own child process.
 check("gates launch through ProcessStartInfo, never Start-Process -NoNewWindow",
-      not any("Start-Process" in line for line in source.splitlines()
+      not any("start-process" in line.lower() for line in source.splitlines()
               if not line.lstrip().startswith("#")),
       "`-ReviewOnly` fails on a Godot gate that shells out: use ProcessStartInfo")
+check("only the capturing path hides the child's console, so a live run still streams",
+      "$psi.CreateNoWindow = [bool]$Summary" in source,
+      "a hidden console keeps a gate's diagnostics off the caller's terminal")
+
+# BEHAVIOUR: Invoke-Gate is lifted out of the script and driven against a marker gate, exit 3.
+gate_function = source[source.index("function Invoke-Gate {"):source.index("function Invoke-GateParallel")]
+PYTHON = sys.executable
+
+
+def probe(summary: bool) -> str:
+    harness = WORK / ("invoke-gate-summary.ps1" if summary else "invoke-gate-live.ps1")
+    marker = "import sys; print('MARKER-OUT'); print('MARKER-ERR', file=sys.stderr); raise SystemExit(3)"
+    harness.write_text(
+        "param([switch]$Summary)\n"
+        "$ErrorActionPreference = 'Continue'\n"
+        "$script:failed = @()\n"
+        "function Write-FailureExcerpt { param([string]$Name, [object[]]$Blocks)\n"
+        "    foreach ($block in $Blocks) { Write-Output $block } }\n"
+        "function Add-GateResult { param([string]$Name, [string]$Status, [string]$Detail = '', "
+        "[int]$DurationMs = 0) }\n"
+        f"{gate_function}\n"
+        f"Invoke-Gate -Name 'probe' -FilePath '{PYTHON}' -Arguments @('-c', \"{marker}\")\n",
+        encoding="utf-8",
+    )
+    arguments = [PWSH, "-NoProfile", "-NonInteractive", "-File", str(harness)]
+    if summary:
+        arguments.append("-Summary")
+    done = subprocess.run(arguments, capture_output=True, text=True, check=False,
+                          encoding="utf-8", errors="replace")
+    return done.stdout + done.stderr
+
+
+live, captured = probe(False), probe(True)
+check("a failing gate's own output reaches a live run's caller",
+      "MARKER-OUT" in live and "MARKER-ERR" in live and "FAILED (exit 3)" in live,
+      live[-400:])
+check("...and a -Summary run replays it in the failure excerpt",
+      "MARKER-OUT" in captured and "FAILED (exit 3)" in captured,
+      captured[-400:])
 
 # SYNC: the same table lives in preflight.ps1; a key added to one copy alone is silent in both.
 def domain_patterns(path: Path) -> dict[str, str]:

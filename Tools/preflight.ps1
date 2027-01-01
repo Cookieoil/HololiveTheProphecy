@@ -393,11 +393,11 @@ function Invoke-Gate {
     # The sweep times every gate as well as judging it: `reports/gate_history.jsonl` is what a
     # `retro` or a slow-loop question reads, and a duration measured here costs nothing extra.
     $clock = [System.Diagnostics.Stopwatch]::StartNew()
-    # WHY: Start-Process -NoNewWindow leaves a Godot gate unable to spawn its own child process.
+    # WHY: Start-Process -NoNewWindow blocks Godot's child spawn; CreateNoWindow hides live output.
     $psi = [System.Diagnostics.ProcessStartInfo]::new()
     $psi.FileName = $FilePath
     $psi.UseShellExecute = $false
-    $psi.CreateNoWindow = $true
+    $psi.CreateNoWindow = [bool]$Summary
     if ($Summary) {
         $psi.RedirectStandardOutput = $true
         $psi.RedirectStandardError = $true
