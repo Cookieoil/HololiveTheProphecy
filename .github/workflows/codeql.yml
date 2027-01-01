@@ -38,7 +38,7 @@ jobs:
     name: Analyze (${{ matrix.language }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]') }}
+    if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]') }}
     permissions:
       actions: read
       contents: read
@@ -48,6 +48,13 @@ jobs:
       matrix:
         language: [actions, javascript-typescript, python]
     steps:
+      # Audit-mode egress logging: this job runs CodeQL with security-events:write; audit first,
+      # then lock to the observed GitHub and download hosts.
+      - name: Harden the runner (audit egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

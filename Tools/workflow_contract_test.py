@@ -255,6 +255,11 @@ check(
     "codeql.yml triggers on merge_group so the Analyze checks can be required on main",
     re.search(r"(?m)^  merge_group:\s*$", codeql_workflow) is not None,
 )
+check(
+    "codeql.yml skips a Dependabot pull request by author, not actor",
+    "github.event.pull_request.user.login != 'dependabot[bot]'" in codeql_workflow
+    and "github.actor != 'dependabot[bot]'" not in codeql_workflow,
+)
 
 # GitHub App bot-token contract: workflows mint a short-lived installation token
 app_token_uses = "uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0"
@@ -911,6 +916,26 @@ harden_blocked = [
         ],
     ),
     (
+        "validate_game_data.yml",
+        "validate-static",
+        [
+            "github.com:443",
+            "api.github.com:443",
+            "*.githubusercontent.com:443",
+            "*.actions.githubusercontent.com:443",
+            "*.blob.core.windows.net:443",
+            "nodejs.org:443",
+            "api.osv.dev:443",
+            "osv-vulnerabilities.storage.googleapis.com:443",
+            "registry.npmjs.org:443",
+            "sparrow.cloudflare.com:443",
+            "dl.deno.land:443",
+            "esm.sh:443",
+            "azure.archive.ubuntu.com:80",
+            "security.ubuntu.com:80",
+        ],
+    ),
+    (
         "ensure_main_validated.yml",
         "ensure",
         [
@@ -977,7 +1002,9 @@ for workflow_name, job_name, expected_hosts in harden_blocked:
     )
 for workflow_name, job_name in (
     ("health_check.yml", "health"),
-    ("validate_game_data.yml", "validate-static"),
+    ("codeql.yml", "analyze"),
+    ("scorecard.yml", "analysis"),
+    ("server_e2e.yml", "e2e"),
 ):
     audit_step = dict(step_blocks(job_block(read_workflow(workflow_name), job_name))).get(
         "Harden the runner (audit egress)", ""
