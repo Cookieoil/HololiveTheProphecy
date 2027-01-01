@@ -434,6 +434,7 @@ jobs:
             Tools/sprint_tracker_test.py \
             Tools/fresh_review_test.py \
             Tools/agent_dispatch_test.py \
+            Tools/agent_dispatch_safety_test.py \
             Tools/bump_pinned_tools_test.py \
             Tools/workflow_contract_test.py \
             Tools/clone_check_test.py \

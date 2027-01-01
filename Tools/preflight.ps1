@@ -987,6 +987,7 @@ else {
         # or lie is silent: a hung child, a prompt nobody answers, an answer outside the JSON
         # contract. Each failure mode and the secret hygiene are pinned offline against a stub CLI.
         @{ Name = 'Agent dispatch supervisor'; Script = 'Tools/agent_dispatch_test.py' },
+        @{ Name = 'Agent dispatch safety'; Script = 'Tools/agent_dispatch_safety_test.py' },
         # The pinned-tool bump rewrites the checksum pins CI trusts, so its cooldown, asset-pick
         # and rewrite rules are pinned offline - the suite never opens a socket.
         @{ Name = 'Pinned tool bump'; Script = 'Tools/bump_pinned_tools_test.py' },

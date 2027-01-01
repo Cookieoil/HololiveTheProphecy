@@ -169,11 +169,9 @@ def custom_command(template: str, schema_path: pathlib.Path, output_path: pathli
 def build_prompt(fresh_review: types.ModuleType, title: str, spec: str, review: str, diff: str) -> str:
     """The reviewer contract, a read-only workspace note, and the diff bundle from fresh_review."""
     workspace = (
-        "## Workspace access\n"
-        "You are running in read-only mode inside the repository checkout.\n"
+        "## Workspace access\nYou are running in read-only mode inside the repository checkout.\n"
         "You may read any file, inspect callers, docs under Docs/map/ and the tests to verify a\n"
-        "claim before reporting it. Do not modify any file.\n"
-        "Your final message must be the JSON answer only, with no prose around it.\n"
+        "claim before reporting it. Do not modify any file.\nYour final message must be the JSON answer only, with no prose around it.\n"
     )
     return "\n\n".join([fresh_review.system_prompt(), workspace, fresh_review.user_prompt(title, spec, review, diff)])
 
@@ -269,11 +267,9 @@ def watch_loop(events: queue.Queue[str | None], log: TextIO, wall_timeout: float
             if item is None:
                 return ""
             last_output = time.monotonic()
-            window = held + item
-            clean = window.replace(secret, REDACTED) if secret else window
-            cut = max(len(clean) - keep, 0)
-            held = clean[cut:]
-            log.write(clean[:cut])
+            clean = (held + item).replace(secret, REDACTED) if secret else held + item
+            held = clean[max(len(clean) - keep, 0):]
+            log.write(clean[:len(clean) - len(held)])
             log.flush()
             pending += item
             *complete, pending = pending.split("\n")
@@ -282,9 +278,8 @@ def watch_loop(events: queue.Queue[str | None], log: TextIO, wall_timeout: float
                 if status:
                     return status
     finally:
-        if held:
-            log.write(held)
-            log.flush()
+        log.write(held)
+        log.flush()
 
 
 def launch_visible(log_path: pathlib.Path) -> bool:
@@ -450,8 +445,7 @@ def main(argv: list[str] | None = None) -> int:
         run_dir, suffix = stem / f"{args.agent}-{suffix}", suffix + 1
     run_dir.mkdir(parents=True)
     paths = {name: run_dir / filename for name, filename in (
-        ("log", "run.log"), ("report", "review.md"), ("schema", "answer.schema.json"),
-        ("answer", "answer.json"), ("result", "result.json"))}
+        ("log", "run.log"), ("report", "review.md"), ("schema", "answer.schema.json"), ("answer", "answer.json"), ("result", "result.json"))}
     try:
         diff_text = collect_diff(args.base, args.staged, args.diff)
         spec, review = read_input(args.spec), read_input(args.review)
