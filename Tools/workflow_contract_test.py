@@ -849,6 +849,7 @@ harden_blocked = [
             "nodejs.org:443",
             "registry.npmjs.org:443",
             "cdn.playwright.dev:443",
+            "storage.googleapis.com:443",
             "playwright.download.prss.microsoft.com:443",
             "playwright-akamai.azureedge.net:443",
             "playwright-verizon.azureedge.net:443",
@@ -1767,15 +1768,45 @@ check(
     and "if: github.event_name == 'schedule'" in balance,
 )
 server_e2e = read_workflow("server_e2e.yml")
+server_e2e_steps = dict(step_blocks(job_block(server_e2e, "e2e")))
 supabase_cli_pins = [
-    re.search(r"supabase/setup-cli@([0-9a-f]{40})[^\n]*\n\s+with:\n\s+version:\s*([0-9.]+)", text)
+    re.search(r"SUPABASE_VERSION=([0-9.]+)\n\s+SUPABASE_SHA256=([0-9a-f]{64})\n", text)
     for text in (server_e2e, deploy_server)
 ]
 check(
-    "server_e2e and deploy_server_environment pin the same supabase/setup-cli commit and version",
+    "server_e2e and deploy_server_environment download the same checksum-pinned Supabase CLI",
     all(pin is not None for pin in supabase_cli_pins)
     and len({pin.groups() for pin in supabase_cli_pins if pin is not None}) == 1,
     f"pins={[pin.groups() if pin else None for pin in supabase_cli_pins]}",
+)
+supabase_cli_download = (
+    "https://github.com/supabase/cli/releases/download/v${SUPABASE_VERSION}"
+    "/supabase_${SUPABASE_VERSION}_linux_amd64.tar.gz"
+)
+supabase_cli_steps = [
+    server_e2e_steps.get("Setup Supabase CLI", ""),
+    deploy_server_steps.get("Setup Supabase CLI", ""),
+]
+check(
+    "both Supabase CLI setup steps verify the release checksum before extracting it and put it on PATH",
+    all(
+        checksum_verified_before_use(step, "SUPABASE_SHA256")
+        and supabase_cli_download in step
+        and 'echo "${install_dir}" >> "$GITHUB_PATH"' in step
+        for step in supabase_cli_steps
+    ),
+    f"steps={[len(step) for step in supabase_cli_steps]}",
+)
+supabase_setup_cli = [
+    f"{name}: {line.strip()}"
+    for name, text in (("server_e2e.yml", server_e2e), ("deploy_server_environment.yml", deploy_server))
+    for line in non_comment_lines(text)
+    if "supabase/setup-cli" in line
+]
+check(
+    "no workflow uses supabase/setup-cli, whose transitive oven-sh/setup-bun the Actions allowlist refuses",
+    not supabase_setup_cli,
+    " | ".join(supabase_setup_cli),
 )
 
 def indented_block(text: str, header_pattern: str, indent: int) -> list[str]:
