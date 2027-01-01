@@ -117,13 +117,17 @@ check("...and the start and the stop each carry the clock that bounds them",
       "expected one bounded start and one bounded stop through the helper")
 
 # LAUNCH: Start-Process -NoNewWindow leaves a Godot gate unable to spawn its own child process.
+non_comment = "\n".join(
+    line for line in source.splitlines() if not line.lstrip().startswith("#"))
 check("gates launch through ProcessStartInfo, never Start-Process -NoNewWindow",
-      not any("start-process" in line.lower() for line in source.splitlines()
-              if not line.lstrip().startswith("#")),
+      "start-process" not in non_comment.lower(),
       "`-ReviewOnly` fails on a Godot gate that shells out: use ProcessStartInfo")
 check("only the capturing path hides the child's console, so a live run still streams",
-      "$psi.CreateNoWindow = [bool]$Summary" in source,
+      "$psi.CreateNoWindow = [bool]$Summary" in non_comment,
       "a hidden console keeps a gate's diagnostics off the caller's terminal")
+check("gates start where the caller is, not where the PowerShell process started",
+      "$psi.WorkingDirectory = (Get-Location).ProviderPath" in non_comment,
+      "ProcessStartInfo ignores Set-Location, so a relative gate path would resolve elsewhere")
 
 # BEHAVIOUR: Invoke-Gate is lifted out of the script and driven against a probe gate, exit 3.
 gate_function = source[source.index("function Invoke-Gate {"):source.index("function Invoke-GateParallel")]
@@ -181,6 +185,56 @@ check("a failing gate's own output reaches a live run's caller",
 check("...and a -Summary run replays it in the failure excerpt",
       "MARKER-OUT" in summary_fail and "FAILED (exit 3)" in summary_fail,
       summary_fail[-400:])
+
+CONSOLE_GATE = WORK / "gate-console.py"
+CONSOLE_GATE.write_text(
+    "import ctypes, sys\n"
+    "console = ctypes.windll.kernel32.GetConsoleWindow()\n"
+    "open(sys.argv[1], 'w').write('console' if console else 'detached')\n",
+    encoding="utf-8",
+)
+
+
+def console_probe(gate_source: str) -> str:
+    """Whether a live gate's child gets a console, when the harness runs in one of its own."""
+    harness = WORK / "invoke-gate-console.ps1"
+    result = WORK / "console-result.txt"
+    if result.exists():
+        result.unlink()
+    harness.write_text(
+        "param([switch]$Summary)\n"
+        "$ErrorActionPreference = 'Continue'\n"
+        "$script:failed = @()\n"
+        "function Write-FailureExcerpt { param([string]$Name, [object[]]$Blocks) }\n"
+        "function Add-GateResult { param([string]$Name, [string]$Status, [string]$Detail = '', "
+        "[int]$DurationMs = 0) }\n"
+        f"{gate_source}\n"
+        f"Invoke-Gate -Name 'console' -FilePath '{PYTHON}' "
+        f"-Arguments @('{CONSOLE_GATE}', '{result}')\n",
+        encoding="utf-8",
+    )
+    subprocess.run(
+        [PWSH, "-NoProfile", "-NonInteractive", "-File", str(harness)],
+        creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+    return result.read_text(encoding="utf-8") if result.exists() else "<no result>"
+
+
+if sys.platform == "win32":
+    console_live = console_probe(gate_function)
+    console_hidden = console_probe(gate_function.replace(
+        "$psi.CreateNoWindow = [bool]$Summary", "$psi.CreateNoWindow = $true"))
+    check("a live gate's child shares the caller's console, so its output is on screen",
+          console_live == "console",
+          f"the console probe finished with {console_live!r}")
+    check("...and this probe catches the CreateNoWindow live gate that hides that output",
+          console_hidden == "detached",
+          f"the mutated gate finished with {console_hidden!r}")
 
 # SYNC: the same table lives in preflight.ps1; a key added to one copy alone is silent in both.
 def domain_patterns(path: Path) -> dict[str, str]:
