@@ -278,6 +278,18 @@ check(
     "github.event.pull_request.user.login != 'dependabot[bot]'" in codeql_workflow
     and "github.actor != 'dependabot[bot]'" not in codeql_workflow,
 )
+codeql_alert = job_block(codeql_workflow, "alert")
+codeql_alert_issue = dict(step_blocks(codeql_alert)).get("Open or update the failure issue", "")
+check(
+    "codeql.yml reports a failed push or scheduled scan on one tracking issue, never a pull request run",
+    "    needs: [analyze]" in codeql_alert
+    and "if: ${{ always() && github.event_name != 'pull_request' && github.event_name != 'merge_group' && (needs.analyze.result == 'failure' || needs.analyze.result == 'cancelled') }}" in codeql_alert
+    and "    permissions:\n      contents: read\n      issues: write\n" in codeql_alert
+    and "CodeQL scan failed in:title" in codeql_alert_issue
+    and 'gh issue create --title "CodeQL scan failed on ${GITHUB_SHA}"' in codeql_alert_issue
+    and 'gh issue comment "$EXISTING" --body "$BODY"' in codeql_alert_issue,
+    codeql_alert[:400],
+)
 
 # GitHub App bot-token contract: workflows mint a short-lived installation token
 app_token_uses = "uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0"
@@ -328,6 +340,18 @@ check(
 check(
     "Dependabot never passes --delete-branch on a command line",
     all("--delete-branch" not in line for line in dependabot_code),
+)
+check(
+    "Dependabot fails when the App token cannot be minted and when auto-merge cannot be armed",
+    "        if: steps.token.outputs.enabled == 'true' && steps.bot_token.outcome != 'success'"
+    in dependabot
+    and "::error::CI_BOT_APP_ID / CI_BOT_APP_PRIVATE_KEY are set but the GitHub App token could not be minted"
+    in dependabot
+    and "::error::could not arm auto-merge on PR #$pr" in dependabot
+    and '            echo "::error::could not arm auto-merge on PR #$pr; the token needs Contents, '
+    "Pull requests and Workflows write, and auto-merge must be enabled on the repository.\"\n            exit 1"
+    in dependabot
+    and "::notice::could not arm auto-merge on PR #$pr" not in dependabot,
 )
 
 # localization auto-merge contract
@@ -677,6 +701,20 @@ check(
         for pin in bump.PINS
     ),
 )
+check(
+    "bump_pinned_tools.py's PINS list covers Deno, the Supabase CLI and butler in their workflows",
+    all(
+        any(
+            pin.name == name and pin.prefix == prefix and pin.file == file
+            for pin in bump.PINS
+        )
+        for name, prefix, file in (
+            ("deno", "DENO", ".github/workflows/validate_game_data.yml"),
+            ("supabase", "SUPABASE", ".github/workflows/server_e2e.yml"),
+            ("butler", "BUTLER", ".github/workflows/release_client.yml"),
+        )
+    ),
+)
 deno_lint_step = static_steps.get("Deno lint", "")
 check(
     "validate lints both TypeScript surfaces with the Deno it already installs for the type check",
@@ -947,7 +985,6 @@ harden_blocked = [
             "osv-vulnerabilities.storage.googleapis.com:443",
             "registry.npmjs.org:443",
             "sparrow.cloudflare.com:443",
-            "dl.deno.land:443",
             "esm.sh:443",
             "azure.archive.ubuntu.com:80",
             "security.ubuntu.com:80",
@@ -1055,6 +1092,54 @@ harden_blocked = [
             "*.blob.core.windows.net:443",
         ],
     ),
+    (
+        "sync_localization.yml",
+        "sync-alert",
+        [
+            "github.com:443",
+            "api.github.com:443",
+        ],
+    ),
+    (
+        "update_pr_branches.yml",
+        "update-alert",
+        [
+            "github.com:443",
+            "api.github.com:443",
+        ],
+    ),
+    (
+        "codeql.yml",
+        "alert",
+        [
+            "github.com:443",
+            "api.github.com:443",
+        ],
+    ),
+    (
+        "scorecard.yml",
+        "alert",
+        [
+            "github.com:443",
+            "api.github.com:443",
+        ],
+    ),
+    (
+        "triage.yml",
+        "intake-alert",
+        [
+            "github.com:443",
+            "api.github.com:443",
+        ],
+    ),
+    (
+        "windows_nightly.yml",
+        "nightly-alert",
+        [
+            "github.com:443",
+            "api.github.com:443",
+        ],
+    ),
 ]
 for workflow_name, job_name, expected_hosts in harden_blocked:
     harden_step = dict(step_blocks(job_block(read_workflow(workflow_name), job_name))).get(
@@ -1066,10 +1151,11 @@ for workflow_name, job_name, expected_hosts in harden_blocked:
         "egress-policy: block" in harden_step and sorted(listed) == sorted(expected_hosts),
         f"expected={sorted(expected_hosts)} got={sorted(listed)}",
     )
-# Audit exceptions: health_check's alert webhook host; server_e2e's compose container DNS.
+# Audit exceptions: health_check webhook, server_e2e compose DNS, windows_nightly egress.
 audit_exceptions = {
     ("health_check.yml", "health"),
     ("server_e2e.yml", "e2e"),
+    ("windows_nightly.yml", "suites"),
 }
 audit_jobs = {
     (path.name, job_name)
@@ -1167,6 +1253,7 @@ for workflow_name in (
     "balance_sim.yml",
     "triage.yml",
     "update_pr_branches.yml",
+    "windows_nightly.yml",
 ):
     workflow_text = read_workflow(workflow_name)
     check(
@@ -1211,9 +1298,13 @@ check(
     and "gh pr comment ${{" not in validate,
 )
 check(
-    "the anti-slop diff and mutation steps read the base sha from env",
+    "the anti-slop diff and mutation steps read the pull request and merge-queue base shas from env",
     validate.count("PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}") == 2
-    and "--base ${{ github.event.pull_request.base.sha }}" not in validate,
+    and validate.count("MERGE_BASE_SHA: ${{ github.event.merge_group.base_sha }}") == 2
+    and validate.count('base="${PR_BASE_SHA:-${MERGE_BASE_SHA:-}}"') == 2
+    and validate.count("if: github.event_name == 'pull_request' || github.event_name == 'merge_group'") == 2
+    and "--base ${{ github.event.pull_request.base.sha }}" not in validate
+    and "--base ${{ github.event.merge_group.base_sha }}" not in validate,
 )
 balance = read_workflow("balance_sim.yml")
 check(
@@ -1356,14 +1447,40 @@ check(
     and scorecard_text.count("security-events: write") == 1
     and scorecard_text.count("id-token: write") == 1,
 )
+scorecard_alert = job_block(scorecard_text, "alert")
+scorecard_alert_issue = dict(step_blocks(scorecard_alert)).get("Open or update the failure issue", "")
+check(
+    "the Scorecard workflow reports a failed run on one tracking issue",
+    "    needs: [analysis]" in scorecard_alert
+    and "if: ${{ always() && (needs.analysis.result == 'failure' || needs.analysis.result == 'cancelled') }}" in scorecard_alert
+    and "    permissions:\n      contents: read\n      issues: write\n" in scorecard_alert
+    and "OpenSSF Scorecard failed in:title" in scorecard_alert_issue
+    and 'gh issue create --title "OpenSSF Scorecard failed on ${GITHUB_SHA}"' in scorecard_alert_issue
+    and 'gh issue comment "$EXISTING" --body "$BODY"' in scorecard_alert_issue,
+    scorecard_alert[:400],
+)
 
 # least-privilege permissions: the top-level token is read-only, writes live on the job
+sync_alert = job_block(sync, "sync-alert")
+sync_alert_issue = dict(step_blocks(sync_alert)).get("Open or update the failure issue", "")
 check(
     "sync_localization keeps the token read-only and writes only through the minted app token",
     "\npermissions:\n  contents: read\n" in sync
-    and "    permissions:" not in sync.split("jobs:", 1)[1]
+    and "    permissions:" not in job_block(sync, "sync")
     and "\n  contents: write\n" not in sync.split("jobs:", 1)[0]
     and "actions: write" not in sync,
+)
+check(
+    "sync_localization reports a failed sync on one tracking issue from a read-only-plus-issues job",
+    "    needs: [sync]" in sync_alert
+    and "if: ${{ always() && (needs.sync.result == 'failure' || needs.sync.result == 'cancelled') }}"
+    in sync_alert
+    and "    permissions:\n      contents: read\n      issues: write\n" in sync_alert
+    and "Sync Localization failed in:title" in sync_alert_issue
+    and 'gh issue create --title "Sync Localization failed on ${GITHUB_SHA}"' in sync_alert_issue
+    and 'gh issue comment "$EXISTING" --body "$BODY"' in sync_alert_issue
+    and "GH_REPO: ${{ github.repository }}" in sync_alert_issue,
+    sync_alert[:400],
 )
 update = read_workflow("update_pr_branches.yml")
 check(
@@ -1371,6 +1488,20 @@ check(
     "\npermissions:\n  contents: read\n" in update
     and "    permissions:\n      contents: read\n      pull-requests: write\n" in update
     and "\n  pull-requests: write\n" not in update.split("jobs:", 1)[0],
+)
+update_alert = job_block(update, "update-alert")
+update_alert_issue = dict(step_blocks(update_alert)).get("Open or update the failure issue", "")
+check(
+    "update_pr_branches reports a failed sweep once per head commit",
+    "    needs: [update]" in update_alert
+    and "if: ${{ always() && (needs.update.result == 'failure' || needs.update.result == 'cancelled') }}"
+    in update_alert
+    and "    permissions:\n      contents: read\n      issues: write\n" in update_alert
+    and "Update PR Branches failed in:title" in update_alert_issue
+    and 'MARKER="<!-- update-pr-branches-alert:${GITHUB_SHA} -->"' in update_alert_issue
+    and 'gh issue create --title "Update PR Branches failed on ${GITHUB_SHA}"' in update_alert_issue
+    and "is already recorded on issue #${EXISTING}" in update_alert_issue,
+    update_alert[:400],
 )
 
 # ORDER: immutable releases lock a published tag and its assets; only the prerelease flag can move.
@@ -1390,6 +1521,32 @@ check(
     and 0 <= publish.find("- name: Verify the archives (SHA256SUMS and build provenance)")
     < publish.find("- name: Create or update GitHub release"),
     verify_step,
+)
+release_build = job_block(release, "build")
+release_build_steps = dict(step_blocks(release_build))
+attest_sbom_step = release_build_steps.get("Attest the release SBOM", "")
+check(
+    "release_client generates a CycloneDX SBOM, ships it in dist and attests it with the archives",
+    "python3 Tools/make_release_sbom.py --out reports/release/sbom.cdx.json"
+    in release_build_steps.get("Generate the release SBOM (CycloneDX)", "")
+    and "cp reports/release/sbom.cdx.json dist/sbom.cdx.json" in release_build
+    and "(cd dist && sha256sum ./*.zip ./sbom.cdx.json > SHA256SUMS.txt)" in release_build
+    and "uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2" in attest_sbom_step
+    and 'subject-path: "dist/HololiveTheProphecy-*.zip"' in attest_sbom_step
+    and "sbom-path: dist/sbom.cdx.json" in attest_sbom_step
+    and 'if: ${{ github.event_name != \'pull_request\' || github.event.pull_request.head.repo.full_name == github.repository }}'
+    in attest_sbom_step,
+    attest_sbom_step,
+)
+check(
+    "release_client publishes the SBOM and verifies its attestation alongside provenance",
+    "gh attestation verify \"$archive\" --repo \"$GITHUB_REPOSITORY\" --predicate-type https://cyclonedx.org/bom"
+    in verify_step
+    and "sbom.cdx.json" in release_step
+    and release_step.count("dist/sbom.cdx.json") == 2
+    and "EXPECTED=\"$(printf '%s\\n' HololiveTheProphecy-web.zip HololiveTheProphecy-linux-x86_64.zip HololiveTheProphecy-windows-x86_64.zip SHA256SUMS.txt sbom.cdx.json | sort)\""
+    in release_step,
+    release_step[:400],
 )
 mismatch_at = release_step.find('if [ "$EXISTING" != "$EXPECTED" ]; then')
 mismatch_branch = (
@@ -1528,8 +1685,21 @@ check(
     and 'GH_TOKEN="$BOT_TOKEN" gh auth setup-git' in update_open
     and 'GH_TOKEN="$BOT_TOKEN" git push --force --set-upstream origin "$branch"' in update_open
     and 'GH_TOKEN="$BOT_TOKEN" gh pr create' in update_open
+    and "git add .github/workflows/validate_game_data.yml .github/workflows/server_e2e.yml .github/workflows/release_client.yml"
+    in update_open
     and 'GH_TOKEN="$BOT_TOKEN" gh pr merge "$pr" --auto --merge' in update_open,
     update_open,
+)
+check(
+    "Update Pinned Tools leaves a Supabase CLI bump for a human instead of arming auto-merge",
+    "supabase_moved=false" in update_open
+    and 'if [ -n "$(git diff --name-only -- .github/workflows/server_e2e.yml)" ]; then'
+    in update_open
+    and 'GH_TOKEN="$BOT_TOKEN" gh pr merge "$pr" --disable-auto 2>/dev/null || true' in update_open
+    and "leaving this pull request for a human to land." in update_open
+    and update_open.index("supabase_moved")
+    < update_open.index('gh pr merge "$pr" --auto --merge'),
+    update_open[-500:],
 )
 check(
     "Update Pinned Tools fails the run rather than arming auto-merge with GITHUB_TOKEN",
@@ -1550,7 +1720,7 @@ check(
 )
 check(
     "Update Pinned Tools computes moved from the workflow-file diff, not unconditionally",
-    'if git diff --quiet -- .github/workflows/validate_game_data.yml; then\n'
+    'if git diff --quiet -- .github/workflows/; then\n'
     '            echo "moved=false" >> "$GITHUB_OUTPUT"\n'
     "          else\n" in update_bump
     and '            echo "moved=true" >> "$GITHUB_OUTPUT"\n'
@@ -1569,6 +1739,12 @@ check(
     "python3 Tools/bump_pinned_tools.py" in update_tools_job
     and "Tools/bump_pinned_tools_test.py \\" in python_tooling_runs
     and "Tools/bump_pinned_tools_test.py" in preflight_text,
+    f"{python_tooling_runs[-6:]}",
+)
+check(
+    "make_release_sbom_test.py is registered in the CI test list and the preflight gate table",
+    "Tools/make_release_sbom_test.py \\" in python_tooling_runs
+    and "Tools/make_release_sbom_test.py" in preflight_text,
     f"{python_tooling_runs[-6:]}",
 )
 check(
@@ -2182,6 +2358,59 @@ def gh_check_stub(rows: list[tuple[str, str]]) -> str:
     body = "".join(f"{name}\\t{conclusion}\\n" for name, conclusion in rows)
     return f"gh() {{\n  printf '{body}'\n}}\n"
 
+
+triage_alert = job_block(read_workflow("triage.yml"), "intake-alert")
+triage_alert_issue = dict(step_blocks(triage_alert)).get("Open or update the failure issue", "")
+check(
+    "triage.yml reports a failed intake on one tracking issue",
+    "    needs: [intake]" in triage_alert
+    and "if: ${{ always() && (needs.intake.result == 'failure' || needs.intake.result == 'cancelled') }}"
+    in triage_alert
+    and "    permissions:\n      contents: read\n      issues: write\n" in triage_alert
+    and "Task intake failed in:title" in triage_alert_issue
+    and 'gh issue create --title "Task intake failed on ${GITHUB_SHA}"' in triage_alert_issue
+    and 'gh issue comment "$EXISTING" --body "$BODY"' in triage_alert_issue,
+    triage_alert[:400],
+)
+
+windows_nightly = read_workflow("windows_nightly.yml")
+windows_suites = job_block(windows_nightly, "suites")
+windows_alert = job_block(windows_nightly, "nightly-alert")
+windows_alert_issue = dict(step_blocks(windows_alert)).get("Open or update the failure issue", "")
+check(
+    "windows_nightly runs GDTest and the tooling suites on windows-latest through run_godot.ps1",
+    "    runs-on: windows-latest" in windows_suites
+    and "pwsh -File Tools/run_godot.ps1 --headless --path . --script res://Tools/check_scripts.gd"
+    in windows_suites
+    and "pwsh -File Tools/run_godot.ps1 --headless --path . -s res://addons/gdUnit4/bin/GdUnitCmdTool.gd -a res://GDTest -c --ignoreHeadlessMode"
+    in windows_suites
+    and "python $suite" in windows_suites,
+    windows_suites[:400],
+)
+validate_suite_names = set(
+    re.findall(
+        r"Tools/[A-Za-z0-9_]+_test\.py",
+        dict(step_blocks(validate_static))["Python tooling tests"],
+    )
+)
+windows_suite_names = set(re.findall(r"Tools/[A-Za-z0-9_]+_test\.py", windows_suites))
+check(
+    "windows_nightly runs the exact Python tooling suite list validate runs",
+    bool(validate_suite_names) and validate_suite_names == windows_suite_names,
+    f"only_in_validate={sorted(validate_suite_names - windows_suite_names)} "
+    f"only_in_windows={sorted(windows_suite_names - validate_suite_names)}",
+)
+check(
+    "windows_nightly reports a failed scheduled run on one tracking issue",
+    "    needs: [version, suites]" in windows_alert
+    and "if: ${{ always() && github.event_name == 'schedule' && (needs.version.result != 'success' || needs.suites.result == 'failure' || needs.suites.result == 'cancelled') }}"
+    in windows_alert
+    and "    permissions:\n      contents: read\n      issues: write\n" in windows_alert
+    and "Windows nightly CI failed in:title" in windows_alert_issue
+    and 'gh issue create --title "Windows nightly CI failed on ${GITHUB_SHA}"' in windows_alert_issue
+    and 'gh issue comment "$EXISTING" --body "$BODY"' in windows_alert_issue,
+    windows_alert[:400],
+)
 
 bash_exec = find_bash()
 if bash_exec:

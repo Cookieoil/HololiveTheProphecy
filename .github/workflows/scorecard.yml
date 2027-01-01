@@ -87,3 +87,38 @@ jobs:
         uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: results.sarif
+
+  # Scorecard is not a required check, so a red run on push or schedule would otherwise sit
+  # unseen on the Actions tab; one tracking issue, commented on when it repeats.
+  alert:
+    name: Report a failed Scorecard run
+    needs: [analysis]
+    if: ${{ always() && (needs.analysis.result == 'failure' || needs.analysis.result == 'cancelled') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      # Block-mode egress: this job holds issues:write and reaches only the GitHub API through gh.
+      - name: Harden the runner (block egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+
+      - name: Open or update the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          EXISTING="$(gh issue list --state open --search 'OpenSSF Scorecard failed in:title' --json number --jq '.[0].number // ""')"
+          BODY="The OpenSSF Scorecard analysis failed on ${GITHUB_SHA} (${GITHUB_EVENT_NAME}). Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --body "$BODY"
+          else
+            gh issue create --title "OpenSSF Scorecard failed on ${GITHUB_SHA}" --body "$BODY"
+          fi

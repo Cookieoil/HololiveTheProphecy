@@ -318,6 +318,12 @@ jobs:
           python3 Tools/sanitize_export.py --scrub reports/release/web/index.html
           python3 Tools/sanitize_export.py --audit reports/release/web/index.html
 
+      # The SBOM records what a scrubbed export actually carries (Godot Engine and the addons
+      # that survive sanitize_export.py) and is attested and published beside the archives.
+      - name: Generate the release SBOM (CycloneDX)
+        timeout-minutes: 2
+        run: python3 Tools/make_release_sbom.py --out reports/release/sbom.cdx.json
+
       - name: Package builds
         timeout-minutes: 5
         run: |
@@ -326,7 +332,8 @@ jobs:
           (cd reports/release/windows && zip -q -r -9 "$GITHUB_WORKSPACE/dist/HololiveTheProphecy-windows-x86_64.zip" .)
           (cd reports/release/linux && zip -q -r -9 "$GITHUB_WORKSPACE/dist/HololiveTheProphecy-linux-x86_64.zip" .)
           (cd reports/release/web && zip -q -r -9 "$GITHUB_WORKSPACE/dist/HololiveTheProphecy-web.zip" .)
-          (cd dist && sha256sum ./*.zip > SHA256SUMS.txt)
+          cp reports/release/sbom.cdx.json dist/sbom.cdx.json
+          (cd dist && sha256sum ./*.zip ./sbom.cdx.json > SHA256SUMS.txt)
           ls -l dist
 
       # Engine templates already put an archive in the tens of megabytes; this ceiling still
@@ -353,6 +360,15 @@ jobs:
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: "dist/*"
+
+      # The SBOM attestation binds the release archives to dist/sbom.cdx.json: verify with
+      # `gh attestation verify <archive> --repo <owner>/<repo> --predicate-type https://cyclonedx.org/bom`.
+      - name: Attest the release SBOM
+        if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: "dist/HololiveTheProphecy-*.zip"
+          sbom-path: dist/sbom.cdx.json
 
       - name: Upload release archives
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -560,6 +576,9 @@ jobs:
           for archive in "${archives[@]}"; do
             gh attestation verify "$archive" --repo "$GITHUB_REPOSITORY"
           done
+          for archive in "${archives[@]}"; do
+            gh attestation verify "$archive" --repo "$GITHUB_REPOSITORY" --predicate-type https://cyclonedx.org/bom
+          done
 
       - name: Create or update GitHub release
         env:
@@ -596,7 +615,7 @@ jobs:
             # (promotion), which the platform allows.
             IS_PRERELEASE="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isPrerelease --jq '.isPrerelease')"
             EXISTING="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | sort)"
-            EXPECTED="$(printf '%s\n' HololiveTheProphecy-web.zip HololiveTheProphecy-linux-x86_64.zip HololiveTheProphecy-windows-x86_64.zip SHA256SUMS.txt | sort)"
+            EXPECTED="$(printf '%s\n' HololiveTheProphecy-web.zip HololiveTheProphecy-linux-x86_64.zip HololiveTheProphecy-windows-x86_64.zip SHA256SUMS.txt sbom.cdx.json | sort)"
             if [ "$EXISTING" != "$EXPECTED" ]; then
               if [ "$IS_PRERELEASE" = "true" ]; then
                 echo "::error::prerelease $TAG is already published with a different asset set, and immutable releases cannot be rewritten. Bump config/version for a new prerelease, or publish this one as a release; deleting the release does not free the tag."
@@ -616,11 +635,11 @@ jobs:
               exit 1
             fi
             if [ "$MODE" = "prerelease" ]; then
-              gh release create "$TAG" dist/HololiveTheProphecy-*.zip dist/SHA256SUMS.txt \
+              gh release create "$TAG" dist/HololiveTheProphecy-*.zip dist/SHA256SUMS.txt dist/sbom.cdx.json \
                 --generate-notes --title "$TAG" --prerelease --target "$GITHUB_SHA" \
                 --repo "$GITHUB_REPOSITORY"
             else
-              gh release create "$TAG" dist/HololiveTheProphecy-*.zip dist/SHA256SUMS.txt \
+              gh release create "$TAG" dist/HololiveTheProphecy-*.zip dist/SHA256SUMS.txt dist/sbom.cdx.json \
                 --generate-notes --title "$TAG" --target "$GITHUB_SHA" \
                 --repo "$GITHUB_REPOSITORY"
             fi
@@ -651,13 +670,18 @@ jobs:
           mkdir -p "$assets"
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$assets"
           (cd "$assets" && sha256sum -c SHA256SUMS.txt)
-          curl -sSfL -o /tmp/butler.zip https://broth.itch.zone/butler/linux-amd64/15.26.0/archive/default
-          echo "a425dfb5eb9a9fa5a628bceb91bcc04709660d1509302b9c58d23a7537219547  /tmp/butler.zip" | sha256sum -c -
+          # Pinned and checksum-verified from the GitHub release asset; Tools/bump_pinned_tools.py
+          # moves the version and sha256 together on its weekly run.
+          BUTLER_VERSION=15.32.0
+          BUTLER_SHA256=5db7b053fc9b578b86ffaf3520a12b952eb95c9225171cc5720dfbc9fe4574b3
+          curl -sSfL -o /tmp/butler.zip \
+            "https://github.com/itchio/butler/releases/download/v${BUTLER_VERSION}/butler-linux-amd64.zip"
+          echo "${BUTLER_SHA256}  /tmp/butler.zip" | sha256sum -c -
           unzip -q -o /tmp/butler.zip -d /tmp/butler
-          chmod +x /tmp/butler/butler
-          /tmp/butler/butler push "$assets/HololiveTheProphecy-windows-x86_64.zip" "${ITCH_TARGET}:windows" --userversion "$TAG"
-          /tmp/butler/butler push "$assets/HololiveTheProphecy-linux-x86_64.zip" "${ITCH_TARGET}:linux" --userversion "$TAG"
-          /tmp/butler/butler push "$assets/HololiveTheProphecy-web.zip" "${ITCH_TARGET}:web" --userversion "$TAG"
+          chmod +x /tmp/butler/linux-amd64/butler
+          /tmp/butler/linux-amd64/butler push "$assets/HololiveTheProphecy-windows-x86_64.zip" "${ITCH_TARGET}:windows" --userversion "$TAG"
+          /tmp/butler/linux-amd64/butler push "$assets/HololiveTheProphecy-linux-x86_64.zip" "${ITCH_TARGET}:linux" --userversion "$TAG"
+          /tmp/butler/linux-amd64/butler push "$assets/HololiveTheProphecy-web.zip" "${ITCH_TARGET}:web" --userversion "$TAG"
 
   # The nightly rehearsal (03:00 UTC) is the one run nobody watches: a broken export template or
   # Playwright bump leaves it red until release day. One open issue, commented on when the

@@ -92,10 +92,13 @@ offline_asset = bump.fetch_asset
 
 def real_pin_fixture(name: str) -> pathlib.Path:
     root = WORK / name
-    workflow = root / bump.WORKFLOW
-    workflow.parent.mkdir(parents=True, exist_ok=True)
-    prefix_versions = {pin.prefix: ("1.0.0", SHA_A) for pin in bump.PINS}
-    workflow.write_text(workflow_text(prefix_versions), encoding="utf-8")
+    for relative in bump.pin_files():
+        workflow = root / relative
+        workflow.parent.mkdir(parents=True, exist_ok=True)
+        prefix_versions = {
+            pin.prefix: ("1.0.0", SHA_A) for pin in bump.PINS if pin.file == relative
+        }
+        workflow.write_text(workflow_text(prefix_versions), encoding="utf-8")
     return root
 
 
@@ -373,17 +376,76 @@ check(
     f"{changes} {failures}",
 )
 
-missing = [pin.name for pin in bump.PINS if bump.current_pin(real_text, pin.prefix) is None]
+MULTI_A_FILE = ".github/workflows/validate_game_data.yml"
+MULTI_B_FILE = ".github/workflows/server_e2e.yml"
+MULTI_A = bump.Pin("alpha", "acme/alpha", "ALPHA", "alpha-{version}.tar.gz", MULTI_A_FILE)
+MULTI_B = bump.Pin("beta", "acme/beta", "BETA", "beta-{version}.tar.gz", MULTI_B_FILE)
+multi_texts = {
+    MULTI_A_FILE: workflow_text({"ALPHA": ("1.0.0", SHA_A)}),
+    MULTI_B_FILE: workflow_text({"BETA": ("2.0.0", SHA_B)}),
+}
+multi_releases = {
+    "acme/alpha": [release("v1.1.0", "2026-11-01T00:00:00Z", "alpha-1.1.0.tar.gz")],
+    "acme/beta": [release("v2.1.0", "2026-11-01T00:00:00Z", "beta-2.1.0.tar.gz")],
+}
+new_texts, changes, notes, failures = bump.plan_updates(
+    multi_texts,
+    NOW,
+    7,
+    lambda repo: multi_releases[repo],
+    lambda url: payload,
+    pins=(MULTI_A, MULTI_B),
+)
 check(
-    "every Pin in the script has its VERSION and SHA256 lines in the real workflow",
+    "plan_updates rewrites each pin in the file its Pin names",
+    isinstance(new_texts, dict)
+    and "ALPHA_VERSION=1.1.0" in new_texts[MULTI_A_FILE]
+    and f"ALPHA_SHA256={expected_sha}" in new_texts[MULTI_A_FILE]
+    and "BETA_VERSION=2.1.0" in new_texts[MULTI_B_FILE]
+    and f"BETA_SHA256={expected_sha}" in new_texts[MULTI_B_FILE]
+    and "BETA_VERSION=2.0.0" in multi_texts[MULTI_B_FILE]
+    and len(changes) == 2
+    and failures == [],
+    f"{changes} {notes} {failures}",
+)
+new_texts, changes, notes, failures = bump.plan_updates(
+    {MULTI_A_FILE: multi_texts[MULTI_A_FILE]},
+    NOW,
+    7,
+    lambda repo: multi_releases[repo],
+    lambda url: payload,
+    pins=(MULTI_A, MULTI_B),
+)
+check(
+    "plan_updates records a pin whose file was not supplied as a failure instead of guessing",
+    isinstance(new_texts, dict)
+    and "ALPHA_VERSION=1.1.0" in new_texts[MULTI_A_FILE]
+    and len(changes) == 1
+    and any("beta" in failure and "was not supplied" in failure for failure in failures),
+    f"{changes} {failures}",
+)
+
+real_texts = {
+    relative: (real_root / relative).read_text(encoding="utf-8")
+    for relative in bump.pin_files()
+}
+missing = [
+    pin.name
+    for pin in bump.PINS
+    if bump.current_pin(real_texts[pin.file], pin.prefix, pin.file) is None
+]
+check(
+    "every Pin in the script has its VERSION and SHA256 lines in its real workflow file",
     missing == [],
     str(missing),
 )
 
 fixture_root = WORK / "missing-pin"
-fixture_workflow = fixture_root / bump.WORKFLOW
-fixture_workflow.parent.mkdir(parents=True, exist_ok=True)
-fixture_workflow.write_text(workflow_text({"ALPHA": ("1.0.0", SHA_A)}), encoding="utf-8")
+for relative in bump.pin_files():
+    fixture_workflow = fixture_root / relative
+    fixture_workflow.parent.mkdir(parents=True, exist_ok=True)
+    body = workflow_text({"ALPHA": ("1.0.0", SHA_A)}) if relative == bump.WORKFLOW else ""
+    fixture_workflow.write_text(body, encoding="utf-8")
 fetch_calls: list[str] = []
 
 
@@ -434,11 +496,18 @@ check(
     output[-200:],
 )
 
-workflow_prefixes = set(re.findall(r"(?m)^\s*([A-Z0-9_]+)_SHA256=[0-9a-f]{64}$", real_text))
+workflow_prefixes = {
+    relative: set(re.findall(r"(?m)^\s*([A-Z0-9_]+)_SHA256=[0-9a-f]{64}$", text))
+    for relative, text in real_texts.items()
+}
 check(
-    "PINS covers every checksum-pinned tool in the real workflow",
-    {pin.prefix for pin in bump.PINS} == workflow_prefixes,
-    f"pins={sorted(pin.prefix for pin in bump.PINS)} workflow={sorted(workflow_prefixes)}",
+    "PINS covers every checksum-pinned tool in every workflow file it names",
+    {
+        relative: {pin.prefix for pin in bump.PINS if pin.file == relative}
+        for relative in bump.pin_files()
+    }
+    == workflow_prefixes,
+    f"pins={sorted(pin.prefix for pin in bump.PINS)} workflow={workflow_prefixes}",
 )
 
 
@@ -448,8 +517,32 @@ check(
     status == 0
     and "GITLEAKS_VERSION=1.1.0" in bumped_text
     and f"GITLEAKS_SHA256={expected_sha}" in bumped_text
+    and "DENO_VERSION=1.1.0" in bumped_text
     and "Bumping:" in output,
     f"{status} {output[-200:]}",
+)
+
+multi_root = real_pin_fixture("cli-bump-multi")
+bump.fetch_releases = every_pin_release("2026-11-01T00:00:00Z")
+bump.fetch_asset = lambda url: payload
+try:
+    with contextlib.redirect_stdout(io.StringIO()):
+        multi_status = bump.main(["--root", str(multi_root), "--now", "2026-11-15T00:00:00Z"])
+finally:
+    bump.fetch_releases = offline_fetch
+    bump.fetch_asset = offline_asset
+check(
+    "CLI bumps the Supabase CLI pin in server_e2e and the butler pin in release_client too",
+    multi_status == 0
+    and "SUPABASE_VERSION=1.1.0"
+    in (multi_root / ".github/workflows/server_e2e.yml").read_text(encoding="utf-8")
+    and f"SUPABASE_SHA256={expected_sha}"
+    in (multi_root / ".github/workflows/server_e2e.yml").read_text(encoding="utf-8")
+    and "BUTLER_VERSION=1.1.0"
+    in (multi_root / ".github/workflows/release_client.yml").read_text(encoding="utf-8")
+    and f"BUTLER_SHA256={expected_sha}"
+    in (multi_root / ".github/workflows/release_client.yml").read_text(encoding="utf-8"),
+    f"status={multi_status}",
 )
 
 status, output, inside_text = run_cli("cli-cooldown-inside", every_pin_release("2026-11-09T00:00:00Z"), asset=True)

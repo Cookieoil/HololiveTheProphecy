@@ -80,3 +80,38 @@ jobs:
         uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: "/language:${{ matrix.language }}"
+
+  # Pull request and merge queue failures already fail a required check; the push and scheduled
+  # runs are the ones nobody watches, so those open one tracking issue instead.
+  alert:
+    name: Report a failed CodeQL scan
+    needs: [analyze]
+    if: ${{ always() && github.event_name != 'pull_request' && github.event_name != 'merge_group' && (needs.analyze.result == 'failure' || needs.analyze.result == 'cancelled') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      # Block-mode egress: this job holds issues:write and reaches only the GitHub API through gh.
+      - name: Harden the runner (block egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+
+      - name: Open or update the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          EXISTING="$(gh issue list --state open --search 'CodeQL scan failed in:title' --json number --jq '.[0].number // ""')"
+          BODY="CodeQL failed on ${GITHUB_SHA} (${GITHUB_EVENT_NAME}). Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --body "$BODY"
+          else
+            gh issue create --title "CodeQL scan failed on ${GITHUB_SHA}" --body "$BODY"
+          fi

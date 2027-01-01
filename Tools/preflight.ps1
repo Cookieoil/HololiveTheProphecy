@@ -950,6 +950,9 @@ else {
         # offset maths, metadata scrubbers and both audit directions are pinned: a wrong
         # rebuild corrupts the game, a lax audit passes the leak it exists to stop.
         @{ Name = 'Export pack sanitizer'; Script = 'Tools/sanitize_export_test.py' },
+        # The release SBOM is signed and published beside the archives, so a wrong engine version
+        # or a dev addon reported as shipped would attest something other than what players get.
+        @{ Name = 'Release SBOM'; Script = 'Tools/make_release_sbom_test.py' },
         # The pace ledger asks a human to stop working, so both ways it can be wrong are pinned: an
         # alarm on a healthy day, and a bedtime read off the wrong clock or the agent's own output.
         @{ Name = 'Sprint pace guard'; Script = 'Tools/sprint_tracker_test.py' },

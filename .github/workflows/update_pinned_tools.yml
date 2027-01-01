@@ -1,16 +1,18 @@
 # .github/workflows/update_pinned_tools.yml
 name: Update Pinned Tools
 
-# The six checksum-verified binaries in validate_game_data.yml (gitleaks, actionlint, zizmor,
-# ruff, osv-scanner, squawk) are shell variables pinned by version and sha256, and Dependabot sees none
-# of them - so a security scanner silently ages out of its rules. Weekly this runs
-# Tools/bump_pinned_tools.py: a release younger than the seven-day cooldown is refused, the
-# Linux asset the workflow runs is downloaded and hashed, and both pin lines are rewritten
-# together. The pull request then runs the same validate workflow that re-verifies every
-# checksum, and auto-merge lands it only once the required checks pass.
+# The checksum-verified binaries the CI and release workflows run - gitleaks, actionlint, zizmor,
+# ruff, osv-scanner and squawk in validate_game_data.yml, Deno in the same workflow, the Supabase
+# CLI in server_e2e.yml (the single source deploy_server_environment.yml reads) and butler in
+# release_client.yml - are shell variables pinned by version and sha256, and Dependabot sees none
+# of them. Weekly Tools/bump_pinned_tools.py refuses a release younger than the seven-day cooldown,
+# downloads and hashes the Linux asset each workflow runs and rewrites both pin lines together; the
+# pull request then runs the workflows that re-verify every checksum.
 #
-# Only the validate workflow's tool pins move here. A Server/ path (the Edge Function's
-# deno.lock, the deploy CLI) deploys production on merge, so those bumps stay a human decision.
+# A Supabase CLI bump changes what deploy_server_environment.yml ships to production, so that pull
+# request is left for a human (auto-merge is disarmed if it was armed); every other pin arms
+# auto-merge. The Edge Function's own deno.lock is not touched: merging a Server/ path deploys
+# production and regenerating the lock needs `deno cache`.
 #
 # Actions are pinned to commit SHAs on purpose: a moving major tag is a supply chain risk.
 # The trailing comment records the version each SHA was verified at.
@@ -73,14 +75,14 @@ jobs:
           status=0
           python3 Tools/bump_pinned_tools.py || status=$?
           echo "status=$status" >> "$GITHUB_OUTPUT"
-          if git diff --quiet -- .github/workflows/validate_game_data.yml; then
+          if git diff --quiet -- .github/workflows/; then
             echo "moved=false" >> "$GITHUB_OUTPUT"
           else
             {
               echo '### Pinned tool bump'
               echo ''
               echo '```diff'
-              git diff -- .github/workflows/validate_game_data.yml
+              git diff -- .github/workflows/
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
             echo "moved=true" >> "$GITHUB_OUTPUT"
@@ -103,8 +105,8 @@ jobs:
       # on the bump the auto-merge waits for. Arming auto-merge with the App token matters for the
       # same reason on the merge-queue side, so this step fails rather than falling back to
       # GITHUB_TOKEN. The push carries GH_TOKEN too, because the git credential helper reads it,
-      # and GITHUB_TOKEN cannot push a workflow-file change at all - this bump rewrites
-      # validate_game_data.yml, which needs `workflows` write.
+      # and GITHUB_TOKEN cannot push a workflow-file change at all - this bump rewrites the
+      # pin workflows, which needs `workflows` write.
       - name: Open or update the pull request
         id: open
         if: steps.bump.outputs.moved == 'true'
@@ -121,15 +123,25 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           branch="chore/bump-pinned-tools"
           title="ci: bump the checksum-pinned CI tools"
-          body="Tools/bump_pinned_tools.py bumped the pinned gitleaks, actionlint, zizmor, ruff, osv-scanner and squawk pins to the newest releases older than the seven-day cooldown, recording each Linux asset's sha256. validate_game_data.yml re-verifies every checksum on this pull request."
+          body="Tools/bump_pinned_tools.py bumped the pinned gitleaks, actionlint, zizmor, ruff, osv-scanner, squawk, Deno, Supabase CLI and butler pins to the newest releases older than the seven-day cooldown, recording each Linux asset's sha256. validate_game_data.yml and server_e2e.yml re-verify every checksum on this pull request."
           git switch --force-create "$branch"
-          git add .github/workflows/validate_game_data.yml
+          supabase_moved=false
+          if [ -n "$(git diff --name-only -- .github/workflows/server_e2e.yml)" ]; then
+            supabase_moved=true
+          fi
+          git add .github/workflows/validate_game_data.yml .github/workflows/server_e2e.yml .github/workflows/release_client.yml
           git commit -m "$title"
           GH_TOKEN="$BOT_TOKEN" git push --force --set-upstream origin "$branch"
           if ! GH_TOKEN="$BOT_TOKEN" gh pr create --base main --head "$branch" --title "$title" --body "$body"; then
             GH_TOKEN="$BOT_TOKEN" gh pr edit "$branch" --title "$title" --body "$body"
           fi
           pr="$(GH_TOKEN="$BOT_TOKEN" gh pr view "$branch" --json number --jq .number)"
+          if [ "$supabase_moved" = "true" ]; then
+            GH_TOKEN="$BOT_TOKEN" gh pr merge "$pr" --disable-auto 2>/dev/null || true
+            GH_TOKEN="$BOT_TOKEN" gh pr comment "$pr" --body "The Supabase CLI pin changed in server_e2e.yml, which deploy_server_environment.yml reads for the production deploy; leaving this pull request for a human to land."
+            echo "left PR #$pr for a human: the Supabase CLI pin moved."
+            exit 0
+          fi
           if GH_TOKEN="$BOT_TOKEN" gh pr merge "$pr" --auto --merge; then
             echo "armed auto-merge on PR #$pr with the GitHub App token."
           else
