@@ -390,12 +390,13 @@ function Invoke-Gate {
         [string[]]$Arguments,
         [string]$PassSuffix = ''
     )
-    # The sweep times every gate as well as judging it: `reports/gate_history.jsonl` is what a
-    # `retro` or a slow-loop question reads, and a duration measured here costs nothing extra.
+    # The sweep times every gate: reports/gate_history.jsonl is what a retro reads.
     $clock = [System.Diagnostics.Stopwatch]::StartNew()
     # WHY: Start-Process -NoNewWindow blocks Godot's child spawn; CreateNoWindow hides live output.
     $psi = [System.Diagnostics.ProcessStartInfo]::new()
     $psi.FileName = $FilePath
+    # SYNC: ProcessStartInfo ignores PowerShell's location; Start-Process inherited it.
+    $psi.WorkingDirectory = (Get-Location).ProviderPath
     $psi.UseShellExecute = $false
     $psi.CreateNoWindow = [bool]$Summary
     if ($Summary) {
@@ -408,15 +409,14 @@ function Invoke-Gate {
     $child = [System.Diagnostics.Process]::Start($psi)
     $captured = @()
     if ($Summary) {
-        # Both pipes are drained concurrently: reading one to the end first deadlocks as
-        # soon as the unread pipe's buffer fills.
+        # Both pipes drain concurrently: reading one first deadlocks once the other fills.
         $stdoutTask = $child.StandardOutput.ReadToEndAsync()
         $stderrTask = $child.StandardError.ReadToEndAsync()
     }
     $child.WaitForExit()
     $exitCode = $child.ExitCode
+    if ($Summary) { $captured = @($stdoutTask.Result, $stderrTask.Result) }
     if ($Summary -and $exitCode -ne 0) {
-        $captured = @($stdoutTask.Result, $stderrTask.Result)
         Write-FailureExcerpt -Name $Name -Blocks $captured
     }
     $clock.Stop()

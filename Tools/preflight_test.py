@@ -125,14 +125,24 @@ check("only the capturing path hides the child's console, so a live run still st
       "$psi.CreateNoWindow = [bool]$Summary" in source,
       "a hidden console keeps a gate's diagnostics off the caller's terminal")
 
-# BEHAVIOUR: Invoke-Gate is lifted out of the script and driven against a marker gate, exit 3.
+# BEHAVIOUR: Invoke-Gate is lifted out of the script and driven against a probe gate, exit 3.
 gate_function = source[source.index("function Invoke-Gate {"):source.index("function Invoke-GateParallel")]
 PYTHON = sys.executable
+PROBE_GATE = WORK / "gate-probe.py"
+PROBE_GATE.write_text(
+    "import subprocess, sys\n"
+    "print('MARKER-OUT')\n"
+    "print('MARKER-ERR', file=sys.stderr)\n"
+    "child = subprocess.run([sys.executable, '-c', \"print('CHILD-MARKER')\"],\n"
+    "                       capture_output=True, text=True)\n"
+    "print(child.stdout.strip())\n"
+    "raise SystemExit(int(sys.argv[1]))\n",
+    encoding="utf-8",
+)
 
 
-def probe(summary: bool) -> str:
-    harness = WORK / ("invoke-gate-summary.ps1" if summary else "invoke-gate-live.ps1")
-    marker = "import sys; print('MARKER-OUT'); print('MARKER-ERR', file=sys.stderr); raise SystemExit(3)"
+def probe(summary: bool, exit_code: int) -> str:
+    harness = WORK / f"invoke-gate-{'summary' if summary else 'live'}-{exit_code}.ps1"
     harness.write_text(
         "param([switch]$Summary)\n"
         "$ErrorActionPreference = 'Continue'\n"
@@ -142,7 +152,8 @@ def probe(summary: bool) -> str:
         "function Add-GateResult { param([string]$Name, [string]$Status, [string]$Detail = '', "
         "[int]$DurationMs = 0) }\n"
         f"{gate_function}\n"
-        f"Invoke-Gate -Name 'probe' -FilePath '{PYTHON}' -Arguments @('-c', \"{marker}\")\n",
+        f"Invoke-Gate -Name 'probe' -FilePath '{PYTHON}' "
+        f"-Arguments @('{PROBE_GATE}', '{exit_code}')\n",
         encoding="utf-8",
     )
     arguments = [PWSH, "-NoProfile", "-NonInteractive", "-File", str(harness)]
@@ -153,13 +164,23 @@ def probe(summary: bool) -> str:
     return done.stdout + done.stderr
 
 
-live, captured = probe(False), probe(True)
+live_pass = probe(False, 0)
+summary_pass = probe(True, 0)
+live_fail = probe(False, 3)
+summary_fail = probe(True, 3)
+check("a passing gate streams live, and the child it spawns reaches the caller with it",
+      all(marker in live_pass for marker in ("MARKER-OUT", "MARKER-ERR", "CHILD-MARKER"))
+      and "PASSED: probe" in live_pass,
+      live_pass[-400:])
+check("...while a -Summary run captures a passing gate's chatter instead of printing it",
+      "PASSED: probe" in summary_pass and "MARKER-OUT" not in summary_pass,
+      summary_pass[-400:])
 check("a failing gate's own output reaches a live run's caller",
-      "MARKER-OUT" in live and "MARKER-ERR" in live and "FAILED (exit 3)" in live,
-      live[-400:])
+      "MARKER-OUT" in live_fail and "FAILED (exit 3)" in live_fail,
+      live_fail[-400:])
 check("...and a -Summary run replays it in the failure excerpt",
-      "MARKER-OUT" in captured and "FAILED (exit 3)" in captured,
-      captured[-400:])
+      "MARKER-OUT" in summary_fail and "FAILED (exit 3)" in summary_fail,
+      summary_fail[-400:])
 
 # SYNC: the same table lives in preflight.ps1; a key added to one copy alone is silent in both.
 def domain_patterns(path: Path) -> dict[str, str]:
