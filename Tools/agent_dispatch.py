@@ -17,22 +17,16 @@ Exit 0 no `high` finding, 1 a `high` finding, 2 the dispatch failed (status on t
 from __future__ import annotations
 
 import argparse
-import codecs
-import contextlib
+import importlib
 import json
 import os
 import pathlib
-import queue
-import re
 import shlex
 import shutil
-import signal
 import subprocess
 import sys
-import threading
 import time
 import types
-from typing import BinaryIO, TextIO
 
 DEFAULT_AGENT = "codex"
 DEFAULT_MODEL = "openai/gpt-6.2-sol"
@@ -48,26 +42,20 @@ MODEL_ENV = "AGENT_DISPATCH_MODEL"
 PROVIDER_ENV = "AGENT_DISPATCH_PROVIDER"
 DISPATCH_EXIT_FAILURE = 2
 DISPATCH_EXIT_BLOCKING = 1
-MAX_SCAN_LINE_CHARS = 500
 PROVIDER_HEADER = "[model_providers.{provider}]"
-REDACTED = "[redacted]"
-FAIL_EVENT_TYPES = ("error", "turn.failed")
-DIFF_LINE_PREFIXES = ("diff --git", "+++ ", "--- ", "@@", "+", "-")
-FAIL_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
-    (re.compile(r"(?i)\[y/n\]|approve\?|allow (?:this )?tool|requires approval|permission denied"), "permission_denied"),
-    (re.compile(r"(?i)401 unauthorized|invalid api key|not logged in|run [\w-]+ login|no api key"), "auth_required"),
-    (re.compile(r"(?i)rate limit|insufficient credits|quota exceeded|\b429\b"), "rate_limited"),
-)
+
+
+def tools_module(name: str) -> types.ModuleType:
+    """A sibling `Tools/` module imported by path, so this script runs from any directory."""
+    here = str(pathlib.Path(__file__).resolve().parent)
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    return importlib.import_module(name)
 
 
 def fresh_review_module() -> types.ModuleType:
     """`Tools/fresh_review.py` imported beside this script: one schema, parser and renderer."""
-    here = str(pathlib.Path(__file__).resolve().parent)
-    if here not in sys.path:
-        sys.path.insert(0, here)
-    import fresh_review
-
-    return fresh_review
+    return tools_module("fresh_review")
 
 
 def persisted_windows_path() -> list[str]:
@@ -154,6 +142,15 @@ def codex_command(binary: str, model: str, provider: str, schema_path: pathlib.P
             "--output-schema", str(schema_path), "--output-last-message", str(output_path), "-"]
 
 
+def windows_token(token: str) -> str:
+    """Unquote one Windows command token only when its quotes are balanced."""
+    if token.count('"') % 2:
+        return token
+    if len(token) >= 2 and token[0] == token[-1] == '"':
+        return token[1:-1]
+    return token.replace('"', "")
+
+
 def custom_command(template: str, schema_path: pathlib.Path, output_path: pathlib.Path) -> list[str]:
     """A `--cmd` template split for the host shell, with the python, schema and answer placeholders filled."""
     fills = {"{python}": sys.executable, "{schema}": str(schema_path), "{output}": str(output_path)}
@@ -162,7 +159,7 @@ def custom_command(template: str, schema_path: pathlib.Path, output_path: pathli
         token = raw
         for name, value in fills.items():
             token = token.replace(name, value)
-        command.append(token.strip('"') if os.name == "nt" else token)
+        command.append(windows_token(token) if os.name == "nt" else token)
     return command
 
 
@@ -176,112 +173,6 @@ def build_prompt(fresh_review: types.ModuleType, title: str, spec: str, review: 
     return "\n\n".join([fresh_review.system_prompt(), workspace, fresh_review.user_prompt(title, spec, review, diff)])
 
 
-def match_fail(text: str) -> str:
-    """The failure status for one message naming a prompt, an auth or a quota error."""
-    for pattern, status in FAIL_PATTERNS:
-        if pattern.search(text):
-            return status
-    return ""
-
-
-def event_message(payload: dict[str, object]) -> str:
-    """The message of a JSONL failure event; "" for any other event, whose text is never judged."""
-    if str(payload.get("type") or "") not in FAIL_EVENT_TYPES:
-        return ""
-    error = payload.get("error")
-    if isinstance(error, dict):
-        return str(error.get("message") or error.get("type") or "")
-    return str(payload.get("message") or error or "")
-
-
-def classify_line(line: str) -> str:
-    """A failure status when a line is a JSONL failure event, a prompt, an auth or a quota error."""
-    stripped = line.strip()
-    if not stripped or stripped.startswith(DIFF_LINE_PREFIXES):
-        return ""
-    if stripped[:1] in ("{", "["):
-        try:
-            payload = json.loads(stripped)
-        except ValueError:
-            return "" if stripped.startswith('{"') else match_fail(stripped)
-        return match_fail(event_message(payload)) if isinstance(payload, dict) else ""
-    if len(stripped) > MAX_SCAN_LINE_CHARS:
-        return ""
-    return match_fail(stripped)
-
-
-def kill_tree(process: subprocess.Popen[bytes]) -> None:
-    """Kill the child and every descendant it spawned, on Windows and POSIX alike."""
-    if os.name == "nt":
-        subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"], check=False,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    else:
-        try:
-            os.killpg(process.pid, signal.SIGKILL)
-        except (ProcessLookupError, PermissionError):
-            pass
-    with contextlib.suppress(subprocess.TimeoutExpired):
-        process.wait(timeout=5)
-
-
-def feed_stdin(stream: BinaryIO, payload: bytes) -> None:
-    """Write the prompt to the child's stdin and close it without blocking the watchdog."""
-    try:
-        stream.write(payload)
-        stream.flush()
-        stream.close()
-    except OSError:
-        pass
-
-
-def drain(stream: BinaryIO, events: queue.Queue[str | None]) -> None:
-    """Push every output chunk the moment it lands, then a None sentinel at end of stream."""
-    decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
-    while True:
-        chunk = stream.read1(4096)
-        if not chunk:
-            break
-        events.put(decoder.decode(chunk))
-    events.put(decoder.decode(b"", final=True))
-    events.put(None)
-
-
-def watch_loop(events: queue.Queue[str | None], log: TextIO, wall_timeout: float, idle_timeout: float, secret: str = "") -> str:
-    """Announce a failure status when the wall or idle budget runs out or a prompt appears."""
-    start = time.monotonic()
-    last_output = start
-    pending = held = ""
-    keep = len(secret) - 1 if secret else 0
-    try:
-        while True:
-            now = time.monotonic()
-            if now - start >= wall_timeout:
-                return "wall_timeout"
-            idle_left = idle_timeout - (now - last_output)
-            if idle_left <= 0:
-                return "idle_timeout"
-            try:
-                item = events.get(timeout=min(idle_left, wall_timeout - (now - start), 0.2))
-            except queue.Empty:
-                continue
-            if item is None:
-                return ""
-            last_output = time.monotonic()
-            clean = (held + item).replace(secret, REDACTED) if secret else held + item
-            held = clean[max(len(clean) - keep, 0):]
-            log.write(clean[:len(clean) - len(held)])
-            log.flush()
-            pending += item
-            *complete, pending = pending.split("\n")
-            for segment in complete + [pending]:
-                status = classify_line(segment)
-                if status:
-                    return status
-    finally:
-        log.write(held)
-        log.flush()
-
-
 def launch_visible(log_path: pathlib.Path) -> bool:
     """Open a Windows Terminal tab tailing the live log; False when no terminal is available."""
     terminal = shutil.which("wt", path=search_path())
@@ -291,38 +182,6 @@ def launch_visible(log_path: pathlib.Path) -> bool:
     except (OSError, TypeError):
         return False
     return bool(terminal)
-
-
-def run_watched(command: list[str], prompt: str, env: dict[str, str], log_path: pathlib.Path,
-                wall_timeout: float, idle_timeout: float, secret: str = "") -> tuple[str, int, str]:
-    """(failure status or "", return code, captured output) for one supervised run."""
-    events: queue.Queue[str | None] = queue.Queue()
-    with log_path.open("w", encoding="utf-8", errors="replace") as log:
-        try:
-            process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                       stderr=subprocess.STDOUT, env=env, start_new_session=os.name != "nt")
-        except OSError as error:
-            log.write(f"{error}\n")
-            return "missing_cli", 127, ""
-        if process.stdin is None or process.stdout is None:
-            raise RuntimeError("piped stdio unavailable")
-        started = time.monotonic()
-        for thread in (threading.Thread(target=feed_stdin, args=(process.stdin, prompt.encode("utf-8")), daemon=True),
-                       threading.Thread(target=drain, args=(process.stdout, events), daemon=True)):
-            thread.start()
-        status = watch_loop(events, log, wall_timeout, idle_timeout, secret)
-        if status:
-            kill_tree(process)
-        try:
-            returncode = process.wait(timeout=max(wall_timeout - (time.monotonic() - started), 0.0))
-        except subprocess.TimeoutExpired:
-            kill_tree(process)
-            returncode = process.returncode or 1
-            status = status or "wall_timeout"
-    output = log_path.read_text(encoding="utf-8", errors="replace")
-    if not status and returncode != 0:
-        status = "crash"
-    return status, returncode, output
 
 
 def collect_diff(base: str, staged: bool, diff_file: pathlib.Path | None) -> str | None:
@@ -432,11 +291,15 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     """Dispatch one review: preflight, supervise the CLI, grade and render the answer."""
     args = build_parser().parse_args(argv)
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     if args.init_config:
         created = write_openrouter_config(args.config)
         print(f"{'appended' if created else 'already present'}: {args.config}")
         return 0
     fresh_review = fresh_review_module()
+    supervisor = tools_module("agent_dispatch_supervisor")
     model = args.model or os.environ.get(MODEL_ENV, "").strip() or DEFAULT_MODEL
     provider = args.provider or os.environ.get(PROVIDER_ENV, "").strip() or DEFAULT_PROVIDER
     stem = args.out_dir / time.strftime("%Y%m%d_%H%M%S")
@@ -461,21 +324,25 @@ def main(argv: list[str] | None = None) -> int:
     command, (status, detail) = build_command(args, model, provider, paths["schema"], paths["answer"], key)
     if status:
         return finish_failure(status, detail, args, model, paths)
-    prompt = build_prompt(fresh_review, args.base, spec, review, diff_text)
+    prompt = build_prompt(fresh_review, "branch under review", spec, review, diff_text)
     if args.visible:
         paths["log"].write_text("", encoding="utf-8")
         if not launch_visible(paths["log"]):
             print("agent_dispatch: no Windows Terminal (wt) found; continuing headless", file=sys.stderr)
     started = time.monotonic()
-    status, returncode, output = run_watched(command, prompt, child_env(key, args.config), paths["log"],
-                                             args.timeout, args.idle_timeout, key)
+    status, returncode, output = supervisor.run_watched(command, prompt, child_env(key, args.config), paths["log"],
+                                                        args.timeout, args.idle_timeout, key)
     duration = time.monotonic() - started
     if status:
         reason = f"the reviewer CLI stopped after {duration:.1f}s with status {status} (exit {returncode})"
         return finish_failure(status, reason, args, model, paths)
-    answer = read_optional(paths["answer"]) or output
+    answer = read_optional(paths["answer"])
+    if not answer and args.agent == "codex":
+        reason = f"the answer file {paths['answer']} was not written; see the log"
+        return finish_failure("invalid_output", reason, args, model, paths)
+    answer = answer or output
     if key:
-        answer = answer.replace(key, REDACTED)
+        answer = answer.replace(key, supervisor.REDACTED)
         if paths["answer"].is_file():
             paths["answer"].write_text(answer, encoding="utf-8")
     findings, readable = fresh_review.extract_findings(answer)

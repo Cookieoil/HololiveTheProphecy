@@ -173,7 +173,7 @@ def newest_result() -> dict[str, object]:
 command = agent_dispatch.codex_command("codex", agent_dispatch.DEFAULT_MODEL, "openrouter", WORK / "s.json", WORK / "a.json")
 check(
     "codex exec runs read-only, ephemeral and non-interactive",
-    "--sandbox" in command
+    command[1] == "exec" and "--sandbox" in command
     and command[command.index("--sandbox") + 1] == "read-only"
     and "--ephemeral" in command
     and command[-1] == "-",
@@ -288,7 +288,7 @@ idle_code, idle_out, _ = run_dispatch(["--timeout", "20", "--idle-timeout", "0.8
 idle_elapsed = time.monotonic() - started
 check(
     "a silent hang is killed by the idle timeout",
-    idle_code == 2 and "idle_timeout" in idle_out and idle_elapsed < 10,
+    idle_code == 2 and idle_out.startswith("agent_dispatch: idle_timeout - ") and idle_elapsed < 10,
     f"{idle_elapsed:.1f}s {idle_out[-200:]}",
 )
 
@@ -297,7 +297,7 @@ wall_code, wall_out, _ = run_dispatch(["--timeout", "1.5", "--idle-timeout", "20
 wall_elapsed = time.monotonic() - started
 check(
     "a chatty loop is killed by the wall timeout",
-    wall_code == 2 and "wall_timeout" in wall_out and wall_elapsed < 10,
+    wall_code == 2 and wall_out.startswith("agent_dispatch: wall_timeout - ") and wall_elapsed < 10,
     f"{wall_elapsed:.1f}s {wall_out[-200:]}",
 )
 
@@ -306,14 +306,14 @@ prompt_code, prompt_out, _ = run_dispatch(["--timeout", "30", "--idle-timeout", 
 prompt_elapsed = time.monotonic() - started
 check(
     "an interactive prompt fails fast as permission_denied",
-    prompt_code == 2 and "permission_denied" in prompt_out and prompt_elapsed < 10,
+    prompt_code == 2 and prompt_out.startswith("agent_dispatch: permission_denied - ") and prompt_elapsed < 10,
     f"{prompt_elapsed:.1f}s {prompt_out[-200:]}",
 )
 
 auth_code, auth_out, _ = run_dispatch(["--timeout", "30", "--idle-timeout", "30"], "auth")
 check(
     "an auth failure fails fast as auth_required",
-    auth_code == 2 and "auth_required" in auth_out,
+    auth_code == 2 and auth_out.startswith("agent_dispatch: auth_required - "),
     auth_out[-200:],
 )
 
@@ -336,7 +336,7 @@ check(
 jsonl_code, jsonl_out, _ = run_dispatch(["--timeout", "20", "--idle-timeout", "20"], "jsonl_error")
 check(
     "a JSONL error event fails fast as rate_limited",
-    jsonl_code == 2 and "rate_limited" in jsonl_out,
+    jsonl_code == 2 and jsonl_out.startswith("agent_dispatch: rate_limited - "),
     jsonl_out[-200:],
 )
 
@@ -350,7 +350,7 @@ check(
 prose_code, prose_out, _ = run_dispatch(quick, "prose")
 check(
     "prose outside the JSON contract is invalid_output",
-    prose_code == 2 and "invalid_output" in prose_out,
+    prose_code == 2 and prose_out.startswith("agent_dispatch: invalid_output - "),
     prose_out[-200:],
 )
 
@@ -359,7 +359,7 @@ raw_code, raw_out, _ = run_dispatch(["--timeout", "30", "--idle-timeout", "30"],
 raw_elapsed = time.monotonic() - started
 check(
     "a prompt with no trailing newline still fails fast as permission_denied",
-    raw_code == 2 and "permission_denied" in raw_out and raw_elapsed < 10,
+    raw_code == 2 and raw_out.startswith("agent_dispatch: permission_denied - ") and raw_elapsed < 10,
     f"{raw_elapsed:.1f}s {raw_out[-200:]}",
 )
 
@@ -368,7 +368,7 @@ bracket_code, bracket_out, _ = run_dispatch(["--timeout", "30", "--idle-timeout"
 bracket_elapsed = time.monotonic() - started
 check(
     "a bare [y/N] prompt is a prompt, not malformed JSON",
-    bracket_code == 2 and "permission_denied" in bracket_out and bracket_elapsed < 10,
+    bracket_code == 2 and bracket_out.startswith("agent_dispatch: permission_denied - ") and bracket_elapsed < 10,
     f"{bracket_elapsed:.1f}s {bracket_out[-200:]}",
 )
 
@@ -377,7 +377,7 @@ split_code, split_out, _ = run_dispatch(["--timeout", "20", "--idle-timeout", "2
 split_elapsed = time.monotonic() - started
 check(
     "a JSONL failure event split across reads is still rate_limited",
-    split_code == 2 and "rate_limited" in split_out and split_elapsed < 10,
+    split_code == 2 and split_out.startswith("agent_dispatch: rate_limited - ") and split_elapsed < 10,
     f"{split_elapsed:.1f}s {split_out[-200:]}",
 )
 
@@ -411,14 +411,14 @@ check(
 input_code, input_out, _ = run_dispatch(quick + ["--spec", str(WORK / "absent-plan.md")], "clean")
 check(
     "an unreadable --spec is missing_input instead of a silently empty spec",
-    input_code == 2 and "missing_input" in input_out,
+    input_code == 2 and input_out.startswith("agent_dispatch: missing_input - "),
     input_out[-200:],
 )
 
 spawn_code, spawn_out, _ = run_dispatch(["--agent", "custom", "--cmd", "definitely-not-a-real-reviewer"], "clean")
 check(
     "a reviewer binary that cannot spawn is missing_cli, not a traceback",
-    spawn_code == 2 and "missing_cli" in spawn_out and newest_result().get("status") == "missing_cli",
+    spawn_code == 2 and spawn_out.startswith("agent_dispatch: missing_cli - ") and newest_result().get("status") == "missing_cli",
     spawn_out[-200:],
 )
 
@@ -430,7 +430,7 @@ with contextlib.redirect_stdout(git_out), contextlib.redirect_stderr(io.StringIO
     )
 check(
     "a git diff that fails is diff_failed, never a clean review",
-    git_code == 2 and "diff_failed" in git_out.getvalue(),
+    git_code == 2 and git_out.getvalue().startswith("agent_dispatch: diff_failed - "),
     git_out.getvalue()[-200:],
 )
 
@@ -439,7 +439,7 @@ missing_code, missing_out, _ = run_dispatch(
 )
 check(
     "a missing codex binary is missing_cli",
-    missing_code == 2 and "missing_cli" in missing_out,
+    missing_code == 2 and missing_out.startswith("agent_dispatch: missing_cli - "),
     missing_out[-300:],
 )
 
@@ -451,7 +451,7 @@ config_code, config_out, _ = run_dispatch(
 )
 check(
     "a codex config without the provider block is config_missing",
-    config_code == 2 and "config_missing" in config_out,
+    config_code == 2 and config_out.startswith("agent_dispatch: config_missing - "),
     config_out[-300:],
 )
 
@@ -460,7 +460,7 @@ key_code, key_out, _ = run_dispatch(
 )
 check(
     "an unset API key is missing_api_key before any CLI spawn",
-    key_code == 2 and "missing_api_key" in key_out,
+    key_code == 2 and key_out.startswith("agent_dispatch: missing_api_key - "),
     key_out[-300:],
 )
 

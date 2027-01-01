@@ -76,6 +76,21 @@ elif mode == "stdin_check":
 elif mode == "auth":
     print("401 Unauthorized: invalid api key", flush=True)
     time.sleep(30)
+elif mode == "auth_split_key":
+    key = os.environ.get("OPENROUTER_API_KEY", "")
+    sys.stdout.write("401 unauthorized for key " + key[:20])
+    sys.stdout.flush()
+    time.sleep(0.2)
+    sys.stdout.write(key[20:] + chr(10))
+    sys.stdout.flush()
+    time.sleep(30)
+elif mode == "non_ascii":
+    arrow = chr(8594)
+    answer([{"category": "semantic_bug", "confidence": "high", "file": "Core/Card.gd", "line": 2,
+             "claim": "arrow " + arrow + " in claim", "evidence": "evidence " + arrow, "fix": "fix " + arrow}])
+elif mode == "bad_exit":
+    answer([])
+    sys.exit(3)
 elif mode == "echo_key_long":
     key = os.environ.get("OPENROUTER_API_KEY", "")
     sys.stdout.write("key is " + key[:20])
@@ -97,6 +112,15 @@ else:
 '''
 STUB = WORK / "stub_cli.py"
 STUB.write_text(STUB_SOURCE, encoding="utf-8")
+
+CODEX_STUB_SOURCE = '''
+import sys
+
+sys.stdin.read()
+print('{"findings": []}', flush=True)
+'''
+CODEX_STUB = WORK / "codex_stub.py"
+CODEX_STUB.write_text(CODEX_STUB_SOURCE, encoding="utf-8")
 
 
 def check(name: str, condition: bool, detail: str = "") -> None:
@@ -198,9 +222,50 @@ while child_pid and pid_alive(child_pid) and time.monotonic() < deadline:
     time.sleep(0.05)
 check(
     "a timeout kills the reviewer CLI's whole process tree",
-    tree_code == 2 and "idle_timeout" in tree_out and tree_elapsed < 10
+    tree_code == 2 and tree_out.startswith("agent_dispatch: idle_timeout - ") and tree_elapsed < 10
     and child_pid > 0 and not pid_alive(child_pid),
     f"{tree_elapsed:.1f}s pid={child_pid} {tree_out[-200:]}",
+)
+
+interrupt_pid_file = WORK / "interrupt-child.pid"
+supervisor_mod = agent_dispatch.tools_module("agent_dispatch_supervisor")
+real_watch_loop = supervisor_mod.watch_loop
+
+
+def _interrupt_watch(*_args: object, **_kwargs: object) -> str:
+    deadline = time.monotonic() + 3
+    while not interrupt_pid_file.is_file() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    raise KeyboardInterrupt
+
+
+saved_env = {name: os.environ.get(name) for name in ("STUB_MODE", "STUB_CHILD_PID_FILE")}
+os.environ["STUB_MODE"] = "tree_hang"
+os.environ["STUB_CHILD_PID_FILE"] = str(interrupt_pid_file)
+supervisor_mod.watch_loop = _interrupt_watch
+interrupted = False
+try:
+    supervisor_mod.run_watched(
+        [sys.executable, str(STUB), "--out", str(WORK / "interrupt-answer.json")],
+        "", dict(os.environ), WORK / "interrupt-run.log", 20, 20, "",
+    )
+except KeyboardInterrupt:
+    interrupted = True
+finally:
+    supervisor_mod.watch_loop = real_watch_loop
+    for name, value in saved_env.items():
+        if value is None:
+            os.environ.pop(name, None)
+        else:
+            os.environ[name] = value
+interrupt_pid = int(interrupt_pid_file.read_text(encoding="utf-8")) if interrupt_pid_file.is_file() else 0
+deadline = time.monotonic() + 2
+while interrupt_pid and pid_alive(interrupt_pid) and time.monotonic() < deadline:
+    time.sleep(0.05)
+check(
+    "a KeyboardInterrupt still kills the reviewer CLI's whole process tree",
+    interrupted and interrupt_pid > 0 and not pid_alive(interrupt_pid),
+    f"interrupted={interrupted} pid={interrupt_pid}",
 )
 
 auth_key = "sk-or-SENTINEL-auth-error-with-extra-padding"
@@ -210,9 +275,21 @@ auth_code, auth_out, _ = run_dispatch(
 auth_log = newest_log()
 check(
     "an abort with a key set still writes the held error line to run.log",
-    auth_code == 2 and "auth_required" in auth_out
+    auth_code == 2 and auth_out.startswith("agent_dispatch: auth_required - ")
     and "401 Unauthorized: invalid api key" in auth_log and auth_key not in auth_log,
     auth_log[-200:],
+)
+
+split_key = "sk-or-SENTINEL-split-on-auth-line"
+split_code, split_out, _ = run_dispatch(
+    ["--timeout", "30", "--idle-timeout", "30"], "auth_split_key", {"OPENROUTER_API_KEY": split_key}
+)
+split_log = newest_log()
+check(
+    "an auth error line that splits the key never leaks its prefix on abort",
+    split_code == 2 and split_out.startswith("agent_dispatch: auth_required - ")
+    and "[redacted]" in split_log and split_key[:12] not in split_log,
+    split_log[-200:],
 )
 
 echo_secret = "sk-or-SENTINEL-echoed-by-the-cli"
@@ -242,9 +319,82 @@ check(
 malformed_code, malformed_out, _ = run_dispatch(["--cmd", '"unclosed'], "clean")
 check(
     "a malformed --cmd is invalid_command with exit 2, not a traceback",
-    malformed_code == 2 and "invalid_command" in malformed_out
+    malformed_code == 2 and malformed_out.startswith("agent_dispatch: invalid_command - ")
     and newest_result().get("status") == "invalid_command",
     malformed_out[-200:],
+)
+
+bad_code, bad_out, _ = run_dispatch(quick, "bad_exit")
+check(
+    "a CLI that exits non-zero after writing an answer is crash on line 1",
+    bad_code == 2 and bad_out.startswith("agent_dispatch: crash - "),
+    bad_out[-200:],
+)
+
+narrow_bytes = io.BytesIO()
+narrow_stdout = io.TextIOWrapper(narrow_bytes, encoding="cp1252", errors="strict")
+saved_streams = (sys.stdout, sys.stderr)
+saved_ascii_env = {name: os.environ.get(name) for name in (
+    agent_dispatch.PRIMARY_ENV_VAR, agent_dispatch.FALLBACK_ENV_VAR, "STUB_MODE")}
+os.environ.pop(agent_dispatch.PRIMARY_ENV_VAR, None)
+os.environ.pop(agent_dispatch.FALLBACK_ENV_VAR, None)
+os.environ["STUB_MODE"] = "non_ascii"
+sys.stdout, sys.stderr = narrow_stdout, io.StringIO()
+try:
+    ascii_code = agent_dispatch.main([
+        "--agent", "custom", "--cmd", f'"{sys.executable}" "{STUB.as_posix()}" --out {{output}}',
+        "--diff", str(DIFF_FILE), "--out-dir", str(WORK / "out"), "--timeout", "20", "--idle-timeout", "5",
+    ])
+finally:
+    narrow_stdout.flush()
+    sys.stdout, sys.stderr = saved_streams
+    for name, value in saved_ascii_env.items():
+        if value is None:
+            os.environ.pop(name, None)
+        else:
+            os.environ[name] = value
+ascii_out = narrow_bytes.getvalue().decode("utf-8", errors="replace")
+check(
+    "a non-cp1252 finding prints without crashing a redirected Windows stdout",
+    ascii_code == 1 and "BLOCKING" in ascii_out,
+    ascii_out[-200:],
+)
+
+if os.name == "nt":
+    quoted = agent_dispatch.custom_command(
+        f'"{sys.executable}" review.py --out="{{output}}"',
+        WORK / "schema.json", WORK / "a b" / "answer.json",
+    )
+    check(
+        "a Windows --cmd token with a quoted value loses both quotes",
+        len(quoted) == 3 and quoted[2].startswith("--out=") and '"' not in quoted[2],
+        str(quoted),
+    )
+
+codex_config = WORK / "codex-config.toml"
+codex_config.write_text("[model_providers.openrouter]\n", encoding="utf-8")
+fake_bin = WORK / "fake-bin"
+fake_bin.mkdir(parents=True, exist_ok=True)
+if os.name == "nt":
+    codex_launcher = fake_bin / "codex.cmd"
+    codex_launcher.write_text(f'@"{sys.executable}" "{CODEX_STUB}" %*\r\n', encoding="utf-8")
+else:
+    codex_launcher = fake_bin / "codex"
+    codex_launcher.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{CODEX_STUB}" "$@"\n', encoding="utf-8")
+    codex_launcher.chmod(0o755)
+saved_path = os.environ.get("PATH", "")
+os.environ["PATH"] = str(fake_bin) + os.pathsep + saved_path
+try:
+    codex_code, codex_out, _ = run_dispatch(
+        ["--agent", "codex", "--config", str(codex_config), "--timeout", "20", "--idle-timeout", "5"],
+        "clean", {"OPENROUTER_API_KEY": "sk-or-test"},
+    )
+finally:
+    os.environ["PATH"] = saved_path
+check(
+    "a codex run that exits 0 without its answer file is invalid_output",
+    codex_code == 2 and codex_out.startswith("agent_dispatch: invalid_output - ") and "not written" in codex_out,
+    codex_out[-200:],
 )
 
 trailing = WORK / "trailing-comment-config" / "config.toml"
