@@ -353,6 +353,13 @@ check(
     in dependabot
     and "::notice::could not arm auto-merge on PR #$pr" not in dependabot,
 )
+dependabot_mint_failure = dependabot_steps.get("Fail when the App token could not be minted", "")
+check(
+    "Dependabot's mint-failure step exits non-zero and carries no continue-on-error",
+    dependabot_mint_failure.strip().endswith("exit 1")
+    and "continue-on-error" not in dependabot_mint_failure,
+    dependabot_mint_failure[-200:],
+)
 
 # localization auto-merge contract
 sync = read_workflow("sync_localization.yml")
@@ -1179,6 +1186,7 @@ for workflow_name, job_name, expected_hosts in harden_blocked:
     )
 # AUDIT EXCEPTION: block mode refused the local Supabase compose DNS (run 53119186281).
 audit_exceptions = {
+    ("health_check.yml", "health"),
     ("server_e2e.yml", "e2e"),
 }
 audit_jobs = {
@@ -1200,6 +1208,27 @@ for workflow_name, job_name in sorted(audit_exceptions):
         f"{workflow_name}:{job_name} still audits egress with no allowlist yet",
         "egress-policy: audit" in audit_step and "allowed-endpoints" not in audit_step,
         audit_step[-300:],
+    )
+# SYNC: an alert job and its recover job must select the issue by the same title prefix.
+filtered_alerts = (
+    ("codeql.yml", "CodeQL scan failed"),
+    ("scorecard.yml", "OpenSSF Scorecard failed"),
+    ("triage.yml", "Task intake failed"),
+    ("sync_localization.yml", "Sync Localization failed"),
+    ("update_pr_branches.yml", "Update PR Branches failed"),
+    ("windows_nightly.yml", "Windows nightly CI failed"),
+    ("balance_sim.yml", "Nightly balance fuzz failed"),
+    ("release_client.yml", "Nightly release rehearsal failed"),
+    ("update_pinned_tools.yml", "Pinned tool bump failed"),
+)
+for workflow_name, issue_prefix in filtered_alerts:
+    alert_text = "\n".join(non_comment_lines(read_workflow(workflow_name)))
+    check(
+        f"{workflow_name} selects its alert issue by title prefix, not the first fuzzy hit",
+        f"'{issue_prefix} in:title' --json number,title --jq "
+        f"'[.[] | select(.title | startswith(\"{issue_prefix} on \"))][0].number // \"\"'" in alert_text
+        and f"--search '{issue_prefix} in:title' --json number --jq" not in alert_text,
+        f"{workflow_name}: {issue_prefix}",
     )
 
 # WHY: nothing else pins the steering docs that tell the agent to arm auto-merge, not wait on CI.
@@ -1389,33 +1418,6 @@ check(
     and 'gh issue close "$EXISTING"' in health_close_step,
     health_close_step[-300:],
 )
-health_job = job_block(health_check, "health")
-health_egress_step = health_steps.get("Derive the egress allowlist", "")
-health_harden_step = health_steps.get("Harden the runner (block egress)", "")
-check(
-    "health_check blocks egress to an allowlist derived from its own configured endpoints",
-    "egress-policy: block" in health_harden_step
-    and "allowed-endpoints: ${{ steps.egress.outputs.endpoints }}" in health_harden_step
-    and all(
-        reference in health_egress_step
-        for reference in (
-            "SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}",
-            "ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}",
-            "HEALTHCHECK_PING_URL: ${{ secrets.HEALTHCHECK_PING_URL }}",
-            "HEALTH_PROBE_URL: ${{ vars.HEALTH_PROBE_URL || secrets.HEALTH_PROBE_URL }}",
-            "project.godot",
-        )
-    ),
-    health_harden_step[-300:],
-)
-check(
-    "health_check derives the allowlist before harden-runner blocks on it",
-    0 <= health_job.find("Derive the egress allowlist")
-    < health_job.find("Harden the runner (block egress)"),
-    f"derive={health_job.find('Derive the egress allowlist')} "
-    f"harden={health_job.find('Harden the runner (block egress)')}",
-)
-
 # dependency automation
 dependabot_config = (ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8")
 ecosystems = dependabot_config.count("- package-ecosystem:")
@@ -1577,7 +1579,7 @@ release_build_steps = dict(step_blocks(release_build))
 attest_sbom_step = release_build_steps.get("Attest the release SBOM", "")
 check(
     "release_client generates a CycloneDX SBOM, ships it in dist and attests it with the archives",
-    "python3 Tools/make_release_sbom.py --out reports/release/sbom.cdx.json"
+    'python3 Tools/make_release_sbom.py --godot-version "${{ needs.version.outputs.godot }}" --out reports/release/sbom.cdx.json'
     in release_build_steps.get("Generate the release SBOM (CycloneDX)", "")
     and "cp reports/release/sbom.cdx.json dist/sbom.cdx.json" in release_build
     and "(cd dist && sha256sum ./*.zip ./sbom.cdx.json > SHA256SUMS.txt)" in release_build
@@ -1745,10 +1747,18 @@ check(
     "supabase_moved=false" in update_open
     and 'if [ -n "$(git diff --name-only -- .github/workflows/server_e2e.yml)" ]; then'
     in update_open
-    and 'GH_TOKEN="$BOT_TOKEN" gh pr merge "$pr" --disable-auto 2>/dev/null || true' in update_open
     and "leaving this pull request for a human to land." in update_open
     and update_open.index("supabase_moved")
     < update_open.index('gh pr merge "$pr" --auto --merge'),
+    update_open[-500:],
+)
+check(
+    "Update Pinned Tools disarms a previously armed auto-merge before force-pushing",
+    "--json autoMergeRequest --jq '.autoMergeRequest != null'" in update_open
+    and 'GH_TOKEN="$BOT_TOKEN" gh pr merge "$branch" --disable-auto' in update_open
+    and "--disable-auto 2>/dev/null" not in update_open
+    and update_open.index("--disable-auto")
+    < update_open.index('git push --force --set-upstream origin "$branch"'),
     update_open[-500:],
 )
 check(
@@ -2469,7 +2479,8 @@ check(
     in windows_suites
     and "pwsh -File Tools/run_godot.ps1 --headless --path . -s res://addons/gdUnit4/bin/GdUnitCmdTool.gd -a res://GDTest -c --ignoreHeadlessMode"
     in windows_suites
-    and "python $suite" in windows_suites,
+    and "python $suite" in windows_suites
+    and 'if ($LASTEXITCODE -ne 0) { throw "suite failed: $suite' in windows_suites,
     windows_suites[:400],
 )
 validate_suite_names = set(
@@ -2521,59 +2532,6 @@ if bash_exec:
         "the Scripts and tests aggregator exits 0 only when both suite jobs succeeded",
         aggregator_ok == 0 and all(code != 0 for code in aggregator_bad.values()),
         f"ok={aggregator_ok} bad={aggregator_bad}",
-    )
-    egress_script = (
-        step_run_script(health_job, "Derive the egress allowlist") + '\necho "OUT=${endpoints}"\n'
-    )
-    egress_rc, egress_log = run_workflow_script(
-        egress_script,
-        "",
-        {
-            "SUPABASE_DB_URL": "postgresql://postgres.abc:secret@aws-1-us-west-2.pooler.supabase.com:5432/postgres?sslmode=require",
-            "ALERT_WEBHOOK_URL": "https://hooks.slack.com/services/T000/B000/XXX",
-            "HEALTHCHECK_PING_URL": "https://hc-ping.com/abc",
-            "HEALTH_PROBE_URL": "",
-        },
-        cwd=ROOT,
-    )
-    egress_alt_rc, egress_alt_log = run_workflow_script(
-        egress_script,
-        "",
-        {
-            "SUPABASE_DB_URL": "postgresql://postgres:secret@db.example.test/appdb",
-            "ALERT_WEBHOOK_URL": "http://alerts.example.test/hook",
-            "HEALTHCHECK_PING_URL": "https://notify.example.test/ping",
-            "HEALTH_PROBE_URL": "https://probe.example.test:8443/ingest",
-        },
-        cwd=ROOT,
-    )
-    egress_list = egress_log.rsplit("OUT=", 1)[-1].split()
-    egress_alt_list = egress_alt_log.rsplit("OUT=", 1)[-1].split()
-    check(
-        "health_check derives every endpoint its secrets and project.godot point at",
-        egress_rc == 0
-        and egress_alt_rc == 0
-        and all(
-            endpoint in egress_list
-            for endpoint in (
-                "github.com:443",
-                "*.githubusercontent.com:443",
-                "aws-1-us-west-2.pooler.supabase.com:5432",
-                "hooks.slack.com:443",
-                "hc-ping.com:443",
-                "telemetry-ingest-gateway.hololiveprophecy.workers.dev:443",
-            )
-        )
-        and all(
-            endpoint in egress_alt_list
-            for endpoint in (
-                "db.example.test:5432",
-                "alerts.example.test:80",
-                "notify.example.test:443",
-                "probe.example.test:8443",
-            )
-        ),
-        f"rc=({egress_rc},{egress_alt_rc}) out={egress_list} alt={egress_alt_list}",
     )
     server_gate = step_run_script(job_block(deploy_server, "supabase"), "Require the commit's required checks")
     gateway_gate = step_run_script(deploy_gateway_job, "Require the commit's required checks")

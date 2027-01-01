@@ -322,7 +322,7 @@ jobs:
       # that survive sanitize_export.py) and is attested and published beside the archives.
       - name: Generate the release SBOM (CycloneDX)
         timeout-minutes: 2
-        run: python3 Tools/make_release_sbom.py --out reports/release/sbom.cdx.json
+        run: python3 Tools/make_release_sbom.py --godot-version "${{ needs.version.outputs.godot }}" --out reports/release/sbom.cdx.json
 
       - name: Package builds
         timeout-minutes: 5
@@ -716,7 +716,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          EXISTING="$(gh issue list --state open --search 'Nightly release rehearsal failed in:title' --json number --jq '.[0].number // ""')"
+          EXISTING="$(gh issue list --state open --search 'Nightly release rehearsal failed in:title' --json number,title --jq '[.[] | select(.title | startswith("Nightly release rehearsal failed on "))][0].number // ""')"
           BODY="The nightly release rehearsal failed on ${GITHUB_SHA}. Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           if [ -n "$EXISTING" ]; then
             gh issue comment "$EXISTING" --body "$BODY"

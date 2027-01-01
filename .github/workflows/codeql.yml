@@ -108,7 +108,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          EXISTING="$(gh issue list --state open --search 'CodeQL scan failed in:title' --json number --jq '.[0].number // ""')"
+          EXISTING="$(gh issue list --state open --search 'CodeQL scan failed in:title' --json number,title --jq '[.[] | select(.title | startswith("CodeQL scan failed on "))][0].number // ""')"
           BODY="CodeQL failed on ${GITHUB_SHA} (${GITHUB_EVENT_NAME}). Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           if [ -n "$EXISTING" ]; then
             gh issue comment "$EXISTING" --body "$BODY"

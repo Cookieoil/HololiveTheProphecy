@@ -131,13 +131,17 @@ jobs:
           fi
           git add .github/workflows/validate_game_data.yml .github/workflows/server_e2e.yml .github/workflows/release_client.yml
           git commit -m "$title"
+          # ORDER: disarm before the force-push - auto-merge armed by last week's bump survives one.
+          armed="$(GH_TOKEN="$BOT_TOKEN" gh pr view "$branch" --json autoMergeRequest --jq '.autoMergeRequest != null' 2>/dev/null || true)"
+          if [ "$armed" = "true" ]; then
+            GH_TOKEN="$BOT_TOKEN" gh pr merge "$branch" --disable-auto
+          fi
           GH_TOKEN="$BOT_TOKEN" git push --force --set-upstream origin "$branch"
           if ! GH_TOKEN="$BOT_TOKEN" gh pr create --base main --head "$branch" --title "$title" --body "$body"; then
             GH_TOKEN="$BOT_TOKEN" gh pr edit "$branch" --title "$title" --body "$body"
           fi
           pr="$(GH_TOKEN="$BOT_TOKEN" gh pr view "$branch" --json number --jq .number)"
           if [ "$supabase_moved" = "true" ]; then
-            GH_TOKEN="$BOT_TOKEN" gh pr merge "$pr" --disable-auto 2>/dev/null || true
             GH_TOKEN="$BOT_TOKEN" gh pr comment "$pr" --body "The Supabase CLI pin changed in server_e2e.yml, which deploy_server_environment.yml reads for the production deploy; leaving this pull request for a human to land."
             echo "left PR #$pr for a human: the Supabase CLI pin moved."
             exit 0
@@ -188,7 +192,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          EXISTING="$(gh issue list --state open --search 'Pinned tool bump failed in:title' --json number --jq '.[0].number // ""')"
+          EXISTING="$(gh issue list --state open --search 'Pinned tool bump failed in:title' --json number,title --jq '[.[] | select(.title | startswith("Pinned tool bump failed on "))][0].number // ""')"
           BODY="The scheduled pinned-tool bump failed on ${GITHUB_SHA}, so the pinned scanners may be ageing out unseen. Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           if [ -n "$EXISTING" ]; then
             gh issue comment "$EXISTING" --body "$BODY"

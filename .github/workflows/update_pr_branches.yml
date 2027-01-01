@@ -420,7 +420,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          EXISTING="$(gh issue list --state open --search 'Update PR Branches failed in:title' --json number --jq '.[0].number // ""')"
+          EXISTING="$(gh issue list --state open --search 'Update PR Branches failed in:title' --json number,title --jq '[.[] | select(.title | startswith("Update PR Branches failed on "))][0].number // ""')"
           MARKER="<!-- update-pr-branches-alert:${GITHUB_SHA} -->"
           BODY="${MARKER}"$'\n'"Update PR Branches failed on ${GITHUB_SHA}. Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           if [ -n "$EXISTING" ]; then

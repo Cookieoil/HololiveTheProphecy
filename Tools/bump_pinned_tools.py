@@ -37,6 +37,7 @@ import re
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
+from typing import cast
 
 WORKFLOW = ".github/workflows/validate_game_data.yml"
 GITHUB_API = "https://api.github.com"
@@ -233,7 +234,7 @@ def pick_release(
     return Pick(None, f"no stable release is newer than the pinned {current_version}", ())
 
 
-def current_pin(text: str, prefix: str, source: str = WORKFLOW) -> tuple[str, str] | None:
+def current_pin(text: str, prefix: str) -> tuple[str, str] | None:
     """(version, sha256) as the workflow currently pins them, or None when either is not unique."""
     version = re.findall(rf"(?m)^[ \t]*{re.escape(prefix)}_VERSION=([^\s]+)$", text)
     sha256 = re.findall(rf"(?m)^[ \t]*{re.escape(prefix)}_SHA256=([0-9a-f]{{64}})$", text)
@@ -279,7 +280,7 @@ def plan_updates(
             failures.append(f"{pin.name}: {pin.file} was not supplied for the pin rewrite")
             notes.append(f"{pin.name}: {pin.file} was not supplied; pin left untouched")
             continue
-        pinned = current_pin(source_text, pin.prefix, pin.file)
+        pinned = current_pin(source_text, pin.prefix)
         if pinned is None:
             raise ValueError(f"{pin.file} has no single {pin.prefix}_VERSION / {pin.prefix}_SHA256 pair")
         current_version = pinned[0]
@@ -388,7 +389,7 @@ def main(argv: list[str] | None = None) -> int:
     except ValueError as error:
         print(f"FAIL: {error}")
         return 1
-    rewritten_map = rewritten if isinstance(rewritten, dict) else {WORKFLOW: rewritten}
+    rewritten_map = cast(dict[str, str], rewritten)
     for note in notes:
         print(note)
     changed = [relative for relative in files if rewritten_map[relative] != texts[relative]]

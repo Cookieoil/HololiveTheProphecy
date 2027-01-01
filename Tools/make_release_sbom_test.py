@@ -85,6 +85,49 @@ except sbom.SbomError:
 else:
     check("project_info refuses a project.godot with no engine version", False, "no SbomError")
 
+# REGRESSION: `config/tags` carries its own PackedStringArray, so an unanchored search reads it.
+tagged = WORK / "tagged-features"
+write(
+    tagged / "project.godot",
+    "[application]\n"
+    'config/name="Hololive: The Prophecy"\n'
+    'config/version="0.1.0"\n'
+    'config/tags=PackedStringArray("2.5d")\n'
+    'config/features=PackedStringArray("4.8.1", "GL Compatibility")\n',
+)
+check(
+    "project_info reads the engine version from config/features, never from config/tags",
+    sbom.project_info(tagged) == ("Hololive: The Prophecy", "0.1.0", "4.8.1"),
+)
+check(
+    "build_sbom attests the engine version the export installed when the caller supplies it",
+    sbom.build_sbom(fixture("engine-arg"), "4.8.2")["components"][0]["version"] == "4.8.2",
+)
+
+addonless = WORK / "no-addons"
+write(
+    addonless / "project.godot",
+    "[application]\n"
+    'config/name="Hololive: The Prophecy"\n'
+    'config/version="0.1.0"\n'
+    'config/features=PackedStringArray("4.8", "GL Compatibility")\n',
+)
+try:
+    sbom.build_sbom(addonless)
+except sbom.SbomError:
+    check("a root with no addons/ directory fails instead of attesting an engine-only SBOM", True)
+else:
+    check("a root with no addons/ directory fails instead of attesting an engine-only SBOM", False)
+
+unversioned = fixture("unversioned-addon")
+write(unversioned / "addons" / "mystery" / "plugin.cfg", '[plugin]\nname="Mystery"\n')
+try:
+    sbom.build_sbom(unversioned)
+except sbom.SbomError:
+    check("a shipped addon with no resolvable version fails the run", True)
+else:
+    check("a shipped addon with no resolvable version fails the run", False)
+
 document = sbom.build_sbom(fixture("document"))
 names = {component["name"] for component in document["components"]}
 check(
@@ -206,6 +249,14 @@ check(
     and "godotsteam" in real_names
     and not real_names & {"gdUnit4", "Clean Export", "GodotSize", "Kanban Tasks"},
     f"{sorted(real_names)}",
+)
+check(
+    "every real component is attested with a version and a purl that names it",
+    all(
+        component.get("version") and component.get("purl", "").endswith("@" + component["version"])
+        for component in real["components"]
+    ),
+    f"{[(component['name'], component.get('version')) for component in real['components']]}",
 )
 
 shutil.rmtree(WORK, ignore_errors=True)

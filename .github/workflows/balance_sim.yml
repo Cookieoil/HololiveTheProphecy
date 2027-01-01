@@ -254,7 +254,7 @@ jobs:
           REPRO: ${{ needs.sweep.outputs.repro }}
         run: |
           set -euo pipefail
-          EXISTING="$(gh issue list --state open --search 'Nightly balance fuzz failed in:title' --json number --jq '.[0].number // ""')"
+          EXISTING="$(gh issue list --state open --search 'Nightly balance fuzz failed in:title' --json number,title --jq '[.[] | select(.title | startswith("Nightly balance fuzz failed on "))][0].number // ""')"
           BODY="Nightly balance or random fuzz failed on ${GITHUB_SHA}. Repro: ${REPRO:-see the failed nightly sweep step}"
           if [ -n "$EXISTING" ]; then
             gh issue comment "$EXISTING" --body "$BODY"

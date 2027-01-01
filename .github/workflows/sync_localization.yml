@@ -164,7 +164,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          EXISTING="$(gh issue list --state open --search 'Sync Localization failed in:title' --json number --jq '.[0].number // ""')"
+          EXISTING="$(gh issue list --state open --search 'Sync Localization failed in:title' --json number,title --jq '[.[] | select(.title | startswith("Sync Localization failed on "))][0].number // ""')"
           BODY="Sync Localization failed on ${GITHUB_SHA}, so the translation catalogs may be stale. Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           if [ -n "$EXISTING" ]; then
             gh issue comment "$EXISTING" --body "$BODY"

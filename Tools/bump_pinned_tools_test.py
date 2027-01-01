@@ -432,7 +432,7 @@ real_texts = {
 missing = [
     pin.name
     for pin in bump.PINS
-    if bump.current_pin(real_texts[pin.file], pin.prefix, pin.file) is None
+    if bump.current_pin(real_texts[pin.file], pin.prefix) is None
 ]
 check(
     "every Pin in the script has its VERSION and SHA256 lines in its real workflow file",
