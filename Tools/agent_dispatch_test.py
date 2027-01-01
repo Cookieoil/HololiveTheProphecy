@@ -76,11 +76,26 @@ elif mode == "prompt_raw":
     sys.stdout.write("Approve? [y/N]")
     sys.stdout.flush()
     time.sleep(30)
+elif mode == "prompt_bracket":
+    sys.stdout.write("[y/N]")
+    sys.stdout.flush()
+    time.sleep(30)
 elif mode == "eof_hang":
     with open(out, "w", encoding="utf-8") as handle:
         handle.write(json.dumps({"findings": []}))
-    sys.stdout.close()
+    os.close(1)
+    os.close(2)
     time.sleep(5)
+elif mode == "jsonl_split":
+    sys.stdout.write('{"type":"error","message":"429 Too')
+    sys.stdout.flush()
+    time.sleep(0.3)
+    sys.stdout.write(' Many Requests"}' + chr(10))
+    sys.stdout.flush()
+    time.sleep(30)
+elif mode == "echo_key":
+    print("key is " + os.environ.get("OPENROUTER_API_KEY", ""), flush=True)
+    answer([])
 elif mode == "steady":
     for _ in range(6):
         print("working...", flush=True)
@@ -201,6 +216,27 @@ check(
     prompt[-300:],
 )
 
+spaced = agent_dispatch.custom_command(
+    f'"{sys.executable}" "review.py" --schema {{schema}} --out {{output}}',
+    WORK / "a b" / "answer.schema.json", WORK / "a b" / "answer.json",
+)
+check(
+    "placeholders expand inside one argument, spaces and all",
+    len(spaced) == 6 and "a b" in spaced[3] and spaced[3].endswith("answer.schema.json"),
+    str(spaced),
+)
+
+commented = WORK / "comment-config" / "config.toml"
+commented.parent.mkdir(parents=True, exist_ok=True)
+commented.write_text("# [model_providers.openrouter]\n", encoding="utf-8")
+check(
+    "a commented-out provider header is not a provider block",
+    agent_dispatch.has_provider_config(commented, "openrouter") is False
+    and agent_dispatch.write_openrouter_config(commented) is True
+    and agent_dispatch.has_provider_config(commented, "openrouter") is True,
+    commented.read_text(encoding="utf-8"),
+)
+
 child = agent_dispatch.child_env("sk-or-test", WORK / "codex-home" / "config.toml")
 check(
     "the child's CODEX_HOME is the folder of --config, so preflight and codex read one file",
@@ -308,6 +344,34 @@ check(
     "a prompt with no trailing newline still fails fast as permission_denied",
     raw_code == 2 and "permission_denied" in raw_out and raw_elapsed < 10,
     f"{raw_elapsed:.1f}s {raw_out[-200:]}",
+)
+
+started = time.monotonic()
+bracket_code, bracket_out, _ = run_dispatch(["--timeout", "30", "--idle-timeout", "30"], "prompt_bracket")
+bracket_elapsed = time.monotonic() - started
+check(
+    "a bare [y/N] prompt is a prompt, not malformed JSON",
+    bracket_code == 2 and "permission_denied" in bracket_out and bracket_elapsed < 10,
+    f"{bracket_elapsed:.1f}s {bracket_out[-200:]}",
+)
+
+started = time.monotonic()
+split_code, split_out, _ = run_dispatch(["--timeout", "20", "--idle-timeout", "20"], "jsonl_split")
+split_elapsed = time.monotonic() - started
+check(
+    "a JSONL failure event split across reads is still rate_limited",
+    split_code == 2 and "rate_limited" in split_out and split_elapsed < 10,
+    f"{split_elapsed:.1f}s {split_out[-200:]}",
+)
+
+echo_secret = "sk-or-SENTINEL-echoed-by-the-cli"
+echo_key_code, echo_key_out, _ = run_dispatch(quick, "echo_key", {"OPENROUTER_API_KEY": echo_secret})
+echo_logs = sorted((WORK / "out").rglob("run.log"), key=lambda path: path.stat().st_mtime)
+echo_log = echo_logs[-1].read_text(encoding="utf-8", errors="replace") if echo_logs else ""
+check(
+    "a key echoed by the reviewer CLI is redacted out of the log",
+    echo_key_code == 0 and echo_secret not in echo_key_out and echo_secret not in echo_log and "[redacted]" in echo_log,
+    echo_log[-200:],
 )
 
 started = time.monotonic()

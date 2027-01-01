@@ -17,6 +17,7 @@ Exit 0 no `high` finding, 1 a `high` finding, 2 the dispatch failed (status on t
 from __future__ import annotations
 
 import argparse
+import codecs
 import json
 import os
 import pathlib
@@ -48,6 +49,7 @@ DISPATCH_EXIT_FAILURE = 2
 DISPATCH_EXIT_BLOCKING = 1
 MAX_SCAN_LINE_CHARS = 500
 PROVIDER_HEADER = "[model_providers.{provider}]"
+REDACTED = "[redacted]"
 FAIL_EVENT_TYPES = ("error", "turn.failed")
 DIFF_LINE_PREFIXES = ("diff --git", "+++ ", "--- ", "@@", "+", "-")
 FAIL_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
@@ -120,25 +122,22 @@ def child_env(key: str, config: pathlib.Path) -> dict[str, str]:
 
 def openrouter_config_text() -> str:
     """The `[model_providers.openrouter]` block Codex reads from its user-level config.toml."""
-    if os.name == "nt":
-        auth = 'command = "powershell"\nargs = ["-NoProfile", "-Command", "Write-Output $env:OPENROUTER_API_KEY"]'
-    else:
-        auth = 'command = "sh"\nargs = ["-c", "echo $OPENROUTER_API_KEY"]'
-    return (
-        "\n[model_providers.openrouter]\n"
-        'name = "OpenRouter"\n'
-        'base_url = "https://openrouter.ai/api/v1"\n'
-        'wire_api = "responses"\n'
-        "\n[model_providers.openrouter.auth]\n"
-        + auth
-        + "\n"
-    )
+    command, args = ('powershell', '["-NoProfile", "-Command", "Write-Output $env:OPENROUTER_API_KEY"]') if os.name == "nt" \
+        else ('sh', '["-c", "echo $env:OPENROUTER_API_KEY"]')
+    head = "\n[model_providers.openrouter]\n" + 'name = "OpenRouter"\n' + 'base_url = "https://openrouter.ai/api/v1"\n'
+    head += 'wire_api = "responses"\n' + "\n[model_providers.openrouter.auth]\n"
+    return head + f'command = "{command}"\nargs = {args}\n'
+
+
+def has_provider_section(text: str, provider: str) -> bool:
+    """Whether the config text declares a live `[model_providers.<provider>]` table, not a comment."""
+    return any(line.strip() == PROVIDER_HEADER.format(provider=provider) for line in text.splitlines())
 
 
 def write_openrouter_config(path: pathlib.Path) -> bool:
     """Append the OpenRouter provider block; False when the file already declares it."""
     existing = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
-    if "[model_providers.openrouter]" in existing:
+    if has_provider_section(existing, "openrouter"):
         return False
     path.parent.mkdir(parents=True, exist_ok=True)
     separator = "" if not existing or existing.endswith("\n") else "\n"
@@ -148,10 +147,7 @@ def write_openrouter_config(path: pathlib.Path) -> bool:
 
 def has_provider_config(path: pathlib.Path, provider: str) -> bool:
     """Whether `path` declares `[model_providers.<provider>]`."""
-    if not path.is_file():
-        return False
-    text = path.read_text(encoding="utf-8", errors="replace")
-    return PROVIDER_HEADER.format(provider=provider) in text
+    return path.is_file() and has_provider_section(path.read_text(encoding="utf-8", errors="replace"), provider)
 
 
 def codex_command(binary: str, model: str, provider: str, schema_path: pathlib.Path, output_path: pathlib.Path) -> list[str]:
@@ -163,12 +159,14 @@ def codex_command(binary: str, model: str, provider: str, schema_path: pathlib.P
 
 def custom_command(template: str, schema_path: pathlib.Path, output_path: pathlib.Path) -> list[str]:
     """A `--cmd` template split for the host shell, with the python, schema and answer placeholders filled."""
-    filled = (
-        template.replace("{python}", sys.executable)
-        .replace("{schema}", schema_path.as_posix())
-        .replace("{output}", output_path.as_posix())
-    )
-    return shlex.split(filled, posix=True)
+    fills = {"{python}": sys.executable, "{schema}": str(schema_path), "{output}": str(output_path)}
+    command: list[str] = []
+    for raw in shlex.split(template, posix=os.name != "nt"):
+        token = raw
+        for name, value in fills.items():
+            token = token.replace(name, value)
+        command.append(token.strip('"') if os.name == "nt" else token)
+    return command
 
 
 def build_prompt(fresh_review: types.ModuleType, title: str, spec: str, review: str, diff: str) -> str:
@@ -210,7 +208,7 @@ def classify_line(line: str) -> str:
         try:
             payload = json.loads(stripped)
         except ValueError:
-            return ""
+            return "" if stripped.startswith('{"') else match_fail(stripped)
         return match_fail(event_message(payload)) if isinstance(payload, dict) else ""
     if len(stripped) > MAX_SCAN_LINE_CHARS:
         return ""
@@ -249,18 +247,21 @@ def feed_stdin(stream: BinaryIO, payload: bytes) -> None:
 
 def drain(stream: BinaryIO, events: queue.Queue[str | None]) -> None:
     """Push every output chunk the moment it lands, then a None sentinel at end of stream."""
+    decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
     while True:
         chunk = stream.read1(4096)
         if not chunk:
             break
-        events.put(chunk.decode("utf-8", "replace"))
+        events.put(decoder.decode(chunk))
+    events.put(decoder.decode(b"", final=True))
     events.put(None)
 
 
-def watch_loop(events: queue.Queue[str | None], log: TextIO, wall_timeout: float, idle_timeout: float) -> str:
+def watch_loop(events: queue.Queue[str | None], log: TextIO, wall_timeout: float, idle_timeout: float, secret: str = "") -> str:
     """Announce a failure status when the wall or idle budget runs out or a prompt appears."""
     start = time.monotonic()
     last_output = start
+    pending = ""
     while True:
         now = time.monotonic()
         if now - start >= wall_timeout:
@@ -275,9 +276,11 @@ def watch_loop(events: queue.Queue[str | None], log: TextIO, wall_timeout: float
         if item is None:
             return ""
         last_output = time.monotonic()
-        log.write(item)
+        log.write(item.replace(secret, REDACTED) if secret else item)
         log.flush()
-        for segment in item.splitlines():
+        pending += item
+        *complete, pending = pending.split("\n")
+        for segment in complete + [pending]:
             status = classify_line(segment)
             if status:
                 return status
@@ -296,10 +299,8 @@ def launch_visible(log_path: pathlib.Path) -> bool:
     return True
 
 
-def run_watched(
-    command: list[str], prompt: str, env: dict[str, str], log_path: pathlib.Path,
-    wall_timeout: float, idle_timeout: float,
-) -> tuple[str, int, str]:
+def run_watched(command: list[str], prompt: str, env: dict[str, str], log_path: pathlib.Path,
+                wall_timeout: float, idle_timeout: float) -> tuple[str, int, str]:
     """(failure status or "", return code, captured output) for one supervised run."""
     events: queue.Queue[str | None] = queue.Queue()
     with log_path.open("w", encoding="utf-8", errors="replace") as log:
@@ -315,7 +316,7 @@ def run_watched(
         for thread in (threading.Thread(target=feed_stdin, args=(process.stdin, prompt.encode("utf-8")), daemon=True),
                        threading.Thread(target=drain, args=(process.stdout, events), daemon=True)):
             thread.start()
-        status = watch_loop(events, log, wall_timeout, idle_timeout)
+        status = watch_loop(events, log, wall_timeout, idle_timeout, env.get(API_KEY_ENV, ""))
         if status:
             kill_tree(process)
         try:
@@ -370,10 +371,8 @@ def finish_failure(status: str, detail: str, args: argparse.Namespace, model: st
     return DISPATCH_EXIT_FAILURE
 
 
-def write_success(
-    result_path: pathlib.Path, findings: list[dict[str, object]], blockers: list[dict[str, object]],
-    paths: dict[str, pathlib.Path], model: str, agent: str, duration: float, exit_code: int,
-) -> None:
+def write_success(result_path: pathlib.Path, findings: list[dict[str, object]], blockers: list[dict[str, object]],
+                  paths: dict[str, pathlib.Path], model: str, agent: str, duration: float, exit_code: int) -> None:
     """The structured verdict a caller reads instead of parsing the markdown report."""
     payload = {"status": "ok", "agent": agent, "model": model, "duration_sec": round(duration, 1),
                "findings": len(findings), "blocking": len(blockers), "exit_code": exit_code,
@@ -450,7 +449,11 @@ def main(argv: list[str] | None = None) -> int:
     absent = [str(path) for path in (args.spec, args.review, args.diff) if path is not None and not path.is_file()]
     if absent:
         return finish_failure("missing_input", f"cannot read {', '.join(absent)}", args, model, paths)
-    diff_text = collect_diff(args.base, args.staged, args.diff)
+    try:
+        diff_text = collect_diff(args.base, args.staged, args.diff)
+        spec, review = read_optional(args.spec), read_optional(args.review)
+    except OSError as error:
+        return finish_failure("missing_input", f"cannot read {error.filename or 'an input file'}", args, model, paths)
     if diff_text is None:
         return finish_failure("diff_failed", "the git diff command failed; its error is on stderr above", args, model, paths)
     if not diff_text.strip():
@@ -461,7 +464,7 @@ def main(argv: list[str] | None = None) -> int:
     command, (status, detail) = build_command(args, model, provider, paths["schema"], paths["answer"], key)
     if status:
         return finish_failure(status, detail, args, model, paths)
-    prompt = build_prompt(fresh_review, args.base, read_optional(args.spec), read_optional(args.review), diff_text)
+    prompt = build_prompt(fresh_review, args.base, spec, review, diff_text)
     if args.visible:
         paths["log"].write_text("", encoding="utf-8")
         if not launch_visible(paths["log"]):
