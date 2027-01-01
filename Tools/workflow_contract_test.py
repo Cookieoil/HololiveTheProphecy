@@ -313,6 +313,7 @@ sync_code = non_comment_lines(sync)
 sync_steps = dict(step_blocks(job_block(sync, "sync")))
 sync_check = sync_steps.get("Check the bot app credentials", "")
 sync_mint = sync_steps.get("Mint the bot token", "")
+sync_checkout = sync_steps.get("Checkout", "")
 check(
     "Sync Localization's credential check fails the run when either bot app secret is unset",
     "id: token" not in sync_check
@@ -341,6 +342,8 @@ check(
 check(
     "Sync Localization pushes, opens the pull request and arms auto-merge with the minted app token",
     "BOT_TOKEN: ${{ steps.bot_token.outputs.token }}" in sync
+    and "persist-credentials: false" in sync_checkout
+    and 'GH_TOKEN="$BOT_TOKEN" gh auth setup-git' in sync
     and 'GH_TOKEN="$BOT_TOKEN" git push --force --set-upstream origin chore/sync-localization' in sync
     and 'if ! GH_TOKEN="$BOT_TOKEN" gh pr create --base main --head chore/sync-localization' in sync
     and 'GH_TOKEN="$BOT_TOKEN" gh pr edit chore/sync-localization --title "$TITLE" --body "$BODY"'
@@ -1045,25 +1048,26 @@ check(
 )
 health_steps = dict(step_blocks(job_block(health_check, "health")))
 health_issue_step = health_steps.get("Open or update the health issue", "")
-health_close_step = health_steps.get("Close the health issue when every check is quiet", "")
+health_close_step = health_steps.get("Close the health issue when no critical check fires", "")
 check(
-    "health_check opens or comments on one tracking issue even when ALERT_WEBHOOK_URL is unset",
+    "health_check files one tracking issue for a failed probe, poll or critical finding even when ALERT_WEBHOOK_URL is unset",
     "    permissions:\n      contents: read\n      issues: write\n" in job_block(health_check, "health")
     and "Telemetry health check firing in:title" in health_issue_step
     and 'gh issue create --title "Telemetry health check firing: ${subject}"' in health_issue_step
     and 'gh issue comment "$EXISTING" --body "$BODY"' in health_issue_step
     and "${GITHUB_SHA}" in health_issue_step
     and "${{ github.sha }}" not in health_check
-    and "GH_REPO: ${{ github.repository }}" in health_issue_step,
+    and "GH_REPO: ${{ github.repository }}" in health_issue_step
+    and "steps.verdict.outputs.warning" not in health_issue_step,
     health_issue_step[-300:],
 )
 check(
-    "health_check closes the tracking issue once every check is quiet",
+    "health_check closes the tracking issue once the probe, poll and critical checks are quiet",
     "Telemetry health check firing in:title" in health_close_step
     and "steps.probe.outcome == 'success'" in health_close_step
     and "steps.poll.outcome == 'success'" in health_close_step
     and "steps.verdict.outputs.critical == '0'" in health_close_step
-    and "steps.verdict.outputs.warning == '0'" in health_close_step
+    and "steps.verdict.outputs.warning" not in health_close_step
     and 'gh issue close "$EXISTING"' in health_close_step,
     health_close_step[-300:],
 )
@@ -1256,6 +1260,7 @@ update_tools = read_workflow("update_pinned_tools.yml")
 update_tools_job = job_block(update_tools, "update")
 update_tools_steps = dict(step_blocks(update_tools_job))
 update_check = update_tools_steps.get("Check the bot app credentials", "")
+update_checkout = update_tools_steps.get("Checkout", "")
 update_bump = update_tools_steps.get("Bump the pins", "")
 update_mint = update_tools_steps.get("Mint the bot token", "")
 update_open = update_tools_steps.get("Open or update the pull request", "")
@@ -1292,6 +1297,7 @@ check(
 check(
     "Update Pinned Tools pushes and opens its pull request with the minted app token",
     "        if: steps.bump.outputs.moved == 'true'\n" in update_open
+    and "persist-credentials: false" in update_checkout
     and 'if [ -z "${BOT_TOKEN:-}" ]; then' in update_open
     and 'GH_TOKEN="$BOT_TOKEN" gh auth setup-git' in update_open
     and 'GH_TOKEN="$BOT_TOKEN" git push --force --set-upstream origin "$branch"' in update_open
@@ -1367,6 +1373,30 @@ check(
     and 'gh issue comment "$EXISTING" --body "$BODY"' in update_tools_alert_issue,
     update_tools_alert_job[:400],
 )
+deploy_alert_cases = (
+    ("deploy_server.yml", "Deploy Server failed"),
+    ("deploy_gateway.yml", "Deploy Edge Gateway failed"),
+)
+for workflow_name, issue_prefix in deploy_alert_cases:
+    deploy_alert_job = job_block(read_workflow(workflow_name), "deploy-alert")
+    deploy_alert_issue = dict(step_blocks(deploy_alert_job)).get(
+        "Open or update the failure issue", ""
+    )
+    check(
+        f"{workflow_name}'s deploy-alert job files one issue for a failed or cancelled deploy, with its own issues: write",
+        "    needs: [staging, production]" in deploy_alert_job
+        and "    if: ${{ always() && (needs.staging.result == 'failure'"
+        " || needs.production.result == 'failure' || needs.staging.result == 'cancelled'"
+        " || needs.production.result == 'cancelled') }}" in deploy_alert_job
+        and "    permissions:\n      contents: read\n      issues: write\n" in deploy_alert_job
+        and f"'{issue_prefix} in:title'" in deploy_alert_issue
+        and f'gh issue create --title "{issue_prefix} on ${{GITHUB_SHA}}"' in deploy_alert_issue
+        and 'gh issue comment "$EXISTING" --body "$BODY"' in deploy_alert_issue
+        and "STAGING_RESULT: ${{ needs.staging.result }}" in deploy_alert_issue
+        and "PRODUCTION_RESULT: ${{ needs.production.result }}" in deploy_alert_issue
+        and "GH_REPO: ${{ github.repository }}" in deploy_alert_issue,
+        deploy_alert_job[:400],
+    )
 
 
 def trigger_block(text: str) -> str:
@@ -1440,9 +1470,20 @@ dependency_audit_trigger_keys = {
 check(
     "dependency_audit runs weekly on a schedule and by dispatch, with a read-only workflow token",
     dependency_audit_trigger_keys == {"schedule", "workflow_dispatch"}
+    and '- cron: "50 4 * * 1"' in dependency_audit_triggers
     and "\npermissions:\n  contents: read\n" in dependency_audit
     and "    permissions:\n      contents: read\n      issues: write\n" in dependency_audit_job,
     f"triggers={sorted(dependency_audit_trigger_keys)}",
+)
+update_tools_triggers = trigger_block(update_tools)
+update_tools_trigger_keys = {
+    line.strip()[:-1] for line in update_tools_triggers.splitlines() if re.fullmatch(r"  [A-Za-z_]+:\s*", line)
+}
+check(
+    "update_pinned_tools runs weekly on a schedule and by dispatch",
+    update_tools_trigger_keys == {"schedule", "workflow_dispatch"}
+    and '- cron: "0 5 * * 1"' in update_tools_triggers,
+    update_tools_triggers,
 )
 check(
     "dependency_audit reads the osv-scanner pin out of validate_game_data.yml instead of pinning it twice",

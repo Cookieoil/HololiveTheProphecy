@@ -384,9 +384,23 @@ fixture_root = WORK / "missing-pin"
 fixture_workflow = fixture_root / bump.WORKFLOW
 fixture_workflow.parent.mkdir(parents=True, exist_ok=True)
 fixture_workflow.write_text(workflow_text({"ALPHA": ("1.0.0", SHA_A)}), encoding="utf-8")
+fetch_calls: list[str] = []
+
+
+def recording_fetch(repo: str) -> list[dict]:
+    fetch_calls.append(repo)
+    return []
+
+
+bump.fetch_releases = recording_fetch
+try:
+    missing_status = bump.main(["--root", str(fixture_root)])
+finally:
+    bump.fetch_releases = offline_fetch
 check(
     "CLI exits 1 on a workflow whose pin lines are missing (before any network call)",
-    bump.main(["--root", str(fixture_root)]) == 1,
+    missing_status == 1 and fetch_calls == [],
+    f"{missing_status} {fetch_calls}",
 )
 check("CLI exits 2 on an unreadable --now", bump.main(["--now", "yesterday"]) == 2)
 check("CLI exits 1 on a missing root", bump.main(["--root", str(WORK / "nowhere")]) == 1)
@@ -403,18 +417,14 @@ check(
     output[-200:],
 )
 
-status, output, _ = run_cli(
-    "all-current", lambda repo: [release("v1.0.0", "2026-10-01T00:00:00Z", "alpha-1.0.0.tar.gz")]
-)
+status, output, _ = run_cli("all-current", lambda repo: [release("v1.0.0", "2026-10-01T00:00:00Z", "alpha-1.0.0.tar.gz")])
 check(
     "CLI exits 0 and says so when every lookup succeeded and no release is newer",
     status == 0 and "No pinned tool has a newer release outside the cooldown." in output,
     output[-200:],
 )
 
-status, output, _ = run_cli(
-    "renamed-asset", lambda repo: [release("v9.9.9", "2026-10-01T00:00:00Z", "something-else.tar.gz")]
-)
+status, output, _ = run_cli("renamed-asset", lambda repo: [release("v9.9.9", "2026-10-01T00:00:00Z", "something-else.tar.gz")])
 check(
     "CLI exits 1 when a newer release has no matching asset and does not claim the pins are current",
     status == 1
@@ -424,7 +434,7 @@ check(
     output[-200:],
 )
 
-workflow_prefixes = set(re.findall(r"(?m)^\s*([A-Z0-9]+)_SHA256=[0-9a-f]{64}$", real_text))
+workflow_prefixes = set(re.findall(r"(?m)^\s*([A-Z0-9_]+)_SHA256=[0-9a-f]{64}$", real_text))
 check(
     "PINS covers every checksum-pinned tool in the real workflow",
     {pin.prefix for pin in bump.PINS} == workflow_prefixes,
@@ -432,9 +442,7 @@ check(
 )
 
 
-status, output, bumped_text = run_cli(
-    "cli-bump", every_pin_release("2026-11-01T00:00:00Z"), asset=True
-)
+status, output, bumped_text = run_cli("cli-bump", every_pin_release("2026-11-01T00:00:00Z"), asset=True)
 check(
     "CLI writes a successful bump to the workflow file and reports it",
     status == 0
@@ -444,9 +452,7 @@ check(
     f"{status} {output[-200:]}",
 )
 
-status, output, inside_text = run_cli(
-    "cli-cooldown-inside", every_pin_release("2026-11-09T00:00:00Z"), asset=True
-)
+status, output, inside_text = run_cli("cli-cooldown-inside", every_pin_release("2026-11-09T00:00:00Z"), asset=True)
 check(
     "CLI keeps the default 7-day cooldown: a 6-day-old release leaves the pin unchanged",
     status == 0
@@ -456,9 +462,7 @@ check(
     output[-200:],
 )
 
-status, output, past_text = run_cli(
-    "cli-cooldown-past", every_pin_release("2026-11-07T00:00:00Z"), asset=True
-)
+status, output, past_text = run_cli("cli-cooldown-past", every_pin_release("2026-11-07T00:00:00Z"), asset=True)
 check(
     "CLI bumps with the default 7-day cooldown once a release is 8 days old",
     status == 0
