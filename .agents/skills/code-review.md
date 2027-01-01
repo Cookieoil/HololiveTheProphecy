@@ -45,6 +45,11 @@ this skill is the procedure.
    surface, a removed kill switch) needs this pass and an explicit human sign-off **whatever
    its blast radius**, because a revert does not undo it. See `standards/review.md`.
 
+7. **Local agentic second opinion (optional).** When a reviewer CLI is installed, `python
+   Tools/agent_dispatch.py --visible` hands the committed branch to a read-only Codex agent
+   (`openai/gpt-6.2-sol` over OpenRouter) that can read the checkout instead of only the diff;
+   the procedure and its failure statuses are in [`agent-dispatch.md`](agent-dispatch.md).
+
 ## Architecture gate (four questions)
 
 Ask these of every diff before the Spec axis; a failure on any of the four is a Standards finding:
