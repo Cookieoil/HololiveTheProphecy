@@ -132,7 +132,7 @@ jobs:
           git add .github/workflows/validate_game_data.yml .github/workflows/server_e2e.yml .github/workflows/release_client.yml
           git commit -m "$title"
           # ORDER: disarm before the force-push - auto-merge armed by last week's bump survives one.
-          armed="$(GH_TOKEN="$BOT_TOKEN" gh pr view "$branch" --json autoMergeRequest --jq '.autoMergeRequest != null' 2>/dev/null || true)"
+          armed="$(GH_TOKEN="$BOT_TOKEN" gh pr list --head "$branch" --state open --json autoMergeRequest --jq 'any(.[]; .autoMergeRequest != null)')"
           if [ "$armed" = "true" ]; then
             GH_TOKEN="$BOT_TOKEN" gh pr merge "$branch" --disable-auto
           fi

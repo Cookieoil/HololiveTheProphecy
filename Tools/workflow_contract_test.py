@@ -1227,6 +1227,7 @@ for workflow_name, issue_prefix in filtered_alerts:
         f"{workflow_name} selects its alert issue by title prefix, not the first fuzzy hit",
         f"'{issue_prefix} in:title' --json number,title --jq "
         f"'[.[] | select(.title | startswith(\"{issue_prefix} on \"))][0].number // \"\"'" in alert_text
+        and alert_text.count('select(.title | startswith(') >= 2
         and f"--search '{issue_prefix} in:title' --json number --jq" not in alert_text,
         f"{workflow_name}: {issue_prefix}",
     )
@@ -1761,12 +1762,20 @@ check(
 )
 check(
     "Update Pinned Tools disarms a previously armed auto-merge before force-pushing",
-    "--json autoMergeRequest --jq '.autoMergeRequest != null'" in update_open
+    'gh pr list --head "$branch" --state open --json autoMergeRequest' in update_open
+    and "any(.[]; .autoMergeRequest != null)" in update_open
     and 'GH_TOKEN="$BOT_TOKEN" gh pr merge "$branch" --disable-auto' in update_open
-    and "--disable-auto 2>/dev/null" not in update_open
     and update_open.index("--disable-auto")
     < update_open.index('git push --force --set-upstream origin "$branch"'),
     update_open[-500:],
+)
+check(
+    "Update Pinned Tools fails the run when the armed check or the disarm itself fails",
+    "set -euo pipefail" in update_open
+    and "|| true" not in update_open
+    and "2>/dev/null" not in update_open
+    and "continue-on-error" not in update_open,
+    update_open[-400:],
 )
 check(
     "Update Pinned Tools fails the run rather than arming auto-merge with GITHUB_TOKEN",
@@ -1907,6 +1916,7 @@ recover_cases = (
     ("update_pinned_tools.yml", "update-recover", "Pinned tool bump failed"),
     ("sync_localization.yml", "sync-recover", "Sync Localization failed"),
     ("triage.yml", "intake-recover", "Task intake failed"),
+    ("update_pr_branches.yml", "update-recover", "Update PR Branches failed"),
 )
 for workflow_name, recover_job, issue_prefix in recover_cases:
     recover_block = job_block(read_workflow(workflow_name), recover_job)

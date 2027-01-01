@@ -3,10 +3,9 @@
 
     python Tools/make_release_sbom.py --out dist/sbom.cdx.json
 
-Why this exists: release_client.yml attests the archives with SLSA build provenance and binds this
-SBOM to what they ship - the engine build (--godot-version, else project.godot's feature tag) and
-the addons that survive Tools/sanitize_export.py's scrub, read from plugin.cfg, README.md or its
-EXCLUDED_DIRS. The `serialNumber` is a deterministic urn:uuid actions/attest refuses without.
+Why: release_client.yml binds this SBOM to what the archives ship - the engine build
+(--godot-version, else project.godot's feature tag) and the addons surviving
+sanitize_export.py's scrub; the serialNumber is the urn:uuid attest requires.
 
 Exit codes: 0 written, 1 a source file was missing or unreadable, 2 bad command line.
 """
@@ -99,17 +98,18 @@ def shipped_addons(root: pathlib.Path) -> list[dict]:
     if not addons_dir.is_dir():
         raise SbomError(f"{addons_dir} is missing, so the SBOM cannot name the shipped addons")
     excluded = _excluded_dirs()
-    components = []
-    for directory in sorted(path for path in addons_dir.iterdir() if path.is_dir()):
-        if f"addons/{directory.name}/" in excluded:
-            continue
-        components.append(_addon_component(directory))
-    return components
+    return [
+        _addon_component(directory)
+        for directory in sorted(path for path in addons_dir.iterdir() if path.is_dir())
+        if f"addons/{directory.name}/" not in excluded
+    ]
 
 
-def build_sbom(root: pathlib.Path, godot_version: str = "") -> dict:
+def build_sbom(root: pathlib.Path, godot_version: str | None = None) -> dict:
     """The CycloneDX 1.5 document for the client release built from `root`."""
     name, version, project_version = project_info(root)
+    if godot_version is not None and not godot_version.strip():
+        raise SbomError("--godot-version was passed empty, so the SBOM cannot name the shipped engine")
     godot_version = godot_version or project_version
     engine = {
         "type": "framework",
@@ -150,7 +150,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", default=str(REPO_ROOT))
     parser.add_argument("--out", required=True)
-    parser.add_argument("--godot-version", default="", help="the engine build the export installs")
+    parser.add_argument("--godot-version", default=None, help="the engine build the export installs")
     args = parser.parse_args(argv)
     try:
         document = build_sbom(pathlib.Path(args.root), args.godot_version)

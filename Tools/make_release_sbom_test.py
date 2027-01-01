@@ -103,6 +103,12 @@ check(
     "build_sbom attests the engine version the export installed when the caller supplies it",
     sbom.build_sbom(fixture("engine-arg"), "4.8.2")["components"][0]["version"] == "4.8.2",
 )
+try:
+    sbom.build_sbom(fixture("engine-blank"), "  ")
+except sbom.SbomError:
+    check("a blank --godot-version fails instead of falling back to the feature tag", True)
+else:
+    check("a blank --godot-version fails instead of falling back to the feature tag", False)
 
 addonless = WORK / "no-addons"
 write(
