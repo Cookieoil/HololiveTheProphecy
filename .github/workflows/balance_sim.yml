@@ -69,7 +69,7 @@ jobs:
           # --no-renames: a file moved out of a guarded directory must list its old path too, or
           # the move would skip the suite the path (and its rules) guarded.
           changed="$(git diff --no-renames --name-only "$base" HEAD)"
-          if grep -qE '^(Data/json/|Skills/|Core/|\.github/workflows/balance_sim\.yml$)' <<<"$changed"; then
+          if grep -qE '^(Data/json/|Skills/|Core/|Tools/simulate_runs\.tscn$|Tools/BattleSimulator\.gd$|\.github/actions/setup-godot-project/|\.github/workflows/balance_sim\.yml$)' <<<"$changed"; then
             echo "matched=true" >> "$GITHUB_OUTPUT"
             echo "a balance input changed; the 50-seed sweep runs"
           else

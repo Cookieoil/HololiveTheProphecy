@@ -247,11 +247,27 @@ jobs:
       # Pinned to the CLI version the deploy was verified against, not a floating range: the
       # migration and function commands below are the CLI's interface, and the pin is what
       # holds that interface still. Bump it deliberately, with a run to check the commands.
+      # Downloaded by version+sha256 rather than through supabase/setup-cli@v3, whose transitive
+      # oven-sh/setup-bun this repository's Actions allowlist refuses.
       - name: Setup Supabase CLI
         if: steps.config.outputs.configured == 'true'
-        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3
-        with:
-          version: 3.5.0
+        run: |
+          set -euo pipefail
+          SUPABASE_VERSION=3.5.0
+          SUPABASE_SHA256=bde26c74b368a8f564e931fd2094c1549405ed62e047e42238eb8e38a9fa869c
+          download="$HOME/.cache/ci-tools/supabase-${SUPABASE_VERSION}.tar.gz"
+          install_dir="$HOME/.cache/ci-tools/supabase-${SUPABASE_VERSION}"
+          if ! echo "${SUPABASE_SHA256}  ${download}" | sha256sum -c - >/dev/null 2>&1; then
+            mkdir -p "$(dirname "$download")"
+            curl -sSfL -o "$download" \
+              "https://github.com/supabase/cli/releases/download/v${SUPABASE_VERSION}/supabase_${SUPABASE_VERSION}_linux_amd64.tar.gz"
+            echo "${SUPABASE_SHA256}  ${download}" | sha256sum -c -
+          fi
+          mkdir -p "${install_dir}"
+          tar -xzf "$download" -C "${install_dir}"
+          chmod +x "${install_dir}/supabase"
+          "${install_dir}/supabase" --version
+          if [ -n "${GITHUB_PATH:-}" ]; then echo "${install_dir}" >> "$GITHUB_PATH"; fi
 
       # The ref comes from the repository rather than a committed file: it names one
       # environment, and `supabase link` caches it in .temp/ (gitignored).

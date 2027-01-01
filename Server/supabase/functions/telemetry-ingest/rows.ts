@@ -35,7 +35,7 @@ export const obj = (value: unknown): Record<string, unknown> =>
 export const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
 /** A NUL byte is 22P05 for a `text` or `jsonb` value, so no string built here keeps one. */
-const NUL = /\u0000/g;
+const NUL = "\u0000";
 
 /** What a serialised body can carry that jsonb/text refuses with 22P05: a NUL or lone surrogate. */
 const UNSENDABLE_ESCAPE = /(?<!\\)(?:\\\\)*\\u(?:0000|[dD][89a-fA-F][0-9a-fA-F]{2})/;
@@ -87,7 +87,7 @@ const setOwn = (target: Record<string, unknown>, key: string, value: unknown): v
  * nests past a handful, so a deeper value is dropped rather than walked.
  */
 const sanitizeJson = (root: unknown): Sanitized => {
-  const scrub = (text: string): string => text.replace(NUL, "").toWellFormed();
+  const scrub = (text: string): string => text.replaceAll(NUL, "").toWellFormed();
   if (typeof root === "string") return { ok: true, value: scrub(root) };
   if (root === null || typeof root !== "object") return { ok: true, value: root };
 
@@ -140,7 +140,7 @@ const sanitizeJson = (root: unknown): Sanitized => {
  * which is what `toWellFormed()` repairs.
  */
 export const boundedStr = (value: unknown, fallback = ""): string => {
-  const text = str(value, fallback).replace(NUL, "");
+  const text = str(value, fallback).replaceAll(NUL, "");
   const capped = text.length > MAX_ID_LENGTH ? text.slice(0, MAX_ID_LENGTH) : text;
   return capped.toWellFormed();
 };

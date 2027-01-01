@@ -69,10 +69,10 @@ class FakeLimitDb {
 
   asClient(): RateLimitDb {
     return {
-      rpc: async (fn: string, args: Record<string, unknown>) => {
+      rpc: (fn: string, args: Record<string, unknown>) => {
         this.calls.push({ fn, ...args });
-        if (this.fail) return { error: { message: "database down" } };
-        return { data: this.decide(args), error: null };
+        if (this.fail) return Promise.resolve({ error: { message: "database down" } });
+        return Promise.resolve({ data: this.decide(args), error: null });
       },
     };
   }

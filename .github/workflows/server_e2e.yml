@@ -112,10 +112,27 @@ jobs:
         with:
           persist-credentials: false
 
+      # A checksum-verified release download, not supabase/setup-cli@v3: that composite action
+      # invokes oven-sh/setup-bun, which this repository's Actions allowlist refuses, so the job
+      # fails in Set up job before any step runs. Same pinned CLI, one fewer third-party action.
       - name: Setup Supabase CLI
-        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3
-        with:
-          version: 3.5.0
+        run: |
+          set -euo pipefail
+          SUPABASE_VERSION=3.5.0
+          SUPABASE_SHA256=bde26c74b368a8f564e931fd2094c1549405ed62e047e42238eb8e38a9fa869c
+          download="$HOME/.cache/ci-tools/supabase-${SUPABASE_VERSION}.tar.gz"
+          install_dir="$HOME/.cache/ci-tools/supabase-${SUPABASE_VERSION}"
+          if ! echo "${SUPABASE_SHA256}  ${download}" | sha256sum -c - >/dev/null 2>&1; then
+            mkdir -p "$(dirname "$download")"
+            curl -sSfL -o "$download" \
+              "https://github.com/supabase/cli/releases/download/v${SUPABASE_VERSION}/supabase_${SUPABASE_VERSION}_linux_amd64.tar.gz"
+            echo "${SUPABASE_SHA256}  ${download}" | sha256sum -c -
+          fi
+          mkdir -p "${install_dir}"
+          tar -xzf "$download" -C "${install_dir}"
+          chmod +x "${install_dir}/supabase"
+          "${install_dir}/supabase" --version
+          if [ -n "${GITHUB_PATH:-}" ]; then echo "${install_dir}" >> "$GITHUB_PATH"; fi
 
       - name: Setup Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
