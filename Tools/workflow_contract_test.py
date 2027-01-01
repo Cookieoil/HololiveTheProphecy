@@ -1816,13 +1816,13 @@ check(
     f"steps={[len(step) for step in supabase_cli_steps]}",
 )
 supabase_setup_cli = [
-    f"{name}: {line.strip()}"
-    for name, text in (("server_e2e.yml", server_e2e), ("deploy_server_environment.yml", deploy_server))
-    for line in non_comment_lines(text)
+    f"{source_name}: {line.strip()}"
+    for source_name, source_text in github_yamls
+    for line in non_comment_lines(source_text)
     if "supabase/setup-cli" in line
 ]
 check(
-    "no workflow uses supabase/setup-cli, whose transitive oven-sh/setup-bun the Actions allowlist refuses",
+    "no workflow or composite action uses supabase/setup-cli, whose transitive oven-sh/setup-bun the Actions allowlist refuses",
     not supabase_setup_cli,
     " | ".join(supabase_setup_cli),
 )
