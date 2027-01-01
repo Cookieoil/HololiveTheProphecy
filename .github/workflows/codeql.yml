@@ -115,3 +115,37 @@ jobs:
           else
             gh issue create --title "CodeQL scan failed on ${GITHUB_SHA}" --body "$BODY"
           fi
+
+  # The other half of the alert: a clean push or scheduled scan closes the issue a failed one opened.
+  recover:
+    name: Close the failure issue after a clean CodeQL scan
+    needs: [analyze]
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && github.event_name != 'merge_group' && needs.analyze.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      # Block-mode egress: this job holds issues:write and reaches only the GitHub API through gh.
+      - name: Harden the runner (block egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+
+      - name: Close the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          EXISTING="$(gh issue list --state open --search 'CodeQL scan failed in:title' --json number,title --jq '[.[] | select(.title | startswith("CodeQL scan failed on "))][0].number // ""')"
+          if [ -z "$EXISTING" ]; then
+            echo "CodeQL passed on ${GITHUB_SHA} and no failure issue is open."
+            exit 0
+          fi
+          gh issue close "$EXISTING" --comment "CodeQL passed on ${GITHUB_SHA}; closing."
+

@@ -1152,6 +1152,21 @@ harden_blocked = [
         ],
     ),
 ]
+# Every scheduled alert job's recover twin holds only issues:write and reaches only the GitHub API.
+recover_egress_jobs = (
+    ("release_client.yml", "nightly-recover"),
+    ("windows_nightly.yml", "nightly-recover"),
+    ("balance_sim.yml", "nightly-recover"),
+    ("scorecard.yml", "recover"),
+    ("codeql.yml", "recover"),
+    ("update_pinned_tools.yml", "update-recover"),
+    ("sync_localization.yml", "sync-recover"),
+    ("triage.yml", "intake-recover"),
+)
+harden_blocked.extend(
+    (workflow_name, job_name, ["github.com:443", "api.github.com:443"])
+    for workflow_name, job_name in recover_egress_jobs
+)
 for workflow_name, job_name, expected_hosts in harden_blocked:
     harden_step = dict(step_blocks(job_block(read_workflow(workflow_name), job_name))).get(
         "Harden the runner (block egress)", ""
@@ -1865,6 +1880,38 @@ for workflow_name, issue_prefix in deploy_recover_cases:
     )
 
 
+# self-healing alerts: a clean scheduled run closes the tracking issue its alert job opened
+recover_cases = (
+    ("release_client.yml", "nightly-recover", "Nightly release rehearsal failed"),
+    ("windows_nightly.yml", "nightly-recover", "Windows nightly CI failed"),
+    ("balance_sim.yml", "nightly-recover", "Nightly balance fuzz failed"),
+    ("scorecard.yml", "recover", "OpenSSF Scorecard failed"),
+    ("codeql.yml", "recover", "CodeQL scan failed"),
+    ("update_pinned_tools.yml", "update-recover", "Pinned tool bump failed"),
+    ("sync_localization.yml", "sync-recover", "Sync Localization failed"),
+    ("triage.yml", "intake-recover", "Task intake failed"),
+)
+for workflow_name, recover_job, issue_prefix in recover_cases:
+    recover_block = job_block(read_workflow(workflow_name), recover_job)
+    recover_step = dict(step_blocks(recover_block)).get("Close the failure issue", "")
+    recover_conditions = [
+        line for line in recover_block.splitlines() if line.startswith("    if: ")
+    ]
+    check(
+        f"{workflow_name}: {recover_job} closes the alert issue once the run succeeds",
+        len(recover_conditions) == 1
+        and "!cancelled()" in recover_conditions[0]
+        and "result == 'success'" in recover_conditions[0]
+        and "    permissions:\n      contents: read\n      issues: write\n" in recover_block
+        and f"'{issue_prefix} in:title'" in recover_step
+        and f'select(.title | startswith("{issue_prefix} on "))' in recover_step
+        and 'gh issue close "$EXISTING"' in recover_step
+        and "gh issue create" not in recover_step
+        and "GH_REPO: ${{ github.repository }}" in recover_step,
+        (recover_conditions or [""])[0] or recover_block[:300],
+    )
+
+
 def trigger_block(text: str) -> str:
     """The workflow's `on:` block, from its triggers to the next top-level key, comments removed."""
     start = text.find("\non:\n")
@@ -1896,8 +1943,8 @@ gatekeeper_cases = (
         "build",
         (
             r"'^(Tools/export_presets\.ci\.cfg$|Tools/sanitize_export\.py$|Tools/web_smoke\.cjs$|"
-            r"Tools/web_smoke/|project\.godot$|\.github/actions/setup-godot-project/|"
-            r"\.github/workflows/release_client\.yml$)'"
+            r"Tools/web_smoke/|Tools/make_release_sbom\.py$|addons/|project\.godot$|"
+            r"\.github/actions/setup-godot-project/|\.github/workflows/release_client\.yml$)'"
         ),
     ),
 )
@@ -1928,6 +1975,8 @@ gatekeeper_samples = {
             "Tools/sanitize_export.py",
             "Tools/web_smoke.cjs",
             "Tools/web_smoke/package-lock.json",
+            "Tools/make_release_sbom.py",
+            "addons/controller_icons/plugin.cfg",
             "project.godot",
             ".github/actions/setup-godot-project/action.yml",
             ".github/workflows/release_client.yml",
@@ -1937,6 +1986,7 @@ gatekeeper_samples = {
             "Tools/export_presets.ci.cfg.bak",
             "Tools/web_smoke_helper.cjs",
             "Tools/web_smoke_old/package.json",
+            "Tools/make_release_sbom_test.py",
         ),
     ),
 }

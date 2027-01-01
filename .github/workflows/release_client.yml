@@ -10,8 +10,8 @@ name: Release Client
 # a publish waits for both - hashes the archives, attests them with keyless SLSA build
 # provenance and publishes a GitHub Release. `workflow_dispatch` and the nightly `schedule`
 # rehearse the whole export without publishing, and so does a pull request that touches the
-# export presets, the scrubber or `project.godot` - so a broken export fails on the change that
-# broke it.
+# export presets, the scrubber, the SBOM generator, a shipped addon or `project.godot` - so a
+# broken export fails on the change that broke it.
 #
 # The pull request trigger has no `paths:` filter: the `changed` job decides whether a
 # release-sensitive path moved and `build` is skipped (which counts as passing) when it did not,
@@ -107,7 +107,7 @@ jobs:
           # --no-renames: a file moved out of a guarded directory must list its old path too, or
           # the move would skip the suite the path (and its rules) guarded.
           changed="$(git diff --no-renames --name-only "$base" HEAD)"
-          if grep -qE '^(Tools/export_presets\.ci\.cfg$|Tools/sanitize_export\.py$|Tools/web_smoke\.cjs$|Tools/web_smoke/|project\.godot$|\.github/actions/setup-godot-project/|\.github/workflows/release_client\.yml$)' <<<"$changed"; then
+          if grep -qE '^(Tools/export_presets\.ci\.cfg$|Tools/sanitize_export\.py$|Tools/web_smoke\.cjs$|Tools/web_smoke/|Tools/make_release_sbom\.py$|addons/|project\.godot$|\.github/actions/setup-godot-project/|\.github/workflows/release_client\.yml$)' <<<"$changed"; then
             echo "matched=true" >> "$GITHUB_OUTPUT"
             echo "a release-sensitive path changed; the export rehearsal runs"
           else
@@ -723,4 +723,37 @@ jobs:
           else
             gh issue create --title "Nightly release rehearsal failed on ${GITHUB_SHA}" --body "$BODY"
           fi
+
+  # The other half of the alert: a clean nightly rehearsal closes the issue a failed one opened.
+  nightly-recover:
+    name: Close the failure issue after a clean nightly rehearsal
+    needs: [version, build, windows-smoke, web-smoke]
+    if: ${{ !cancelled() && github.event_name == 'schedule' && needs.version.result == 'success' && needs.build.result == 'success' && needs.windows-smoke.result == 'success' && needs.web-smoke.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      # Block-mode egress: this job holds issues:write and reaches only the GitHub API through gh.
+      - name: Harden the runner (block egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+
+      - name: Close the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          EXISTING="$(gh issue list --state open --search 'Nightly release rehearsal failed in:title' --json number,title --jq '[.[] | select(.title | startswith("Nightly release rehearsal failed on "))][0].number // ""')"
+          if [ -z "$EXISTING" ]; then
+            echo "Release Client rehearsal passed on ${GITHUB_SHA} and no failure issue is open."
+            exit 0
+          fi
+          gh issue close "$EXISTING" --comment "Nightly release rehearsal passed on ${GITHUB_SHA}; closing."
 

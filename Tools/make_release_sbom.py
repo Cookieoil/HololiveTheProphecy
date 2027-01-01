@@ -3,14 +3,10 @@
 
     python Tools/make_release_sbom.py --out dist/sbom.cdx.json
 
-Why this exists: release_client.yml attests the built archives with SLSA build provenance, and an
-SBOM attestation binds the same archives to what they actually ship - the Godot engine version the
-export templates came from and the addons that survive Tools/sanitize_export.py's scrub. The
-versions are read from the files the build reads (project.godot and each shipped addon's
-plugin.cfg), so the SBOM cannot disagree with a build without disagreeing with its own source.
-
-The excluded addon list is imported from sanitize_export.EXCLUDED_DIRS - the same table the
-scrubber uses - so a dev tool the scrub removes can never be reported as a shipped component.
+Why this exists: release_client.yml attests the archives with SLSA build provenance and binds this
+SBOM to what they ship - the engine version and the addons that survive Tools/sanitize_export.py's
+scrub, read from project.godot, each plugin.cfg and the scrubber's own EXCLUDED_DIRS. The
+`serialNumber` is a deterministic urn:uuid, which actions/attest refuses the document without.
 
 Exit codes: 0 written, 1 a source file was missing or unreadable, 2 bad command line.
 """
@@ -21,6 +17,7 @@ import argparse
 import json
 import pathlib
 import re
+import uuid
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 PACKAGE_SLUG = "hololive-the-prophecy"
@@ -132,9 +129,11 @@ def build_sbom(root: pathlib.Path) -> dict:
             str(component.get("version", "")),
         )
     )
+    serial = uuid.uuid5(uuid.NAMESPACE_URL, json.dumps([name, version, components]))
     return {
         "bomFormat": "CycloneDX",
         "specVersion": "1.5",
+        "serialNumber": f"urn:uuid:{serial}",
         "version": 1,
         "metadata": {
             "component": {

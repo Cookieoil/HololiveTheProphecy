@@ -16,6 +16,7 @@ import contextlib
 import io
 import json
 import pathlib
+import re
 import shutil
 import tempfile
 
@@ -95,6 +96,28 @@ check(
     and document["metadata"]["component"]["version"] == "0.1.0"
     and document["metadata"]["component"]["purl"] == "pkg:generic/hololive-the-prophecy@0.1.0",
     f"{document['metadata']}",
+)
+serial_number = document.get("serialNumber", "")
+check(
+    "the document carries the urn:uuid serialNumber actions/attest requires",
+    isinstance(serial_number, str)
+    and re.fullmatch(
+        r"urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", serial_number
+    )
+    is not None,
+    f"{serial_number!r}",
+)
+same_tree = sbom.build_sbom(fixture("serial-same"))
+extra_addons = fixture("serial-extra")
+write(
+    extra_addons / "addons" / "extra_addon" / "plugin.cfg",
+    '[plugin]\nname="Extra Addon"\nversion="1.0"\n',
+)
+check(
+    "the serialNumber repeats for an identical component set and changes when one moves",
+    same_tree["serialNumber"] == serial_number
+    and sbom.build_sbom(extra_addons)["serialNumber"] != serial_number,
+    f"{same_tree['serialNumber']} vs {serial_number}",
 )
 engine = next(
     (component for component in document["components"] if component["name"] == "Godot Engine"),
