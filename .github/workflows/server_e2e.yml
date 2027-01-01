@@ -107,6 +107,13 @@ jobs:
           echo "::error::the changed-paths job did not succeed, so this suite cannot tell whether it applies"
           exit 1
 
+      # Audit-mode egress logging: this job boots the local Supabase stack and runs pull-request
+      # code; audit first, then lock to the observed registries and stack hosts.
+      - name: Harden the runner (audit egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

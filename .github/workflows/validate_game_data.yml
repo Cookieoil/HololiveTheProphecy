@@ -155,12 +155,31 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      # Audit-mode egress logging: this job installs packages and fetches the checksum-pinned
-      # tools from several hosts, so the log records every destination without a fixed allowlist.
-      - name: Harden the runner (audit egress)
+      # Block-mode egress: this job runs pull-request code and fetches the checksum-pinned tools,
+      # so every destination the audit run logged is named - GitHub (checkout, release assets,
+      # caches, dependency review, zizmor), osv-scanner's advisory API, npm (wrangler dry-run),
+      # wrangler's sparrow.cloudflare.com check, Deno's download and esm.sh import, setup-node's
+      # nodejs.org fallback when the image's tool cache misses Node 24, and the Ubuntu mirrors the
+      # PostgreSQL migration parity fallback reaches when psql is absent.
+      - name: Harden the runner (block egress)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            *.githubusercontent.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            nodejs.org:443
+            api.osv.dev:443
+            osv-vulnerabilities.storage.googleapis.com:443
+            registry.npmjs.org:443
+            sparrow.cloudflare.com:443
+            dl.deno.land:443
+            esm.sh:443
+            azure.archive.ubuntu.com:80
+            security.ubuntu.com:80
 
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
