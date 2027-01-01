@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import codecs
+import contextlib
 import json
 import os
 import pathlib
@@ -76,10 +77,8 @@ def persisted_windows_path() -> list[str]:
     import winreg
 
     entries: list[str] = []
-    locations = (
-        (winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"),
-        (winreg.HKEY_CURRENT_USER, "Environment"),
-    )
+    locations = ((winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"),
+                 (winreg.HKEY_CURRENT_USER, "Environment"))
     for root, subkey in locations:
         try:
             with winreg.OpenKey(root, subkey) as key:
@@ -122,10 +121,9 @@ def child_env(key: str, config: pathlib.Path) -> dict[str, str]:
 
 def openrouter_config_text() -> str:
     """The `[model_providers.openrouter]` block Codex reads from its user-level config.toml."""
-    command, args = ('powershell', '["-NoProfile", "-Command", "Write-Output $env:OPENROUTER_API_KEY"]') if os.name == "nt" \
-        else ('sh', '["-c", "echo $env:OPENROUTER_API_KEY"]')
-    head = "\n[model_providers.openrouter]\n" + 'name = "OpenRouter"\n' + 'base_url = "https://openrouter.ai/api/v1"\n'
-    head += 'wire_api = "responses"\n' + "\n[model_providers.openrouter.auth]\n"
+    command, args = ('powershell', '["-NoProfile", "-Command", "Write-Output $env:OPENROUTER_API_KEY"]') if os.name == "nt" else ('sh', '["-c", "echo $OPENROUTER_API_KEY"]')
+    head = ("\n[model_providers.openrouter]\n" + 'name = "OpenRouter"\n' + 'base_url = "https://openrouter.ai/api/v1"\n'
+            + 'wire_api = "responses"\n' + "\n[model_providers.openrouter.auth]\n")
     return head + f'command = "{command}"\nargs = {args}\n'
 
 
@@ -225,10 +223,8 @@ def kill_tree(process: subprocess.Popen[bytes]) -> None:
             os.killpg(process.pid, signal.SIGKILL)
         except (ProcessLookupError, PermissionError):
             pass
-    try:
+    with contextlib.suppress(subprocess.TimeoutExpired):
         process.wait(timeout=5)
-    except subprocess.TimeoutExpired:
-        process.kill()
 
 
 def feed_stdin(stream: BinaryIO, payload: bytes) -> None:
@@ -236,13 +232,9 @@ def feed_stdin(stream: BinaryIO, payload: bytes) -> None:
     try:
         stream.write(payload)
         stream.flush()
-    except (BrokenPipeError, OSError):
+        stream.close()
+    except OSError:
         pass
-    finally:
-        try:
-            stream.close()
-        except OSError:
-            pass
 
 
 def drain(stream: BinaryIO, events: queue.Queue[str | None]) -> None:
@@ -261,7 +253,7 @@ def watch_loop(events: queue.Queue[str | None], log: TextIO, wall_timeout: float
     """Announce a failure status when the wall or idle budget runs out or a prompt appears."""
     start = time.monotonic()
     last_output = start
-    pending = ""
+    pending = held = ""
     while True:
         now = time.monotonic()
         if now - start >= wall_timeout:
@@ -274,9 +266,14 @@ def watch_loop(events: queue.Queue[str | None], log: TextIO, wall_timeout: float
         except queue.Empty:
             continue
         if item is None:
+            log.write(held)
             return ""
         last_output = time.monotonic()
-        log.write(item.replace(secret, REDACTED) if secret else item)
+        window = held + item
+        clean = window.replace(secret, REDACTED) if secret else window
+        keep = len(secret) - 1 if secret else 0
+        held = clean[len(clean) - keep:] if keep else ""
+        log.write(clean[:len(clean) - keep] if keep else clean)
         log.flush()
         pending += item
         *complete, pending = pending.split("\n")
@@ -289,14 +286,12 @@ def watch_loop(events: queue.Queue[str | None], log: TextIO, wall_timeout: float
 def launch_visible(log_path: pathlib.Path) -> bool:
     """Open a Windows Terminal tab tailing the live log; False when no terminal is available."""
     terminal = shutil.which("wt", path=search_path())
-    if not terminal:
-        return False
     tail = ["pwsh", "-NoExit", "-Command", f"Get-Content -LiteralPath '{log_path.as_posix()}' -Wait"]
     try:
         subprocess.Popen([terminal, "-w", "0", "new-tab"] + tail, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    except OSError:
+    except (OSError, TypeError):
         return False
-    return True
+    return bool(terminal)
 
 
 def run_watched(command: list[str], prompt: str, env: dict[str, str], log_path: pathlib.Path,
@@ -350,6 +345,11 @@ def read_optional(path: pathlib.Path | None) -> str:
     return path.read_text(encoding="utf-8", errors="replace")
 
 
+def read_input(path: pathlib.Path | None) -> str:
+    """The file's text; an omitted option is empty, a supplied path that cannot be read raises."""
+    return "" if path is None else path.read_text(encoding="utf-8", errors="replace")
+
+
 def describe_grounding(dropped: list[str], downgraded: int) -> list[str]:
     """Notes naming what grounding removed or weakened instead of hiding it."""
     notes = [f"{len(dropped)} finding(s) named a file outside the diff and were dropped"] if dropped else []
@@ -363,8 +363,8 @@ def finish_failure(status: str, detail: str, args: argparse.Namespace, model: st
     log_path, result_path = paths["log"], paths["result"]
     if not log_path.exists():
         log_path.write_text("", encoding="utf-8")
-    payload = {"status": status, "agent": args.agent, "model": model, "detail": detail, "findings": 0,
-               "blocking": 0, "log_path": str(log_path), "exit_code": DISPATCH_EXIT_FAILURE}
+    payload = {"status": status, "agent": args.agent, "model": model, "detail": detail, "findings": 0, "blocking": 0,
+               "log_path": str(log_path), "exit_code": DISPATCH_EXIT_FAILURE}
     result_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     print(f"agent_dispatch: {status} - {detail}")
     print(f"log: {log_path}")
@@ -374,9 +374,9 @@ def finish_failure(status: str, detail: str, args: argparse.Namespace, model: st
 def write_success(result_path: pathlib.Path, findings: list[dict[str, object]], blockers: list[dict[str, object]],
                   paths: dict[str, pathlib.Path], model: str, agent: str, duration: float, exit_code: int) -> None:
     """The structured verdict a caller reads instead of parsing the markdown report."""
-    payload = {"status": "ok", "agent": agent, "model": model, "duration_sec": round(duration, 1),
-               "findings": len(findings), "blocking": len(blockers), "exit_code": exit_code,
-               "log_path": str(paths["log"]), "report_path": str(paths["report"]), "items": findings}
+    payload = {"status": "ok", "agent": agent, "model": model, "duration_sec": round(duration, 1), "findings": len(findings),
+               "blocking": len(blockers), "exit_code": exit_code, "log_path": str(paths["log"]),
+               "report_path": str(paths["report"]), "items": findings}
     result_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
 
 
@@ -392,9 +392,8 @@ def preflight_codex(binary_name: str, provider: str, config: pathlib.Path, key: 
     return "", binary
 
 
-def build_command(
-    args: argparse.Namespace, model: str, provider: str, schema_path: pathlib.Path, answer_path: pathlib.Path, key: str,
-) -> tuple[list[str], tuple[str, str]]:
+def build_command(args: argparse.Namespace, model: str, provider: str, schema_path: pathlib.Path,
+                  answer_path: pathlib.Path, key: str) -> tuple[list[str], tuple[str, str]]:
     """The reviewer command and a (status, reason) failure pair; ("", "") means ready."""
     if args.agent == "custom":
         if not args.cmd.strip():
@@ -446,12 +445,9 @@ def main(argv: list[str] | None = None) -> int:
     paths = {name: run_dir / filename for name, filename in (
         ("log", "run.log"), ("report", "review.md"), ("schema", "answer.schema.json"),
         ("answer", "answer.json"), ("result", "result.json"))}
-    absent = [str(path) for path in (args.spec, args.review, args.diff) if path is not None and not path.is_file()]
-    if absent:
-        return finish_failure("missing_input", f"cannot read {', '.join(absent)}", args, model, paths)
     try:
         diff_text = collect_diff(args.base, args.staged, args.diff)
-        spec, review = read_optional(args.spec), read_optional(args.review)
+        spec, review = read_input(args.spec), read_input(args.review)
     except OSError as error:
         return finish_failure("missing_input", f"cannot read {error.filename or 'an input file'}", args, model, paths)
     if diff_text is None:
@@ -470,13 +466,17 @@ def main(argv: list[str] | None = None) -> int:
         if not launch_visible(paths["log"]):
             print("agent_dispatch: no Windows Terminal (wt) found; continuing headless")
     started = time.monotonic()
-    env = child_env(key, args.config)
-    status, returncode, output = run_watched(command, prompt, env, paths["log"], args.timeout, args.idle_timeout)
+    status, returncode, output = run_watched(command, prompt, child_env(key, args.config), paths["log"],
+                                             args.timeout, args.idle_timeout)
     duration = time.monotonic() - started
     if status:
         reason = f"the reviewer CLI stopped after {duration:.1f}s with status {status} (exit {returncode})"
         return finish_failure(status, reason, args, model, paths)
     answer = read_optional(paths["answer"]) or output
+    if key:
+        answer = answer.replace(key, REDACTED)
+        if paths["answer"].is_file():
+            paths["answer"].write_text(answer, encoding="utf-8")
     findings, readable = fresh_review.extract_findings(answer)
     if not readable:
         reason = f"the answer after {duration:.1f}s was outside the JSON contract; see the log"

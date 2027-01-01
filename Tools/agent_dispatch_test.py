@@ -94,8 +94,17 @@ elif mode == "jsonl_split":
     sys.stdout.flush()
     time.sleep(30)
 elif mode == "echo_key":
-    print("key is " + os.environ.get("OPENROUTER_API_KEY", ""), flush=True)
+    key = os.environ.get("OPENROUTER_API_KEY", "")
+    sys.stdout.write("key is " + key[:7])
+    sys.stdout.flush()
+    time.sleep(0.2)
+    sys.stdout.write(key[7:] + chr(10))
+    sys.stdout.flush()
     answer([])
+elif mode == "leaky_finding":
+    answer([{"category": "semantic_bug", "confidence": "high", "file": "Core/Card.gd", "line": 2,
+             "claim": "leaks the key", "evidence": "key " + os.environ.get("OPENROUTER_API_KEY", ""),
+             "fix": "redact it"}])
 elif mode == "steady":
     for _ in range(6):
         print("working...", flush=True)
@@ -208,11 +217,12 @@ check(
 
 fresh_review = agent_dispatch.fresh_review_module()
 prompt = agent_dispatch.build_prompt(
-    fresh_review, "origin/main", "ZXQ-acceptance-criterion-4271 names Core/Card.gd.", "", DIFF
+    fresh_review, "origin/main", "ZXQ-acceptance-criterion-4271 names Core/Card.gd.", "ZXQ-review-marker-9918", DIFF
 )
 check(
-    "the prompt carries the fresh_review contract, the spec text and the diff",
-    "semantic_bug" in prompt and "read-only" in prompt and "ZXQ-acceptance-criterion-4271" in prompt,
+    "the prompt carries the contract, the spec, the review and the diff",
+    all(marker in prompt for marker in ("semantic_bug", "read-only", "ZXQ-acceptance-criterion-4271",
+                                        "ZXQ-review-marker-9918", "+new")),
     prompt[-300:],
 )
 
@@ -224,6 +234,13 @@ check(
     "placeholders expand inside one argument, spaces and all",
     len(spaced) == 6 and "a b" in spaced[3] and spaced[3].endswith("answer.schema.json"),
     str(spaced),
+)
+
+expected_auth = "Write-Output $env:OPENROUTER_API_KEY" if os.name == "nt" else "echo $OPENROUTER_API_KEY"
+check(
+    "the generated auth command reads the key with this host's shell syntax",
+    expected_auth in agent_dispatch.openrouter_config_text(),
+    agent_dispatch.openrouter_config_text(),
 )
 
 commented = WORK / "comment-config" / "config.toml"
@@ -369,9 +386,17 @@ echo_key_code, echo_key_out, _ = run_dispatch(quick, "echo_key", {"OPENROUTER_AP
 echo_logs = sorted((WORK / "out").rglob("run.log"), key=lambda path: path.stat().st_mtime)
 echo_log = echo_logs[-1].read_text(encoding="utf-8", errors="replace") if echo_logs else ""
 check(
-    "a key echoed by the reviewer CLI is redacted out of the log",
+    "a key echoed by the reviewer CLI is redacted, even across two writes",
     echo_key_code == 0 and echo_secret not in echo_key_out and echo_secret not in echo_log and "[redacted]" in echo_log,
     echo_log[-200:],
+)
+
+leak_code, leak_out, _ = run_dispatch(quick, "leaky_finding", {"OPENROUTER_API_KEY": echo_secret})
+leak_files = [path.read_text(encoding="utf-8", errors="replace") for path in (WORK / "out").rglob("*") if path.is_file()]
+check(
+    "a key quoted inside a finding never reaches the report, the result or stdout",
+    leak_code == 1 and echo_secret not in leak_out and not any(echo_secret in text for text in leak_files),
+    leak_out[-200:],
 )
 
 started = time.monotonic()
