@@ -61,6 +61,17 @@ def job_block(text: str, job: str) -> str:
     return marker + (rest[:match.start()] if match else rest)
 
 
+def workflow_job_blocks(text: str) -> list[tuple[str, str]]:
+    """(job name, job block) for every job declared under a workflow's `jobs:` key."""
+    jobs_at = text.find("\njobs:\n")
+    if jobs_at < 0:
+        return []
+    return [
+        (match.group(1), job_block(text, match.group(1)))
+        for match in re.finditer(r"(?m)^  ([A-Za-z0-9_-]+):\s*$", text[jobs_at:])
+    ]
+
+
 def non_comment_lines(text: str) -> list[str]:
     return [line for line in text.splitlines() if not line.lstrip().startswith("#")]
 
@@ -994,24 +1005,6 @@ harden_blocked = [
         ],
     ),
     (
-        "server_e2e.yml",
-        "e2e",
-        [
-            "github.com:443",
-            "api.github.com:443",
-            "*.githubusercontent.com:443",
-            "*.actions.githubusercontent.com:443",
-            "*.blob.core.windows.net:443",
-            "nodejs.org:443",
-            "registry.npmjs.org:443",
-            "d2glxqk2uabbnd.cloudfront.net:443",
-            "public.ecr.aws:443",
-            "esm.sh:443",
-            "eu.i.posthog.com:443",
-            "data.iana.org:443",
-        ],
-    ),
-    (
         "scorecard.yml",
         "analysis",
         [
@@ -1073,9 +1066,23 @@ for workflow_name, job_name, expected_hosts in harden_blocked:
         f"expected={sorted(expected_hosts)} got={sorted(listed)}",
     )
 # health_check stays audit: its alert webhook host only egresses when an alert fires.
-for workflow_name, job_name in (
+# server_e2e stays audit: block mode denies compose container DNS (run 53119186281).
+audit_exceptions = {
     ("health_check.yml", "health"),
-):
+    ("server_e2e.yml", "e2e"),
+}
+audit_jobs = {
+    (path.name, job_name)
+    for path in sorted(WORKFLOWS.glob("*.yml"))
+    for job_name, block in workflow_job_blocks(path.read_text(encoding="utf-8"))
+    if any("egress-policy: audit" in line for line in non_comment_lines(block))
+}
+check(
+    "every audit-mode harden-runner job is one of the documented exceptions",
+    audit_jobs == audit_exceptions,
+    f"expected={sorted(audit_exceptions)} got={sorted(audit_jobs)}",
+)
+for workflow_name, job_name in sorted(audit_exceptions):
     audit_step = dict(step_blocks(job_block(read_workflow(workflow_name), job_name))).get(
         "Harden the runner (audit egress)", ""
     )
@@ -1450,6 +1457,29 @@ check(
     "          fi" in nightly_issue,
     nightly_alert[:300],
 )
+release_notes_path = ROOT / ".github" / "release.yml"
+release_notes_config = release_notes_path.read_text(encoding="utf-8") if release_notes_path.is_file() else ""
+release_notes_lines = [line.strip() for line in non_comment_lines(release_notes_config)]
+check(
+    "release.yml excludes the bot authors from generated notes and groups PRs by the repository labels",
+    release_notes_path.is_file()
+    and "--generate-notes" in release_step
+    and "changelog:" in release_notes_lines
+    and "exclude:" in release_notes_lines
+    and "authors:" in release_notes_lines
+    and release_notes_lines.count("- dependabot[bot]") == 1
+    and release_notes_lines.count("- github-actions[bot]") == 1
+    and all(
+        f"- title: {title}" in release_notes_lines
+        for title in ("Features", "Bug Fixes", "Documentation", "Dependencies", "Other Changes")
+    )
+    and all(
+        f"- {label}" in release_notes_lines
+        for label in ("enhancement", "bug", "documentation", "dependencies")
+    )
+    and '- "*"' in release_notes_lines,
+    release_notes_config[:400],
+)
 
 # ORDER: the weekly bump pushes and opens its PR with the App token so required checks run on it.
 update_tools = read_workflow("update_pinned_tools.yml")
@@ -1593,6 +1623,11 @@ for workflow_name, issue_prefix in deploy_alert_cases:
         and "GH_REPO: ${{ github.repository }}" in deploy_alert_issue,
         deploy_alert_job[:400],
     )
+deploy_recover_if = (
+    "    if: ${{ !cancelled() && github.event_name == 'push' && needs.staging.result == 'success'"
+    " && needs.production.result == 'success' && needs.staging.outputs.configured == 'true'"
+    " && needs.production.outputs.configured == 'true' }}"
+)
 deploy_recover_cases = (
     ("deploy_server.yml", "Deploy Server failed"),
     ("deploy_gateway.yml", "Deploy Edge Gateway failed"),
@@ -1600,16 +1635,19 @@ deploy_recover_cases = (
 for workflow_name, issue_prefix in deploy_recover_cases:
     deploy_recover_job = job_block(read_workflow(workflow_name), "deploy-recover")
     deploy_recover_step = dict(step_blocks(deploy_recover_job)).get("Close the failure issue", "")
+    recover_issue_filter = (
+        f"gh issue list --state open --search '{issue_prefix} in:title' --json number,title "
+        f"--jq '[.[] | select(.title | startswith(\"{issue_prefix} on \"))][0].number // \"\"'"
+    )
+    recover_conditions = [
+        line for line in deploy_recover_job.splitlines() if line.startswith("    if: ")
+    ]
     check(
         f"{workflow_name}'s deploy-recover job closes the failure issue only after a clean two-stage push deploy",
         "    needs: [staging, production]" in deploy_recover_job
-        and "github.event_name == 'push'" in deploy_recover_job
-        and "needs.staging.result == 'success'" in deploy_recover_job
-        and "needs.production.result == 'success'" in deploy_recover_job
-        and "needs.staging.outputs.configured == 'true'" in deploy_recover_job
-        and "needs.production.outputs.configured == 'true'" in deploy_recover_job
+        and recover_conditions == [deploy_recover_if]
         and "    permissions:\n      contents: read\n      issues: write\n" in deploy_recover_job
-        and f"'{issue_prefix} in:title'" in deploy_recover_step
+        and recover_issue_filter in deploy_recover_step
         and 'gh issue close "$EXISTING"' in deploy_recover_step
         and "gh issue create" not in deploy_recover_step,
         deploy_recover_job[:400],

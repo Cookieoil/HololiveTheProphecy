@@ -173,7 +173,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          EXISTING="$(gh issue list --state open --search 'Deploy Edge Gateway failed in:title' --json number --jq '.[0].number // ""')"
+          EXISTING="$(gh issue list --state open --search 'Deploy Edge Gateway failed in:title' --json number,title --jq '[.[] | select(.title | startswith("Deploy Edge Gateway failed on "))][0].number // ""')"
           if [ -z "$EXISTING" ]; then
             echo "Deploy Edge Gateway passed on ${GITHUB_SHA} and no failure issue is open."
             exit 0
