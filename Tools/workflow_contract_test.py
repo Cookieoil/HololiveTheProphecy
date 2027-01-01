@@ -628,14 +628,31 @@ check(
     and not any("pip install" in line for line in non_comment_lines(validate)),
 )
 squawk_step = static_steps.get("SQL migration lint (squawk)", "")
+squawk_excludes = re.findall(r"--exclude=(\S+)", squawk_step)
 check(
     "validate installs squawk from the checksum-verified release and lints every migration with the historical rules excluded",
     bump.current_pin(validate, "SQUAWK") is not None
-    and "Server/supabase/migrations/*.sql" in validate
-    and "--exclude=prefer-bigint-over-int,prefer-bigint-over-smallint,require-lock-timeout,"
-    "require-statement-timeout,require-concurrent-index-creation,prefer-robust-stmts,"
-    "ban-drop-function,ban-drop-view" in validate
+    and "Server/supabase/migrations/*.sql" in squawk_step
+    and squawk_excludes
+    == [
+        (
+            "prefer-bigint-over-int,prefer-bigint-over-smallint,require-lock-timeout,"
+            "require-statement-timeout,require-concurrent-index-creation,prefer-robust-stmts,"
+            "ban-drop-function,ban-drop-view"
+        )
+    ]
     and checksum_verified_before_use(squawk_step, "SQUAWK_SHA256"),
+    f"exclude_args={squawk_excludes}",
+)
+check(
+    "bump_pinned_tools.py's PINS list carries the squawk pin the weekly bump rewrites",
+    any(
+        pin.name == "squawk"
+        and pin.repo == "sbdchd/squawk"
+        and pin.prefix == "SQUAWK"
+        and pin.asset == "squawk-linux-x64"
+        for pin in bump.PINS
+    ),
 )
 deno_lint_step = static_steps.get("Deno lint", "")
 check(
@@ -649,6 +666,7 @@ check(
     "uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1"
     in dependency_review_step
     and "if: github.event_name == 'pull_request'" in dependency_review_step
+    and "fail-on-severity: low" in dependency_review_step
     and "fail-on-scopes: runtime, development" in dependency_review_step
     and "allow-licenses:" in dependency_review_step,
     dependency_review_step[:300],
