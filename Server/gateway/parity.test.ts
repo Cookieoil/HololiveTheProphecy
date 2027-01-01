@@ -73,12 +73,12 @@ const stackFor = () => {
       SUPABASE_INGEST_URL: INGEST_URL,
       INGEST_GATEWAY_SECRET: GATEWAY_SECRET,
       RATE_LIMIT_SALT: "test-salt",
-      RATE_LIMITER: { limit: async () => ({ success: true }) },
+      RATE_LIMITER: { limit: () => Promise.resolve({ success: true }) },
     },
     {
       now: () => 1_000_000,
       log: () => {},
-      fetch: async (request: Request) => {
+      fetch: (request: Request) => {
         forwarded.push(request);
         return handler(request);
       },

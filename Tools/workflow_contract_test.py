@@ -563,6 +563,7 @@ for tool_step_name, tool_digest_var in (
     ("Workflow security (zizmor)", "ZIZMOR_SHA256"),
     ("Python lint (ruff)", "RUFF_SHA256"),
     ("Dependency vulnerability scan (osv-scanner)", "OSV_SHA256"),
+    ("SQL migration lint (squawk)", "SQUAWK_SHA256"),
 ):
     tool_step = static_steps.get(tool_step_name, "")
     guard_at = tool_step.find(
@@ -625,6 +626,32 @@ check(
     and "/tmp/ruff check Tools/ --config Tools/ruff.toml" in validate
     and checksum_verified_before_use(ruff_step, "RUFF_SHA256")
     and not any("pip install" in line for line in non_comment_lines(validate)),
+)
+squawk_step = static_steps.get("SQL migration lint (squawk)", "")
+check(
+    "validate installs squawk from the checksum-verified release and lints every migration with the historical rules excluded",
+    bump.current_pin(validate, "SQUAWK") is not None
+    and "Server/supabase/migrations/*.sql" in validate
+    and "--exclude=prefer-bigint-over-int,prefer-bigint-over-smallint,require-lock-timeout,"
+    "require-statement-timeout,require-concurrent-index-creation,prefer-robust-stmts,"
+    "ban-drop-function,ban-drop-view" in validate
+    and checksum_verified_before_use(squawk_step, "SQUAWK_SHA256"),
+)
+deno_lint_step = static_steps.get("Deno lint", "")
+check(
+    "validate lints both TypeScript surfaces with the Deno it already installs for the type check",
+    "run: deno lint Server/supabase/functions Server/gateway" in deno_lint_step,
+    deno_lint_step,
+)
+dependency_review_step = static_steps.get("Dependency review (pull request)", "")
+check(
+    "validate runs the SHA-pinned dependency review action on pull requests across both lockfiles' scopes and licenses",
+    "uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1"
+    in dependency_review_step
+    and "if: github.event_name == 'pull_request'" in dependency_review_step
+    and "fail-on-scopes: runtime, development" in dependency_review_step
+    and "allow-licenses:" in dependency_review_step,
+    dependency_review_step[:300],
 )
 github_yamls: list[tuple[str, str]] = [
     (workflow_name, read_workflow(workflow_name))
@@ -811,6 +838,60 @@ harden_blocked = [
         ],
     ),
     (
+        "release_client.yml",
+        "web-smoke",
+        [
+            "github.com:443",
+            "api.github.com:443",
+            "*.githubusercontent.com:443",
+            "*.actions.githubusercontent.com:443",
+            "*.blob.core.windows.net:443",
+            "nodejs.org:443",
+            "registry.npmjs.org:443",
+            "cdn.playwright.dev:443",
+            "playwright.download.prss.microsoft.com:443",
+            "playwright-akamai.azureedge.net:443",
+            "playwright-verizon.azureedge.net:443",
+            "azure.archive.ubuntu.com:80",
+            "security.ubuntu.com:80",
+        ],
+    ),
+    (
+        "validate_game_data.yml",
+        "validate-godot",
+        [
+            "github.com:443",
+            "api.github.com:443",
+            "*.githubusercontent.com:443",
+            "*.actions.githubusercontent.com:443",
+            "*.blob.core.windows.net:443",
+        ],
+    ),
+    (
+        "validate_game_data.yml",
+        "headless",
+        [
+            "github.com:443",
+            "api.github.com:443",
+            "*.githubusercontent.com:443",
+            "*.actions.githubusercontent.com:443",
+            "*.blob.core.windows.net:443",
+        ],
+    ),
+    (
+        "validate_game_data.yml",
+        "ui",
+        [
+            "github.com:443",
+            "api.github.com:443",
+            "*.githubusercontent.com:443",
+            "*.actions.githubusercontent.com:443",
+            "*.blob.core.windows.net:443",
+            "azure.archive.ubuntu.com:80",
+            "security.ubuntu.com:80",
+        ],
+    ),
+    (
         "ensure_main_validated.yml",
         "ensure",
         [
@@ -877,7 +958,6 @@ for workflow_name, job_name, expected_hosts in harden_blocked:
     )
 for workflow_name, job_name in (
     ("health_check.yml", "health"),
-    ("validate_game_data.yml", "headless"),
     ("validate_game_data.yml", "validate-static"),
 ):
     audit_step = dict(step_blocks(job_block(read_workflow(workflow_name), job_name))).get(
@@ -1420,14 +1500,60 @@ gatekeeper_cases = (
     (
         "balance_sim.yml",
         "sweep",
-        r"'^(Data/json/|Skills/|Core/|\.github/workflows/balance_sim\.yml$)'",
+        (
+            r"'^(Data/json/|Skills/|Core/|Tools/simulate_runs\.tscn$|Tools/BattleSimulator\.gd$|"
+            r"\.github/actions/setup-godot-project/|\.github/workflows/balance_sim\.yml$)'"
+        ),
     ),
     (
         "release_client.yml",
         "build",
-        r"'^(Tools/export_presets\.ci\.cfg|Tools/sanitize_export\.py|project\.godot|\.github/workflows/release_client\.yml)$'",
+        (
+            r"'^(Tools/export_presets\.ci\.cfg$|Tools/sanitize_export\.py$|Tools/web_smoke\.cjs$|"
+            r"Tools/web_smoke/|project\.godot$|\.github/actions/setup-godot-project/|"
+            r"\.github/workflows/release_client\.yml$)'"
+        ),
     ),
 )
+gatekeeper_samples = {
+    "server_e2e.yml": (
+        ("Server/gateway/worker.ts", ".github/workflows/server_e2e.yml"),
+        ("Docs/CODEBASE_MAP.md", "Serverless/README.md"),
+    ),
+    "balance_sim.yml": (
+        (
+            "Data/json/skills.json",
+            "Skills/Cards/strike.gd",
+            "Core/Card.gd",
+            "Tools/simulate_runs.tscn",
+            "Tools/BattleSimulator.gd",
+            ".github/actions/setup-godot-project/action.yml",
+            ".github/workflows/balance_sim.yml",
+        ),
+        (
+            "Docs/CODEBASE_MAP.md",
+            "Tools/simulate_runs.tscn.old",
+            "Tools/BattleSimulator.gd.bak",
+        ),
+    ),
+    "release_client.yml": (
+        (
+            "Tools/export_presets.ci.cfg",
+            "Tools/sanitize_export.py",
+            "Tools/web_smoke.cjs",
+            "Tools/web_smoke/package-lock.json",
+            "project.godot",
+            ".github/actions/setup-godot-project/action.yml",
+            ".github/workflows/release_client.yml",
+        ),
+        (
+            "Docs/CODEBASE_MAP.md",
+            "Tools/export_presets.ci.cfg.bak",
+            "Tools/web_smoke_helper.cjs",
+            "Tools/web_smoke_old/package.json",
+        ),
+    ),
+}
 for workflow_name, heavy_job, path_regex in gatekeeper_cases:
     gate_text = read_workflow(workflow_name)
     triggers = trigger_block(gate_text)
@@ -1450,6 +1576,16 @@ for workflow_name, heavy_job, path_regex in gatekeeper_cases:
         and "| grep -qE" not in changed_block
         and '          if [ -z "$base" ]; then\n            echo "matched=true" >> "$GITHUB_OUTPUT"' in changed_block
         and "    if: ${{ github.event" not in changed_block,
+    )
+    grep_patterns = re.findall(r"grep -qE '([^']+)'", changed_block)
+    filter_pattern = re.compile(grep_patterns[0]) if len(grep_patterns) == 1 else None
+    must_match, must_not_match = gatekeeper_samples[workflow_name]
+    check(
+        f"{workflow_name}: the path filter matches every guarded path and rejects unrelated ones",
+        filter_pattern is not None
+        and all(filter_pattern.search(path) for path in must_match)
+        and not any(filter_pattern.search(path) for path in must_not_match),
+        f"patterns={grep_patterns}",
     )
     check(
         f"{workflow_name}: {heavy_job} needs the changed job and is fail-closed on a failed path check",

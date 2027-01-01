@@ -118,6 +118,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # Block-mode egress: the validator runs project code under Godot, so only checkout, the
+      # engine download and the import cache may be reached.
+      - name: Harden the runner (block egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            *.githubusercontent.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -156,6 +169,18 @@ jobs:
           # to carry it. The repository is small enough that this costs nothing.
           fetch-depth: 0
           persist-credentials: false
+
+      # What osv-scanner below cannot see: licenses, and advisories only in packages a pull
+      # request adds or bumps. Free on a public repository, where the dependency graph API
+      # needs only contents:read, and both lockfiles are development-scoped so dev is covered.
+      - name: Dependency review (pull request)
+        if: github.event_name == 'pull_request'
+        timeout-minutes: 5
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: low
+          fail-on-scopes: runtime, development
+          allow-licenses: MIT, ISC, Apache-2.0, BSD-2-Clause, BSD-3-Clause, 0BSD, MIT-0, BlueOak-1.0.0, CC0-1.0, Unlicense, Zlib, Python-2.0, MPL-2.0, LGPL-3.0-or-later
 
       # The binaries below are fetched from GitHub Releases on every run; the cache key
       # hashes this workflow file, so a pin change can never reuse an older download, and
@@ -561,6 +586,35 @@ jobs:
             Server/supabase/functions/telemetry-ingest/index.ts \
             Server/gateway/worker.ts
 
+      # `deno check` reads types only; the same installed Deno lints both TypeScript surfaces
+      # for promise, binding and unused-name defects the type checker cannot see.
+      - name: Deno lint
+        timeout-minutes: 5
+        run: deno lint Server/supabase/functions Server/gateway
+
+      # Every migration runs as one implicit transaction under `supabase db push`, so
+      # `concurrently` and the historical rules the shipped chain already breaks (index
+      # concurrency, lock/statement timeouts, 32-bit ints, drop-then-recreate) are excluded;
+      # what remains fails on the table-lock hazards a fresh-database check cannot see.
+      - name: SQL migration lint (squawk)
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          SQUAWK_VERSION=2.77.0
+          SQUAWK_SHA256=375bf3d208936ea3832a940fbf487f9651d66504b110a8b68cb9619af37d8d77
+          download="$HOME/.cache/ci-tools/squawk-${SQUAWK_VERSION}"
+          mkdir -p "$(dirname "$download")"
+          if ! echo "${SQUAWK_SHA256}  ${download}" | sha256sum -c - >/dev/null 2>&1; then
+            curl -sSfL -o "$download" \
+              "https://github.com/sbdchd/squawk/releases/download/v${SQUAWK_VERSION}/squawk-linux-x64"
+            echo "${SQUAWK_SHA256}  ${download}" | sha256sum -c -
+          fi
+          chmod +x "$download"
+          "$download" --version
+          "$download" \
+            --exclude=prefer-bigint-over-int,prefer-bigint-over-smallint,require-lock-timeout,require-statement-timeout,require-concurrent-index-creation,prefer-robust-stmts,ban-drop-function,ban-drop-view \
+            Server/supabase/migrations/*.sql
+
       # The migrations were, until this gate existed, only ever *read*. `create or
       # replace view` cannot add a column in the middle of a view, so 004 never applied
       # to a fresh database at all - `supabase db push` stops there, before 005 or 006
@@ -640,12 +694,18 @@ jobs:
       contents: read
       checks: write
     steps:
-      # Audit-mode egress logging: this job holds checks:write, so the engine download and the
-      # report upload are recorded even though no fixed allowlist is pinned yet.
-      - name: Harden the runner (audit egress)
+      # Block-mode egress: this job runs pull-request code under Godot with checks:write, so
+      # only checkout, the engine download, the import cache and the report upload may be reached.
+      - name: Harden the runner (block egress)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            *.githubusercontent.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
 
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -744,6 +804,22 @@ jobs:
       contents: read
       actions: read
     steps:
+      # Block-mode egress: this job renders pull-request code and downloads the baseline from
+      # GitHub, so only GitHub, the engine download, the import cache and the Ubuntu mirrors the
+      # virtual framebuffer install reaches may be reached.
+      - name: Harden the runner (block egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            *.githubusercontent.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            azure.archive.ubuntu.com:80
+            security.ubuntu.com:80
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

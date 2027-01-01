@@ -172,23 +172,23 @@ class FakeDb {
 
   asClient(): DbClient {
     return {
-      rpc: async (fn: string, args: Record<string, unknown>) => {
+      rpc: (fn: string, args: Record<string, unknown>) => {
         // The limiter's combined counter RPC (migration 017) is emulated here too, so a
         // handler test can turn rate limiting on and see the real 429 path: a fixed window
         // per bucket that resets when it expires, advanced atomically on each call.
         if (fn === "check_ingest_rate_limits") {
           this.rateCalls.push(args);
-          return { data: this.checkRateLimit(args), error: null };
+          return Promise.resolve({ data: this.checkRateLimit(args), error: null });
         }
         const payload = (args.payload ?? {}) as Record<string, Row[]>;
         this.calls.push({ fn, payload });
         const snapshot = this.snapshot();
         try {
-          return { data: this.apply(payload), error: null };
+          return Promise.resolve({ data: this.apply(payload), error: null });
         } catch (error) {
           // The real PostgreSQL transaction rolls every write back, so the fake must too.
           this.restore(snapshot);
-          return { error: { message: (error as Error).message } };
+          return Promise.resolve({ error: { message: (error as Error).message } });
         }
       },
     };

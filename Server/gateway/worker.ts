@@ -133,7 +133,7 @@ const readBodyCapped = async (request: Request): Promise<StreamResult> => {
     return { ok: false, reason: "too_large" };
   }
   if (request.body === null) return { ok: true, bytes: new Uint8Array(0) };
-  return readStreamCapped(request.body);
+  return await readStreamCapped(request.body);
 };
 
 /**
@@ -173,8 +173,8 @@ const spendEdgeWindow = async (
     deps.log?.({ stage: "edge_rate_limit", outcome: "misconfigured", reason: "missing_salt", request_id: requestId });
     return null;
   }
-  if (env.RATE_LIMITER) return spendNativeWindow(env, deps, request, requestId, salt);
-  if (env.RATE_LIMIT) return spendKvWindow(env, deps, request, requestId, salt);
+  if (env.RATE_LIMITER) return await spendNativeWindow(env, deps, request, requestId, salt);
+  if (env.RATE_LIMIT) return await spendKvWindow(env, deps, request, requestId, salt);
   // A salt but no store: the counter cannot run, and saying so beats a silent pass-through.
   deps.log?.({ stage: "edge_rate_limit", outcome: "misconfigured", reason: "no_store", request_id: requestId });
   return null;

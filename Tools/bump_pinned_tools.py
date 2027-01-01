@@ -4,14 +4,12 @@
     python Tools/bump_pinned_tools.py [--root .] [--min-age-days 7] [--now 2026-01-01T00:00:00Z]
 
 Why this exists: `.github/workflows/validate_game_data.yml` pins gitleaks, actionlint, zizmor,
-ruff and osv-scanner by exact version and published sha256, and Dependabot sees none of them -
-they are shell variables, not actions or lockfiles, so a security scanner would silently age out.
-The weekly `.github/workflows/update_pinned_tools.yml` runs this script: it reads each upstream
-repository's recent releases and takes the highest published one past the cooldown - a latest
-tag still inside it does not hide an older release that has cleared it - downloads the Linux
-asset the workflow runs, hashes it, and rewrites the two pin lines together. A pin whose lines
-are not found exactly once fails the run rather than being half-rewritten, and the pull request
-the workflow opens runs the same validate workflow that re-verifies every checksum.
+ruff, osv-scanner and squawk by exact version and published sha256 - shell variables Dependabot
+cannot see, so a scanner would silently age out. Weekly, update_pinned_tools.yml reads each
+upstream repository's releases, takes the highest past the cooldown (a young latest tag never
+hides an older cleared one), downloads and hashes the workflow's Linux asset and rewrites both
+pin lines. A pin not found exactly once refuses rather than half-applies, and the opening pull
+request re-verifies every checksum in the same validate workflow.
 
 The Edge Function's own dependency (`index.ts` + `deno.lock`) and the deploy CLI pins are not
 touched here: merging a `Server/` path deploys production, so those bumps stay a human decision.
@@ -57,6 +55,7 @@ PINS: tuple[Pin, ...] = (
     Pin("zizmor", "zizmorcore/zizmor", "ZIZMOR", "zizmor-x86_64-unknown-linux-gnu.tar.gz"),
     Pin("ruff", "astral-sh/ruff", "RUFF", "ruff-x86_64-unknown-linux-musl.tar.gz"),
     Pin("osv-scanner", "google/osv-scanner", "OSV", "osv-scanner_linux_amd64"),
+    Pin("squawk", "sbdchd/squawk", "SQUAWK", "squawk-linux-x64"),
 )
 
 

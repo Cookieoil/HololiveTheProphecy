@@ -3,13 +3,13 @@
 
     python Tools/bump_pinned_tools_test.py
 
-Why this exists: the script is what keeps gitleaks, actionlint, zizmor, ruff and osv-scanner
-from silently ageing out, and it rewrites files CI then trusts by checksum. Every way it can be
-wrong is pinned here offline (the suite never opens a socket): a release inside the cooldown, a
-version that is not newer, a tag with no matching asset, a fetch failure, and a pin whose two
-lines cannot be found exactly once - the rewrite must refuse rather than half-apply. A newest
-tag inside the cooldown must not hide an older release that cleared it, a failed lookup must
-not be reported as "all current", and the run must exit non-zero so CI goes red on it.
+Why this exists: the script is what keeps gitleaks, actionlint, zizmor, ruff, osv-scanner and
+squawk from silently ageing out, and it rewrites files CI then trusts by checksum. Every way it
+can be wrong is pinned here offline (the suite never opens a socket): a release inside the
+cooldown, a version that is not newer, a tag with no matching asset, a fetch failure, and a pin
+whose two lines cannot be found exactly once - the rewrite must refuse rather than half-apply. A
+newest tag inside the cooldown must not hide an older release that cleared it, a failed lookup
+must not be reported as "all current", and the run must exit non-zero so CI goes red on it.
 """
 
 from __future__ import annotations

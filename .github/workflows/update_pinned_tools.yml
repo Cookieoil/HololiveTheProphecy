@@ -1,8 +1,8 @@
 # .github/workflows/update_pinned_tools.yml
 name: Update Pinned Tools
 
-# The five checksum-verified binaries in validate_game_data.yml (gitleaks, actionlint, zizmor,
-# ruff, osv-scanner) are shell variables pinned by version and sha256, and Dependabot sees none
+# The six checksum-verified binaries in validate_game_data.yml (gitleaks, actionlint, zizmor,
+# ruff, osv-scanner, squawk) are shell variables pinned by version and sha256, and Dependabot sees none
 # of them - so a security scanner silently ages out of its rules. Weekly this runs
 # Tools/bump_pinned_tools.py: a release younger than the seven-day cooldown is refused, the
 # Linux asset the workflow runs is downloaded and hashed, and both pin lines are rewritten
@@ -121,7 +121,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           branch="chore/bump-pinned-tools"
           title="ci: bump the checksum-pinned CI tools"
-          body="Tools/bump_pinned_tools.py bumped the pinned gitleaks, actionlint, zizmor, ruff and osv-scanner pins to the newest releases older than the seven-day cooldown, recording each Linux asset's sha256. validate_game_data.yml re-verifies every checksum on this pull request."
+          body="Tools/bump_pinned_tools.py bumped the pinned gitleaks, actionlint, zizmor, ruff, osv-scanner and squawk pins to the newest releases older than the seven-day cooldown, recording each Linux asset's sha256. validate_game_data.yml re-verifies every checksum on this pull request."
           git switch --force-create "$branch"
           git add .github/workflows/validate_game_data.yml
           git commit -m "$title"

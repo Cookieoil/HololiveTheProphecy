@@ -34,26 +34,29 @@ const INGEST_URL = "https://project.supabase.co/functions/v1/telemetry-ingest";
 /** A minimal stand-in for a Cloudflare KV namespace. */
 class FakeKv implements EdgeStore {
   store: Map<string, string> = new Map();
-  async get(key: string): Promise<string | null> {
-    return this.store.get(key) ?? null;
+  get(key: string): Promise<string | null> {
+    return Promise.resolve(this.store.get(key) ?? null);
   }
-  async put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void> {
+  put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void> {
     // The real KV rejects an expirationTtl below 60s, so this one does too: a gateway that
     // forgets to floor its TTL fails here instead of throwing on every request in production.
     if (options?.expirationTtl !== undefined && options.expirationTtl < 60) {
-      throw new Error(`KV expirationTtl must be at least 60 seconds, got ${options.expirationTtl}`);
+      return Promise.reject(
+        new Error(`KV expirationTtl must be at least 60 seconds, got ${options.expirationTtl}`),
+      );
     }
     this.store.set(key, value);
+    return Promise.resolve();
   }
 }
 
 /** A KV namespace whose every call rejects, to exercise the fail-open path. */
 class ThrowingKv implements EdgeStore {
-  async get(): Promise<string | null> {
-    throw new Error("KV is down");
+  get(): Promise<string | null> {
+    return Promise.reject(new Error("KV is down"));
   }
-  async put(): Promise<void> {
-    throw new Error("KV is down");
+  put(): Promise<void> {
+    return Promise.reject(new Error("KV is down"));
   }
 }
 
@@ -67,12 +70,12 @@ class FakeRateLimiter implements EdgeRateLimiter {
   fail: boolean = false;
   private seen: Map<string, number> = new Map();
 
-  async limit(options: { key: string }): Promise<{ success: boolean }> {
-    if (this.fail) throw new Error("limiter down");
+  limit(options: { key: string }): Promise<{ success: boolean }> {
+    if (this.fail) return Promise.reject(new Error("limiter down"));
     this.keys.push(options.key);
     const count = (this.seen.get(options.key) ?? 0) + 1;
     this.seen.set(options.key, count);
-    return { success: count <= this.allow };
+    return Promise.resolve({ success: count <= this.allow });
   }
 }
 
@@ -373,9 +376,7 @@ test("a failing upstream is answered 502 instead of hanging the client", async (
     {
       now: () => 1_000_000,
       log: (event: LogEvent) => logs.push(event),
-      fetch: async () => {
-        throw new Error("upstream down");
-      },
+      fetch: () => Promise.reject(new Error("upstream down")),
     },
   );
 
@@ -395,11 +396,9 @@ test("an upstream that never answers is answered 504, not 502", async () => {
     {
       now: () => 1_000_000,
       log: (event: LogEvent) => logs.push(event),
-      fetch: async () => {
-        // What the default export's `timeoutAwareFetch` raises once `UPSTREAM_TIMEOUT_MS`
-        // expires: a wedged Supabase invocation, not an unreachable one.
-        throw new UpstreamTimeout();
-      },
+      // What the default export's `timeoutAwareFetch` raises once `UPSTREAM_TIMEOUT_MS`
+      // expires: a wedged Supabase invocation, not an unreachable one.
+      fetch: () => Promise.reject(new UpstreamTimeout()),
     },
   );
 
@@ -557,7 +556,7 @@ test("a forwarded request is logged with its status and how long it took", async
     {
       now: () => (tick += 5),
       log: (event: LogEvent) => logs.push(event),
-      fetch: async () => new Response(JSON.stringify({ stored: {} }), { status: 200 }),
+      fetch: () => Promise.resolve(new Response(JSON.stringify({ stored: {} }), { status: 200 })),
     },
   );
 
