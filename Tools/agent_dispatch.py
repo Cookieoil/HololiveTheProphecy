@@ -53,6 +53,8 @@ DISPATCH_EXIT_FAILURE = 2
 DISPATCH_EXIT_BLOCKING = 1
 MAX_SCAN_LINE_CHARS = 500
 PROVIDER_HEADER = "[model_providers.{provider}]"
+FAIL_EVENT_TYPES = ("error", "turn.failed")
+DIFF_LINE_PREFIXES = ("diff --git", "+++ ", "--- ", "@@", "+", "-")
 FAIL_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"(?i)\[y/n\]|approve\?|allow (?:this )?tool|requires approval|permission denied"), "permission_denied"),
     (re.compile(r"(?i)401 unauthorized|invalid api key|not logged in|run [\w-]+ login|no api key"), "auth_required"),
@@ -158,7 +160,8 @@ def has_provider_config(path: pathlib.Path, provider: str) -> bool:
 
 def codex_command(binary: str, model: str, provider: str, schema_path: pathlib.Path, output_path: pathlib.Path) -> list[str]:
     """The non-interactive, read-only Codex invocation with a strict JSON answer file."""
-    return [binary, "exec", "--sandbox", "read-only", "--ephemeral", "-m", model, "-c", f'model_provider="{provider}"',
+    return [binary, "exec", "--sandbox", "read-only", "--ephemeral", "--json", "-m", model,
+            "-c", f'model_provider="{provider}"', "-c", 'approval_policy="never"',
             "--output-schema", str(schema_path), "--output-last-message", str(output_path), "-"]
 
 
@@ -184,15 +187,38 @@ def build_prompt(fresh_review: types.ModuleType, title: str, spec: str, review: 
     return "\n\n".join([fresh_review.system_prompt(), workspace, fresh_review.user_prompt(title, spec, review, diff)])
 
 
-def classify_line(line: str) -> str:
-    """A failure status when an output line is an interactive prompt, an auth or a quota error."""
-    stripped = line.strip()
-    if not stripped or stripped.startswith(("{", "[")) or len(stripped) > MAX_SCAN_LINE_CHARS:
-        return ""
+def match_fail(text: str) -> str:
+    """The failure status for one message naming a prompt, an auth or a quota error."""
     for pattern, status in FAIL_PATTERNS:
-        if pattern.search(stripped):
+        if pattern.search(text):
             return status
     return ""
+
+
+def event_message(payload: dict[str, object]) -> str:
+    """The message of a JSONL failure event; "" for any other event, whose text is never judged."""
+    if str(payload.get("type") or "") not in FAIL_EVENT_TYPES:
+        return ""
+    error = payload.get("error")
+    if isinstance(error, dict):
+        return str(error.get("message") or error.get("type") or "")
+    return str(payload.get("message") or error or "")
+
+
+def classify_line(line: str) -> str:
+    """A failure status when a line is a JSONL failure event, a prompt, an auth or a quota error."""
+    stripped = line.strip()
+    if not stripped or stripped.startswith(DIFF_LINE_PREFIXES):
+        return ""
+    if stripped[:1] in ("{", "["):
+        try:
+            payload = json.loads(stripped)
+        except ValueError:
+            return ""
+        return match_fail(event_message(payload)) if isinstance(payload, dict) else ""
+    if len(stripped) > MAX_SCAN_LINE_CHARS:
+        return ""
+    return match_fail(stripped)
 
 
 def kill_tree(process: subprocess.Popen[str]) -> None:
@@ -251,6 +277,7 @@ def watch_loop(events: queue.Queue[str | None], log: TextIO, wall_timeout: float
             continue
         if item is None:
             return ""
+        last_output = time.monotonic()
         log.write(item)
         log.flush()
         status = classify_line(item)
@@ -299,7 +326,6 @@ def run_watched(
     if not status and returncode != 0:
         status = "crash"
     return status, returncode, output
-
 
 
 def collect_diff(base: str, staged: bool, diff_file: pathlib.Path | None) -> str:
@@ -384,7 +410,6 @@ def build_command(
     return codex_command(detail, model, provider, schema_path, answer_path), ("", "")
 
 
-
 def build_parser() -> argparse.ArgumentParser:
     """The command line: branch base, agent adapter, model, budgets and the init helper."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -407,7 +432,6 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-
 def main(argv: list[str] | None = None) -> int:
     """Dispatch one review: preflight, supervise the CLI, grade and render the answer."""
     args = build_parser().parse_args(argv)
@@ -422,8 +446,11 @@ def main(argv: list[str] | None = None) -> int:
     if not diff_text.strip():
         print("agent_dispatch: no diff to review")
         return 0
-    run_dir = args.out_dir / time.strftime("%Y%m%d_%H%M%S") / args.agent
-    run_dir.mkdir(parents=True, exist_ok=True)
+    stem = args.out_dir / time.strftime("%Y%m%d_%H%M%S")
+    run_dir, suffix = stem / args.agent, 2
+    while run_dir.exists():
+        run_dir, suffix = stem / f"{args.agent}-{suffix}", suffix + 1
+    run_dir.mkdir(parents=True)
     paths = {name: run_dir / filename for name, filename in (
         ("log", "run.log"), ("report", "review.md"), ("schema", "answer.schema.json"),
         ("answer", "answer.json"), ("result", "result.json"))}
@@ -433,8 +460,10 @@ def main(argv: list[str] | None = None) -> int:
     if status:
         return finish_failure(status, detail, args.agent, model, paths["result"], paths["log"])
     prompt = build_prompt(fresh_review, args.base, read_optional(args.spec), read_optional(args.review), diff_text)
-    if args.visible and not launch_visible(paths["log"]):
-        print("agent_dispatch: no Windows Terminal (wt) found; continuing headless")
+    if args.visible:
+        paths["log"].write_text("", encoding="utf-8")
+        if not launch_visible(paths["log"]):
+            print("agent_dispatch: no Windows Terminal (wt) found; continuing headless")
     started = time.monotonic()
     status, returncode, output = run_watched(command, prompt, child_env(key), paths["log"], args.timeout, args.idle_timeout)
     duration = time.monotonic() - started

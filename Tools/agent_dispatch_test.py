@@ -72,6 +72,20 @@ elif mode == "auth":
     time.sleep(30)
 elif mode == "prose":
     print("Looks good to me, ship it.")
+elif mode == "steady":
+    for _ in range(6):
+        print("working...", flush=True)
+        time.sleep(0.25)
+    answer([])
+elif mode == "echoed":
+    print("+| rate_limited | quota or 429 from OpenRouter | permission denied |", flush=True)
+    answer([])
+elif mode == "jsonl_error":
+    print(json.dumps({"type": "error", "message": "429 Too Many Requests"}), flush=True)
+    time.sleep(30)
+elif mode == "jsonl_echo":
+    print(json.dumps({"type": "item.completed", "item": {"type": "agent_message", "text": "rate limit 429 in diff"}}), flush=True)
+    answer([])
 elif mode == "clean":
     answer([])
 elif mode == "high":
@@ -141,6 +155,11 @@ check(
 check(
     "codex exec gets the strict answer schema and answer file",
     "--output-schema" in command and "--output-last-message" in command,
+    str(command),
+)
+check(
+    "codex exec streams JSONL events and never asks for approval",
+    "--json" in command and 'approval_policy="never"' in command,
     str(command),
 )
 
@@ -225,6 +244,36 @@ check(
     "an auth failure fails fast as auth_required",
     auth_code == 2 and "auth_required" in auth_out,
     auth_out[-200:],
+)
+
+started = time.monotonic()
+steady_code, steady_out, _ = run_dispatch(["--timeout", "20", "--idle-timeout", "0.6"], "steady")
+steady_elapsed = time.monotonic() - started
+check(
+    "an active run that outlasts the idle budget is not killed",
+    steady_code == 0 and steady_elapsed > 1.2 and "no semantic finding" in steady_out,
+    f"{steady_elapsed:.1f}s {steady_out[-200:]}",
+)
+
+echo_code, echo_out, _ = run_dispatch(quick, "echoed")
+check(
+    "an echoed diff line carrying a quota word is not a failure",
+    echo_code == 0 and "rate_limited" not in echo_out,
+    echo_out[-200:],
+)
+
+jsonl_code, jsonl_out, _ = run_dispatch(["--timeout", "20", "--idle-timeout", "20"], "jsonl_error")
+check(
+    "a JSONL error event fails fast as rate_limited",
+    jsonl_code == 2 and "rate_limited" in jsonl_out,
+    jsonl_out[-200:],
+)
+
+event_code, event_out, _ = run_dispatch(quick, "jsonl_echo")
+check(
+    "a normal JSONL event quoting a quota word is not a failure",
+    event_code == 0 and "rate_limited" not in event_out,
+    event_out[-200:],
 )
 
 prose_code, prose_out, _ = run_dispatch(quick, "prose")
