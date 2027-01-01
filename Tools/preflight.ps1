@@ -390,40 +390,34 @@ function Invoke-Gate {
         [string[]]$Arguments,
         [string]$PassSuffix = ''
     )
-    # The sweep times every gate as well as judging it: `reports/gate_history.jsonl` is what a
-    # `retro` or a slow-loop question reads, and a duration measured here costs nothing extra.
+    # The sweep times every gate: reports/gate_history.jsonl is what a retro reads.
     $clock = [System.Diagnostics.Stopwatch]::StartNew()
-    if (-not $Summary) {
-        if ($Arguments.Count -eq 0) {
-            $proc = Start-Process -FilePath $FilePath -NoNewWindow -Wait -PassThru
-        }
-        else {
-            $proc = Start-Process -FilePath $FilePath -ArgumentList $Arguments -NoNewWindow -Wait -PassThru
-        }
-        $exitCode = $proc.ExitCode
-        $captured = @()
-    }
-    else {
-        $psi = [System.Diagnostics.ProcessStartInfo]::new()
-        $psi.FileName = $FilePath
-        $psi.UseShellExecute = $false
-        $psi.CreateNoWindow = $true
+    # WHY: Start-Process -NoNewWindow blocks Godot's child spawn; CreateNoWindow hides live output.
+    $psi = [System.Diagnostics.ProcessStartInfo]::new()
+    $psi.FileName = $FilePath
+    # SYNC: ProcessStartInfo ignores PowerShell's location; Start-Process inherited it.
+    $psi.WorkingDirectory = (Get-Location).ProviderPath
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = [bool]$Summary
+    if ($Summary) {
         $psi.RedirectStandardOutput = $true
         $psi.RedirectStandardError = $true
         $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8
         $psi.StandardErrorEncoding = [System.Text.Encoding]::UTF8
-        foreach ($argument in $Arguments) { $psi.ArgumentList.Add([string]$argument) }
-        $child = [System.Diagnostics.Process]::Start($psi)
-        # Both pipes are drained concurrently: reading one to the end first deadlocks as
-        # soon as the unread pipe's buffer fills.
+    }
+    foreach ($argument in $Arguments) { $psi.ArgumentList.Add([string]$argument) }
+    $child = [System.Diagnostics.Process]::Start($psi)
+    $captured = @()
+    if ($Summary) {
+        # Both pipes drain concurrently: reading one first deadlocks once the other fills.
         $stdoutTask = $child.StandardOutput.ReadToEndAsync()
         $stderrTask = $child.StandardError.ReadToEndAsync()
-        $child.WaitForExit()
-        $exitCode = $child.ExitCode
-        $captured = @($stdoutTask.Result, $stderrTask.Result)
-        if ($exitCode -ne 0) {
-            Write-FailureExcerpt -Name $Name -Blocks $captured
-        }
+    }
+    $child.WaitForExit()
+    $exitCode = $child.ExitCode
+    if ($Summary) { $captured = @($stdoutTask.Result, $stderrTask.Result) }
+    if ($Summary -and $exitCode -ne 0) {
+        Write-FailureExcerpt -Name $Name -Blocks $captured
     }
     $clock.Stop()
     $durationMs = [int]$clock.ElapsedMilliseconds
