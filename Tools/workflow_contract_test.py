@@ -1178,8 +1178,7 @@ for workflow_name, job_name, expected_hosts in harden_blocked:
         "egress-policy: block" in harden_step and sorted(listed) == sorted(expected_hosts),
         f"expected={sorted(expected_hosts)} got={sorted(listed)}",
     )
-# AUDIT EXCEPTION: block mode refused the local Supabase compose DNS (run 53119186281).
-# AUDIT EXCEPTION: harden-runner is audit-only on windows-latest, so `block` was never enforced.
+# AUDIT EXCEPTION: health_check webhook host; server_e2e compose DNS; Windows is audit only.
 audit_exceptions = {
     ("health_check.yml", "health"),
     ("server_e2e.yml", "e2e"),
