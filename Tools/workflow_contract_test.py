@@ -211,6 +211,13 @@ check(
     "PR_AUTHOR: ${{ github.event.pull_request.user.login }}" in fresh_review_step
     and 'if [ "${PR_AUTHOR:-}" = "dependabot[bot]" ]; then' in fresh_review_step,
 )
+check(
+    "the fresh review's no-secret-access guard keys on the pull request author, not the run actor",
+    "PR_NO_SECRET_ACCESS: ${{ github.event.pull_request.head.repo.full_name != github.repository"
+    " || github.event.pull_request.user.login == 'dependabot[bot]' }}" in fresh_review_step
+    and all("github.actor" not in line for line in non_comment_lines(validate)),
+    fresh_review_step[:600],
+)
 
 # parallel-suite aggregator contract: the required "Scripts and tests" check name survives the split
 project_job = job_block(validate, "project")
@@ -960,6 +967,71 @@ harden_blocked = [
         ],
     ),
     (
+        "deploy_server.yml",
+        "deploy-recover",
+        [
+            "github.com:443",
+            "api.github.com:443",
+        ],
+    ),
+    (
+        "deploy_gateway.yml",
+        "deploy-recover",
+        [
+            "github.com:443",
+            "api.github.com:443",
+        ],
+    ),
+    (
+        "codeql.yml",
+        "analyze",
+        [
+            "github.com:443",
+            "api.github.com:443",
+            "*.githubusercontent.com:443",
+            "*.actions.githubusercontent.com:443",
+            "*.blob.core.windows.net:443",
+        ],
+    ),
+    (
+        "server_e2e.yml",
+        "e2e",
+        [
+            "github.com:443",
+            "api.github.com:443",
+            "*.githubusercontent.com:443",
+            "*.actions.githubusercontent.com:443",
+            "*.blob.core.windows.net:443",
+            "nodejs.org:443",
+            "registry.npmjs.org:443",
+            "d2glxqk2uabbnd.cloudfront.net:443",
+            "public.ecr.aws:443",
+            "esm.sh:443",
+            "eu.i.posthog.com:443",
+            "data.iana.org:443",
+        ],
+    ),
+    (
+        "scorecard.yml",
+        "analysis",
+        [
+            "github.com:443",
+            "api.github.com:443",
+            "codeload.github.com:443",
+            "*.actions.githubusercontent.com:443",
+            "*.blob.core.windows.net:443",
+            "api.deps.dev:443",
+            "api.osv.dev:443",
+            "api.scorecard.dev:443",
+            "www.bestpractices.dev:443",
+            "oss-fuzz-build-logs.storage.googleapis.com:443",
+            "fulcio.sigstore.dev:443",
+            "rekor.sigstore.dev:443",
+            "tuf-repo-cdn.sigstore.dev:443",
+            "tuf-repo.github.com:443",
+        ],
+    ),
+    (
         "balance_sim.yml",
         "sweep",
         [
@@ -1000,11 +1072,9 @@ for workflow_name, job_name, expected_hosts in harden_blocked:
         "egress-policy: block" in harden_step and sorted(listed) == sorted(expected_hosts),
         f"expected={sorted(expected_hosts)} got={sorted(listed)}",
     )
+# health_check stays audit: its alert webhook host only egresses when an alert fires.
 for workflow_name, job_name in (
     ("health_check.yml", "health"),
-    ("codeql.yml", "analyze"),
-    ("scorecard.yml", "analysis"),
-    ("server_e2e.yml", "e2e"),
 ):
     audit_step = dict(step_blocks(job_block(read_workflow(workflow_name), job_name))).get(
         "Harden the runner (audit egress)", ""
@@ -1523,6 +1593,27 @@ for workflow_name, issue_prefix in deploy_alert_cases:
         and "GH_REPO: ${{ github.repository }}" in deploy_alert_issue,
         deploy_alert_job[:400],
     )
+deploy_recover_cases = (
+    ("deploy_server.yml", "Deploy Server failed"),
+    ("deploy_gateway.yml", "Deploy Edge Gateway failed"),
+)
+for workflow_name, issue_prefix in deploy_recover_cases:
+    deploy_recover_job = job_block(read_workflow(workflow_name), "deploy-recover")
+    deploy_recover_step = dict(step_blocks(deploy_recover_job)).get("Close the failure issue", "")
+    check(
+        f"{workflow_name}'s deploy-recover job closes the failure issue only after a clean two-stage push deploy",
+        "    needs: [staging, production]" in deploy_recover_job
+        and "github.event_name == 'push'" in deploy_recover_job
+        and "needs.staging.result == 'success'" in deploy_recover_job
+        and "needs.production.result == 'success'" in deploy_recover_job
+        and "needs.staging.outputs.configured == 'true'" in deploy_recover_job
+        and "needs.production.outputs.configured == 'true'" in deploy_recover_job
+        and "    permissions:\n      contents: read\n      issues: write\n" in deploy_recover_job
+        and f"'{issue_prefix} in:title'" in deploy_recover_step
+        and 'gh issue close "$EXISTING"' in deploy_recover_step
+        and "gh issue create" not in deploy_recover_step,
+        deploy_recover_job[:400],
+    )
 
 
 def trigger_block(text: str) -> str:
@@ -1814,15 +1905,25 @@ check(
 )
 server_e2e = read_workflow("server_e2e.yml")
 server_e2e_steps = dict(step_blocks(job_block(server_e2e, "e2e")))
-supabase_cli_pins = [
-    re.search(r"SUPABASE_VERSION=([0-9.]+)\n\s+SUPABASE_SHA256=([0-9a-f]{64})\n", text)
-    for text in (server_e2e, deploy_server)
-]
+supabase_cli_pin = re.search(
+    r"SUPABASE_VERSION=([0-9.]+)\n\s+SUPABASE_SHA256=([0-9a-f]{64})\n", server_e2e
+)
 check(
-    "server_e2e and deploy_server_environment download the same checksum-pinned Supabase CLI",
-    all(pin is not None for pin in supabase_cli_pins)
-    and len({pin.groups() for pin in supabase_cli_pins if pin is not None}) == 1,
-    f"pins={[pin.groups() if pin else None for pin in supabase_cli_pins]}",
+    "server_e2e holds the one checksum-pinned Supabase CLI version and its sha256",
+    supabase_cli_pin is not None,
+    f"pin={supabase_cli_pin.groups() if supabase_cli_pin else None}",
+)
+deploy_cli_step = deploy_server_steps.get("Setup Supabase CLI", "")
+check(
+    "deploy_server_environment reads the Supabase CLI pin out of server_e2e instead of pinning it twice",
+    "pin_file=../.github/workflows/server_e2e.yml" in deploy_cli_step
+    and "grep -oE '^[[:space:]]*SUPABASE_VERSION=[^[:space:]]+$' \"$pin_file\"" in deploy_cli_step
+    and "grep -oE '^[[:space:]]*SUPABASE_SHA256=[0-9a-f]{64}$' \"$pin_file\"" in deploy_cli_step
+    and 'if [ -z "$SUPABASE_VERSION" ] || [ -z "$SUPABASE_SHA256" ]; then' in deploy_cli_step
+    and "exit 1" in deploy_cli_step
+    and re.search(r"(?m)^\s*SUPABASE_VERSION=[0-9]", deploy_server) is None
+    and re.search(r"(?m)^\s*SUPABASE_SHA256=[0-9a-f]", deploy_server) is None,
+    deploy_cli_step[:500],
 )
 supabase_cli_download = (
     "https://github.com/supabase/cli/releases/download/v${SUPABASE_VERSION}"

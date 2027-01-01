@@ -142,3 +142,40 @@ jobs:
           else
             gh issue create --title "Deploy Edge Gateway failed on ${GITHUB_SHA}" --body "$BODY"
           fi
+
+  # The other half of the alert: a clean push deploy closes the tracking issue a failed one
+  # opened, the same shape dependency_audit.yml, ensure_main_validated.yml and health_check.yml
+  # use. Both stages must have run green and actually deployed (`configured`), so an unconfigured
+  # production job - which succeeds with every deploy step skipped - cannot close an issue about
+  # a deploy that never happened, and a manual dispatch, which runs one stage, cannot either.
+  deploy-recover:
+    name: Close the failure issue after a clean deploy
+    needs: [staging, production]
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.staging.result == 'success' && needs.production.result == 'success' && needs.staging.outputs.configured == 'true' && needs.production.outputs.configured == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      # Block-mode egress: this job holds issues:write and reaches only the GitHub API through gh.
+      - name: Harden the runner (block egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+
+      - name: Close the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          EXISTING="$(gh issue list --state open --search 'Deploy Edge Gateway failed in:title' --json number --jq '.[0].number // ""')"
+          if [ -z "$EXISTING" ]; then
+            echo "Deploy Edge Gateway passed on ${GITHUB_SHA} and no failure issue is open."
+            exit 0
+          fi
+          gh issue close "$EXISTING" --comment "Deploy Edge Gateway passed on ${GITHUB_SHA} (staging and production both green); closing."

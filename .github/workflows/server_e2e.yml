@@ -107,12 +107,29 @@ jobs:
           echo "::error::the changed-paths job did not succeed, so this suite cannot tell whether it applies"
           exit 1
 
-      # Audit-mode egress logging: this job boots the local Supabase stack and runs pull-request
-      # code; audit first, then lock to the observed registries and stack hosts.
-      - name: Harden the runner (audit egress)
+      # Block-mode egress: this job boots the local Supabase stack and runs pull-request code. The
+      # audited run (53114254373) named every host the stack reaches: GitHub (checkout, the CLI
+      # release asset), setup-node's nodejs.org fallback, the registry the stack images come from
+      # (public.ecr.aws and its CloudFront distribution), the edge-runtime's esm.sh and npm
+      # lookups, the CLI's PostHog telemetry, and data.iana.org for the Erlang container's
+      # timezone data.
+      - name: Harden the runner (block egress)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            *.githubusercontent.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            nodejs.org:443
+            registry.npmjs.org:443
+            d2glxqk2uabbnd.cloudfront.net:443
+            public.ecr.aws:443
+            esm.sh:443
+            eu.i.posthog.com:443
+            data.iana.org:443
 
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

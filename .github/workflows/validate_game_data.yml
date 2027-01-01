@@ -1118,7 +1118,7 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
           PR_DRAFT: ${{ github.event.pull_request.draft }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
-          PR_NO_SECRET_ACCESS: ${{ github.event.pull_request.head.repo.full_name != github.repository || github.actor == 'dependabot[bot]' }}
+          PR_NO_SECRET_ACCESS: ${{ github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login == 'dependabot[bot]' }}
           VALIDATE_RESULT: ${{ needs.validate.result }}
           FRESH_REVIEW_API_KEY: ${{ secrets.FRESH_REVIEW_API_KEY }}
           FRESH_REVIEW_API_URL: ${{ vars.FRESH_REVIEW_API_URL }}

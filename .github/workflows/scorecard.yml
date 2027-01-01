@@ -37,12 +37,32 @@ jobs:
       actions: read
       contents: read
     steps:
-      # Audit-mode egress logging: this job holds security-events:write and id-token:write;
-      # audit first, then lock to the observed Scorecard and GitHub hosts.
-      - name: Harden the runner (audit egress)
+      # Block-mode egress: this job holds security-events:write and id-token:write, so only the
+      # hosts the audited main run (53115990244) named are reachable - GitHub (checkout, the
+      # tarball fetch from codeload, the SARIF upload), the results receiver and blob store, the
+      # Scorecard publish API and the checks' own data sources (deps.dev, osv.dev, the OSS-Fuzz
+      # build-log bucket, bestpractices.dev), and the Sigstore hosts the keyless signing writes
+      # to. tuf-repo.github.com is Sigstore's second TUF mirror, the pair release_client.yml's
+      # publish job allows; the audited run only reached the CDN.
+      - name: Harden the runner (block egress)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            codeload.github.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            api.deps.dev:443
+            api.osv.dev:443
+            api.scorecard.dev:443
+            www.bestpractices.dev:443
+            oss-fuzz-build-logs.storage.googleapis.com:443
+            fulcio.sigstore.dev:443
+            rekor.sigstore.dev:443
+            tuf-repo-cdn.sigstore.dev:443
+            tuf-repo.github.com:443
 
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
