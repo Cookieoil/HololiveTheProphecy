@@ -1065,8 +1065,7 @@ for workflow_name, job_name, expected_hosts in harden_blocked:
         "egress-policy: block" in harden_step and sorted(listed) == sorted(expected_hosts),
         f"expected={sorted(expected_hosts)} got={sorted(listed)}",
     )
-# health_check stays audit: its alert webhook host only egresses when an alert fires.
-# server_e2e stays audit: block mode denies compose container DNS (run 53119186281).
+# Audit exceptions: health_check's alert webhook host; server_e2e's compose container DNS.
 audit_exceptions = {
     ("health_check.yml", "health"),
     ("server_e2e.yml", "e2e"),
