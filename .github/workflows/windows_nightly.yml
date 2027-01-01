@@ -53,12 +53,19 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
-      # Audit-mode egress logging: this job sets up the engine and runs pull-request code on a
-      # Windows runner, so an audited run names the hosts before the job locks to them.
-      - name: Harden the runner (audit egress)
+      # Block-mode egress: the checkout, the engine download and the import cache are the only
+      # hosts this runner reaches, so the allowlist is the GitHub and cache set the other
+      # workflows name.
+      - name: Harden the runner (block egress)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            *.githubusercontent.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
 
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

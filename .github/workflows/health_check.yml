@@ -91,13 +91,49 @@ jobs:
     # failure OPS_RUNBOOK.md section 4b exists to prevent.
     environment: monitoring
     steps:
-      # Audit-mode egress logging: this job reads the database and posts to the alert webhook.
-      # The webhook host only egresses when an alert fires, so a green run's log never names it:
-      # blocking waits on that host being known and listed here.
-      - name: Harden the runner (audit egress)
+      # Block-mode egress, with the allowlist derived from the same secrets and project.godot
+      # endpoint this job calls: the webhook host only egresses when an alert fires, and a rotated
+      # pooler, ping or webhook host has to be allowed without editing this workflow.
+      - name: Derive the egress allowlist
+        id: egress
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+          HEALTHCHECK_PING_URL: ${{ secrets.HEALTHCHECK_PING_URL }}
+          HEALTH_PROBE_URL: ${{ vars.HEALTH_PROBE_URL || secrets.HEALTH_PROBE_URL }}
+        run: |
+          set -euo pipefail
+          endpoints="github.com:443 api.github.com:443 *.githubusercontent.com:443 *.actions.githubusercontent.com:443 *.blob.core.windows.net:443 azure.archive.ubuntu.com:80 security.ubuntu.com:80"
+          add() {
+            local ref="${1:-}" fallback="${2:-}"
+            [ -n "${ref}" ] || return 0
+            local port="443"
+            case "${ref}" in http://*) port="80" ;; esac
+            if [ -n "${fallback}" ]; then port="${fallback}"; fi
+            ref="${ref#*://}"
+            ref="${ref%%/*}"
+            ref="${ref##*@}"
+            local host="${ref%%:*}"
+            local explicit="${ref##*:}"
+            case "${explicit}" in
+              ''|*[!0-9]*) ;;
+              *) port="${explicit}" ;;
+            esac
+            [ -n "${host}" ] || return 0
+            endpoints="${endpoints} ${host}:${port}"
+          }
+          add "${HEALTHCHECK_PING_URL:-}"
+          add "${ALERT_WEBHOOK_URL:-}"
+          add "${HEALTH_PROBE_URL:-}"
+          add "${SUPABASE_DB_URL:-}" 5432
+          add "$(awk -F'"' '/^\[telemetry\]/{s=1;next} /^\[/{s=0} s && /^endpoint=/{print $2; exit}' project.godot || true)"
+          echo "endpoints=${endpoints}" >> "$GITHUB_OUTPUT"
+
+      - name: Harden the runner (block egress)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          allowed-endpoints: ${{ steps.egress.outputs.endpoints }}
 
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

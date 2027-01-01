@@ -1134,6 +1134,17 @@ harden_blocked = [
     ),
     (
         "windows_nightly.yml",
+        "suites",
+        [
+            "github.com:443",
+            "api.github.com:443",
+            "*.githubusercontent.com:443",
+            "*.actions.githubusercontent.com:443",
+            "*.blob.core.windows.net:443",
+        ],
+    ),
+    (
+        "windows_nightly.yml",
         "nightly-alert",
         [
             "github.com:443",
@@ -1151,11 +1162,9 @@ for workflow_name, job_name, expected_hosts in harden_blocked:
         "egress-policy: block" in harden_step and sorted(listed) == sorted(expected_hosts),
         f"expected={sorted(expected_hosts)} got={sorted(listed)}",
     )
-# Audit exceptions: health_check webhook, server_e2e compose DNS, windows_nightly egress.
+# AUDIT EXCEPTION: block mode refused the local Supabase compose DNS (run 53119186281).
 audit_exceptions = {
-    ("health_check.yml", "health"),
     ("server_e2e.yml", "e2e"),
-    ("windows_nightly.yml", "suites"),
 }
 audit_jobs = {
     (path.name, job_name)
@@ -1364,6 +1373,32 @@ check(
     and "steps.verdict.outputs.warning" not in health_close_step
     and 'gh issue close "$EXISTING"' in health_close_step,
     health_close_step[-300:],
+)
+health_job = job_block(health_check, "health")
+health_egress_step = health_steps.get("Derive the egress allowlist", "")
+health_harden_step = health_steps.get("Harden the runner (block egress)", "")
+check(
+    "health_check blocks egress to an allowlist derived from its own configured endpoints",
+    "egress-policy: block" in health_harden_step
+    and "allowed-endpoints: ${{ steps.egress.outputs.endpoints }}" in health_harden_step
+    and all(
+        reference in health_egress_step
+        for reference in (
+            "SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}",
+            "ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}",
+            "HEALTHCHECK_PING_URL: ${{ secrets.HEALTHCHECK_PING_URL }}",
+            "HEALTH_PROBE_URL: ${{ vars.HEALTH_PROBE_URL || secrets.HEALTH_PROBE_URL }}",
+            "project.godot",
+        )
+    ),
+    health_harden_step[-300:],
+)
+check(
+    "health_check derives the allowlist before harden-runner blocks on it",
+    0 <= health_job.find("Derive the egress allowlist")
+    < health_job.find("Harden the runner (block egress)"),
+    f"derive={health_job.find('Derive the egress allowlist')} "
+    f"harden={health_job.find('Harden the runner (block egress)')}",
 )
 
 # dependency automation
@@ -2436,6 +2471,59 @@ if bash_exec:
         "the Scripts and tests aggregator exits 0 only when both suite jobs succeeded",
         aggregator_ok == 0 and all(code != 0 for code in aggregator_bad.values()),
         f"ok={aggregator_ok} bad={aggregator_bad}",
+    )
+    egress_script = (
+        step_run_script(health_job, "Derive the egress allowlist") + '\necho "OUT=${endpoints}"\n'
+    )
+    egress_rc, egress_log = run_workflow_script(
+        egress_script,
+        "",
+        {
+            "SUPABASE_DB_URL": "postgresql://postgres.abc:secret@aws-1-us-west-2.pooler.supabase.com:5432/postgres?sslmode=require",
+            "ALERT_WEBHOOK_URL": "https://hooks.slack.com/services/T000/B000/XXX",
+            "HEALTHCHECK_PING_URL": "https://hc-ping.com/abc",
+            "HEALTH_PROBE_URL": "",
+        },
+        cwd=ROOT,
+    )
+    egress_alt_rc, egress_alt_log = run_workflow_script(
+        egress_script,
+        "",
+        {
+            "SUPABASE_DB_URL": "postgresql://postgres:secret@db.example.test/appdb",
+            "ALERT_WEBHOOK_URL": "http://alerts.example.test/hook",
+            "HEALTHCHECK_PING_URL": "https://notify.example.test/ping",
+            "HEALTH_PROBE_URL": "https://probe.example.test:8443/ingest",
+        },
+        cwd=ROOT,
+    )
+    egress_list = egress_log.rsplit("OUT=", 1)[-1].split()
+    egress_alt_list = egress_alt_log.rsplit("OUT=", 1)[-1].split()
+    check(
+        "health_check derives every endpoint its secrets and project.godot point at",
+        egress_rc == 0
+        and egress_alt_rc == 0
+        and all(
+            endpoint in egress_list
+            for endpoint in (
+                "github.com:443",
+                "*.githubusercontent.com:443",
+                "aws-1-us-west-2.pooler.supabase.com:5432",
+                "hooks.slack.com:443",
+                "hc-ping.com:443",
+                "telemetry-ingest-gateway.hololiveprophecy.workers.dev:443",
+            )
+        )
+        and all(
+            endpoint in egress_alt_list
+            for endpoint in (
+                "db.example.test:5432",
+                "alerts.example.test:80",
+                "notify.example.test:443",
+                "probe.example.test:8443",
+            )
+        ),
+        f"rc=({egress_rc},{egress_alt_rc}) out={egress_list} alt={egress_alt_list}",
     )
     server_gate = step_run_script(job_block(deploy_server, "supabase"), "Require the commit's required checks")
     gateway_gate = step_run_script(deploy_gateway_job, "Require the commit's required checks")
