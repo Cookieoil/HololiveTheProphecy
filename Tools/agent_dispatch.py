@@ -9,9 +9,9 @@ Supervises a read-only reviewer CLI: wall and idle budgets, fail-fast on a promp
 a killed process tree; prompt, schema, grounding and rendering come from `Tools/fresh_review.py`.
 Setup: `npm install -g @openai/codex`, export `$env:OPENROUTER_API_KEY`, run `--init-config`.
 Exit 0 no `high` finding, 1 a `high` finding, 2 the dispatch failed (status on the first line):
-`missing_input`, `diff_failed`, `missing_cli`, `missing_api_key`, `config_missing`, `auth_required`,
-`permission_denied`, `rate_limited`, `idle_timeout`, `wall_timeout`, `invalid_output`, `crash`;
-`--agent custom --cmd '"{python}" cli.py --schema {schema} --out {output}'` runs another CLI.
+`missing_input`, `diff_failed`, `missing_cli`, `missing_api_key`, `config_missing`, `invalid_command`,
+`auth_required`, `permission_denied`, `rate_limited`, `idle_timeout`, `wall_timeout`, `invalid_output`,
+`crash`; `--agent custom --cmd '"{python}" cli.py --schema {schema} --out {output}'` runs another CLI.
 """
 
 from __future__ import annotations
@@ -42,8 +42,8 @@ DEFAULT_TIMEOUT = 180.0
 DEFAULT_IDLE_TIMEOUT = 60.0
 OUT_DIR = pathlib.Path("reports") / "dispatch"
 CONFIG_FILE = pathlib.Path(os.environ.get("CODEX_HOME") or pathlib.Path.home() / ".codex") / "config.toml"
-API_KEY_ENV = "OPENROUTER_API_KEY"
-FALLBACK_KEY_ENV = "FRESH_REVIEW_API_KEY"
+PRIMARY_ENV_VAR = "OPENROUTER_API_KEY"
+FALLBACK_ENV_VAR = "FRESH_REVIEW_API_KEY"
 MODEL_ENV = "AGENT_DISPATCH_MODEL"
 PROVIDER_ENV = "AGENT_DISPATCH_PROVIDER"
 DISPATCH_EXIT_FAILURE = 2
@@ -106,16 +106,15 @@ def search_path() -> str:
 
 def api_key() -> str:
     """The OpenRouter key from the environment: OPENROUTER_API_KEY, else FRESH_REVIEW_API_KEY."""
-    return (os.environ.get(API_KEY_ENV) or os.environ.get(FALLBACK_KEY_ENV) or "").strip()
+    return (os.environ.get(PRIMARY_ENV_VAR) or "").strip() or (os.environ.get(FALLBACK_ENV_VAR) or "").strip()
 
 
 def child_env(key: str, config: pathlib.Path) -> dict[str, str]:
-    """Environment for the child: merged PATH, OPENROUTER_API_KEY and CODEX_HOME at --config's folder."""
+    """Environment for the child: merged PATH, the OpenRouter key and CODEX_HOME at --config's folder."""
     env = dict(os.environ)
     env["PATH"] = search_path()
     env["CODEX_HOME"] = str(config.parent)
-    if key and not env.get(API_KEY_ENV):
-        env[API_KEY_ENV] = key
+    env[PRIMARY_ENV_VAR] = key
     return env
 
 
@@ -129,7 +128,7 @@ def openrouter_config_text() -> str:
 
 def has_provider_section(text: str, provider: str) -> bool:
     """Whether the config text declares a live `[model_providers.<provider>]` table, not a comment."""
-    return any(line.strip() == PROVIDER_HEADER.format(provider=provider) for line in text.splitlines())
+    return any(line.split("#", 1)[0].strip() == PROVIDER_HEADER.format(provider=provider) for line in text.splitlines())
 
 
 def write_openrouter_config(path: pathlib.Path) -> bool:
@@ -254,39 +253,44 @@ def watch_loop(events: queue.Queue[str | None], log: TextIO, wall_timeout: float
     start = time.monotonic()
     last_output = start
     pending = held = ""
-    while True:
-        now = time.monotonic()
-        if now - start >= wall_timeout:
-            return "wall_timeout"
-        idle_left = idle_timeout - (now - last_output)
-        if idle_left <= 0:
-            return "idle_timeout"
-        try:
-            item = events.get(timeout=min(idle_left, wall_timeout - (now - start), 0.2))
-        except queue.Empty:
-            continue
-        if item is None:
+    keep = len(secret) - 1 if secret else 0
+    try:
+        while True:
+            now = time.monotonic()
+            if now - start >= wall_timeout:
+                return "wall_timeout"
+            idle_left = idle_timeout - (now - last_output)
+            if idle_left <= 0:
+                return "idle_timeout"
+            try:
+                item = events.get(timeout=min(idle_left, wall_timeout - (now - start), 0.2))
+            except queue.Empty:
+                continue
+            if item is None:
+                return ""
+            last_output = time.monotonic()
+            window = held + item
+            clean = window.replace(secret, REDACTED) if secret else window
+            cut = max(len(clean) - keep, 0)
+            held = clean[cut:]
+            log.write(clean[:cut])
+            log.flush()
+            pending += item
+            *complete, pending = pending.split("\n")
+            for segment in complete + [pending]:
+                status = classify_line(segment)
+                if status:
+                    return status
+    finally:
+        if held:
             log.write(held)
-            return ""
-        last_output = time.monotonic()
-        window = held + item
-        clean = window.replace(secret, REDACTED) if secret else window
-        keep = len(secret) - 1 if secret else 0
-        held = clean[len(clean) - keep:] if keep else ""
-        log.write(clean[:len(clean) - keep] if keep else clean)
-        log.flush()
-        pending += item
-        *complete, pending = pending.split("\n")
-        for segment in complete + [pending]:
-            status = classify_line(segment)
-            if status:
-                return status
+            log.flush()
 
 
 def launch_visible(log_path: pathlib.Path) -> bool:
     """Open a Windows Terminal tab tailing the live log; False when no terminal is available."""
     terminal = shutil.which("wt", path=search_path())
-    tail = ["pwsh", "-NoExit", "-Command", f"Get-Content -LiteralPath '{log_path.as_posix()}' -Wait"]
+    tail = ["pwsh", "-NoExit", "-Command", f"Get-Content -LiteralPath '{log_path.resolve().as_posix()}' -Wait"]
     try:
         subprocess.Popen([terminal, "-w", "0", "new-tab"] + tail, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except (OSError, TypeError):
@@ -295,7 +299,7 @@ def launch_visible(log_path: pathlib.Path) -> bool:
 
 
 def run_watched(command: list[str], prompt: str, env: dict[str, str], log_path: pathlib.Path,
-                wall_timeout: float, idle_timeout: float) -> tuple[str, int, str]:
+                wall_timeout: float, idle_timeout: float, secret: str = "") -> tuple[str, int, str]:
     """(failure status or "", return code, captured output) for one supervised run."""
     events: queue.Queue[str | None] = queue.Queue()
     with log_path.open("w", encoding="utf-8", errors="replace") as log:
@@ -311,7 +315,7 @@ def run_watched(command: list[str], prompt: str, env: dict[str, str], log_path: 
         for thread in (threading.Thread(target=feed_stdin, args=(process.stdin, prompt.encode("utf-8")), daemon=True),
                        threading.Thread(target=drain, args=(process.stdout, events), daemon=True)):
             thread.start()
-        status = watch_loop(events, log, wall_timeout, idle_timeout, env.get(API_KEY_ENV, ""))
+        status = watch_loop(events, log, wall_timeout, idle_timeout, secret)
         if status:
             kill_tree(process)
         try:
@@ -388,7 +392,7 @@ def preflight_codex(binary_name: str, provider: str, config: pathlib.Path, key: 
     if not has_provider_config(config, provider):
         return "config_missing", f"{config} has no [model_providers.{provider}] block; run `--init-config`"
     if not key:
-        return "missing_api_key", f"set {API_KEY_ENV} (or {FALLBACK_KEY_ENV}); the key is never stored or printed"
+        return "missing_api_key", f"set {PRIMARY_ENV_VAR} (or {FALLBACK_ENV_VAR}); the key is never stored or printed"
     return "", binary
 
 
@@ -398,7 +402,10 @@ def build_command(args: argparse.Namespace, model: str, provider: str, schema_pa
     if args.agent == "custom":
         if not args.cmd.strip():
             return [], ("missing_cli", "`--agent custom` needs `--cmd` carrying {python}, {schema} and {output}")
-        return custom_command(args.cmd, schema_path, answer_path), ("", "")
+        try:
+            return custom_command(args.cmd, schema_path, answer_path), ("", "")
+        except ValueError as error:
+            return [], ("invalid_command", f"cannot parse `--cmd`: {error}")
     status, detail = preflight_codex(args.codex or "codex", provider, args.config, key)
     if status:
         return [], (status, detail)
@@ -464,10 +471,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.visible:
         paths["log"].write_text("", encoding="utf-8")
         if not launch_visible(paths["log"]):
-            print("agent_dispatch: no Windows Terminal (wt) found; continuing headless")
+            print("agent_dispatch: no Windows Terminal (wt) found; continuing headless", file=sys.stderr)
     started = time.monotonic()
     status, returncode, output = run_watched(command, prompt, child_env(key, args.config), paths["log"],
-                                             args.timeout, args.idle_timeout)
+                                             args.timeout, args.idle_timeout, key)
     duration = time.monotonic() - started
     if status:
         reason = f"the reviewer CLI stopped after {duration:.1f}s with status {status} (exit {returncode})"

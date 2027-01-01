@@ -35,6 +35,7 @@ agentic half.
 | `diff_failed` | `git diff` exited non-zero (bad `--base`, not a repository) | run the diff by hand and fix the ref |
 | `missing_cli` | codex is not on PATH | run the install step, or fall back to `Tools/fresh_review.py` |
 | `config_missing` | the provider block is absent from the Codex config | `python Tools/agent_dispatch.py --init-config` |
+| `invalid_command` | the `--cmd` template could not be parsed (an unclosed quote) | fix the template's quoting |
 | `missing_api_key` | neither key variable is set | export `OPENROUTER_API_KEY` for this shell |
 | `auth_required` | the CLI reported a 401 or a login prompt | re-run `--init-config`, check the key |
 | `permission_denied` | the CLI asked for approval; read-only sandbox was bypassed | stop and report it, do not retry blindly |
