@@ -4,19 +4,14 @@
     python Tools/agent_dispatch.py                # codex exec + openai/gpt-6.2-sol over OpenRouter
     python Tools/agent_dispatch.py --visible      # also tail the live log in a Windows Terminal tab
     python Tools/agent_dispatch.py --init-config  # append the OpenRouter block to ~/.codex/config.toml
-    python Tools/agent_dispatch.py --agent custom --cmd '"{python}" my_cli.py --schema {schema} --out {output}'
 
-Why this exists: `Tools/fresh_review.py` sends a diff to a chat-completions endpoint with no
-workspace, so its reviewer cannot open surrounding files, callers or tests. This tool supervises
-a read-only reviewer CLI instead: wall and idle timeouts, fail-fast on an interactive prompt or
-an auth error, a killed process tree, and the prompt, JSON schema, grounding and markdown
-rendering delegated to `Tools/fresh_review.py` so the two reviewers cannot drift apart.
-
-Setup: `npm install -g @openai/codex`, set `$env:OPENROUTER_API_KEY`, then run `--init-config`.
-
-Exit codes: 0 no `high` finding, 1 at least one `high` finding, 2 the dispatch failed (status
-named on the first line: `missing_cli`, `missing_api_key`, `config_missing`, `auth_required`,
-`permission_denied`, `rate_limited`, `idle_timeout`, `wall_timeout`, `invalid_output`, `crash`).
+Supervises a read-only reviewer CLI: wall and idle budgets, fail-fast on a prompt or an auth error,
+a killed process tree; prompt, schema, grounding and rendering come from `Tools/fresh_review.py`.
+Setup: `npm install -g @openai/codex`, export `$env:OPENROUTER_API_KEY`, run `--init-config`.
+Exit 0 no `high` finding, 1 a `high` finding, 2 the dispatch failed (status on the first line):
+`missing_input`, `diff_failed`, `missing_cli`, `missing_api_key`, `config_missing`, `auth_required`,
+`permission_denied`, `rate_limited`, `idle_timeout`, `wall_timeout`, `invalid_output`, `crash`;
+`--agent custom --cmd '"{python}" cli.py --schema {schema} --out {output}'` runs another CLI.
 """
 
 from __future__ import annotations
@@ -35,7 +30,7 @@ import sys
 import threading
 import time
 import types
-from typing import TextIO
+from typing import BinaryIO, TextIO
 
 DEFAULT_AGENT = "codex"
 DEFAULT_MODEL = "openai/gpt-6.2-sol"
@@ -44,7 +39,7 @@ DEFAULT_BASE = "origin/main"
 DEFAULT_TIMEOUT = 180.0
 DEFAULT_IDLE_TIMEOUT = 60.0
 OUT_DIR = pathlib.Path("reports") / "dispatch"
-CONFIG_FILE = pathlib.Path.home() / ".codex" / "config.toml"
+CONFIG_FILE = pathlib.Path(os.environ.get("CODEX_HOME") or pathlib.Path.home() / ".codex") / "config.toml"
 API_KEY_ENV = "OPENROUTER_API_KEY"
 FALLBACK_KEY_ENV = "FRESH_REVIEW_API_KEY"
 MODEL_ENV = "AGENT_DISPATCH_MODEL"
@@ -113,10 +108,11 @@ def api_key() -> str:
     return (os.environ.get(API_KEY_ENV) or os.environ.get(FALLBACK_KEY_ENV) or "").strip()
 
 
-def child_env(key: str) -> dict[str, str]:
-    """Environment for the child: merged PATH plus OPENROUTER_API_KEY when only the fallback is set."""
+def child_env(key: str, config: pathlib.Path) -> dict[str, str]:
+    """Environment for the child: merged PATH, OPENROUTER_API_KEY and CODEX_HOME at --config's folder."""
     env = dict(os.environ)
     env["PATH"] = search_path()
+    env["CODEX_HOME"] = str(config.parent)
     if key and not env.get(API_KEY_ENV):
         env[API_KEY_ENV] = key
     return env
@@ -221,16 +217,14 @@ def classify_line(line: str) -> str:
     return match_fail(stripped)
 
 
-def kill_tree(process: subprocess.Popen[str]) -> None:
+def kill_tree(process: subprocess.Popen[bytes]) -> None:
     """Kill the child and every descendant it spawned, on Windows and POSIX alike."""
-    if process.poll() is not None:
-        return
     if os.name == "nt":
         subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"], check=False,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     else:
         try:
-            os.killpg(os.getpgid(process.pid), signal.SIGKILL)
+            os.killpg(process.pid, signal.SIGKILL)
         except (ProcessLookupError, PermissionError):
             pass
     try:
@@ -239,7 +233,7 @@ def kill_tree(process: subprocess.Popen[str]) -> None:
         process.kill()
 
 
-def feed_stdin(stream: TextIO, payload: str) -> None:
+def feed_stdin(stream: BinaryIO, payload: bytes) -> None:
     """Write the prompt to the child's stdin and close it without blocking the watchdog."""
     try:
         stream.write(payload)
@@ -253,10 +247,13 @@ def feed_stdin(stream: TextIO, payload: str) -> None:
             pass
 
 
-def drain(stream: TextIO, events: queue.Queue[str | None]) -> None:
-    """Push every output line to the watchdog, then a None sentinel at end of stream."""
-    for line in stream:
-        events.put(line)
+def drain(stream: BinaryIO, events: queue.Queue[str | None]) -> None:
+    """Push every output chunk the moment it lands, then a None sentinel at end of stream."""
+    while True:
+        chunk = stream.read1(4096)
+        if not chunk:
+            break
+        events.put(chunk.decode("utf-8", "replace"))
     events.put(None)
 
 
@@ -280,9 +277,10 @@ def watch_loop(events: queue.Queue[str | None], log: TextIO, wall_timeout: float
         last_output = time.monotonic()
         log.write(item)
         log.flush()
-        status = classify_line(item)
-        if status:
-            return status
+        for segment in item.splitlines():
+            status = classify_line(segment)
+            if status:
+                return status
 
 
 def launch_visible(log_path: pathlib.Path) -> bool:
@@ -305,38 +303,42 @@ def run_watched(
     """(failure status or "", return code, captured output) for one supervised run."""
     events: queue.Queue[str | None] = queue.Queue()
     with log_path.open("w", encoding="utf-8", errors="replace") as log:
-        process = subprocess.Popen(
-            command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            text=True, encoding="utf-8", errors="replace", env=env, start_new_session=os.name != "nt",
-        )
+        try:
+            process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                       stderr=subprocess.STDOUT, env=env, start_new_session=os.name != "nt")
+        except OSError as error:
+            log.write(f"{error}\n")
+            return "missing_cli", 127, ""
         if process.stdin is None or process.stdout is None:
             raise RuntimeError("piped stdio unavailable")
-        threading.Thread(target=feed_stdin, args=(process.stdin, prompt), daemon=True).start()
-        threading.Thread(target=drain, args=(process.stdout, events), daemon=True).start()
+        started = time.monotonic()
+        for thread in (threading.Thread(target=feed_stdin, args=(process.stdin, prompt.encode("utf-8")), daemon=True),
+                       threading.Thread(target=drain, args=(process.stdout, events), daemon=True)):
+            thread.start()
         status = watch_loop(events, log, wall_timeout, idle_timeout)
         if status:
             kill_tree(process)
         try:
-            returncode = process.wait(timeout=10)
+            returncode = process.wait(timeout=max(wall_timeout - (time.monotonic() - started), 0.0))
         except subprocess.TimeoutExpired:
             kill_tree(process)
             returncode = process.returncode or 1
-            status = status or "crash"
+            status = status or "wall_timeout"
     output = log_path.read_text(encoding="utf-8", errors="replace")
     if not status and returncode != 0:
         status = "crash"
     return status, returncode, output
 
 
-def collect_diff(base: str, staged: bool, diff_file: pathlib.Path | None) -> str:
-    """The unified diff to review: an explicit file, the index, or `base...HEAD`."""
+def collect_diff(base: str, staged: bool, diff_file: pathlib.Path | None) -> str | None:
+    """The unified diff to review: an explicit file, the index, or `base...HEAD`; None when git fails."""
     if diff_file is not None:
         return diff_file.read_text(encoding="utf-8", errors="replace")
     args = ["git", "diff", "--cached"] if staged else ["git", "diff", f"{base}...HEAD"]
     completed = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
     if completed.returncode != 0:
         print(f"error: {' '.join(args)} failed: {completed.stderr.strip()}", file=sys.stderr)
-        return ""
+        return None
     return completed.stdout
 
 
@@ -349,21 +351,18 @@ def read_optional(path: pathlib.Path | None) -> str:
 
 def describe_grounding(dropped: list[str], downgraded: int) -> list[str]:
     """Notes naming what grounding removed or weakened instead of hiding it."""
-    notes: list[str] = []
-    if dropped:
-        notes.append(f"{len(dropped)} finding(s) named a file outside the diff and were dropped")
+    notes = [f"{len(dropped)} finding(s) named a file outside the diff and were dropped"] if dropped else []
     if downgraded:
         notes.append(f"{downgraded} high-confidence finding(s) without evidence or a file were downgraded to advisory")
     return notes
 
 
-def finish_failure(
-    status: str, detail: str, agent: str, model: str, result_path: pathlib.Path, log_path: pathlib.Path,
-) -> int:
+def finish_failure(status: str, detail: str, args: argparse.Namespace, model: str, paths: dict[str, pathlib.Path]) -> int:
     """Write the failure result JSON, print one verdict line, and return the dispatch failure code."""
+    log_path, result_path = paths["log"], paths["result"]
     if not log_path.exists():
         log_path.write_text("", encoding="utf-8")
-    payload = {"status": status, "agent": agent, "model": model, "detail": detail, "findings": 0,
+    payload = {"status": status, "agent": args.agent, "model": model, "detail": detail, "findings": 0,
                "blocking": 0, "log_path": str(log_path), "exit_code": DISPATCH_EXIT_FAILURE}
     result_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     print(f"agent_dispatch: {status} - {detail}")
@@ -388,9 +387,7 @@ def preflight_codex(binary_name: str, provider: str, config: pathlib.Path, key: 
     if not binary:
         return "missing_cli", f"`{binary_name}` not on PATH; install it with `npm install -g @openai/codex`"
     if not has_provider_config(config, provider):
-        return "config_missing", (
-            f"{config} has no [model_providers.{provider}] block; run `python Tools/agent_dispatch.py --init-config`"
-        )
+        return "config_missing", f"{config} has no [model_providers.{provider}] block; run `--init-config`"
     if not key:
         return "missing_api_key", f"set {API_KEY_ENV} (or {FALLBACK_KEY_ENV}); the key is never stored or printed"
     return "", binary
@@ -442,10 +439,6 @@ def main(argv: list[str] | None = None) -> int:
     fresh_review = fresh_review_module()
     model = args.model or os.environ.get(MODEL_ENV, "").strip() or DEFAULT_MODEL
     provider = args.provider or os.environ.get(PROVIDER_ENV, "").strip() or DEFAULT_PROVIDER
-    diff_text = collect_diff(args.base, args.staged, args.diff)
-    if not diff_text.strip():
-        print("agent_dispatch: no diff to review")
-        return 0
     stem = args.out_dir / time.strftime("%Y%m%d_%H%M%S")
     run_dir, suffix = stem / args.agent, 2
     while run_dir.exists():
@@ -454,27 +447,37 @@ def main(argv: list[str] | None = None) -> int:
     paths = {name: run_dir / filename for name, filename in (
         ("log", "run.log"), ("report", "review.md"), ("schema", "answer.schema.json"),
         ("answer", "answer.json"), ("result", "result.json"))}
+    absent = [str(path) for path in (args.spec, args.review, args.diff) if path is not None and not path.is_file()]
+    if absent:
+        return finish_failure("missing_input", f"cannot read {', '.join(absent)}", args, model, paths)
+    diff_text = collect_diff(args.base, args.staged, args.diff)
+    if diff_text is None:
+        return finish_failure("diff_failed", "the git diff command failed; its error is on stderr above", args, model, paths)
+    if not diff_text.strip():
+        print("agent_dispatch: no diff to review")
+        return 0
     paths["schema"].write_text(json.dumps(fresh_review.ANSWER_SCHEMA, indent=2), encoding="utf-8")
     key = api_key()
     command, (status, detail) = build_command(args, model, provider, paths["schema"], paths["answer"], key)
     if status:
-        return finish_failure(status, detail, args.agent, model, paths["result"], paths["log"])
+        return finish_failure(status, detail, args, model, paths)
     prompt = build_prompt(fresh_review, args.base, read_optional(args.spec), read_optional(args.review), diff_text)
     if args.visible:
         paths["log"].write_text("", encoding="utf-8")
         if not launch_visible(paths["log"]):
             print("agent_dispatch: no Windows Terminal (wt) found; continuing headless")
     started = time.monotonic()
-    status, returncode, output = run_watched(command, prompt, child_env(key), paths["log"], args.timeout, args.idle_timeout)
+    env = child_env(key, args.config)
+    status, returncode, output = run_watched(command, prompt, env, paths["log"], args.timeout, args.idle_timeout)
     duration = time.monotonic() - started
     if status:
         reason = f"the reviewer CLI stopped after {duration:.1f}s with status {status} (exit {returncode})"
-        return finish_failure(status, reason, args.agent, model, paths["result"], paths["log"])
+        return finish_failure(status, reason, args, model, paths)
     answer = read_optional(paths["answer"]) or output
     findings, readable = fresh_review.extract_findings(answer)
     if not readable:
         reason = f"the answer after {duration:.1f}s was outside the JSON contract; see the log"
-        return finish_failure("invalid_output", reason, args.agent, model, paths["result"], paths["log"])
+        return finish_failure("invalid_output", reason, args, model, paths)
     kept, dropped, downgraded = fresh_review.ground_findings(findings, diff_text)
     notes = describe_grounding(dropped, downgraded)
     report = fresh_review.render(model, kept, notes=notes, usage=f"_Dispatched via `{args.agent}` in {duration:.1f}s._")

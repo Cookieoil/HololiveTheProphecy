@@ -72,6 +72,15 @@ elif mode == "auth":
     time.sleep(30)
 elif mode == "prose":
     print("Looks good to me, ship it.")
+elif mode == "prompt_raw":
+    sys.stdout.write("Approve? [y/N]")
+    sys.stdout.flush()
+    time.sleep(30)
+elif mode == "eof_hang":
+    with open(out, "w", encoding="utf-8") as handle:
+        handle.write(json.dumps({"findings": []}))
+    sys.stdout.close()
+    time.sleep(5)
 elif mode == "steady":
     for _ in range(6):
         print("working...", flush=True)
@@ -183,11 +192,20 @@ check(
 )
 
 fresh_review = agent_dispatch.fresh_review_module()
-prompt = agent_dispatch.build_prompt(fresh_review, "origin/main", "The spec names Core/Card.gd.", "", DIFF)
+prompt = agent_dispatch.build_prompt(
+    fresh_review, "origin/main", "ZXQ-acceptance-criterion-4271 names Core/Card.gd.", "", DIFF
+)
 check(
-    "the prompt carries the fresh_review contract, the spec and the diff",
-    "semantic_bug" in prompt and "read-only" in prompt and "Core/Card.gd" in prompt,
+    "the prompt carries the fresh_review contract, the spec text and the diff",
+    "semantic_bug" in prompt and "read-only" in prompt and "ZXQ-acceptance-criterion-4271" in prompt,
     prompt[-300:],
+)
+
+child = agent_dispatch.child_env("sk-or-test", WORK / "codex-home" / "config.toml")
+check(
+    "the child's CODEX_HOME is the folder of --config, so preflight and codex read one file",
+    child["CODEX_HOME"] == str(WORK / "codex-home"),
+    child["CODEX_HOME"],
 )
 
 quick = ["--timeout", "20", "--idle-timeout", "5"]
@@ -281,6 +299,50 @@ check(
     "prose outside the JSON contract is invalid_output",
     prose_code == 2 and "invalid_output" in prose_out,
     prose_out[-200:],
+)
+
+started = time.monotonic()
+raw_code, raw_out, _ = run_dispatch(["--timeout", "30", "--idle-timeout", "30"], "prompt_raw")
+raw_elapsed = time.monotonic() - started
+check(
+    "a prompt with no trailing newline still fails fast as permission_denied",
+    raw_code == 2 and "permission_denied" in raw_out and raw_elapsed < 10,
+    f"{raw_elapsed:.1f}s {raw_out[-200:]}",
+)
+
+started = time.monotonic()
+eof_code, eof_out, _ = run_dispatch(["--timeout", "1", "--idle-timeout", "30"], "eof_hang")
+eof_elapsed = time.monotonic() - started
+check(
+    "a child that keeps running after closing its output is still held to the wall budget",
+    eof_code == 2 and "wall_timeout" in eof_out and eof_elapsed < 4,
+    f"{eof_elapsed:.1f}s {eof_out[-200:]}",
+)
+
+input_code, input_out, _ = run_dispatch(quick + ["--spec", str(WORK / "absent-plan.md")], "clean")
+check(
+    "an unreadable --spec is missing_input instead of a silently empty spec",
+    input_code == 2 and "missing_input" in input_out,
+    input_out[-200:],
+)
+
+spawn_code, spawn_out, _ = run_dispatch(["--agent", "custom", "--cmd", "definitely-not-a-real-reviewer"], "clean")
+check(
+    "a reviewer binary that cannot spawn is missing_cli, not a traceback",
+    spawn_code == 2 and "missing_cli" in spawn_out and newest_result().get("status") == "missing_cli",
+    spawn_out[-200:],
+)
+
+git_out = io.StringIO()
+with contextlib.redirect_stdout(git_out), contextlib.redirect_stderr(io.StringIO()):
+    git_code = agent_dispatch.main(
+        ["--agent", "custom", "--cmd", f'"{sys.executable}" "{STUB.as_posix()}" --out {{output}}',
+         "--base", "definitely-not-a-git-ref", "--out-dir", str(WORK / "out")]
+    )
+check(
+    "a git diff that fails is diff_failed, never a clean review",
+    git_code == 2 and "diff_failed" in git_out.getvalue(),
+    git_out.getvalue()[-200:],
 )
 
 missing_code, missing_out, _ = run_dispatch(

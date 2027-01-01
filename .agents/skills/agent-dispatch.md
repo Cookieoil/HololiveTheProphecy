@@ -31,6 +31,8 @@ agentic half.
 
 | status | what it means | what to do |
 | --- | --- | --- |
+| `missing_input` | a supplied `--spec`, `--review` or `--diff` path is unreadable | fix the path; an option left out is still optional |
+| `diff_failed` | `git diff` exited non-zero (bad `--base`, not a repository) | run the diff by hand and fix the ref |
 | `missing_cli` | codex is not on PATH | run the install step, or fall back to `Tools/fresh_review.py` |
 | `config_missing` | the provider block is absent from the Codex config | `python Tools/agent_dispatch.py --init-config` |
 | `missing_api_key` | neither key variable is set | export `OPENROUTER_API_KEY` for this shell |
