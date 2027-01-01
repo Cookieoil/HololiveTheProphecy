@@ -393,37 +393,31 @@ function Invoke-Gate {
     # The sweep times every gate as well as judging it: `reports/gate_history.jsonl` is what a
     # `retro` or a slow-loop question reads, and a duration measured here costs nothing extra.
     $clock = [System.Diagnostics.Stopwatch]::StartNew()
-    if (-not $Summary) {
-        if ($Arguments.Count -eq 0) {
-            $proc = Start-Process -FilePath $FilePath -NoNewWindow -Wait -PassThru
-        }
-        else {
-            $proc = Start-Process -FilePath $FilePath -ArgumentList $Arguments -NoNewWindow -Wait -PassThru
-        }
-        $exitCode = $proc.ExitCode
-        $captured = @()
-    }
-    else {
-        $psi = [System.Diagnostics.ProcessStartInfo]::new()
-        $psi.FileName = $FilePath
-        $psi.UseShellExecute = $false
-        $psi.CreateNoWindow = $true
+    # WHY: Start-Process -NoNewWindow leaves a Godot gate unable to spawn its own child process.
+    $psi = [System.Diagnostics.ProcessStartInfo]::new()
+    $psi.FileName = $FilePath
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    if ($Summary) {
         $psi.RedirectStandardOutput = $true
         $psi.RedirectStandardError = $true
         $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8
         $psi.StandardErrorEncoding = [System.Text.Encoding]::UTF8
-        foreach ($argument in $Arguments) { $psi.ArgumentList.Add([string]$argument) }
-        $child = [System.Diagnostics.Process]::Start($psi)
+    }
+    foreach ($argument in $Arguments) { $psi.ArgumentList.Add([string]$argument) }
+    $child = [System.Diagnostics.Process]::Start($psi)
+    $captured = @()
+    if ($Summary) {
         # Both pipes are drained concurrently: reading one to the end first deadlocks as
         # soon as the unread pipe's buffer fills.
         $stdoutTask = $child.StandardOutput.ReadToEndAsync()
         $stderrTask = $child.StandardError.ReadToEndAsync()
-        $child.WaitForExit()
-        $exitCode = $child.ExitCode
+    }
+    $child.WaitForExit()
+    $exitCode = $child.ExitCode
+    if ($Summary -and $exitCode -ne 0) {
         $captured = @($stdoutTask.Result, $stderrTask.Result)
-        if ($exitCode -ne 0) {
-            Write-FailureExcerpt -Name $Name -Blocks $captured
-        }
+        Write-FailureExcerpt -Name $Name -Blocks $captured
     }
     $clock.Stop()
     $durationMs = [int]$clock.ElapsedMilliseconds

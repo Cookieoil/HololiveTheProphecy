@@ -116,6 +116,12 @@ check("...and the start and the stop each carry the clock that bounds them",
       and "WaitForExit($ClockMs)" in source,
       "expected one bounded start and one bounded stop through the helper")
 
+# LAUNCH: Start-Process -NoNewWindow leaves a Godot gate unable to spawn its own child process.
+check("gates launch through ProcessStartInfo, never Start-Process -NoNewWindow",
+      not any("Start-Process" in line for line in source.splitlines()
+              if not line.lstrip().startswith("#")),
+      "`-ReviewOnly` fails on a Godot gate that shells out: use ProcessStartInfo")
+
 # SYNC: the same table lives in preflight.ps1; a key added to one copy alone is silent in both.
 def domain_patterns(path: Path) -> dict[str, str]:
     text = path.read_text(encoding="utf-8")
