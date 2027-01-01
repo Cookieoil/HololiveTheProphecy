@@ -999,6 +999,7 @@ harden_blocked = [
         [
             "github.com:443",
             "api.github.com:443",
+            "uploads.github.com:443",
             "*.githubusercontent.com:443",
             "*.actions.githubusercontent.com:443",
             "*.blob.core.windows.net:443",
