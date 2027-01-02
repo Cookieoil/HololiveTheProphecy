@@ -2534,6 +2534,28 @@ def top_level_permissions(text: str) -> list[str]:
     ]
 
 
+scorecard_concurrency = [
+    line.strip() for line in indented_block(scorecard_text, r"^concurrency:\s*$", 0) if line.strip()
+]
+check(
+    "the Scorecard workflow gives every run its own concurrency group so no pending scan is dropped",
+    scorecard_concurrency == ["group: scorecard-${{ github.run_id }}", "cancel-in-progress: false"],
+    scorecard_concurrency,
+)
+release_concurrency = [
+    line.strip() for line in indented_block(release, r"^concurrency:\s*$", 0) if line.strip()
+]
+check(
+    "release_client gives every non-PR run its own concurrency group and never cancels a release",
+    release_concurrency
+    == [
+        "group: release-client-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}",
+        "cancel-in-progress: false",
+    ],
+    release_concurrency,
+)
+
+
 def declared_call_secrets(text: str) -> set[str]:
     """The secret names a reusable workflow declares under on.workflow_call.secrets."""
     trigger = indented_block(text, r"^  workflow_call:\s*$", 2)
