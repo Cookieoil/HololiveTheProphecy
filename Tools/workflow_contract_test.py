@@ -905,6 +905,23 @@ harden_blocked = [
         ],
     ),
     (
+        "health_check.yml",
+        "health",
+        [
+            "github.com:443",
+            "api.github.com:443",
+            "*.githubusercontent.com:443",
+            "*.actions.githubusercontent.com:443",
+            "*.blob.core.windows.net:443",
+            "*.workers.dev:443",
+            "*.pooler.supabase.com:5432",
+            "discord.com:443",
+            "hc-ping.com:443",
+            "azure.archive.ubuntu.com:80",
+            "security.ubuntu.com:80",
+        ],
+    ),
+    (
         "release_client.yml",
         "publish",
         [
@@ -1121,6 +1138,14 @@ harden_blocked = [
         ],
     ),
     (
+        "dependabot_auto_merge.yml",
+        "alert",
+        [
+            "github.com:443",
+            "api.github.com:443",
+        ],
+    ),
+    (
         "codeql.yml",
         "alert",
         [
@@ -1164,6 +1189,7 @@ recover_egress_jobs = (
     ("sync_localization.yml", "sync-recover"),
     ("triage.yml", "intake-recover"),
     ("update_pr_branches.yml", "update-recover"),
+    ("dependabot_auto_merge.yml", "recover"),
 )
 harden_blocked.extend(
     (workflow_name, job_name, ["github.com:443", "api.github.com:443"])
@@ -1179,9 +1205,8 @@ for workflow_name, job_name, expected_hosts in harden_blocked:
         "egress-policy: block" in harden_step and sorted(listed) == sorted(expected_hosts),
         f"expected={sorted(expected_hosts)} got={sorted(listed)}",
     )
-# AUDIT EXCEPTION: health_check webhook host; server_e2e compose DNS; Windows is audit only.
+# AUDIT EXCEPTION: server_e2e compose DNS; Windows is audit only.
 audit_exceptions = {
-    ("health_check.yml", "health"),
     ("server_e2e.yml", "e2e"),
     ("windows_nightly.yml", "suites"),
 }
@@ -1232,6 +1257,68 @@ for workflow_name, alert_job, recover_job, issue_prefix in filtered_alerts:
         and f"--search '{issue_prefix} in:title' --json number --jq" not in workflow_text,
         f"{workflow_name}: {issue_prefix}",
     )
+
+# ORDER: only pull requests share a concurrency group; a non-PR run gets its own github.run_id.
+for workflow_name, group_prefix in (
+    ("validate_game_data.yml", "validate-game-data"),
+    ("codeql.yml", "codeql"),
+    ("balance_sim.yml", "balance-sim"),
+    ("server_e2e.yml", "server-e2e"),
+):
+    workflow_text = read_workflow(workflow_name)
+    checkout_group = (
+        f"  group: {group_prefix}-"
+        "${{ github.event_name == 'pull_request' && github.ref || github.run_id }}\n"
+    )
+    check(
+        f"{workflow_name} cancels superseded pull-request runs only and gives non-PR runs a unique group",
+        checkout_group in workflow_text
+        and "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n" in workflow_text
+        and "  cancel-in-progress: true\n" not in workflow_text,
+    )
+check(
+    "sync_localization never cancels a stateful catalog sync",
+    "  cancel-in-progress: false\n" in read_workflow("sync_localization.yml")
+    and "  cancel-in-progress: true\n" not in read_workflow("sync_localization.yml"),
+)
+dependabot_alert = job_block(dependabot, "alert")
+dependabot_recover = job_block(dependabot, "recover")
+dependabot_alert_issue = dict(step_blocks(dependabot_alert)).get("Open or update the failure issue", "")
+dependabot_recover_issue = dict(step_blocks(dependabot_recover)).get("Close the failure issue", "")
+dependabot_title_filter = (
+    "gh issue list --state open --search 'Dependabot auto-merge failed in:title' "
+    "--json number,title | jq -r --arg title \"$TITLE\" "
+    "'[.[] | select(.title == $title)][0].number // \"\"'"
+)
+check(
+    "dependabot_auto_merge reports a failed arming pass and closes the issue once a pass succeeds",
+    "    needs: [dependabot]" in dependabot_alert
+    and "if: ${{ always() && (needs.dependabot.result == 'failure' || needs.dependabot.result == 'cancelled') }}" in dependabot_alert
+    and "    permissions:\n      contents: read\n      issues: write\n" in dependabot_alert
+    and "    needs: [dependabot]" in dependabot_recover
+    and "if: ${{ !cancelled() && needs.dependabot.result == 'success' }}" in dependabot_recover
+    and "    permissions:\n      contents: read\n      issues: write\n" in dependabot_recover,
+    dependabot_alert[:400],
+)
+check(
+    "dependabot_auto_merge keys its failure issue on the Dependabot head branch and reports its head commit, not the default branch's",
+    "          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}\n" in dependabot_alert_issue
+    and "          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}\n" in dependabot_recover_issue
+    and "          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}\n" in dependabot_alert_issue
+    and "          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}\n" in dependabot_recover_issue
+    and "GITHUB_SHA" not in dependabot_alert_issue
+    and "GITHUB_SHA" not in dependabot_recover_issue
+    and 'TITLE="Dependabot auto-merge failed on ${HEAD_BRANCH}"' in dependabot_alert_issue
+    and 'TITLE="Dependabot auto-merge failed on ${HEAD_BRANCH}"' in dependabot_recover_issue
+    and dependabot_title_filter in dependabot_alert_issue
+    and dependabot_title_filter in dependabot_recover_issue
+    and 'gh issue create --title "$TITLE" --body "$BODY"' in dependabot_alert_issue
+    and 'gh issue comment "$EXISTING" --body "$BODY"' in dependabot_alert_issue
+    and 'gh issue close "$EXISTING"' in dependabot_recover_issue
+    and "gh issue create" not in dependabot_recover_issue
+    and '"Dependabot auto-merge failed on ${GITHUB_SHA}"' not in dependabot,
+    dependabot_alert_issue[-400:],
+)
 
 # WHY: nothing else pins the steering docs that tell the agent to arm auto-merge, not wait on CI.
 for steering_doc in (
@@ -1812,10 +1899,21 @@ check(
     < update_open.index('git push --force --set-upstream origin "$branch"'),
     update_open[-500:],
 )
+disarm_block = (
+    '          armed="$(GH_TOKEN="$BOT_TOKEN" gh pr list --head "$branch" --state open --json '
+    "autoMergeRequest --jq 'any(.[]; .autoMergeRequest != null)')\"\n"
+    '          if [ "$armed" = "true" ]; then\n'
+    '            GH_TOKEN="$BOT_TOKEN" gh pr merge "$branch" --disable-auto\n'
+    "          fi\n"
+)
 check(
     "Update Pinned Tools fails the run when the armed check or the disarm itself fails",
     "set -euo pipefail" in update_open
+    and disarm_block in update_open
+    and "if gh pr merge" not in update_open
+    and "set +e" not in update_open
     and "|| true" not in update_open
+    and "|| :" not in update_open
     and "2>/dev/null" not in update_open
     and "continue-on-error" not in update_open,
     update_open[-400:],
@@ -1865,6 +1963,19 @@ check(
     "Tools/make_release_sbom_test.py \\" in python_tooling_runs
     and "Tools/make_release_sbom_test.py" in preflight_text,
     f"{python_tooling_runs[-6:]}",
+)
+pwsh_lint_step = dict(step_blocks(validate_static)).get("PowerShell tooling lint", "")
+pwsh_lint_step_runs = [
+    line.strip() for line in non_comment_lines(pwsh_lint_step) if line.strip()
+]
+check(
+    "pwsh_lint.py runs as a validate static gate and its suite is registered in CI and preflight",
+    "run: python3 Tools/pwsh_lint.py" in pwsh_lint_step_runs
+    and "Tools/pwsh_lint_test.py \\" in python_tooling_runs
+    and "Invoke-Gate -Name 'PowerShell lint' -FilePath $python.Source -Arguments @('Tools/pwsh_lint.py')"
+    in preflight_text
+    and "@{ Name = 'PowerShell host rules'; Script = 'Tools/pwsh_lint_test.py' }" in preflight_text,
+    pwsh_lint_step_runs[-4:],
 )
 check(
     "Update Pinned Tools pins its actions, blocks egress and keeps the top-level token read-only",
@@ -2414,6 +2525,15 @@ def indented_block(text: str, header_pattern: str, indent: int) -> list[str]:
     return []
 
 
+def top_level_permissions(text: str) -> list[str]:
+    """Every entry of a workflow's top-level `permissions:` block, so one extra scope fails the check."""
+    return [
+        line.strip()
+        for line in indented_block(text, r"^permissions:\s*$", 0)
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
+
+
 scorecard_concurrency = [
     line.strip() for line in indented_block(scorecard_text, r"^concurrency:\s*$", 0) if line.strip()
 ]
@@ -2434,7 +2554,6 @@ check(
     ],
     release_concurrency,
 )
-
 
 
 def declared_call_secrets(text: str) -> set[str]:
@@ -2639,6 +2758,17 @@ check(
     and "python $suite" in windows_suites_code
     and 'if ($LASTEXITCODE -ne 0) { throw "suite failed: $suite' in windows_suites_code,
     windows_suites_code[:400],
+)
+windows_triggers = trigger_block(windows_nightly)
+windows_trigger_keys = {
+    line.strip()[:-1] for line in windows_triggers.splitlines() if re.fullmatch(r"  [A-Za-z_]+:\s*", line)
+}
+check(
+    "windows_nightly runs nightly on a schedule and by dispatch, with a read-only workflow token",
+    windows_trigger_keys == {"schedule", "workflow_dispatch"}
+    and '- cron: "20 3 * * *"' in windows_triggers
+    and top_level_permissions(windows_nightly) == ["contents: read"],
+    windows_triggers,
 )
 validate_suite_names = set(
     re.findall(

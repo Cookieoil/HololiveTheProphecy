@@ -236,12 +236,34 @@ check(
 )
 try:
     bump.plan_updates(
-        duplicated_pin, NOW, 7, lambda repo: by_repo[repo], lambda url: payload, pins=(ALPHA,)
+        {bump.WORKFLOW: duplicated_pin},
+        NOW,
+        7,
+        lambda repo: by_repo[repo],
+        lambda url: payload,
+        pins=(ALPHA,),
     )
 except ValueError:
     check("plan_updates refuses a duplicated pin pair even when no bump is due", True)
 else:
     check("plan_updates refuses a duplicated pin pair even when no bump is due", False, "no ValueError")
+try:
+    bump.plan_updates(
+        single_pin,
+        NOW,
+        7,
+        lambda repo: by_repo[repo],
+        lambda url: payload,
+        pins=(ALPHA,),
+    )
+except (TypeError, ValueError):
+    check("plan_updates refuses a bare workflow string instead of a file map", True)
+else:
+    check(
+        "plan_updates refuses a bare workflow string instead of a file map",
+        False,
+        "a str returned a rewritten string instead of raising",
+    )
 
 text = workflow_text({"ALPHA": ("1.0.0", SHA_A), "BETA": ("2.0.0", SHA_B)})
 rewritten = bump.rewrite_pin(text, "ALPHA", "1.1.0", "c" * 64)
@@ -268,15 +290,15 @@ by_repo = {
     "acme/alpha": [release("v1.1.0", "2026-11-01T00:00:00Z", "alpha-1.1.0.tar.gz")],
     "acme/beta": [release("v2.1.0", "2026-11-14T00:00:00Z", "beta-2.1.0.tar.gz")],
 }
-new_text, changes, notes, failures = bump.plan_updates(
-    text, NOW, 7, lambda repo: by_repo[repo], lambda url: payload, pins=(ALPHA, BETA)
+new_texts, changes, notes, failures = bump.plan_updates(
+    {bump.WORKFLOW: text}, NOW, 7, lambda repo: by_repo[repo], lambda url: payload, pins=(ALPHA, BETA)
 )
 check(
     "plan_updates bumps the eligible pin and leaves the one inside the cooldown",
-    "          ALPHA_VERSION=1.1.0\n" in new_text
-    and f"          ALPHA_SHA256={expected_sha}\n" in new_text
-    and "          BETA_VERSION=2.0.0\n" in new_text
-    and f"          BETA_SHA256={SHA_B}\n" in new_text
+    "          ALPHA_VERSION=1.1.0\n" in new_texts[bump.WORKFLOW]
+    and f"          ALPHA_SHA256={expected_sha}\n" in new_texts[bump.WORKFLOW]
+    and "          BETA_VERSION=2.0.0\n" in new_texts[bump.WORKFLOW]
+    and f"          BETA_SHA256={SHA_B}\n" in new_texts[bump.WORKFLOW]
     and len(changes) == 1
     and "alpha 1.0.0 -> 1.1.0" in changes[0]
     and any("beta" in note and "cooldown" in note for note in notes)
@@ -291,13 +313,13 @@ def failing_release(repo: str) -> list[dict]:
     return by_repo[repo]
 
 
-new_text, changes, notes, failures = bump.plan_updates(
-    text, NOW, 7, failing_release, lambda url: payload, pins=(ALPHA, BETA)
+new_texts, changes, notes, failures = bump.plan_updates(
+    {bump.WORKFLOW: text}, NOW, 7, failing_release, lambda url: payload, pins=(ALPHA, BETA)
 )
 check(
     "plan_updates reports a failed release lookup in failures and still evaluates the other pins",
-    "          ALPHA_VERSION=1.0.0\n" in new_text
-    and "          BETA_VERSION=2.0.0\n" in new_text
+    "          ALPHA_VERSION=1.0.0\n" in new_texts[bump.WORKFLOW]
+    and "          BETA_VERSION=2.0.0\n" in new_texts[bump.WORKFLOW]
     and any("alpha" in note and "lookup failed" in note for note in notes)
     and any("alpha" in failure and "lookup failed" in failure for failure in failures)
     and len(changes) == 0,
@@ -308,13 +330,13 @@ renamed = {
     "acme/alpha": by_repo["acme/alpha"],
     "acme/beta": [release("v2.1.0", "2026-11-01T00:00:00Z", "beta-2.1.0-renamed.tar.gz")],
 }
-new_text, changes, notes, failures = bump.plan_updates(
-    text, NOW, 7, lambda repo: renamed[repo], lambda url: payload, pins=(ALPHA, BETA)
+new_texts, changes, notes, failures = bump.plan_updates(
+    {bump.WORKFLOW: text}, NOW, 7, lambda repo: renamed[repo], lambda url: payload, pins=(ALPHA, BETA)
 )
 check(
     "plan_updates records a newer release with a renamed asset as a failure and still bumps the other pin",
-    "          ALPHA_VERSION=1.1.0\n" in new_text
-    and "          BETA_VERSION=2.0.0\n" in new_text
+    "          ALPHA_VERSION=1.1.0\n" in new_texts[bump.WORKFLOW]
+    and "          BETA_VERSION=2.0.0\n" in new_texts[bump.WORKFLOW]
     and len(changes) == 1
     and any("beta" in failure and "no asset named" in failure for failure in failures),
     f"{changes} {failures}",
@@ -324,25 +346,27 @@ unreadable_tags = {
     "acme/alpha": [release("tool-2.0.0", "2026-11-01T00:00:00Z", "alpha-2.0.0.tar.gz")],
     "acme/beta": by_repo["acme/beta"],
 }
-new_text, changes, notes, failures = bump.plan_updates(
-    text, NOW, 7, lambda repo: unreadable_tags[repo], lambda url: payload, pins=(ALPHA, BETA)
+new_texts, changes, notes, failures = bump.plan_updates(
+    {bump.WORKFLOW: text}, NOW, 7, lambda repo: unreadable_tags[repo], lambda url: payload,
+    pins=(ALPHA, BETA),
 )
 check(
     "plan_updates records an unreadable release tag as a failure instead of reporting the pin current",
-    "          ALPHA_VERSION=1.0.0\n" in new_text
+    "          ALPHA_VERSION=1.0.0\n" in new_texts[bump.WORKFLOW]
     and len(changes) == 0
     and any("alpha" in failure and "not a readable version" in failure for failure in failures),
     f"{changes} {failures}",
 )
 
 empty_releases = {"acme/alpha": [], "acme/beta": by_repo["acme/beta"]}
-new_text, changes, notes, failures = bump.plan_updates(
-    text, NOW, 7, lambda repo: empty_releases[repo], lambda url: payload, pins=(ALPHA, BETA)
+new_texts, changes, notes, failures = bump.plan_updates(
+    {bump.WORKFLOW: text}, NOW, 7, lambda repo: empty_releases[repo], lambda url: payload,
+    pins=(ALPHA, BETA),
 )
 check(
     "plan_updates records an empty release list as a lookup failure instead of reporting the pin current",
-    "          ALPHA_VERSION=1.0.0\n" in new_text
-    and "          BETA_VERSION=2.0.0\n" in new_text
+    "          ALPHA_VERSION=1.0.0\n" in new_texts[bump.WORKFLOW]
+    and "          BETA_VERSION=2.0.0\n" in new_texts[bump.WORKFLOW]
     and len(changes) == 0
     and any("alpha" in failure and "release list is empty" in failure for failure in failures),
     f"{changes} {failures}",
@@ -364,13 +388,14 @@ def truncated_asset(url: str) -> bytes:
     return payload
 
 
-new_text, changes, notes, failures = bump.plan_updates(
-    text, NOW, 7, lambda repo: two_eligible[repo], truncated_asset, pins=(ALPHA, BETA)
+new_texts, changes, notes, failures = bump.plan_updates(
+    {bump.WORKFLOW: text}, NOW, 7, lambda repo: two_eligible[repo], truncated_asset,
+    pins=(ALPHA, BETA),
 )
 check(
     "plan_updates turns a truncated download into that pin's failure and still writes the other bump",
-    "          ALPHA_VERSION=1.1.0\n" in new_text
-    and "          BETA_VERSION=2.0.0\n" in new_text
+    "          ALPHA_VERSION=1.1.0\n" in new_texts[bump.WORKFLOW]
+    and "          BETA_VERSION=2.0.0\n" in new_texts[bump.WORKFLOW]
     and len(changes) == 1
     and any("beta" in failure and "asset download failed" in failure for failure in failures),
     f"{changes} {failures}",
@@ -398,8 +423,7 @@ new_texts, changes, notes, failures = bump.plan_updates(
 )
 check(
     "plan_updates rewrites each pin in the file its Pin names",
-    isinstance(new_texts, dict)
-    and "ALPHA_VERSION=1.1.0" in new_texts[MULTI_A_FILE]
+    "ALPHA_VERSION=1.1.0" in new_texts[MULTI_A_FILE]
     and f"ALPHA_SHA256={expected_sha}" in new_texts[MULTI_A_FILE]
     and "BETA_VERSION=2.1.0" in new_texts[MULTI_B_FILE]
     and f"BETA_SHA256={expected_sha}" in new_texts[MULTI_B_FILE]
@@ -418,8 +442,7 @@ new_texts, changes, notes, failures = bump.plan_updates(
 )
 check(
     "plan_updates records a pin whose file was not supplied as a failure instead of guessing",
-    isinstance(new_texts, dict)
-    and "ALPHA_VERSION=1.1.0" in new_texts[MULTI_A_FILE]
+    "ALPHA_VERSION=1.1.0" in new_texts[MULTI_A_FILE]
     and len(changes) == 1
     and any("beta" in failure and "was not supplied" in failure for failure in failures),
     f"{changes} {failures}",

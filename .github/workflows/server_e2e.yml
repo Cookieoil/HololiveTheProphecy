@@ -32,10 +32,12 @@ on:
 permissions:
   contents: read
 
-# A newer push to the same ref supersedes the previous run.
+# Only pull requests share a concurrency group and cancel superseded runs. GitHub keeps at most one
+# pending run per group, so a push, merge queue entry or dispatch run gets a unique group of its
+# own instead of a newer run dropping an older pending one that never ran the e2e.
 concurrency:
-  group: server-e2e-${{ github.ref }}
-  cancel-in-progress: true
+  group: server-e2e-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # The paths the ingest path actually runs: a Server/ change and this workflow itself. It never

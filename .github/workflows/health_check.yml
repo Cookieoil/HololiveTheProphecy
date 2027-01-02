@@ -91,13 +91,29 @@ jobs:
     # failure OPS_RUNBOOK.md section 4b exists to prevent.
     environment: monitoring
     steps:
-      # Audit-mode egress logging: this job reads the database and posts to the alert webhook.
-      # The webhook host only egresses when an alert fires, so a green run's log never names it:
-      # blocking waits on that host being known and listed here.
-      - name: Harden the runner (audit egress)
+      # Block-mode egress: this job holds issues:write and reads a production database's health, so
+      # every host the audit logs named is listed - GitHub (checkout, the issue calls), the Worker
+      # ingest endpoint in project.godot, the Supabase Session pooler psql connects to, the
+      # healthchecks.io ping host and the Discord alert webhook (run 52990728190, the one that
+      # fired) - plus the two fallbacks: the Ubuntu mirrors the psql install reaches, and the
+      # runner's blob store. A HEALTH_PROBE_URL on a custom domain, or a Slack webhook instead of
+      # the Discord one, must be added here.
+      - name: Harden the runner (block egress)
         uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
-          egress-policy: audit
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            *.githubusercontent.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            *.workers.dev:443
+            *.pooler.supabase.com:5432
+            discord.com:443
+            hc-ping.com:443
+            azure.archive.ubuntu.com:80
+            security.ubuntu.com:80
 
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

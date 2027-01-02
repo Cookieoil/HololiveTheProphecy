@@ -37,7 +37,6 @@ import re
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
-from typing import cast
 
 WORKFLOW = ".github/workflows/validate_game_data.yml"
 GITHUB_API = "https://api.github.com"
@@ -254,14 +253,14 @@ def rewrite_pin(text: str, prefix: str, version: str, sha256: str, source: str =
 
 
 def plan_updates(
-    text: str | dict[str, str],
+    texts: dict[str, str],
     now: dt.datetime,
     min_age_days: int,
     fetch_releases,
     fetch_asset,
     pins: tuple[Pin, ...] = PINS,
-) -> tuple[str | dict[str, str], list[str], list[str], list[str]]:
-    """(workflow text or file map, bump summary, notes, lookup failures) for eligible pins.
+) -> tuple[dict[str, str], list[str], list[str], list[str]]:
+    """(rewritten file map, bump summary, notes, lookup failures) for eligible pins.
 
     A release list that could not be fetched, and a newer release that cannot be used - a renamed
     or missing asset, no download URL, a release whose tag or date cannot be read - are named in
@@ -269,8 +268,7 @@ def plan_updates(
     into a non-zero exit, because a scanner ageing out unnoticed is the failure this script exists
     to prevent.
     """
-    single = isinstance(text, str)
-    texts: dict[str, str] = {WORKFLOW: text} if isinstance(text, str) else dict(text)
+    texts = dict(texts)
     updates: list[tuple[Pin, str, str, str]] = []
     notes: list[str] = []
     failures: list[str] = []
@@ -330,7 +328,7 @@ def plan_updates(
         f"{pin.name} {current_version} -> {new_version} ({new_sha256})"
         for pin, current_version, new_version, new_sha256 in updates
     ]
-    return (texts[WORKFLOW] if single else texts), changes, notes, failures
+    return texts, changes, notes, failures
 
 
 def http_get(url: str, with_token: bool) -> bytes:
@@ -389,12 +387,11 @@ def main(argv: list[str] | None = None) -> int:
     except ValueError as error:
         print(f"FAIL: {error}")
         return 1
-    rewritten_map = cast(dict[str, str], rewritten)
     for note in notes:
         print(note)
-    changed = [relative for relative in files if rewritten_map[relative] != texts[relative]]
+    changed = [relative for relative in files if rewritten[relative] != texts[relative]]
     for relative in changed:
-        (pathlib.Path(args.root) / relative).write_text(rewritten_map[relative], encoding="utf-8")
+        (pathlib.Path(args.root) / relative).write_text(rewritten[relative], encoding="utf-8")
     if changed:
         print("Bumping: " + "; ".join(changes))
     elif not failures:

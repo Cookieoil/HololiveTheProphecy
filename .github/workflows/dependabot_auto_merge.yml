@@ -198,3 +198,77 @@ jobs:
             echo "::error::could not arm auto-merge on PR #$pr; the token needs Contents, Pull requests and Workflows write, and auto-merge must be enabled on the repository."
             exit 1
           fi
+
+  # A failed arming pass leaves a Dependabot pull request unmerged with nobody watching. The issue
+  # is keyed by the head branch, so a later success for another pull request cannot close it.
+  alert:
+    name: Report a failed Dependabot auto-merge
+    needs: [dependabot]
+    if: ${{ always() && (needs.dependabot.result == 'failure' || needs.dependabot.result == 'cancelled') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      # Block-mode egress: this job holds issues:write and reaches only the GitHub API through gh.
+      - name: Harden the runner (block egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+
+      - name: Open or update the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          TITLE="Dependabot auto-merge failed on ${HEAD_BRANCH}"
+          EXISTING="$(gh issue list --state open --search 'Dependabot auto-merge failed in:title' --json number,title | jq -r --arg title "$TITLE" '[.[] | select(.title == $title)][0].number // ""')"
+          BODY="Dependabot auto-merge failed for ${HEAD_BRANCH} on ${HEAD_SHA} (${GITHUB_EVENT_NAME}). Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --body "$BODY"
+          else
+            gh issue create --title "$TITLE" --body "$BODY"
+          fi
+
+  # The other half of the alert: a clean arming pass closes the issue its own head branch opened.
+  recover:
+    name: Close the failure issue after a clean Dependabot auto-merge
+    needs: [dependabot]
+    if: ${{ !cancelled() && needs.dependabot.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      # Block-mode egress: this job holds issues:write and reaches only the GitHub API through gh.
+      - name: Harden the runner (block egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+
+      - name: Close the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          TITLE="Dependabot auto-merge failed on ${HEAD_BRANCH}"
+          EXISTING="$(gh issue list --state open --search 'Dependabot auto-merge failed in:title' --json number,title | jq -r --arg title "$TITLE" '[.[] | select(.title == $title)][0].number // ""')"
+          if [ -z "$EXISTING" ]; then
+            echo "Dependabot auto-merge passed for ${HEAD_BRANCH} on ${HEAD_SHA} and no failure issue is open."
+            exit 0
+          fi
+          gh issue close "$EXISTING" --comment "Dependabot auto-merge passed for ${HEAD_BRANCH} on ${HEAD_SHA}; closing."
