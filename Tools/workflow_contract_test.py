@@ -1301,9 +1301,13 @@ check(
     dependabot_alert[:400],
 )
 check(
-    "dependabot_auto_merge keys its failure issue on the Dependabot head branch, so another PR's success cannot close it",
+    "dependabot_auto_merge keys its failure issue on the Dependabot head branch and reports its head commit, not the default branch's",
     "          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}\n" in dependabot_alert_issue
     and "          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}\n" in dependabot_recover_issue
+    and "          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}\n" in dependabot_alert_issue
+    and "          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}\n" in dependabot_recover_issue
+    and "GITHUB_SHA" not in dependabot_alert_issue
+    and "GITHUB_SHA" not in dependabot_recover_issue
     and 'TITLE="Dependabot auto-merge failed on ${HEAD_BRANCH}"' in dependabot_alert_issue
     and 'TITLE="Dependabot auto-merge failed on ${HEAD_BRANCH}"' in dependabot_recover_issue
     and dependabot_title_filter in dependabot_alert_issue

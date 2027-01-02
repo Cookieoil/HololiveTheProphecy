@@ -225,11 +225,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
           TITLE="Dependabot auto-merge failed on ${HEAD_BRANCH}"
           EXISTING="$(gh issue list --state open --search 'Dependabot auto-merge failed in:title' --json number,title | jq -r --arg title "$TITLE" '[.[] | select(.title == $title)][0].number // ""')"
-          BODY="Dependabot auto-merge failed for ${HEAD_BRANCH} on ${GITHUB_SHA} (${GITHUB_EVENT_NAME}). Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          BODY="Dependabot auto-merge failed for ${HEAD_BRANCH} on ${HEAD_SHA} (${GITHUB_EVENT_NAME}). Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           if [ -n "$EXISTING" ]; then
             gh issue comment "$EXISTING" --body "$BODY"
           else
@@ -261,12 +262,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
           TITLE="Dependabot auto-merge failed on ${HEAD_BRANCH}"
           EXISTING="$(gh issue list --state open --search 'Dependabot auto-merge failed in:title' --json number,title | jq -r --arg title "$TITLE" '[.[] | select(.title == $title)][0].number // ""')"
           if [ -z "$EXISTING" ]; then
-            echo "Dependabot auto-merge passed for ${HEAD_BRANCH} on ${GITHUB_SHA} and no failure issue is open."
+            echo "Dependabot auto-merge passed for ${HEAD_BRANCH} on ${HEAD_SHA} and no failure issue is open."
             exit 0
           fi
-          gh issue close "$EXISTING" --comment "Dependabot auto-merge passed for ${HEAD_BRANCH} on ${GITHUB_SHA}; closing."
+          gh issue close "$EXISTING" --comment "Dependabot auto-merge passed for ${HEAD_BRANCH} on ${HEAD_SHA}; closing."
