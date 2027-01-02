@@ -165,7 +165,7 @@
 | [`Scenes/HUD/TooltipInspectionState.gd`](map/Scenes/HUD/TooltipInspectionState.md) | `TooltipInspectionState` | 258 | What an open skill callout is doing, and when it belongs off… |
 | [`Scenes/HUD/UiLayers.gd`](map/Scenes/HUD/UiLayers.md) | `UiLayers` | 43 | The battle scene's `CanvasLayer` bands, low to high, as one… |
 | [`Scenes/HUD/UiPalette.gd`](map/Scenes/HUD/UiPalette.md) | `UiPalette` | 51 | The one table of colour tokens shared by the battle HUD, the… |
-| [`Scenes/HUD/UnitInspectorPanel.gd`](map/Scenes/HUD/UnitInspectorPanel.md) | `UnitInspectorPanel` | 823 | The unit frame: one panel beside the unit it reads, every sk… |
+| [`Scenes/HUD/UnitInspectorPanel.gd`](map/Scenes/HUD/UnitInspectorPanel.md) | `UnitInspectorPanel` | 842 | The unit frame: one panel beside the unit it reads, every sk… |
 | [`Scenes/HUD/UnitInspectorSkillRow.gd`](map/Scenes/HUD/UnitInspectorSkillRow.md) | `UnitInspectorSkillRow` | 137 | One skill of the kit as a hairline-separated row rather than… |
 | [`Scenes/HUD/UnitInspectorVitals.gd`](map/Scenes/HUD/UnitInspectorVitals.md) | `UnitInspectorVitals` | 314 | The HP / Shield / Moxie block of the unit frame. One slim HP… |
 | [`Scenes/HUD/UnitPortraitResolver.gd`](map/Scenes/HUD/UnitPortraitResolver.md) | `UnitPortraitResolver` | 120 | Finds the portrait a Moxie orb (or a rail badge) shows for o… |
@@ -356,8 +356,8 @@
 | [`GDTest/UnitHealthBarTest.gd`](map/GDTest/UnitHealthBarTest.md) | `UnitHealthBarTest` | 787 | Locks the HP / shield bar down before and after it moved out… |
 | [`GDTest/UnitHudPlaytestTest.gd`](map/GDTest/UnitHudPlaytestTest.md) | `UnitHudPlaytestTest` | 223 | Locks the status badge through the route a player takes: a r… |
 | [`GDTest/UnitHudReadabilityTest.gd`](map/GDTest/UnitHudReadabilityTest.md) | `UnitHudReadabilityTest` | 661 | Locks what a unit widget says without a hover: the `current/… |
-| [`GDTest/UnitInspectorPlaytestTest.gd`](map/GDTest/UnitInspectorPlaytestTest.md) | `UnitInspectorPlaytestTest` | 637 | Locks the player's own route into the unit inspector: mount… |
-| [`GDTest/UnitInspectorStyleTest.gd`](map/GDTest/UnitInspectorStyleTest.md) | `UnitInspectorStyleTest` | 396 | Locks the frame's own geometry down: one square surface acro… |
+| [`GDTest/UnitInspectorPlaytestTest.gd`](map/GDTest/UnitInspectorPlaytestTest.md) | `UnitInspectorPlaytestTest` | 638 | Locks the player's own route into the unit inspector: mount… |
+| [`GDTest/UnitInspectorStyleTest.gd`](map/GDTest/UnitInspectorStyleTest.md) | `UnitInspectorStyleTest` | 398 | Locks the frame's own geometry down: one square surface acro… |
 | [`GDTest/UnitUIStyleTest.gd`](map/GDTest/UnitUIStyleTest.md) | `UnitUIStyleTest` | 177 | Locks the unit widget's furniture to its scene and the share… |
 | [`GDTest/VendoredPluginsSmokeTest.gd`](map/GDTest/VendoredPluginsSmokeTest.md) | `VendoredPluginsSmokeTest` | 94 | Smoke tests for the two vendored editor plugins (Controller… |
 

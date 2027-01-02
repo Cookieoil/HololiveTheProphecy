@@ -72,7 +72,6 @@ size_flags_horizontal = 8
 size_flags_vertical = 4
 focus_mode = 2
 theme_type_variation = &"HudInspectorCloseButton"
-text = "×"
 
 [node name="Vitals" type="VBoxContainer" parent="Panel/Column/Header/Titles"]
 unique_name_in_owner = true

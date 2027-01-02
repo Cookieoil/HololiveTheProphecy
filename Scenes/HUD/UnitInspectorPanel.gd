@@ -59,6 +59,8 @@ const PADDING: int = 16
 const BORDER_WIDTH: int = 1
 const ACCENT_HEIGHT: float = 3.0
 const ROW_TEXT_INSET: float = 20.0
+const CLOSE_GLYPH_HALF_EXTENT: float = 3.0
+const CLOSE_GLYPH_STROKE: float = 1.5
 
 const PORTRAIT_SIZE: float = 56.0
 const STATUS_ICON_SIZE: float = 16.0
@@ -142,6 +144,7 @@ var _fitting: bool = false
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_close_button.pressed.connect(close_panel)
+	_close_button.draw.connect(_on_close_button_draw)
 	_vitals.set_icon_catalog(_tooltip_catalog)
 	_skills_box.minimum_size_changed.connect(_fit_to_viewport)
 	_beak = DirectionalBeak.new()
@@ -775,6 +778,22 @@ static func _to_int(raw: Variant) -> int:
 
 
 #region Signal Handlers
+func _on_close_button_draw() -> void:
+	var center: Vector2 = _close_button.size * 0.5
+	var half: Vector2 = Vector2(CLOSE_GLYPH_HALF_EXTENT, CLOSE_GLYPH_HALF_EXTENT)
+	var ink: Color = _close_button.get_theme_color("font_color", "HudInspectorCloseButton")
+	if _close_button.is_hovered() or _close_button.has_focus():
+		ink = _close_button.get_theme_color("font_hover_color", "HudInspectorCloseButton")
+	_close_button.draw_line(center - half, center + half, ink, CLOSE_GLYPH_STROKE, true)
+	_close_button.draw_line(
+		Vector2(center.x + half.x, center.y - half.y),
+		Vector2(center.x - half.x, center.y + half.y),
+		ink,
+		CLOSE_GLYPH_STROKE,
+		true
+	)
+
+
 func _on_detail_meta_clicked(meta: Variant, source: RichTextLabel) -> void:
 	var id: String = KeywordGlossary.id_of_meta(meta)
 	if id.is_empty():
