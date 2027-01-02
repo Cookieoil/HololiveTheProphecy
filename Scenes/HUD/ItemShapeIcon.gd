@@ -17,6 +17,10 @@ const DEFAULT_CELL_GAP: float = 1.0
 const DEFAULT_FILL: Color = Color(0.14, 0.20, 0.27, 1.0)
 const DEFAULT_BORDER: Color = Color(0.45, 0.78, 0.95, 0.75)
 const OUTLINE_WIDTH: float = 1.0
+## The four diagonal neighbours of a cell, in the order `border_rects` checks a concave turn.
+const DIAGONALS: Array[Vector2i] = [
+	Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)
+]
 #endregion
 
 #region Public Variables
@@ -93,7 +97,7 @@ static func fill_rect(cell: Vector2i, p_cell_size: float, p_gap: float) -> Rect2
 
 ## Where a silhouette's border is painted: one rectangle per side that faces out, inside the cell's
 ## own rect, so the outline runs once around the piece and the sides that face a neighbour carry
-## nothing at all.
+## nothing at all. A turn where the shape steps inwards also caps its concave corner.
 static func border_rects(
 	p_cells: Array[Vector2i], p_cell_size: float, p_gap: float, width: float
 ) -> Array[Rect2]:
@@ -112,6 +116,16 @@ static func border_rects(
 			made.append(Rect2(rect.position.x, rect.position.y, rect.size.x, thick))
 		if not occupied.has(cell + Vector2i.DOWN):
 			made.append(Rect2(rect.position.x, rect.end.y - thick, rect.size.x, thick))
+		# CORNER: an inner turn needs a square cap or the two outer strips meet at one point.
+		for corner: Vector2i in DIAGONALS:
+			if (
+				occupied.has(cell + Vector2i(corner.x, 0))
+				and occupied.has(cell + Vector2i(0, corner.y))
+				and not occupied.has(cell + corner)
+			):
+				var cap_x: float = rect.position.x if corner.x < 0 else rect.end.x - thick
+				var cap_y: float = rect.position.y if corner.y < 0 else rect.end.y - thick
+				made.append(Rect2(cap_x, cap_y, thick, thick))
 	return made
 #endregion
 

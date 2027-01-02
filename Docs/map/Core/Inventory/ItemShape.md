@@ -30,6 +30,6 @@ Private:
 - L116-119 `_sorts_before`
 
 Uses: —
-Used by: Core/Inventory/ItemDefinition.gd, Core/Inventory/PlacedItem.gd, GDTest/GridInventoryTest.gd, Tools/ItemRules.gd
+Used by: Core/Inventory/ItemDefinition.gd, Core/Inventory/PlacedItem.gd, GDTest/GridInventoryTest.gd, GDTest/ItemShapeIconTest.gd, Tools/ItemRules.gd
 Loads: —
 
