@@ -505,12 +505,13 @@ func _fill_box(definition: ItemDefinition) -> StyleBoxFlat:
 	return box
 
 
-# EDGE: one border around the footprint; drawn per tile it leaves a stub in the notch.
+# EDGE: one outline stepped by the grid gap; drawn per tile it leaves a stub in the notch.
 func _outline_of(
 	definition: ItemDefinition, offsets: Array[Vector2i], locked: bool, p_cell_size: float
 ) -> ItemShapeIcon:
 	var outline: ItemShapeIcon = ItemShapeIcon.new()
 	outline.name = "ItemOutline"
+	outline.cell_gap = CELL_GAP
 	outline.outline_width = float(LOCK_BORDER_WIDTH if locked else TILE_BORDER_WIDTH)
 	outline.setup(
 		offsets, p_cell_size, Color(0.0, 0.0, 0.0, 0.0),

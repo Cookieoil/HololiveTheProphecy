@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/InventoryGridCanvas.gd` — `class_name InventoryGridCanvas` extends `Control`
 
-`568` lines · [back to the map](../../../CODEBASE_MAP.md)
+`569` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The drawn half of the shared inventory: one cell per grid square, one tile per occupied cell of every placed item, and a green/red preview of where the item in…
 
@@ -93,13 +93,13 @@ Private:
 - L483-491 `_footprint_of`
 - L494-498 `_grid_size`
 - L501-505 `_fill_box`
-- L509-520 `_outline_of`
-- L523-529 `_preview_box`
-- L532-537 `_clear`
-- L541-548 `_on_cell_input`
-- L551-552 `_on_cell_entered`
-- L555-556 `_on_item_entered`
-- L559-566 `_on_item_input`
+- L509-521 `_outline_of`
+- L524-530 `_preview_box`
+- L533-538 `_clear`
+- L542-549 `_on_cell_input`
+- L552-553 `_on_cell_entered`
+- L556-557 `_on_item_entered`
+- L560-567 `_on_item_input`
 
 Uses: GridInventory, HudTooltipOverlay, InventoryTooltipBuilder, ItemDefinition, ItemShapeIcon, PlacedItem, StoneEffect
 Used by: GDTest/InventoryDragPlaytestTest.gd, GDTest/InventoryGuardPlaytestTest.gd, GDTest/InventoryPlaytestTest.gd, GDTest/InventoryScreenFitTest.gd, GDTest/InventoryViewportPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, GDTest/ItemShapeIconTest.gd, Scenes/HUD/InventoryHeldPreview.gd, Scenes/HUD/InventoryInspector.gd, Scenes/HUD/InventoryItemVisuals.gd, Scenes/HUD/InventoryPopup.gd, Scenes/HUD/InventoryScreenFit.gd, Scenes/HUD/InventoryTooltipBuilder.gd

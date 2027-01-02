@@ -4,6 +4,16 @@ extends GdUnitTestSuite
 ## around the outside of the piece, and a cell that stands off the rest of the shape keeps all four
 ## of its sides instead of losing the one that faces the notch.
 
+#region Constants
+# TURN: per turn, the elbow's turning cell then the corner facing the notch it steps around.
+const TURN_CELLS: Array[Vector2i] = [
+	Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)
+]
+const TURN_CORNERS: Array[Vector2i] = [
+	Vector2i(1, 1), Vector2i(-1, 1), Vector2i(-1, -1), Vector2i(1, -1)
+]
+#endregion
+
 #region Tests
 ## Cells that touch must not leave the grid's gap showing between them: each cell reaches half the
 ## gap toward its neighbour and the two rects meet, so an item reads as one shape.
@@ -82,6 +92,72 @@ func test_every_border_rect_stays_inside_the_piece() -> void:
 			assert_bool(bounds.encloses(rect)).override_failure_message(
 				"%s is painted outside %s" % [rect, bounds]
 			).is_true()
+
+
+## Where the shape turns inwards, the two outer strips meet only at a point; the turning cell has to
+## cap its corner or the outline reads as broken at every turn - in all four rotations.
+func test_an_inner_corner_is_capped_in_every_turn() -> void:
+	var elbow: ItemShape = ItemShape.from_rows(["XX", "X."])
+	for turn: int in 4:
+		var cells: Array[Vector2i] = elbow.rotated(turn).cells
+		var turn_cell: Vector2i = TURN_CELLS[turn]
+		var corner: Vector2i = TURN_CORNERS[turn]
+		for cell: float in [InventoryInspector.SHAPE_CELL, InventoryGridCanvas.CELL_SIZE]:
+			var gap: float = (
+				ItemShapeIcon.DEFAULT_CELL_GAP if cell == InventoryInspector.SHAPE_CELL
+				else InventoryGridCanvas.CELL_GAP
+			)
+			for width: float in [1.0, float(InventoryGridCanvas.TILE_BORDER_WIDTH)]:
+				var rects: Array[Rect2] = ItemShapeIcon.border_rects(cells, cell, gap, width)
+				var framed: Rect2 = ItemShapeIcon.fill_rect(turn_cell, cell, gap)
+				var cap_x: float = framed.position.x if corner.x < 0 else framed.end.x - width
+				var cap_y: float = framed.position.y if corner.y < 0 else framed.end.y - width
+				var cap: Rect2 = Rect2(cap_x, cap_y, width, width)
+				assert_array(rects).contains([cap]).override_failure_message(
+					"turn %d drew no cap at %s" % [turn, cap]
+				)
+
+
+## The corner cap belongs to an inner turn only: a solid shape carries no extra rectangle. A domino
+## needs three outer strips per cell, so a cap would show as a seventh.
+func test_a_shape_without_an_inner_turn_carries_no_corner_cap() -> void:
+	var rects: Array[Rect2] = ItemShapeIcon.border_rects(
+		_domino(), InventoryInspector.SHAPE_CELL, ItemShapeIcon.DEFAULT_CELL_GAP, 1.0
+	)
+	assert_int(rects.size()).is_equal(6)
+
+
+## The grid's outline must step by the grid's own gap: left on the icon default it drifts a pixel
+## inside the tiles it wraps and loses two pixels per further cell.
+func test_the_grid_outline_steps_by_the_grid_gap() -> void:
+	var catalogue: Dictionary = _catalogue()
+	var bag: GridInventory = GridInventory.new(5, 5)
+	var item: PlacedItem = bag.place(ItemDefinition.find(catalogue, "elbow"), Vector2i(0, 0))
+	var canvas: InventoryGridCanvas = auto_free(InventoryGridCanvas.new())
+	canvas.setup(bag, catalogue)
+	var tile: Control = canvas.item_control(item.instance_id)
+	assert_object(tile).is_not_null()
+	if tile == null:
+		return
+	var wrapper: Control = canvas.get_node_or_null(
+		"Items/Item_%d" % item.instance_id
+	) as Control
+	assert_object(wrapper).is_not_null()
+	if wrapper == null:
+		return
+	var outline: ItemShapeIcon = wrapper.get_node_or_null("ItemOutline") as ItemShapeIcon
+	assert_object(outline).is_not_null()
+	if outline == null:
+		return
+	assert_float(outline.cell_gap).is_equal_approx(InventoryGridCanvas.CELL_GAP, 0.001)
+	var drawn: Array[Rect2] = ItemShapeIcon.border_rects(
+		outline.cells, outline.cell_size, outline.cell_gap, outline.outline_width
+	)
+	var expected: Array[Rect2] = ItemShapeIcon.border_rects(
+		item.offsets(), InventoryGridCanvas.CELL_SIZE, InventoryGridCanvas.CELL_GAP,
+		float(InventoryGridCanvas.TILE_BORDER_WIDTH)
+	)
+	assert_array(drawn).is_equal(expected)
 #endregion
 
 #region Private Methods
@@ -121,4 +197,16 @@ func _filled(cells: Array[Vector2i], point: Vector2, cell: float, gap: float) ->
 		if ItemShapeIcon.fill_rect(offset, cell, gap).has_point(point):
 			return true
 	return false
+
+
+func _catalogue() -> Dictionary:
+	var catalogue: Dictionary = {}
+	catalogue["elbow"] = ItemDefinition.from_data("elbow", {
+		"display_name": "Elbow",
+		"description": "d",
+		"tier": ItemDefinition.TIER_COMPONENT,
+		"shape": ["XX", "X."],
+		"damage_dealt_flat": 1,
+	})
+	return catalogue
 #endregion
