@@ -79,6 +79,15 @@ jobs:
           permission-pull-requests: write
           permission-workflows: write
 
+      # The mint step carries continue-on-error so an unset credential keeps its documented
+      # fallback; credentials that are set but cannot mint a token are a broken secret and fail
+      # here instead of letting every workflows bump wait for a human unnoticed.
+      - name: Fail when the App token could not be minted
+        if: steps.token.outputs.enabled == 'true' && steps.bot_token.outcome != 'success'
+        run: |
+          echo "::error::CI_BOT_APP_ID / CI_BOT_APP_PRIVATE_KEY are set but the GitHub App token could not be minted; without it a .github/workflows bump cannot be merged."
+          exit 1
+
       - name: Arm auto-merge for a patch or minor Dependabot pull request
         env:
           GH_TOKEN: ${{ github.token }}
@@ -186,5 +195,6 @@ jobs:
           fi
           # A merge queue rejects --delete-branch; branch deletion comes from the repository setting.
           if ! GH_TOKEN="$merge_token" gh pr merge "$pr" --repo "$GITHUB_REPOSITORY" --auto --merge; then
-            echo "::notice::could not arm auto-merge on PR #$pr; the token needs Contents, Pull requests and Workflows write, and auto-merge must be enabled on the repository."
+            echo "::error::could not arm auto-merge on PR #$pr; the token needs Contents, Pull requests and Workflows write, and auto-merge must be enabled on the repository."
+            exit 1
           fi

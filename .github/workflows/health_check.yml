@@ -406,7 +406,7 @@ jobs:
           if [ -z "${findings}" ]; then
             findings="(no health.log findings were available; read the run log)"
           fi
-          EXISTING="$(gh issue list --state open --search 'Telemetry health check firing in:title' --json number --jq '.[0].number // ""')"
+          EXISTING="$(gh issue list --state open --search 'Telemetry health check firing in:title' --json number,title --jq '[.[] | select(.title | startswith("Telemetry health check firing"))][0].number // ""')"
           BODY="Telemetry health check: ${subject} on ${GITHUB_SHA}. Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"$'\n\n```\n'"${findings}"$'\n```'
           if [ -n "$EXISTING" ]; then
             gh issue comment "$EXISTING" --body "$BODY"
@@ -421,7 +421,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          EXISTING="$(gh issue list --state open --search 'Telemetry health check firing in:title' --json number --jq '.[0].number // ""')"
+          EXISTING="$(gh issue list --state open --search 'Telemetry health check firing in:title' --json number,title --jq '[.[] | select(.title | startswith("Telemetry health check firing"))][0].number // ""')"
           if [ -z "$EXISTING" ]; then
             echo "No critical check fires and no health issue is open."
             exit 0

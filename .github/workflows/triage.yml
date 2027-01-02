@@ -117,3 +117,72 @@ jobs:
         run: |
           godot --headless --path . --script res://Tools/triage.gd -- \
             --json tasks.json --python python3 --create
+
+  # The weekly intake is the run nobody watches; a broken checkout, engine set-up or triage script
+  # opens one tracking issue instead of leaving a red run on the Actions tab.
+  intake-alert:
+    name: Report a failed task intake
+    needs: [intake]
+    if: ${{ always() && (needs.intake.result == 'failure' || needs.intake.result == 'cancelled') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      # Block-mode egress: this job holds issues:write and reaches only the GitHub API through gh.
+      - name: Harden the runner (block egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+
+      - name: Open or update the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          EXISTING="$(gh issue list --state open --search 'Task intake failed in:title' --json number,title --jq '[.[] | select(.title | startswith("Task intake failed on "))][0].number // ""')"
+          BODY="Task intake failed on ${GITHUB_SHA} (${GITHUB_EVENT_NAME}). Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --body "$BODY"
+          else
+            gh issue create --title "Task intake failed on ${GITHUB_SHA}" --body "$BODY"
+          fi
+
+  # The other half of the alert: a clean intake closes the issue a failed one opened.
+  intake-recover:
+    name: Close the failure issue after a clean task intake
+    needs: [intake]
+    if: ${{ !cancelled() && needs.intake.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      # Block-mode egress: this job holds issues:write and reaches only the GitHub API through gh.
+      - name: Harden the runner (block egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+
+      - name: Close the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          EXISTING="$(gh issue list --state open --search 'Task intake failed in:title' --json number,title --jq '[.[] | select(.title | startswith("Task intake failed on "))][0].number // ""')"
+          if [ -z "$EXISTING" ]; then
+            echo "Task intake passed on ${GITHUB_SHA} and no failure issue is open."
+            exit 0
+          fi
+          gh issue close "$EXISTING" --comment "Task intake passed on ${GITHUB_SHA}; closing."
+

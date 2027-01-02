@@ -391,3 +391,78 @@ jobs:
               --body "$(printf '%s\n%s\n\n%s' "$marker" "$text" "$list")"
             echo "Commented on PR #${pr}: ${reason}."
           done
+
+  # This sweep runs 48 times a day, so a persistent failure would flood one issue with comments;
+  # the per-commit marker makes the alert once per head commit, the shape ensure_main_validated
+  # uses for its half-hourly tick.
+  update-alert:
+    name: Report a failed branch update sweep
+    needs: [update]
+    if: ${{ always() && (needs.update.result == 'failure' || needs.update.result == 'cancelled') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      # Block-mode egress: this job holds issues:write and reaches only the GitHub API through gh.
+      - name: Harden the runner (block egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+
+      - name: Open or update the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          EXISTING="$(gh issue list --state open --search 'Update PR Branches failed in:title' --json number,title --jq '[.[] | select(.title | startswith("Update PR Branches failed on "))][0].number // ""')"
+          MARKER="<!-- update-pr-branches-alert:${GITHUB_SHA} -->"
+          BODY="${MARKER}"$'\n'"Update PR Branches failed on ${GITHUB_SHA}. Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          if [ -n "$EXISTING" ]; then
+            SEEN="$(gh issue view "$EXISTING" --json body,comments --jq "[.body, (.comments[].body)] | map(select(contains(\"${MARKER}\"))) | length")"
+            if [ "$SEEN" != "0" ]; then
+              echo "Update PR Branches failure for ${GITHUB_SHA} is already recorded on issue #${EXISTING}."
+              exit 0
+            fi
+            gh issue comment "$EXISTING" --body "$BODY"
+          else
+            gh issue create --title "Update PR Branches failed on ${GITHUB_SHA}" --body "$BODY"
+          fi
+
+  # The other half of the alert: a clean sweep closes whatever a failed one opened.
+  update-recover:
+    name: Close the failure issue after a clean branch update sweep
+    needs: [update]
+    if: ${{ !cancelled() && needs.update.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      # Block-mode egress: this job holds issues:write and reaches only the GitHub API through gh.
+      - name: Harden the runner (block egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+
+      - name: Close the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          EXISTING="$(gh issue list --state open --search 'Update PR Branches failed in:title' --json number,title --jq '[.[] | select(.title | startswith("Update PR Branches failed on "))][0].number // ""')"
+          if [ -z "$EXISTING" ]; then
+            echo "Update PR Branches passed on ${GITHUB_SHA} and no failure issue is open."
+            exit 0
+          fi
+          gh issue close "$EXISTING" --comment "Update PR Branches passed on ${GITHUB_SHA}; closing."

@@ -150,7 +150,7 @@ jobs:
             1) subject="advisories found in a shipped lockfile" ;;
             *) subject="the osv-scanner sweep did not complete (exit ${SCAN_STATUS:-unset})" ;;
           esac
-          EXISTING="$(gh issue list --state open --search 'Dependency advisory sweep in:title' --json number --jq '.[0].number // ""')"
+          EXISTING="$(gh issue list --state open --search 'Dependency advisory sweep in:title' --json number,title --jq '[.[] | select(.title | startswith("Dependency advisory sweep"))][0].number // ""')"
           BODY="The dependency advisory sweep reported ${subject} on ${GITHUB_SHA}. Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           BODY="${BODY}"$'\n\n```\n'"$(head -n 60 osv.txt 2>/dev/null || true)"$'\n```'
           if [ -n "$EXISTING" ]; then
@@ -166,7 +166,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          EXISTING="$(gh issue list --state open --search 'Dependency advisory sweep in:title' --json number --jq '.[0].number // ""')"
+          EXISTING="$(gh issue list --state open --search 'Dependency advisory sweep in:title' --json number,title --jq '[.[] | select(.title | startswith("Dependency advisory sweep"))][0].number // ""')"
           if [ -z "$EXISTING" ]; then
             echo "The lockfiles scan clean and no advisory issue is open."
             exit 0

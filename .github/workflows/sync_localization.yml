@@ -136,3 +136,72 @@ jobs:
             echo "::error::the GitHub App token could not arm auto-merge on PR #$pr; the pull request waits for a human."
             exit 1
           fi
+
+  # A failed sync stops the catalogs updating and nobody watches a red push run; one tracking
+  # issue, commented on when it repeats, is the shape the scheduled sweeps use.
+  sync-alert:
+    name: Report a failed catalog sync
+    needs: [sync]
+    if: ${{ always() && (needs.sync.result == 'failure' || needs.sync.result == 'cancelled') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      # Block-mode egress: this job holds issues:write and reaches only the GitHub API through gh.
+      - name: Harden the runner (block egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+
+      - name: Open or update the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          EXISTING="$(gh issue list --state open --search 'Sync Localization failed in:title' --json number,title --jq '[.[] | select(.title | startswith("Sync Localization failed on "))][0].number // ""')"
+          BODY="Sync Localization failed on ${GITHUB_SHA}, so the translation catalogs may be stale. Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --body "$BODY"
+          else
+            gh issue create --title "Sync Localization failed on ${GITHUB_SHA}" --body "$BODY"
+          fi
+
+  # The other half of the alert: a clean sync closes the issue a failed one opened.
+  sync-recover:
+    name: Close the failure issue after a clean catalog sync
+    needs: [sync]
+    if: ${{ !cancelled() && needs.sync.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      # Block-mode egress: this job holds issues:write and reaches only the GitHub API through gh.
+      - name: Harden the runner (block egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+
+      - name: Close the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          EXISTING="$(gh issue list --state open --search 'Sync Localization failed in:title' --json number,title --jq '[.[] | select(.title | startswith("Sync Localization failed on "))][0].number // ""')"
+          if [ -z "$EXISTING" ]; then
+            echo "Sync Localization passed on ${GITHUB_SHA} and no failure issue is open."
+            exit 0
+          fi
+          gh issue close "$EXISTING" --comment "Sync Localization passed on ${GITHUB_SHA}; closing."
+

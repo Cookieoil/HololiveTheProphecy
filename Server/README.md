@@ -341,8 +341,8 @@ assert the rules this pipeline exists to protect:
 
 All of those commands are gates: `Tools/preflight.ps1` runs them locally (they need `node`
 and `deno`, and the script prints the Deno install command when it is missing), and the CI
-`validate` job runs them on every pull request with pinned `actions/setup-node` and
-`denoland/setup-deno`.
+`validate` job runs them on every pull request with a pinned `actions/setup-node` and a
+checksum-verified Deno download.
 
 ### Abuse limits
 

@@ -135,7 +135,7 @@ jobs:
           PRODUCTION_RESULT: ${{ needs.production.result }}
         run: |
           set -euo pipefail
-          EXISTING="$(gh issue list --state open --search 'Deploy Edge Gateway failed in:title' --json number --jq '.[0].number // ""')"
+          EXISTING="$(gh issue list --state open --search 'Deploy Edge Gateway failed in:title' --json number,title --jq '[.[] | select(.title | startswith("Deploy Edge Gateway failed on "))][0].number // ""')"
           BODY="Deploy Edge Gateway failed on ${GITHUB_SHA} (staging: ${STAGING_RESULT:-unknown}, production: ${PRODUCTION_RESULT:-unknown}). A failed post-deploy check has already rolled the Worker back where one ran; a Worker left broken answers nothing on its route until the next deploy - Server/OPS_RUNBOOK.md section 1. Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           if [ -n "$EXISTING" ]; then
             gh issue comment "$EXISTING" --body "$BODY"

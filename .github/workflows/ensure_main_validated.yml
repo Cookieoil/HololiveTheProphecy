@@ -93,7 +93,7 @@ jobs:
           RUN_COUNT: ${{ steps.check.outputs.count }}
         run: |
           set -euo pipefail
-          EXISTING="$(gh issue list --state open --search 'Validate Game Data failed on main in:title' --json number --jq '.[0].number // ""')"
+          EXISTING="$(gh issue list --state open --search 'Validate Game Data failed on main in:title' --json number,title --jq '[.[] | select(.title | startswith("Validate Game Data failed on main "))][0].number // ""')"
           MARKER="<!-- ensure-main-validated:${HEAD_SHA} -->"
           BODY="${MARKER}"$'\n'"Validate Game Data has failed ${RUN_COUNT} time(s) on main head ${HEAD_SHA} and has not succeeded. Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           if [ -n "$EXISTING" ]; then
@@ -115,7 +115,7 @@ jobs:
           HEAD_SHA: ${{ steps.check.outputs.sha }}
         run: |
           set -euo pipefail
-          EXISTING="$(gh issue list --state open --search 'Validate Game Data failed on main in:title' --json number --jq '.[0].number // ""')"
+          EXISTING="$(gh issue list --state open --search 'Validate Game Data failed on main in:title' --json number,title --jq '[.[] | select(.title | startswith("Validate Game Data failed on main "))][0].number // ""')"
           if [ -z "$EXISTING" ]; then
             echo "main ${HEAD_SHA} passed and no failure issue is open."
             exit 0

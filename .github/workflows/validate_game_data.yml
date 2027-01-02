@@ -158,7 +158,7 @@ jobs:
       # Block-mode egress: this job runs pull-request code and fetches the checksum-pinned tools,
       # so every destination the audit run logged is named - GitHub (checkout, release assets,
       # caches, dependency review, zizmor), osv-scanner's advisory API, npm (wrangler dry-run),
-      # wrangler's sparrow.cloudflare.com check, Deno's download and esm.sh import, setup-node's
+      # wrangler's sparrow.cloudflare.com check, Deno's release asset and esm.sh import, setup-node's
       # nodejs.org fallback when the image's tool cache misses Node 24, and the Ubuntu mirrors the
       # PostgreSQL migration parity fallback reaches when psql is absent.
       - name: Harden the runner (block egress)
@@ -176,7 +176,6 @@ jobs:
             osv-vulnerabilities.storage.googleapis.com:443
             registry.npmjs.org:443
             sparrow.cloudflare.com:443
-            dl.deno.land:443
             esm.sh:443
             azure.archive.ubuntu.com:80
             security.ubuntu.com:80
@@ -255,13 +254,23 @@ jobs:
       # The whole-tree ratchet above only holds a total, so a file with slack can absorb a
       # narrated comment, a >450-line new game script or an imperative UI screen. This is the
       # added-line rule against the pull request's base commit: the same check the pre-commit
-      # hook runs locally, made unbypassable. Pull requests only - a push to main has no base.
+      # hook runs locally, made unbypassable. A merge queue entry re-judges the batched tree
+      # against the queue's own base, so a pull request that landed behind a moved main cannot
+      # slip past it.
       - name: Anti-slop diff (pull request)
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
         timeout-minutes: 2
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: python3 Tools/line_godot_slop.py --diff --base "$PR_BASE_SHA"
+          MERGE_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+        run: |
+          set -euo pipefail
+          base="${PR_BASE_SHA:-${MERGE_BASE_SHA:-}}"
+          if [ -z "$base" ]; then
+            echo "::error::no base commit on this event; the anti-slop diff cannot tell what changed"
+            exit 1
+          fi
+          python3 Tools/line_godot_slop.py --diff --base "$base"
 
       # The layer direction AGENTS.md and ADR 0001 promise: Core/ and Skills/ name no
       # manager, scene or shader, Managers/ names no scene or shader, and no shipped script
@@ -448,6 +457,7 @@ jobs:
             Tools/task_progress_test.py \
             Tools/kanban_board_test.py \
             Tools/sanitize_export_test.py \
+            Tools/make_release_sbom_test.py \
             Tools/hydrate_test.py \
             Tools/devloop_test.py \
             Tools/sprint_tracker_test.py \
@@ -587,10 +597,26 @@ jobs:
       # the build when the lock no longer describes the dependency graph - and a routine
       # Deno minor that reshaped the lock would then red the build for a reason that has
       # nothing to do with this change. Bump this and regenerate the lock together.
-      - name: Setup Deno
-        uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
-        with:
-          deno-version: v2.9.8
+      # The release zip is checksum-verified before extraction like every other pinned tool,
+      # so Tools/bump_pinned_tools.py moves the Deno pin with the rest on its weekly run.
+      - name: Setup Deno (checksum-verified)
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          DENO_VERSION=2.9.8
+          DENO_SHA256=e890975bc2549807bbcc0b584ffafda72cc7c93349dd99c80483dd784f6c4609
+          download="$HOME/.cache/ci-tools/deno-${DENO_VERSION}.zip"
+          install_dir="$HOME/.cache/ci-tools/deno-${DENO_VERSION}"
+          mkdir -p "$(dirname "$download")" "${install_dir}"
+          if ! echo "${DENO_SHA256}  ${download}" | sha256sum -c - >/dev/null 2>&1; then
+            curl -sSfL -o "$download" \
+              "https://github.com/denoland/deno/releases/download/v${DENO_VERSION}/deno-x86_64-unknown-linux-gnu.zip"
+            echo "${DENO_SHA256}  ${download}" | sha256sum -c -
+          fi
+          unzip -q -o "$download" -d "${install_dir}"
+          chmod +x "${install_dir}/deno"
+          "${install_dir}/deno" --version
+          echo "${install_dir}" >> "$GITHUB_PATH"
 
       # `--frozen-lockfile` is the gate: the lockfile pins the whole esm.sh dependency
       # graph by integrity hash, so a dependency that moved under the same version string
@@ -775,17 +801,24 @@ jobs:
       # logic breaks. Flip each added trunk comparison, boolean and arithmetic operator in turn
       # and fail the pull request when any mutant survives or added trunk lines go unmutated.
       # The run is bounded to 12 mutants and 15 suites per file; any cap that bites is reported
-      # in the job summary and fails the step through `--fail-on-unmutated`.
+      # in the job summary and fails the step through `--fail-on-unmutated`. Merge queue runs
+      # judge the batched tree against the queue's own base, matching the anti-slop diff step.
       - name: Diff mutation check (pull request)
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
         timeout-minutes: 10
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          MERGE_BASE_SHA: ${{ github.event.merge_group.base_sha }}
         run: |
           set -euo pipefail
+          base="${PR_BASE_SHA:-${MERGE_BASE_SHA:-}}"
+          if [ -z "$base" ]; then
+            echo "::error::no base commit on this event; the mutation check cannot tell what changed"
+            exit 1
+          fi
           STATUS=0
           python3 Tools/mutate_diff.py \
-            --base "$PR_BASE_SHA" \
+            --base "$base" \
             --limit 12 --max-suites 15 --fail-on-unmutated | tee /tmp/mutation.txt || STATUS=$?
           if [ "$STATUS" -ne 0 ] || grep -Eq 'no suite names|over --max-suites|past --limit|mutating with the first' /tmp/mutation.txt; then
             { echo '### Mutation check'; echo '```'; cat /tmp/mutation.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

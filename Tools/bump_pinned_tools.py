@@ -11,8 +11,12 @@ hides an older cleared one), downloads and hashes the workflow's Linux asset and
 pin lines. A pin not found exactly once refuses rather than half-applies, and the opening pull
 request re-verifies every checksum in the same validate workflow.
 
-The Edge Function's own dependency (`index.ts` + `deno.lock`) and the deploy CLI pins are not
-touched here: merging a `Server/` path deploys production, so those bumps stay a human decision.
+It also moves the Deno download pin in validate_game_data.yml, the Supabase CLI pin in
+server_e2e.yml (read by deploy_server_environment.yml, so the pull request rehearses it on the
+local stack before update_pinned_tools.yml leaves it for a human instead of arming auto-merge)
+and the butler uploader pin in release_client.yml. The Edge Function's own dependency (`index.ts`
++ `deno.lock`) is not touched here: regenerating it needs `deno cache`, and merging a `Server/`
+path deploys production, so that bump stays a human decision.
 
 Exit codes: 0 when every pin's releases were read and each is current or was bumped, 1 when a
 pin could not be read or rewritten, an upstream release or asset could not be fetched, or a
@@ -33,6 +37,7 @@ import re
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
+from typing import cast
 
 WORKFLOW = ".github/workflows/validate_game_data.yml"
 GITHUB_API = "https://api.github.com"
@@ -41,12 +46,13 @@ TIMEOUT_SECONDS = 60
 
 @dataclass(frozen=True)
 class Pin:
-    """One checksum-pinned binary: its upstream repository and the asset the workflow runs."""
+    """One checksum-pinned binary: its upstream repository, the asset and the workflow file."""
 
     name: str
     repo: str
     prefix: str
     asset: str
+    file: str = WORKFLOW
 
 
 PINS: tuple[Pin, ...] = (
@@ -56,7 +62,27 @@ PINS: tuple[Pin, ...] = (
     Pin("ruff", "astral-sh/ruff", "RUFF", "ruff-x86_64-unknown-linux-musl.tar.gz"),
     Pin("osv-scanner", "google/osv-scanner", "OSV", "osv-scanner_linux_amd64"),
     Pin("squawk", "sbdchd/squawk", "SQUAWK", "squawk-linux-x64"),
+    Pin("deno", "denoland/deno", "DENO", "deno-x86_64-unknown-linux-gnu.zip"),
+    Pin(
+        "supabase",
+        "supabase/cli",
+        "SUPABASE",
+        "supabase_{version}_linux_amd64.tar.gz",
+        ".github/workflows/server_e2e.yml",
+    ),
+    Pin(
+        "butler",
+        "itchio/butler",
+        "BUTLER",
+        "butler-linux-amd64.zip",
+        ".github/workflows/release_client.yml",
+    ),
 )
+
+
+def pin_files(pins: tuple[Pin, ...] = PINS) -> tuple[str, ...]:
+    """Every workflow file a pin lives in, in declaration order and without duplicates."""
+    return tuple(dict.fromkeys(pin.file for pin in pins))
 
 
 def parse_version(text: str) -> tuple[int, ...] | None:
@@ -217,25 +243,25 @@ def current_pin(text: str, prefix: str) -> tuple[str, str] | None:
     return version[0], sha256[0]
 
 
-def rewrite_pin(text: str, prefix: str, version: str, sha256: str) -> str:
+def rewrite_pin(text: str, prefix: str, version: str, sha256: str, source: str = WORKFLOW) -> str:
     """The workflow text with the prefix's VERSION and SHA256 lines rewritten together."""
     version_pattern = re.compile(rf"(?m)^([ \t]*){re.escape(prefix)}_VERSION=[^\s]+$")
     sha_pattern = re.compile(rf"(?m)^([ \t]*){re.escape(prefix)}_SHA256=[0-9a-f]{{64}}$")
     if len(version_pattern.findall(text)) != 1 or len(sha_pattern.findall(text)) != 1:
-        raise ValueError(f"expected one {prefix}_VERSION and one {prefix}_SHA256 line in {WORKFLOW}")
+        raise ValueError(f"expected one {prefix}_VERSION and one {prefix}_SHA256 line in {source}")
     rewritten = version_pattern.sub(rf"\g<1>{prefix}_VERSION={version}", text)
     return sha_pattern.sub(rf"\g<1>{prefix}_SHA256={sha256}", rewritten)
 
 
 def plan_updates(
-    text: str,
+    text: str | dict[str, str],
     now: dt.datetime,
     min_age_days: int,
     fetch_releases,
     fetch_asset,
     pins: tuple[Pin, ...] = PINS,
-) -> tuple[str, list[str], list[str], list[str]]:
-    """(workflow text, bump summary, notes, lookup failures) for the pins with an eligible release.
+) -> tuple[str | dict[str, str], list[str], list[str], list[str]]:
+    """(workflow text or file map, bump summary, notes, lookup failures) for eligible pins.
 
     A release list that could not be fetched, and a newer release that cannot be used - a renamed
     or missing asset, no download URL, a release whose tag or date cannot be read - are named in
@@ -243,13 +269,20 @@ def plan_updates(
     into a non-zero exit, because a scanner ageing out unnoticed is the failure this script exists
     to prevent.
     """
+    single = isinstance(text, str)
+    texts: dict[str, str] = {WORKFLOW: text} if isinstance(text, str) else dict(text)
     updates: list[tuple[Pin, str, str, str]] = []
     notes: list[str] = []
     failures: list[str] = []
     for pin in pins:
-        pinned = current_pin(text, pin.prefix)
+        source_text = texts.get(pin.file)
+        if source_text is None:
+            failures.append(f"{pin.name}: {pin.file} was not supplied for the pin rewrite")
+            notes.append(f"{pin.name}: {pin.file} was not supplied; pin left untouched")
+            continue
+        pinned = current_pin(source_text, pin.prefix)
         if pinned is None:
-            raise ValueError(f"{WORKFLOW} has no single {pin.prefix}_VERSION / {pin.prefix}_SHA256 pair")
+            raise ValueError(f"{pin.file} has no single {pin.prefix}_VERSION / {pin.prefix}_SHA256 pair")
         current_version = pinned[0]
         try:
             releases = fetch_releases(pin.repo)
@@ -290,12 +323,14 @@ def plan_updates(
         updates.append((pin, current_version, decision.version, decision.sha256))
         notes.append(f"{pin.name}: {current_version} -> {decision.version}: {decision.note}")
     for pin, _, new_version, new_sha256 in updates:
-        text = rewrite_pin(text, pin.prefix, new_version, new_sha256)
+        texts[pin.file] = rewrite_pin(
+            texts[pin.file], pin.prefix, new_version, new_sha256, pin.file
+        )
     changes = [
         f"{pin.name} {current_version} -> {new_version} ({new_sha256})"
         for pin, current_version, new_version, new_sha256 in updates
     ]
-    return text, changes, notes, failures
+    return (texts[WORKFLOW] if single else texts), changes, notes, failures
 
 
 def http_get(url: str, with_token: bool) -> bytes:
@@ -339,22 +374,28 @@ def main(argv: list[str] | None = None) -> int:
     if now is None:
         print(f"FAIL: --now {args.now!r} is not an ISO-8601 timestamp with a timezone")
         return 2
-    workflow_path = pathlib.Path(args.root) / WORKFLOW
-    if not workflow_path.is_file():
-        print(f"FAIL: {workflow_path} does not exist")
-        return 1
-    text = workflow_path.read_text(encoding="utf-8")
+    files = pin_files()
+    texts: dict[str, str] = {}
+    for relative in files:
+        path = pathlib.Path(args.root) / relative
+        if not path.is_file():
+            print(f"FAIL: {path} does not exist")
+            return 1
+        texts[relative] = path.read_text(encoding="utf-8")
     try:
         rewritten, changes, notes, failures = plan_updates(
-            text, now, args.min_age_days, fetch_releases, fetch_asset
+            texts, now, args.min_age_days, fetch_releases, fetch_asset
         )
     except ValueError as error:
         print(f"FAIL: {error}")
         return 1
+    rewritten_map = cast(dict[str, str], rewritten)
     for note in notes:
         print(note)
-    if rewritten != text:
-        workflow_path.write_text(rewritten, encoding="utf-8")
+    changed = [relative for relative in files if rewritten_map[relative] != texts[relative]]
+    for relative in changed:
+        (pathlib.Path(args.root) / relative).write_text(rewritten_map[relative], encoding="utf-8")
+    if changed:
         print("Bumping: " + "; ".join(changes))
     elif not failures:
         print("No pinned tool has a newer release outside the cooldown.")

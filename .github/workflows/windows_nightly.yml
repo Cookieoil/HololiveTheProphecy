@@ -1,0 +1,203 @@
+# .github/workflows/windows_nightly.yml
+name: Windows Nightly
+
+# The Windows parity leg: every other suite in the repository runs on ubuntu-latest, while the
+# shipped desktop build and the developer workstations are Windows. A path-separator, case-mapping
+# or PowerShell quoting regression that only Windows sees therefore reaches main unseen. This
+# replays the GDScript suite (compile + gdUnit4 through Tools/run_godot.ps1, because Windows'
+# GUI-subsystem godot.exe is not awaited by a bare call) and the same Tools/ suites validate runs
+# natively on windows-latest once a night, and opens one tracking issue when it fails.
+on:
+  schedule:
+    - cron: "20 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-nightly
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Resolve Godot version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      godot: ${{ steps.read.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read version from project.godot
+        id: read
+        run: |
+          set -euo pipefail
+          VERSION="$(grep -oE 'features=PackedStringArray\([^)]*\)' project.godot \
+                    | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -n 1 || true)"
+          if [ -z "$VERSION" ]; then
+            echo "::error::Could not read config/features from project.godot"
+            exit 1
+          fi
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            VERSION="${VERSION}.0"
+          fi
+          echo "Resolved Godot version: $VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+  suites:
+    name: Windows GDTest and tooling suites
+    needs: version
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      # AUDIT EXCEPTION: harden-runner enforces block mode on Linux runners only - its compatibility
+      # matrix lists Windows and macOS as audit mode - so `block` on this Windows runner would read
+      # as a locked-down job while outbound traffic stayed open. Audit is what it really is.
+      - name: Harden the runner (audit egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Godot and import the project
+        uses: ./.github/actions/setup-godot-project # zizmor: ignore[self-repository] actionlint 1.7.12 cannot parse the $/ form yet
+        with:
+          godot-version: ${{ needs.version.outputs.godot }}
+
+      - name: Compile all scripts
+        timeout-minutes: 5
+        run: pwsh -File Tools/run_godot.ps1 --headless --path . --script res://Tools/check_scripts.gd
+
+      - name: Unit tests
+        timeout-minutes: 10
+        run: pwsh -File Tools/run_godot.ps1 --headless --path . -s res://addons/gdUnit4/bin/GdUnitCmdTool.gd -a res://GDTest -c --ignoreHeadlessMode
+
+      # Same suites as validate_game_data.yml's "Python tooling tests" step, so the list can be
+      # compared by Tools/workflow_contract_test.py and a drifted list fails the pull request.
+      - name: Python tooling suites
+        shell: pwsh
+        timeout-minutes: 30
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $suites = @(
+            'Tools/line_godot_slop_test.py',
+            'Tools/check_asset_budgets_test.py',
+            'Tools/arch_lint_test.py',
+            'Tools/pwsh_lint_test.py',
+            'Tools/analyze_telemetry_test.py',
+            'Tools/rig_combat_actor_test.py',
+            'Tools/compare_snapshots_test.py',
+            'Tools/localization_test.py',
+            'Tools/extract_localization_test.py',
+            'Tools/validate_localization_test.py',
+            'Tools/doc_links_test.py',
+            'Tools/session_context_test.py',
+            'Tools/digest_test.py',
+            'Tools/affected_tests_test.py',
+            'Tools/find_refs_test.py',
+            'Tools/verify_done_test.py',
+            'Tools/audit_entropy_test.py',
+            'Tools/repo_mcp_test.py',
+            'Tools/session_lessons_test.py',
+            'Tools/task_progress_test.py',
+            'Tools/kanban_board_test.py',
+            'Tools/sanitize_export_test.py',
+            'Tools/make_release_sbom_test.py',
+            'Tools/hydrate_test.py',
+            'Tools/devloop_test.py',
+            'Tools/sprint_tracker_test.py',
+            'Tools/fresh_review_test.py',
+            'Tools/agent_dispatch_test.py',
+            'Tools/agent_dispatch_safety_test.py',
+            'Tools/bump_pinned_tools_test.py',
+            'Tools/workflow_contract_test.py',
+            'Tools/clone_check_test.py',
+            'Tools/mutate_diff_test.py'
+          )
+          foreach ($suite in $suites) {
+            Write-Host "=== $suite ==="
+            python $suite
+            if ($LASTEXITCODE -ne 0) { throw "suite failed: $suite (exit $LASTEXITCODE)" }
+          }
+          python Tools/audit_entropy.py
+          if ($LASTEXITCODE -ne 0) { throw "audit_entropy failed (exit $LASTEXITCODE)" }
+          python Tools/sprint_tracker.py --check
+          if ($LASTEXITCODE -ne 0) { throw "sprint_tracker --check failed (exit $LASTEXITCODE)" }
+          python Tools/bg_run_test.py
+          if ($LASTEXITCODE -ne 0) { throw "bg_run_test failed (exit $LASTEXITCODE)" }
+
+  # The nightly run is the one nobody watches: one open issue, commented on when it repeats, is the
+  # shape release_client.yml's nightly-alert uses.
+  nightly-alert:
+    name: Report a failed Windows nightly run
+    needs: [version, suites]
+    if: ${{ always() && github.event_name == 'schedule' && (needs.version.result != 'success' || needs.suites.result == 'failure' || needs.suites.result == 'cancelled') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      # Block-mode egress: this job holds issues:write and reaches only the GitHub API through gh.
+      - name: Harden the runner (block egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+
+      - name: Open or update the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          EXISTING="$(gh issue list --state open --search 'Windows nightly CI failed in:title' --json number,title --jq '[.[] | select(.title | startswith("Windows nightly CI failed on "))][0].number // ""')"
+          BODY="The Windows nightly suite failed on ${GITHUB_SHA}. Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --body "$BODY"
+          else
+            gh issue create --title "Windows nightly CI failed on ${GITHUB_SHA}" --body "$BODY"
+          fi
+
+  # The other half of the alert: a clean nightly closes the issue a failed one opened.
+  nightly-recover:
+    name: Close the failure issue after a clean Windows nightly
+    needs: [version, suites]
+    if: ${{ !cancelled() && github.event_name == 'schedule' && needs.version.result == 'success' && needs.suites.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      # Block-mode egress: this job holds issues:write and reaches only the GitHub API through gh.
+      - name: Harden the runner (block egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+
+      - name: Close the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          EXISTING="$(gh issue list --state open --search 'Windows nightly CI failed in:title' --json number,title --jq '[.[] | select(.title | startswith("Windows nightly CI failed on "))][0].number // ""')"
+          if [ -z "$EXISTING" ]; then
+            echo "Windows nightly passed on ${GITHUB_SHA} and no failure issue is open."
+            exit 0
+          fi
+          gh issue close "$EXISTING" --comment "Windows nightly passed on ${GITHUB_SHA}; closing."
+
