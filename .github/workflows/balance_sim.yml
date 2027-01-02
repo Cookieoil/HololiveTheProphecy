@@ -31,7 +31,7 @@ permissions:
 
 concurrency:
   group: balance-sim-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # The inputs a balance sweep reads. It never skips - a job that needs a skipped job is skipped

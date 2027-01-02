@@ -32,10 +32,10 @@ on:
 permissions:
   contents: read
 
-# A newer push to the same ref supersedes the previous run.
+# Only pull requests cancel superseded runs; push to main, merge queue entries and dispatches must not.
 concurrency:
   group: server-e2e-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # The paths the ingest path actually runs: a Server/ change and this workflow itself. It never

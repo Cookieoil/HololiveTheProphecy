@@ -1138,6 +1138,14 @@ harden_blocked = [
         ],
     ),
     (
+        "dependabot_auto_merge.yml",
+        "alert",
+        [
+            "github.com:443",
+            "api.github.com:443",
+        ],
+    ),
+    (
         "codeql.yml",
         "alert",
         [
@@ -1181,6 +1189,7 @@ recover_egress_jobs = (
     ("sync_localization.yml", "sync-recover"),
     ("triage.yml", "intake-recover"),
     ("update_pr_branches.yml", "update-recover"),
+    ("dependabot_auto_merge.yml", "recover"),
 )
 harden_blocked.extend(
     (workflow_name, job_name, ["github.com:443", "api.github.com:443"])
@@ -1232,6 +1241,7 @@ filtered_alerts = (
     ("balance_sim.yml", "nightly-alert", "nightly-recover", "Nightly balance fuzz failed"),
     ("release_client.yml", "nightly-alert", "nightly-recover", "Nightly release rehearsal failed"),
     ("update_pinned_tools.yml", "update-alert", "update-recover", "Pinned tool bump failed"),
+    ("dependabot_auto_merge.yml", "alert", "recover", "Dependabot auto-merge failed"),
 )
 for workflow_name, alert_job, recover_job, issue_prefix in filtered_alerts:
     workflow_text = read_workflow(workflow_name)
@@ -1248,6 +1258,37 @@ for workflow_name, alert_job, recover_job, issue_prefix in filtered_alerts:
         and f"--search '{issue_prefix} in:title' --json number --jq" not in workflow_text,
         f"{workflow_name}: {issue_prefix}",
     )
+
+# ORDER: only PRs cancel superseded runs; main push, merge queue and schedule queue.
+for workflow_name in (
+    "validate_game_data.yml",
+    "codeql.yml",
+    "balance_sim.yml",
+    "server_e2e.yml",
+):
+    workflow_text = read_workflow(workflow_name)
+    check(
+        f"{workflow_name} cancels superseded pull-request runs only",
+        "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n" in workflow_text
+        and "  cancel-in-progress: true\n" not in workflow_text,
+    )
+check(
+    "sync_localization never cancels a stateful catalog sync",
+    "  cancel-in-progress: false\n" in read_workflow("sync_localization.yml")
+    and "  cancel-in-progress: true\n" not in read_workflow("sync_localization.yml"),
+)
+dependabot_alert = job_block(dependabot, "alert")
+dependabot_recover = job_block(dependabot, "recover")
+check(
+    "dependabot_auto_merge reports a failed arming pass and closes the issue once a pass succeeds",
+    "    needs: [dependabot]" in dependabot_alert
+    and "if: ${{ always() && (needs.dependabot.result == 'failure' || needs.dependabot.result == 'cancelled') }}" in dependabot_alert
+    and "    permissions:\n      contents: read\n      issues: write\n" in dependabot_alert
+    and "    needs: [dependabot]" in dependabot_recover
+    and "if: ${{ !cancelled() && needs.dependabot.result == 'success' }}" in dependabot_recover
+    and "    permissions:\n      contents: read\n      issues: write\n" in dependabot_recover,
+    dependabot_alert[:400],
+)
 
 # WHY: nothing else pins the steering docs that tell the agent to arm auto-merge, not wait on CI.
 for steering_doc in (
