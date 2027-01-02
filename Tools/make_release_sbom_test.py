@@ -134,6 +134,16 @@ except sbom.SbomError:
 else:
     check("a shipped addon with no resolvable version fails the run", False)
 
+unreadable = fixture("unreadable-addon")
+(unreadable / "addons" / "mystery" / "plugin.cfg").mkdir(parents=True)
+write(unreadable / "addons" / "mystery" / "README.md", "# Mystery (v1.2)\n")
+try:
+    sbom.build_sbom(unreadable)
+except sbom.SbomError:
+    check("a shipped addon with an unreadable plugin.cfg fails instead of using fallbacks", True)
+else:
+    check("a shipped addon with an unreadable plugin.cfg fails instead of using fallbacks", False)
+
 document = sbom.build_sbom(fixture("document"))
 names = {component["name"] for component in document["components"]}
 check(

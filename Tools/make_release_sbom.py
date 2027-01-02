@@ -61,12 +61,11 @@ def _plugin_values(path: pathlib.Path) -> dict[str, str]:
     """The `key="value"` pairs of a plugin.cfg, keyed by their first occurrence."""
     try:
         text = path.read_text(encoding="utf-8")
-    except OSError:
+    except FileNotFoundError:
         return {}
-    values: dict[str, str] = {}
-    for key, value in QUOTED_VALUE.findall(text):
-        values.setdefault(key, value)
-    return values
+    except OSError as error:
+        raise SbomError(f"cannot read {path}: {error}") from error
+    return dict(reversed(QUOTED_VALUE.findall(text)))
 
 def _addon_component(directory: pathlib.Path) -> dict:
     """One shipped addon as a CycloneDX library component."""
