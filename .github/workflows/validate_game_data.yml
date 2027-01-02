@@ -43,9 +43,11 @@ on:
 permissions:
   contents: read
 
-# Only pull requests cancel superseded runs; push to main, merge queue entries and dispatches must not.
+# Only pull requests share a concurrency group and cancel superseded runs. GitHub keeps at most one
+# pending run per group, so a push, merge queue entry, schedule or dispatch run gets a unique group
+# of its own - otherwise a newer non-PR run would drop an older pending one that never validated.
 concurrency:
-  group: validate-game-data-${{ github.ref }}
+  group: validate-game-data-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

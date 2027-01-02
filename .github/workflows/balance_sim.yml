@@ -29,8 +29,10 @@ on:
 permissions:
   contents: read
 
+# Only pull requests share a group and cancel superseded runs; a non-PR run gets a unique group so
+# GitHub's single pending slot per group never drops a nightly schedule, merge queue or dispatch run.
 concurrency:
-  group: balance-sim-${{ github.ref }}
+  group: balance-sim-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

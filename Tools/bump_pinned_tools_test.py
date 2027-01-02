@@ -247,6 +247,23 @@ except ValueError:
     check("plan_updates refuses a duplicated pin pair even when no bump is due", True)
 else:
     check("plan_updates refuses a duplicated pin pair even when no bump is due", False, "no ValueError")
+try:
+    bump.plan_updates(
+        single_pin,
+        NOW,
+        7,
+        lambda repo: by_repo[repo],
+        lambda url: payload,
+        pins=(ALPHA,),
+    )
+except (TypeError, ValueError):
+    check("plan_updates refuses a bare workflow string instead of a file map", True)
+else:
+    check(
+        "plan_updates refuses a bare workflow string instead of a file map",
+        False,
+        "a str returned a rewritten string instead of raising",
+    )
 
 text = workflow_text({"ALPHA": ("1.0.0", SHA_A), "BETA": ("2.0.0", SHA_B)})
 rewritten = bump.rewrite_pin(text, "ALPHA", "1.1.0", "c" * 64)

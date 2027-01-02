@@ -1241,7 +1241,6 @@ filtered_alerts = (
     ("balance_sim.yml", "nightly-alert", "nightly-recover", "Nightly balance fuzz failed"),
     ("release_client.yml", "nightly-alert", "nightly-recover", "Nightly release rehearsal failed"),
     ("update_pinned_tools.yml", "update-alert", "update-recover", "Pinned tool bump failed"),
-    ("dependabot_auto_merge.yml", "alert", "recover", "Dependabot auto-merge failed"),
 )
 for workflow_name, alert_job, recover_job, issue_prefix in filtered_alerts:
     workflow_text = read_workflow(workflow_name)
@@ -1259,17 +1258,22 @@ for workflow_name, alert_job, recover_job, issue_prefix in filtered_alerts:
         f"{workflow_name}: {issue_prefix}",
     )
 
-# ORDER: only PRs cancel superseded runs; main push, merge queue and schedule queue.
-for workflow_name in (
-    "validate_game_data.yml",
-    "codeql.yml",
-    "balance_sim.yml",
-    "server_e2e.yml",
+# ORDER: only pull requests share a concurrency group; a non-PR run gets its own github.run_id.
+for workflow_name, group_prefix in (
+    ("validate_game_data.yml", "validate-game-data"),
+    ("codeql.yml", "codeql"),
+    ("balance_sim.yml", "balance-sim"),
+    ("server_e2e.yml", "server-e2e"),
 ):
     workflow_text = read_workflow(workflow_name)
+    checkout_group = (
+        f"  group: {group_prefix}-"
+        "${{ github.event_name == 'pull_request' && github.ref || github.run_id }}\n"
+    )
     check(
-        f"{workflow_name} cancels superseded pull-request runs only",
-        "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n" in workflow_text
+        f"{workflow_name} cancels superseded pull-request runs only and gives non-PR runs a unique group",
+        checkout_group in workflow_text
+        and "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n" in workflow_text
         and "  cancel-in-progress: true\n" not in workflow_text,
     )
 check(
@@ -1279,6 +1283,13 @@ check(
 )
 dependabot_alert = job_block(dependabot, "alert")
 dependabot_recover = job_block(dependabot, "recover")
+dependabot_alert_issue = dict(step_blocks(dependabot_alert)).get("Open or update the failure issue", "")
+dependabot_recover_issue = dict(step_blocks(dependabot_recover)).get("Close the failure issue", "")
+dependabot_title_filter = (
+    "gh issue list --state open --search 'Dependabot auto-merge failed in:title' "
+    "--json number,title | jq -r --arg title \"$TITLE\" "
+    "'[.[] | select(.title == $title)][0].number // \"\"'"
+)
 check(
     "dependabot_auto_merge reports a failed arming pass and closes the issue once a pass succeeds",
     "    needs: [dependabot]" in dependabot_alert
@@ -1288,6 +1299,21 @@ check(
     and "if: ${{ !cancelled() && needs.dependabot.result == 'success' }}" in dependabot_recover
     and "    permissions:\n      contents: read\n      issues: write\n" in dependabot_recover,
     dependabot_alert[:400],
+)
+check(
+    "dependabot_auto_merge keys its failure issue on the Dependabot head branch, so another PR's success cannot close it",
+    "          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}\n" in dependabot_alert_issue
+    and "          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}\n" in dependabot_recover_issue
+    and 'TITLE="Dependabot auto-merge failed on ${HEAD_BRANCH}"' in dependabot_alert_issue
+    and 'TITLE="Dependabot auto-merge failed on ${HEAD_BRANCH}"' in dependabot_recover_issue
+    and dependabot_title_filter in dependabot_alert_issue
+    and dependabot_title_filter in dependabot_recover_issue
+    and 'gh issue create --title "$TITLE" --body "$BODY"' in dependabot_alert_issue
+    and 'gh issue comment "$EXISTING" --body "$BODY"' in dependabot_alert_issue
+    and 'gh issue close "$EXISTING"' in dependabot_recover_issue
+    and "gh issue create" not in dependabot_recover_issue
+    and '"Dependabot auto-merge failed on ${GITHUB_SHA}"' not in dependabot,
+    dependabot_alert_issue[-400:],
 )
 
 # WHY: nothing else pins the steering docs that tell the agent to arm auto-merge, not wait on CI.
@@ -2495,6 +2521,15 @@ def indented_block(text: str, header_pattern: str, indent: int) -> list[str]:
     return []
 
 
+def top_level_permissions(text: str) -> list[str]:
+    """Every entry of a workflow's top-level `permissions:` block, so one extra scope fails the check."""
+    return [
+        line.strip()
+        for line in indented_block(text, r"^permissions:\s*$", 0)
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
+
+
 def declared_call_secrets(text: str) -> set[str]:
     """The secret names a reusable workflow declares under on.workflow_call.secrets."""
     trigger = indented_block(text, r"^  workflow_call:\s*$", 2)
@@ -2706,7 +2741,7 @@ check(
     "windows_nightly runs nightly on a schedule and by dispatch, with a read-only workflow token",
     windows_trigger_keys == {"schedule", "workflow_dispatch"}
     and '- cron: "20 3 * * *"' in windows_triggers
-    and "\npermissions:\n  contents: read\n" in windows_nightly,
+    and top_level_permissions(windows_nightly) == ["contents: read"],
     windows_triggers,
 )
 validate_suite_names = set(
