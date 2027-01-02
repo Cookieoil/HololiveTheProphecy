@@ -1,9 +1,9 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/MoxieOrbUI.gd` — `class_name MoxieOrbUI` extends `Control`
 
-`677` lines · [back to the map](../../../CODEBASE_MAP.md)
+`662` lines · [back to the map](../../../CODEBASE_MAP.md)
 
-> extends Control, 3 signal(s), 1 export(s), 34 function(s)
+> extends Control, 3 signal(s), 1 export(s), 33 function(s)
 
 Sections: Helper Methods
 
@@ -57,88 +57,85 @@ Constants:
 - L70 `HOVER_READY_SCALE: float = 1.10` — Hover pops the medallion's visuals to a larger scale around their centre; the orb's own rect and scale never move, so the pointer hit box stays put under the cu…
 - L71 `HOVER_SCALE: float = 1.07`
 - L72 `PRESS_SCALE: float = 0.94`
-- L75 `HOVER_SNAP_DURATION: float = 0.045` — Phase 1 snaps HOVER_SNAP_SHARE of the growth in HOVER_SNAP_DURATION seconds, phase 2 glides the rest over HOVER_SETTLE_DURATION, so the pop lands almost full th…
-- L76 `HOVER_SNAP_SHARE: float = 0.75`
-- L77 `HOVER_SETTLE_DURATION: float = 0.22`
-- L78 `HOVER_PRESS_DURATION: float = 0.06`
-- L79 `HOVER_EXIT_DURATION: float = 0.14`
-- L81 `HOVER_BLEND_RATE: float = 26.0` — How fast the ring's hover glow ramps, in blend units per second.
+- L75 `HOVER_SNAP_DURATION: float = HoverPopCurve.SNAP_DURATION` — The medallion pops in HoverPopCurve's two phases (a fast snap, then a slow glide), the same pop the clickable top bar wears; only the press dip and exit are the…
+- L76 `HOVER_PRESS_DURATION: float = HoverPopCurve.PRESS_DURATION`
+- L77 `HOVER_EXIT_DURATION: float = HoverPopCurve.EXIT_DURATION`
+- L79 `HOVER_BLEND_RATE: float = 26.0` — How fast the ring's hover glow ramps, in blend units per second.
 
 Exports:
-- L83 `ready_glow_preset: OutlineGlow.Preset = OutlineGlow.Preset.RUNETERRA_BLUE`
+- L81 `ready_glow_preset: OutlineGlow.Preset = OutlineGlow.Preset.RUNETERRA_BLUE`
 
 State:
-- L85 `unit: Unit`
-- L86 `badge_code: String = "A1"`
-- L87 `interactable: bool = true`
-- L89 `_visual_root: Control`
-- L90 `_visual_scale: float = 1.0`
-- L91 `_hover_anim: float = 0.0`
-- L92 `_hover_time: float = 0.0`
-- L93 `_press_anim: float = 0.0`
-- L95 `_orb_bounds: Control`
-- L96 `_glow: OutlineGlow`
-- L97 `_glow_active: bool = false`
-- L98 `_glow_is_ally: bool = true`
-- L99 `_has_cached_ally_colors: bool = false`
-- L100 `_enemy_colors_applied: bool = false`
-- L101 `_ally_glow_core: Color`
-- L102 `_ally_glow_mid: Color`
-- L103 `_ally_glow_deep: Color`
-- L105 `_portrait_rect: ColorRect`
-- L106 `_portrait_mat: ShaderMaterial`
-- L107 `_has_portrait: bool = false`
-- L109 `_ring_rect: ColorRect`
-- L110 `_ring_mat: ShaderMaterial`
-- L112 `_display_moxie: float = 0.0`
-- L113 `_ready_blend: float = 0.0`
-- L114 `_hover_blend: float = 0.0`
-- L115 `_preview_gain: int = 0`
-- L116 `_was_dead: bool = false`
-- L117 `_is_hovered: bool = false`
-- L118 `_is_pressed: bool = false`
-- L119 `_burst_timer: float = 0.0`
-- L120 `_anim_time: float = 0.0`
+- L83 `unit: Unit`
+- L84 `badge_code: String = "A1"`
+- L85 `interactable: bool = true`
+- L87 `_visual_root: Control`
+- L88 `_visual_scale: float = 1.0`
+- L89 `_hover_anim: float = 0.0`
+- L90 `_hover_time: float = 0.0`
+- L91 `_press_anim: float = 0.0`
+- L93 `_orb_bounds: Control`
+- L94 `_glow: OutlineGlow`
+- L95 `_glow_active: bool = false`
+- L96 `_glow_is_ally: bool = true`
+- L97 `_has_cached_ally_colors: bool = false`
+- L98 `_enemy_colors_applied: bool = false`
+- L99 `_ally_glow_core: Color`
+- L100 `_ally_glow_mid: Color`
+- L101 `_ally_glow_deep: Color`
+- L103 `_portrait_rect: ColorRect`
+- L104 `_portrait_mat: ShaderMaterial`
+- L105 `_has_portrait: bool = false`
+- L107 `_ring_rect: ColorRect`
+- L108 `_ring_mat: ShaderMaterial`
+- L110 `_display_moxie: float = 0.0`
+- L111 `_ready_blend: float = 0.0`
+- L112 `_hover_blend: float = 0.0`
+- L113 `_preview_gain: int = 0`
+- L114 `_was_dead: bool = false`
+- L115 `_is_hovered: bool = false`
+- L116 `_is_pressed: bool = false`
+- L117 `_burst_timer: float = 0.0`
+- L118 `_anim_time: float = 0.0`
 
 Public API:
-- L225-248 `bind_unit(p_unit: Unit, p_badge_code: String, p_portrait: Texture2D = null) -> void`
-- L251-278 `set_portrait(tex: Texture2D = null) -> void`
-- L281-287 `set_preview_gain(amount: int) -> void`
-- L290-294 `set_interactable(enabled: bool) -> void`
-- L297-301 `play_cast_burst() -> void`
-- L307-319 `refresh_accessibility() -> void` — Repaints the motion this orb owns from the accessibility profile: a reduced-motion player gets a still ring and no cast ripple, so a gauge that fills on screen…
+- L223-246 `bind_unit(p_unit: Unit, p_badge_code: String, p_portrait: Texture2D = null) -> void`
+- L249-276 `set_portrait(tex: Texture2D = null) -> void`
+- L279-285 `set_preview_gain(amount: int) -> void`
+- L288-292 `set_interactable(enabled: bool) -> void`
+- L295-299 `play_cast_burst() -> void`
+- L305-317 `refresh_accessibility() -> void` — Repaints the motion this orb owns from the accessibility profile: a reduced-motion player gets a still ring and no cast ripple, so a gauge that fills on screen…
 
 Private:
-- L123-132 `_init`
-- L135-139 `_ready`
-- L142-148 `_build_visual_root`
-- L151-156 `_build_glow_node`
-- L159-170 `_build_portrait_node`
-- L173-186 `_build_ring_node`
-- L189-203 `_notification`
-- L206-222 `_layout_subrects`
-- L322-329 `_on_unit_moxie_changed`
-- L332-333 `_can_click_cast`
-- L336-342 `_should_show_glow`
-- L345-400 `_sync_ring_shader`
-- L403-437 `_sync_glow`
-- L440-441 `_update_cursor`
-- L444-459 `_gui_input`
-- L462-496 `_process`
-- L499-519 `_step_motion`
-- L522-558 `_step_hover_scale`
-- L561-571 `_hover_pop`
-- L574-578 `_apply_visual_transform`
-- L581-584 `_visual_transform`
-- L587-611 `_draw`
-- L614-626 `_draw_cast_ripple`
-- L628-639 `_draw_monogram_fallback`
-- L641-650 `_draw_bezels`
-- L653-664 `_bezel_color`
-- L667-670 `_bezel_alpha`
-- L674-675 `_tint`
+- L121-130 `_init`
+- L133-137 `_ready`
+- L140-146 `_build_visual_root`
+- L149-154 `_build_glow_node`
+- L157-168 `_build_portrait_node`
+- L171-184 `_build_ring_node`
+- L187-201 `_notification`
+- L204-220 `_layout_subrects`
+- L320-327 `_on_unit_moxie_changed`
+- L330-331 `_can_click_cast`
+- L334-340 `_should_show_glow`
+- L343-398 `_sync_ring_shader`
+- L401-435 `_sync_glow`
+- L438-439 `_update_cursor`
+- L442-457 `_gui_input`
+- L460-494 `_process`
+- L497-517 `_step_motion`
+- L520-556 `_step_hover_scale`
+- L559-563 `_apply_visual_transform`
+- L566-569 `_visual_transform`
+- L572-596 `_draw`
+- L599-611 `_draw_cast_ripple`
+- L613-624 `_draw_monogram_fallback`
+- L626-635 `_draw_bezels`
+- L638-649 `_bezel_color`
+- L652-655 `_bezel_alpha`
+- L659-660 `_tint`
 
-Uses: AccessibilityProfile, OutlineGlow, Unit
+Uses: AccessibilityProfile, HoverPopCurve, OutlineGlow, Unit
 Used by: GDTest/AccessibilityProfileCoverageTest.gd, GDTest/BattleEndTest.gd, GDTest/BattleOverlayControllerTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/EnemyUltAuraTest.gd, GDTest/MergeDuringSkillPlaytestTest.gd, GDTest/MoxieOrbHoverTest.gd, GDTest/TooltipInspectionPlaytestTest.gd, Scenes/HUD/BattleOverlayController.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd, Tools/UiInteractionDriver.gd
 Loads: res://Scenes/HUD/MoxieOrbPortrait.gdshader, res://Scenes/HUD/MoxieOrbRing.gdshader, res://Scenes/BattleScene/Assets/icon.svg
 

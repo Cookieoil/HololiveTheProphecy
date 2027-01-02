@@ -3,7 +3,7 @@
 
 [back to the codebase map](CODEBASE_MAP.md)
 
-## Game scripts at a glance (203)
+## Game scripts at a glance (204)
 
 | Script | class_name | lines | role |
 | --- | --- | --- | --- |
@@ -84,7 +84,7 @@
 | [`Managers/TelemetryUploader.gd`](map/Managers/TelemetryUploader.md) | `TelemetryUploader` | 681 | Drains the telemetry outbox to the metric server, in the bac… |
 | [`Scenes/BattleScene/BattleControllerInput.gd`](map/Scenes/BattleScene/BattleControllerInput.md) | `BattleControllerInput` | 519 | Turns a gamepad press into a battle decision, and keeps the… |
 | [`Scenes/BattleScene/BattleHotkeyController.gd`](map/Scenes/BattleScene/BattleHotkeyController.md) | `BattleHotkeyController` | 328 | Turns a key press into a battle decision, and keeps the keyb… |
-| [`Scenes/BattleScene/BattleScene.gd`](map/Scenes/BattleScene/BattleScene.md) | `BattleScene` | 879 | extends GameUI, 2 signal(s), 18 export(s), 67 function(s) |
+| [`Scenes/BattleScene/BattleScene.gd`](map/Scenes/BattleScene/BattleScene.md) | `BattleScene` | 899 | extends GameUI, 2 signal(s), 18 export(s), 69 function(s) |
 | [`Scenes/BattleScene/BattleStage.gd`](map/Scenes/BattleScene/BattleStage.md) | `BattleStage` | 666 | The multi-plane backdrop behind the battle: a far sky, the t… |
 | [`Scenes/BattleScene/CinematicChrome.gd`](map/Scenes/BattleScene/CinematicChrome.md) | `CinematicChrome` | 90 | The scene's combat chrome - the top bar, the card hand, the… |
 | [`Scenes/BattleScene/ConsentGateBinding.gd`](map/Scenes/BattleScene/ConsentGateBinding.md) | `ConsentGateBinding` | 88 | The launch-time telemetry disclosure, and the outbox uploade… |
@@ -94,9 +94,9 @@
 | [`Scenes/BattleScene/DisplayWindowBackend.gd`](map/Scenes/BattleScene/DisplayWindowBackend.md) | `DisplayWindowBackend` | 236 | Every window call one display change makes, in the one order… |
 | [`Scenes/BattleScene/GeneralOptionBinding.gd`](map/Scenes/BattleScene/GeneralOptionBinding.md) | `GeneralOptionBinding` | 288 | Owns the General page of the options window: the LanguageSet… |
 | [`Scenes/BattleScene/HudIntroFade.gd`](map/Scenes/BattleScene/HudIntroFade.md) | `HudIntroFade` | 104 | The battle chrome arriving with the run instead of blinking… |
-| [`Scenes/BattleScene/InventoryBinding.gd`](map/Scenes/BattleScene/InventoryBinding.md) | `InventoryBinding` | 232 | Opens the shared inventory from a top-bar icon button. The b… |
+| [`Scenes/BattleScene/InventoryBinding.gd`](map/Scenes/BattleScene/InventoryBinding.md) | `InventoryBinding` | 252 | Opens the shared inventory from a top-bar icon button. The b… |
 | [`Scenes/BattleScene/PauseMenuBinding.gd`](map/Scenes/BattleScene/PauseMenuBinding.md) | `PauseMenuBinding` | 144 | The pause menu behind the top bar's Settings icon and the Es… |
-| [`Scenes/BattleScene/PileViewerBinding.gd`](map/Scenes/BattleScene/PileViewerBinding.md) | `PileViewerBinding` | 284 | Opens the Deck / Discard pile viewer from the two top-bar st… |
+| [`Scenes/BattleScene/PileViewerBinding.gd`](map/Scenes/BattleScene/PileViewerBinding.md) | `PileViewerBinding` | 267 | Opens the Deck / Discard pile viewer from the two top-bar st… |
 | [`Scenes/BattleScene/RunSaveBinding.gd`](map/Scenes/BattleScene/RunSaveBinding.md) | `RunSaveBinding` | 160 | Offers a stored run at launch, and keeps the run checkpoint… |
 | [`Scenes/BattleScene/StageBinding.gd`](map/Scenes/BattleScene/StageBinding.md) | `StageBinding` | 234 | Owns the multi-plane battle backdrop for one battle: creates… |
 | [`Scenes/BattleScene/UnitInspectorBinding.gd`](map/Scenes/BattleScene/UnitInspectorBinding.md) | `UnitInspectorBinding` | 390 | Owns the unit inspector: its layer, the panel, the sibling g… |
@@ -133,6 +133,7 @@
 | [`Scenes/HUD/GeneralTabView.gd`](map/Scenes/HUD/GeneralTabView.md) | `GeneralTabView` | 365 | The General page of the options window: interface language a… |
 | [`Scenes/HUD/GraphicsTabView.gd`](map/Scenes/HUD/GraphicsTabView.md) | `GraphicsTabView` | 403 | The Graphics page of the options window: fullscreen, monitor… |
 | [`Scenes/HUD/HotkeysTabView.gd`](map/Scenes/HUD/HotkeysTabView.md) | `HotkeysTabView` | 524 | The Hotkeys page of the options window: one keycap per actio… |
+| [`Scenes/HUD/HoverPopCurve.gd`](map/Scenes/HUD/HoverPopCurve.md) | `HoverPopCurve` | 82 | The one hover pop the Moxie orb and the clickable top-bar it… |
 | [`Scenes/HUD/HudTooltip.gd`](map/Scenes/HUD/HudTooltip.md) | `HudTooltip` | 136 | Marks a top-bar widget (or the Debug button) as one that des… |
 | [`Scenes/HUD/HudTooltipOverlay.gd`](map/Scenes/HUD/HudTooltipOverlay.md) | `HudTooltipOverlay` | 334 | Draws every hover tooltip in the game on the board's own can… |
 | [`Scenes/HUD/HudValues.gd`](map/Scenes/HUD/HudValues.md) | `HudValues` | 33 | Shared HUD helpers for percent conversion and fade-in tweens… |
@@ -149,7 +150,7 @@
 | [`Scenes/HUD/InventoryTooltipBuilder.gd`](map/Scenes/HUD/InventoryTooltipBuilder.md) | `InventoryTooltipBuilder` | 193 | The rich card the hover slab draws for one item - a placed t… |
 | [`Scenes/HUD/ItemShapeIcon.gd`](map/Scenes/HUD/ItemShapeIcon.md) | `ItemShapeIcon` | 141 | A polyomino silhouette at a fixed cell size: the footprint a… |
 | [`Scenes/HUD/KeywordTooltipStack.gd`](map/Scenes/HUD/KeywordTooltipStack.md) | `KeywordTooltipStack` | 378 | The glossary cards chained beside an open skill callout. One… |
-| [`Scenes/HUD/MoxieOrbUI.gd`](map/Scenes/HUD/MoxieOrbUI.md) | `MoxieOrbUI` | 677 | extends Control, 3 signal(s), 1 export(s), 34 function(s) |
+| [`Scenes/HUD/MoxieOrbUI.gd`](map/Scenes/HUD/MoxieOrbUI.md) | `MoxieOrbUI` | 662 | extends Control, 3 signal(s), 1 export(s), 33 function(s) |
 | [`Scenes/HUD/OutlineGlow.gd`](map/Scenes/HUD/OutlineGlow.md) | `OutlineGlow` | 261 | outer light border with scrolling sub-surface energy texture… |
 | [`Scenes/HUD/PauseMenuOverlay.gd`](map/Scenes/HUD/PauseMenuOverlay.md) | `PauseMenuOverlay` | 145 | The pause menu: the short stack of actions a player reaches… |
 | [`Scenes/HUD/PileViewerPopup.gd`](map/Scenes/HUD/PileViewerPopup.md) | `PileViewerPopup` | 606 | The Deck / Discard pile viewer, opened from the two top-bar… |
@@ -211,7 +212,7 @@
 | [`Tools/validate_gameData.gd`](map/Tools/validate_gameData.md) | `GameDataValidatorRunner` | 366 | Headless, offline validator for the whole game-data pipeline… |
 | [`Tools/xlsx_reader.gd`](map/Tools/xlsx_reader.md) | `XlsxReader` | 172 | Reads an .xlsx workbook (a zip of XML parts) into { sheet_na… |
 
-## Tests at a glance (143)
+## Tests at a glance (144)
 
 | Script | class_name | lines | role |
 | --- | --- | --- | --- |
@@ -343,6 +344,7 @@
 | [`GDTest/TooltipInspectionPlaytestTest.gd`](map/GDTest/TooltipInspectionPlaytestTest.md) | `TooltipInspectionPlaytestTest` | 546 | Drives the player's own route through the shipped scene for… |
 | [`GDTest/TooltipInspectionStateTest.gd`](map/GDTest/TooltipInspectionStateTest.md) | `TooltipInspectionStateTest` | 261 | Locks the tooltip's lifecycle down: when a hovered callout m… |
 | [`GDTest/TooltipSettingsTest.gd`](map/GDTest/TooltipSettingsTest.md) | `TooltipSettingsTest` | 98 | Locks the TooltipSettings record and the TooltipProfile mirr… |
+| [`GDTest/TopBarHoverPopTest.gd`](map/GDTest/TopBarHoverPopTest.md) | `TopBarHoverPopTest` | 216 | Locks the top bar's one hover language: the four items that… |
 | [`GDTest/TranslationLoaderTest.gd`](map/GDTest/TranslationLoaderTest.md) | `TranslationLoaderTest` | 179 | Locks the runtime translation loader: the `.po` parser, the… |
 | [`GDTest/TriageParserTest.gd`](map/GDTest/TriageParserTest.md) | `TriageParserTest` | 191 | Locks the task-intake rules (Tools/TriageParser.gd): every t… |
 | [`GDTest/TurnLoopTest.gd`](map/GDTest/TurnLoopTest.md) | `TurnLoopTest` | 696 | Locks the turn machine in Managers/GameManager.gd: the eight… |

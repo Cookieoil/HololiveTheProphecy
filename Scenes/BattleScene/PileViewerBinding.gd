@@ -6,8 +6,8 @@ extends RefCounted
 ## and never writes to either, so opening the viewer cannot change the next draw.
 ##
 ## A stat that opens something says so the way the bar's icon buttons do: it takes a slight
-## white tint and lifts 6% under the pointer, and settles back when the pointer leaves. The
-## brightening is neutral, so the art keeps its own colour. The lift is also the viewer's own
+## white tint and pops up under the pointer, and settles back when the pointer leaves. The
+## brightening is neutral, so the art keeps its own colour. The pop is also the viewer's own
 ## state - the stat stays up while its pile is on screen, so the player can see which of the
 ## two lists is open after the pointer has moved onto the panel.
 ##
@@ -33,17 +33,15 @@ const POPUP_SCENE: PackedScene = preload("res://Scenes/HUD/PileViewerPopup.tscn"
 ## The two top-bar widgets that open a pile, resolved from the scene root by `setup`.
 const DECK_STAT_PATH: String = "HUD/TopBar/Margin/HBox/CenterGroup/DeckStat"
 const DISCARD_STAT_PATH: String = "HUD/TopBar/Margin/HBox/CenterGroup/DiscardStat"
-## The lift a stat wears while the pointer is on it or its pile is open, so the top bar
-## answers the pointer with one hover language.
-const HOVER_SCALE: float = 1.06
+## The scale a stat wears while the pointer is on it or its pile is open, so the top bar
+## answers the pointer with one hover language (HoverPopCurve's two-phase pop).
+const HOVER_SCALE: float = HoverPopCurve.ICON_HOVER_SCALE
 ## A slight white tint while the stat is up - the same neutral lift the top-bar icon buttons
 ## wear under the pointer (BattleScene's ICON_BUTTON_HOVER_TINT). Kept as a literal here
 ## because BattleScene already reaches this binding through BattleOverlayController, and
 ## reading its const would close that loop into a cyclic class reference. The two values must
 ## stay the same.
 const HOVER_TINT: Color = Color(1.25, 1.25, 1.25, 1.0)
-## How long the lift takes to settle in and out.
-const HOVER_FADE_TIME: float = 0.09
 #endregion
 
 #region Public Variables
@@ -225,24 +223,9 @@ func _fade_stat(stat: Control, lit: bool, instant: bool) -> void:
 		return
 
 	var animation: Tween = _deck_tween if stat == _deck_stat else _discard_tween
-	if animation != null and animation.is_valid():
-		animation.kill()
-	var target_scale: Vector2 = Vector2.ONE * (HOVER_SCALE if lit else 1.0)
-	var target_tint: Color = HOVER_TINT if lit else Color.WHITE
-	_centre_pivot(stat)
-	if instant:
-		animation = null
-		stat.scale = target_scale
-		stat.modulate = target_tint
-	else:
-		var duration: float = AccessibilityProfile.motion_duration(HOVER_FADE_TIME)
-		animation = stat.create_tween()
-		animation.set_parallel(true)
-		animation.tween_property(stat, "scale", target_scale, duration) \
-			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		animation.tween_property(stat, "modulate", target_tint, duration) \
-			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-
+	animation = HoverPopCurve.tween_control(
+		stat, lit, HOVER_SCALE, HOVER_TINT, "modulate", animation, instant
+	)
 	if stat == _deck_stat:
 		_deck_tween = animation
 	else:

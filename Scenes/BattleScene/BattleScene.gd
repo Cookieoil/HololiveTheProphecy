@@ -121,6 +121,7 @@ var _awaiting_player_action: bool = false
 var _give_up_pending: bool = false
 var _intent_cache: Dictionary[Unit, Dictionary] = {}
 var _message_tween: Tween
+var _icon_hover_tweens: Dictionary[Button, Tween] = {}
 
 signal action_decided(action_dict: Dictionary)
 signal unit_selected_for_target(unit: Unit)
@@ -134,7 +135,8 @@ const HOTKEY_FLAG: String = "combat_hotkeys"
 ## Staged feature flag that bounds gamepad play (Core/FeatureFlags.gd).
 const CONTROLLER_FLAG: String = "controller_support"
 ## The top bar's icon button draws no button chrome (see BattleScene.tscn), so hovering brightens
-## its icon instead, the cue the ultimate orbs give their portrait. White is the resting state.
+## its icon and pops it up the way a Moxie orb does, the cue the ultimate orbs give their
+## portrait. White is the resting state.
 const ICON_BUTTON_HOVER_TINT: Color = Color(1.25, 1.25, 1.25)
 
 func _ready() -> void:
@@ -291,8 +293,26 @@ func _update_top_bar(state: GameState) -> void:
 
 
 func _setup_icon_button_hover(button: Button) -> void:
-	button.mouse_entered.connect(func() -> void: button.self_modulate = ICON_BUTTON_HOVER_TINT)
-	button.mouse_exited.connect(func() -> void: button.self_modulate = Color.WHITE)
+	if button == null or not is_instance_valid(button):
+		return
+	button.pivot_offset = button.size * 0.5
+	button.resized.connect(_on_icon_button_resized.bind(button))
+	button.mouse_entered.connect(_on_icon_button_hovered.bind(button, true))
+	button.mouse_exited.connect(_on_icon_button_hovered.bind(button, false))
+
+
+func _on_icon_button_resized(button: Button) -> void:
+	button.pivot_offset = button.size * 0.5
+
+
+func _on_icon_button_hovered(button: Button, hovered: bool) -> void:
+	var existing: Tween = null
+	if _icon_hover_tweens.has(button):
+		existing = _icon_hover_tweens[button]
+	_icon_hover_tweens[button] = HoverPopCurve.tween_control(
+		button, hovered, HoverPopCurve.ICON_HOVER_SCALE, ICON_BUTTON_HOVER_TINT,
+		"self_modulate", existing
+	)
 
 
 func show_enemy_intents(intents: Array[EnemyIntent]) -> void:

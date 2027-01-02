@@ -70,13 +70,11 @@ const RING_FLOW_SPEED: float = 0.42
 const HOVER_READY_SCALE: float = 1.10
 const HOVER_SCALE: float = 1.07
 const PRESS_SCALE: float = 0.94
-## Phase 1 snaps HOVER_SNAP_SHARE of the growth in HOVER_SNAP_DURATION seconds, phase 2
-## glides the rest over HOVER_SETTLE_DURATION, so the pop lands almost full then creeps in.
-const HOVER_SNAP_DURATION: float = 0.045
-const HOVER_SNAP_SHARE: float = 0.75
-const HOVER_SETTLE_DURATION: float = 0.22
-const HOVER_PRESS_DURATION: float = 0.06
-const HOVER_EXIT_DURATION: float = 0.14
+## The medallion pops in HoverPopCurve's two phases (a fast snap, then a slow glide), the
+## same pop the clickable top bar wears; only the press dip and exit are the orb's own.
+const HOVER_SNAP_DURATION: float = HoverPopCurve.SNAP_DURATION
+const HOVER_PRESS_DURATION: float = HoverPopCurve.PRESS_DURATION
+const HOVER_EXIT_DURATION: float = HoverPopCurve.EXIT_DURATION
 ## How fast the ring's hover glow ramps, in blend units per second.
 const HOVER_BLEND_RATE: float = 26.0
 
@@ -537,7 +535,7 @@ func _step_hover_scale(delta: float) -> bool:
 	var wants_hover: bool = _is_hovered and unit != null and not unit.is_dead
 	if wants_hover:
 		_hover_time += delta
-		_hover_anim = maxf(_hover_anim, _hover_pop(_hover_time))
+		_hover_anim = maxf(_hover_anim, HoverPopCurve.sample(_hover_time))
 	else:
 		_hover_time = 0.0
 		_hover_anim = move_toward(_hover_anim, 0.0, delta / HOVER_EXIT_DURATION)
@@ -556,19 +554,6 @@ func _step_hover_scale(delta: float) -> bool:
 	_visual_scale = next_scale
 	_apply_visual_transform()
 	return true
-
-
-func _hover_pop(t: float) -> float:
-	if t <= 0.0:
-		return 0.0
-	if t < HOVER_SNAP_DURATION:
-		var snap: float = t / HOVER_SNAP_DURATION
-		return HOVER_SNAP_SHARE * (1.0 - (1.0 - snap) * (1.0 - snap))
-	var glide: float = clampf(
-		(t - HOVER_SNAP_DURATION) / HOVER_SETTLE_DURATION, 0.0, 1.0
-	)
-	var left: float = 1.0 - glide
-	return HOVER_SNAP_SHARE + (1.0 - HOVER_SNAP_SHARE) * (1.0 - left * left)
 
 
 func _apply_visual_transform() -> void:

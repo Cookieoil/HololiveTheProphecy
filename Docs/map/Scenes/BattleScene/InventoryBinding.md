@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/BattleScene/InventoryBinding.gd` — `class_name InventoryBinding` extends `RefCounted`
 
-`232` lines · [back to the map](../../../CODEBASE_MAP.md)
+`252` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Opens the shared inventory from a top-bar icon button. The button is built here rather than added to `Scenes/BattleScene/BattleScene.tscn`, so the scene stays t…
 
@@ -30,28 +30,31 @@ State:
 - L54 `game_manager: GameManager` — The run whose bag the window shows. Set by BattleOverlayController.setup().
 - L58 `_root: Node`
 - L59 `_hotkey: String = ""`
+- L60 `_hovered: bool = false`
+- L61 `_hover_tween: Tween`
 
 Public API:
-- L65-79 `setup(root: Node) -> void` — Wires the window to the scene root and adds the top-bar button that opens it.
-- L85-92 `open() -> bool` — Opens the window for the current run. False when the flag is off, the run is gone or the window is already open.
-- L98-101 `toggle() -> void` — Opens the shared inventory when it is closed and closes it when it is open. The Inventory button and the inventory hotkey both land here, so the two routes can…
-- L106-110 `close_if_open() -> bool` — Closes the window when it is open. True when there was one to close, so the scene can spend an Escape on it instead of passing it on to the board.
-- L114-115 `is_open() -> bool` — True while the window is on screen.
-- L120-125 `refresh(state: GameState) -> void` — Re-reads the run: pushes the current bag into an open window and turns the button on or off for this run's flag. Called on every state change, so a bag granted…
-- L130-132 `set_hotkey_label(hotkey: String) -> void` — Re-titles the button's tooltip from the live binding, so the icon names the key that opens the same window. The scene calls this whenever the bindings change.
+- L67-81 `setup(root: Node) -> void` — Wires the window to the scene root and adds the top-bar button that opens it.
+- L87-95 `open() -> bool` — Opens the window for the current run. False when the flag is off, the run is gone or the window is already open.
+- L101-104 `toggle() -> void` — Opens the shared inventory when it is closed and closes it when it is open. The Inventory button and the inventory hotkey both land here, so the two routes can…
+- L109-114 `close_if_open() -> bool` — Closes the window when it is open. True when there was one to close, so the scene can spend an Escape on it instead of passing it on to the board.
+- L118-119 `is_open() -> bool` — True while the window is on screen.
+- L124-129 `refresh(state: GameState) -> void` — Re-reads the run: pushes the current bag into an open window and turns the button on or off for this run's flag. Called on every state change, so a bag granted…
+- L134-136 `set_hotkey_label(hotkey: String) -> void` — Re-titles the button's tooltip from the live binding, so the icon names the key that opens the same window. The scene calls this whenever the bindings change.
 
 Private:
-- L136-160 `_build_button`
-- L163-179 `_apply_tooltip`
-- L182-183 `_active`
-- L187-196 `_apply_interaction`
-- L199-202 `_state`
-- L206-209 `_on_button_pressed`
-- L212-217 `_on_button_hovered`
-- L220-224 `_on_inventory_changed`
-- L227-230 `_on_popup_closed`
+- L140-165 `_build_button`
+- L168-184 `_apply_tooltip`
+- L187-188 `_active`
+- L192-205 `_apply_interaction`
+- L208-215 `_refresh_hover`
+- L218-221 `_state`
+- L225-228 `_on_button_pressed`
+- L231-237 `_on_button_hovered`
+- L240-244 `_on_inventory_changed`
+- L247-250 `_on_popup_closed`
 
-Uses: FeatureFlags, GameManager, GameState, HotkeySettings, HudTooltipOverlay, InventoryPopup, TranslationLoader, UiLayers
-Used by: GDTest/HudTooltipTest.gd, GDTest/InventoryDragPlaytestTest.gd, GDTest/InventoryGuardPlaytestTest.gd, GDTest/InventoryInspectorPlaytestTest.gd, GDTest/InventoryModalPlaytestTest.gd, GDTest/InventoryPlaytestTest.gd, GDTest/InventoryViewportPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, Scenes/BattleScene/BattleHotkeyController.gd, Scenes/HUD/BattleOverlayController.gd
+Uses: FeatureFlags, GameManager, GameState, HotkeySettings, HoverPopCurve, HudTooltipOverlay, InventoryPopup, TranslationLoader, UiLayers
+Used by: GDTest/HudTooltipTest.gd, GDTest/InventoryDragPlaytestTest.gd, GDTest/InventoryGuardPlaytestTest.gd, GDTest/InventoryInspectorPlaytestTest.gd, GDTest/InventoryModalPlaytestTest.gd, GDTest/InventoryPlaytestTest.gd, GDTest/InventoryViewportPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, GDTest/TopBarHoverPopTest.gd, Scenes/BattleScene/BattleHotkeyController.gd, Scenes/HUD/BattleOverlayController.gd
 Loads: res://Scenes/HUD/InventoryPopup.tscn, res://Scenes/BattleScene/Assets/icon.svg
 
