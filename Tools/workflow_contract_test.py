@@ -1789,6 +1789,20 @@ check(
     and 'gh pr merge "$pr" --auto --merge' in update_open,
     (supabase_guard.group("body") if supabase_guard else update_open[-400:]),
 )
+supabase_moved_set = re.search(
+    r'if \[ -n "\$\(git diff --name-only -- \.github/workflows/server_e2e\.yml\)" \]; then'
+    r"(?P<body>.*?)\n\s+fi\n",
+    update_open,
+    re.S,
+)
+check(
+    "Update Pinned Tools sets supabase_moved=true inside the server_e2e.yml diff block before the commit",
+    supabase_moved_set is not None
+    and "supabase_moved=true" in supabase_moved_set.group("body")
+    and update_open.index("supabase_moved=false") < supabase_moved_set.start()
+    and supabase_moved_set.start() < update_open.index('git commit -m "$title"'),
+    update_open[-500:],
+)
 check(
     "Update Pinned Tools disarms a previously armed auto-merge before force-pushing",
     'gh pr list --head "$branch" --state open --json autoMergeRequest' in update_open
@@ -2589,18 +2603,19 @@ check(
 
 windows_nightly = read_workflow("windows_nightly.yml")
 windows_suites = job_block(windows_nightly, "suites")
+windows_suites_code = "\n".join(non_comment_lines(windows_suites))
 windows_alert = job_block(windows_nightly, "nightly-alert")
 windows_alert_issue = dict(step_blocks(windows_alert)).get("Open or update the failure issue", "")
 check(
     "windows_nightly runs GDTest and the tooling suites on windows-latest through run_godot.ps1",
-    "    runs-on: windows-latest" in windows_suites
+    "    runs-on: windows-latest" in windows_suites_code
     and "pwsh -File Tools/run_godot.ps1 --headless --path . --script res://Tools/check_scripts.gd"
-    in windows_suites
+    in windows_suites_code
     and "pwsh -File Tools/run_godot.ps1 --headless --path . -s res://addons/gdUnit4/bin/GdUnitCmdTool.gd -a res://GDTest -c --ignoreHeadlessMode"
-    in windows_suites
-    and "python $suite" in windows_suites
-    and 'if ($LASTEXITCODE -ne 0) { throw "suite failed: $suite' in windows_suites,
-    windows_suites[:400],
+    in windows_suites_code
+    and "python $suite" in windows_suites_code
+    and 'if ($LASTEXITCODE -ne 0) { throw "suite failed: $suite' in windows_suites_code,
+    windows_suites_code[:400],
 )
 validate_suite_names = set(
     re.findall(
@@ -2609,7 +2624,7 @@ validate_suite_names = set(
     )
 )
 windows_suite_names = set(
-    re.findall(r"Tools/[A-Za-z0-9_]+_test\.py", "\n".join(non_comment_lines(windows_suites)))
+    re.findall(r"Tools/[A-Za-z0-9_]+_test\.py", windows_suites_code)
 )
 check(
     "windows_nightly runs the exact Python tooling suite list validate runs",

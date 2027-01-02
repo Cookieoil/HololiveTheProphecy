@@ -185,10 +185,16 @@ def fake_run(*args, **kwargs) -> _FailedRun:
     return _FailedRun()
 
 
+def stub_shell() -> str:
+    return "pwsh"
+
+
+pwsh_lint.find_shell = stub_shell
 pwsh_lint.subprocess.run = fake_run
 scene({"Tools/good.ps1": "$ok = 1\n"})
 code, output = run()
 pwsh_lint.subprocess.run = real_run
+pwsh_lint.find_shell = real_find_shell
 check(
     "a parser run that exits non-zero with no findings fails closed",
     code == 1 and "failed to run" in output,
