@@ -188,7 +188,7 @@ check(
     "a shipped addon's plugin.cfg becomes a versioned library component",
     controller.get("version") == "3.1.8"
     and controller.get("purl") == "pkg:generic/controller-icons@3.1.8"
-    and controller.get("authors") == [{"name": "rsubtil"}],
+    and controller.get("author") == "rsubtil",
     f"{controller}",
 )
 steam = next(

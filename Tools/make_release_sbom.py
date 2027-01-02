@@ -86,7 +86,7 @@ def _addon_component(directory: pathlib.Path) -> dict:
     component["bom-ref"] = f"{slug}@{version}"
     component["purl"] = f"pkg:generic/{slug}@{version}"
     if cfg.get("author"):
-        component["authors"] = [{"name": cfg["author"]}]
+        component["author"] = cfg["author"]
     if cfg.get("description"):
         component["description"] = cfg["description"]
     return component
