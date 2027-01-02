@@ -130,12 +130,12 @@ def _iter_scripts(root: pathlib.Path):
 
 
 ## Paths travel as JSON so a space or quote cannot alter the command; parse errors come back
-## tab-separated so the Python side maps them to the repository-relative paths it iterates.
+## tab-separated for the Python side. 5.1 pipes a JSON array as one object, so assign before @().
 PARSE_SCRIPT = (
     "$ErrorActionPreference = 'Stop'\n"
-    "$paths = @($env:PWSH_LINT_FILES | ConvertFrom-Json)\n"
+    "$parsed = ConvertFrom-Json $env:PWSH_LINT_FILES\n"
     "$failed = $false\n"
-    "foreach ($path in $paths) {\n"
+    "foreach ($path in @($parsed)) {\n"
     "  $tokens = $null; $parseErrors = $null\n"
     "  [void][System.Management.Automation.Language.Parser]::ParseFile("
     "$path, [ref]$tokens, [ref]$parseErrors)\n"

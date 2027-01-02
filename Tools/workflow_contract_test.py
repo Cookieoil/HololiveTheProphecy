@@ -1163,6 +1163,7 @@ recover_egress_jobs = (
     ("update_pinned_tools.yml", "update-recover"),
     ("sync_localization.yml", "sync-recover"),
     ("triage.yml", "intake-recover"),
+    ("update_pr_branches.yml", "update-recover"),
 )
 harden_blocked.extend(
     (workflow_name, job_name, ["github.com:443", "api.github.com:443"])
@@ -1351,14 +1352,24 @@ check(
     and "--body-file review.md --edit-last --create-if-none" in validate
     and "gh pr comment ${{" not in validate,
 )
+anti_slop_step = dict(step_blocks(validate_static)).get("Anti-slop diff (pull request)", "")
+mutation_step = dict(step_blocks(job_block(validate, "headless"))).get(
+    "Diff mutation check (pull request)", ""
+)
+anti_slop_run = "\n".join(non_comment_lines(anti_slop_step))
+mutation_run = "\n".join(non_comment_lines(mutation_step))
 check(
     "the anti-slop diff and mutation steps read the pull request and merge-queue base shas from env",
     validate.count("PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}") == 2
     and validate.count("MERGE_BASE_SHA: ${{ github.event.merge_group.base_sha }}") == 2
     and validate.count('base="${PR_BASE_SHA:-${MERGE_BASE_SHA:-}}"') == 2
     and validate.count("if: github.event_name == 'pull_request' || github.event_name == 'merge_group'") == 2
+    and 'python3 Tools/line_godot_slop.py --diff --base "$base"' in anti_slop_run
+    and "python3 Tools/mutate_diff.py \\" in mutation_run
+    and '--base "$base"' in mutation_run
     and "--base ${{ github.event.pull_request.base.sha }}" not in validate
     and "--base ${{ github.event.merge_group.base_sha }}" not in validate,
+    f"anti_slop={anti_slop_run[:200]} mutation={mutation_run[:200]}",
 )
 balance = read_workflow("balance_sim.yml")
 check(
@@ -1931,18 +1942,55 @@ for workflow_name, issue_prefix in deploy_recover_cases:
 
 # self-healing alerts: a clean scheduled run closes the tracking issue its alert job opened
 recover_cases = (
-    ("release_client.yml", "nightly-alert", "nightly-recover", "Nightly release rehearsal failed"),
-    ("windows_nightly.yml", "nightly-alert", "nightly-recover", "Windows nightly CI failed"),
-    ("balance_sim.yml", "nightly-alert", "nightly-recover", "Nightly balance fuzz failed"),
-    ("scorecard.yml", "alert", "recover", "OpenSSF Scorecard failed"),
-    ("codeql.yml", "alert", "recover", "CodeQL scan failed"),
-    ("update_pinned_tools.yml", "update-alert", "update-recover", "Pinned tool bump failed"),
-    ("sync_localization.yml", "sync-alert", "sync-recover", "Sync Localization failed"),
-    ("triage.yml", "intake-alert", "intake-recover", "Task intake failed"),
-    ("update_pr_branches.yml", "update-alert", "update-recover", "Update PR Branches failed"),
+    (
+        "release_client.yml", "nightly-alert", "nightly-recover", "Nightly release rehearsal failed",
+        (
+            "if: ${{ !cancelled() && github.event_name == 'schedule' "
+            "&& needs.version.result == 'success' && needs.build.result == 'success' "
+            "&& needs.windows-smoke.result == 'success' && needs.web-smoke.result == 'success' }}"
+        ),
+    ),
+    (
+        "windows_nightly.yml", "nightly-alert", "nightly-recover", "Windows nightly CI failed",
+        (
+            "if: ${{ !cancelled() && github.event_name == 'schedule' "
+            "&& needs.version.result == 'success' && needs.suites.result == 'success' }}"
+        ),
+    ),
+    (
+        "balance_sim.yml", "nightly-alert", "nightly-recover", "Nightly balance fuzz failed",
+        "if: ${{ !cancelled() && github.event_name == 'schedule' && needs.sweep.result == 'success' }}",
+    ),
+    (
+        "scorecard.yml", "alert", "recover", "OpenSSF Scorecard failed",
+        "if: ${{ !cancelled() && needs.analysis.result == 'success' }}",
+    ),
+    (
+        "codeql.yml", "alert", "recover", "CodeQL scan failed",
+        (
+            "if: ${{ !cancelled() && github.event_name != 'pull_request' "
+            "&& github.event_name != 'merge_group' && needs.analyze.result == 'success' }}"
+        ),
+    ),
+    (
+        "update_pinned_tools.yml", "update-alert", "update-recover", "Pinned tool bump failed",
+        "if: ${{ !cancelled() && github.event_name == 'schedule' && needs.update.result == 'success' }}",
+    ),
+    (
+        "sync_localization.yml", "sync-alert", "sync-recover", "Sync Localization failed",
+        "if: ${{ !cancelled() && needs.sync.result == 'success' }}",
+    ),
+    (
+        "triage.yml", "intake-alert", "intake-recover", "Task intake failed",
+        "if: ${{ !cancelled() && needs.intake.result == 'success' }}",
+    ),
+    (
+        "update_pr_branches.yml", "update-alert", "update-recover", "Update PR Branches failed",
+        "if: ${{ !cancelled() && needs.update.result == 'success' }}",
+    ),
 )
 EVENT_GUARD = re.compile(r"github\.event_name\s*(==|!=)\s*'(\w+)'")
-for workflow_name, alert_job, recover_job, issue_prefix in recover_cases:
+for workflow_name, alert_job, recover_job, issue_prefix, recover_if in recover_cases:
     alert_block = job_block(read_workflow(workflow_name), alert_job)
     recover_block = job_block(read_workflow(workflow_name), recover_job)
     recover_step = dict(step_blocks(recover_block)).get("Close the failure issue", "")
@@ -1973,7 +2021,7 @@ for workflow_name, alert_job, recover_job, issue_prefix in recover_cases:
         and len(alert_conditions) == 1
         and bool(needed)
         and f"needs: [{', '.join(needed)}]" in recover_block
-        and all(f"needs.{name}.result == 'success'" in recover_conditions[0] for name in needed)
+        and recover_conditions[0] == "    " + recover_if
         and set(EVENT_GUARD.findall(alert_conditions[0]))
         == set(EVENT_GUARD.findall(recover_conditions[0])),
         f"alert={(alert_conditions or [''])[0][:200]} recover={(recover_conditions or [''])[0][:200]}",
@@ -2557,10 +2605,12 @@ check(
 validate_suite_names = set(
     re.findall(
         r"Tools/[A-Za-z0-9_]+_test\.py",
-        dict(step_blocks(validate_static))["Python tooling tests"],
+        "\n".join(non_comment_lines(dict(step_blocks(validate_static))["Python tooling tests"])),
     )
 )
-windows_suite_names = set(re.findall(r"Tools/[A-Za-z0-9_]+_test\.py", windows_suites))
+windows_suite_names = set(
+    re.findall(r"Tools/[A-Za-z0-9_]+_test\.py", "\n".join(non_comment_lines(windows_suites)))
+)
 check(
     "windows_nightly runs the exact Python tooling suite list validate runs",
     bool(validate_suite_names) and validate_suite_names == windows_suite_names,

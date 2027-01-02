@@ -195,6 +195,28 @@ check(
     output,
 )
 
+legacy_powershell = shutil.which("powershell")
+if legacy_powershell:
+    def legacy_shell() -> str:
+        return legacy_powershell or ""
+
+    pwsh_lint.find_shell = legacy_shell
+    scene({
+        "Tools/good.ps1": "$ok = 1\n",
+        "Tools/also-good.ps1": "$ok = 2\n",
+        "Tools/broken.ps1": "$ok = 1\nif ($true) {\n",
+    })
+    code, output = run()
+    pwsh_lint.find_shell = real_find_shell
+    check(
+        "a multi-file tree parses under Windows PowerShell 5.1, reporting only the broken script",
+        code == 1
+        and output.count("ERROR") == 1
+        and "Tools/broken.ps1:" in output
+        and "unexpected output" not in output,
+        output,
+    )
+
 
 # ------------------------------------------------------------ end to end, not reads
 GOOD = (
