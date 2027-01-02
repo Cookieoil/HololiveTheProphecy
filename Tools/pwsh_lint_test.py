@@ -14,6 +14,9 @@ The interesting cases are the ones that look like a read and are not (a comment,
 message, a `<# ... #>` block) and the ones that look like something else and are (a double-quoted
 interpolation, the .NET getter, the `Env:` provider), so each is pinned against a scratch tree this
 suite writes, then the repository itself is judged the same way.
+
+The same gate parses every script with PowerShell's own AST parser, so a syntax error in a script
+that never reads `$env:OS` is pinned too - a broken branch nobody executes must still fail here.
 """
 
 from __future__ import annotations
@@ -134,6 +137,65 @@ code, output = run()
 check("every read is reported, not just the first", output.count("ERROR") == 2, output)
 
 
+# SYNTAX: a broken script that never reads $env:OS must still fail the gate.
+if pwsh_lint.find_shell():
+    scene({"Tools/broken.ps1": "$ok = 1\nif ($true) {\n  Write-Output 'unclosed'\n"})
+    code, output = run()
+    check(
+        "a script that does not parse is refused even when it never reads $env:OS",
+        code == 1 and "Tools/broken.ps1:2" in output and "syntax error" in output,
+        output,
+    )
+
+    scene({"Tools/broken.ps1": "Write-Output 'unterminated\n"})
+    code, output = run()
+    check(
+        "an unterminated string is refused at its own line",
+        code == 1 and "Tools/broken.ps1:1" in output and "syntax error" in output,
+        output,
+    )
+
+real_find_shell = pwsh_lint.find_shell
+
+
+def no_shell() -> str:
+    return ""
+
+
+pwsh_lint.find_shell = no_shell
+scene({"Tools/good.ps1": "$ok = 1\n"})
+code, output = run()
+pwsh_lint.find_shell = real_find_shell
+check(
+    "the syntax parse announces its skip where no shell is on PATH",
+    code == 0 and "syntax parse skipped" in output,
+    output,
+)
+
+real_run = pwsh_lint.subprocess.run
+
+
+class _FailedRun:
+    returncode = 2
+    stdout = ""
+    stderr = "parser failed"
+
+
+def fake_run(*args, **kwargs) -> _FailedRun:
+    return _FailedRun()
+
+
+pwsh_lint.subprocess.run = fake_run
+scene({"Tools/good.ps1": "$ok = 1\n"})
+code, output = run()
+pwsh_lint.subprocess.run = real_run
+check(
+    "a parser run that exits non-zero with no findings fails closed",
+    code == 1 and "failed to run" in output,
+    output,
+)
+
+
 # ------------------------------------------------------------ end to end, not reads
 GOOD = (
     "$ErrorActionPreference = 'Stop'\n"
@@ -187,6 +249,12 @@ check("the walker finds the repository's PowerShell", checked >= 10, f"{checked}
 check(
     "this repository passes its own gate",
     pwsh_lint.lint(REPO_ROOT) == 0,
+    "run `python Tools/pwsh_lint.py` for the detail",
+)
+check(
+    "every repository script parses in PowerShell's AST parser",
+    pwsh_lint.find_shell() == ""
+    or not pwsh_lint._syntax_errors(REPO_ROOT, list(pwsh_lint._iter_scripts(REPO_ROOT))),
     "run `python Tools/pwsh_lint.py` for the detail",
 )
 

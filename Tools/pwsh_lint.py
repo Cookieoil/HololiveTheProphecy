@@ -19,6 +19,12 @@ the other half of the fix: `Tools/preflight.ps1` and `Tools/bg_run.ps1` set it f
 the children they launch - python, ruff, godot, a job's own command - inherit the true host instead
 of what the shell was handed.
 
+The gate also parses every first-party script with PowerShell's own AST parser
+(`[System.Management.Automation.Language.Parser]::ParseFile`) in one shell, so a syntax error in a
+branch no suite executes fails here instead of on the day that branch finally runs. `pwsh` (or
+`powershell` where `pwsh` is absent) supplies the parser; where neither is on PATH the parse step
+prints that it was skipped rather than passing as if it had run.
+
 Usage:
     python Tools/pwsh_lint.py            # repo root inferred from this file
     python Tools/pwsh_lint.py --root .   # explicit root
@@ -29,8 +35,12 @@ Exit codes: 0 clean, 1 at least one violation.
 from __future__ import annotations
 
 import argparse
+import json
+import os
 import pathlib
 import re
+import shutil
+import subprocess
 import sys
 
 # Package managers and scratch space are never first-party, and the one PowerShell file a naive walk
@@ -119,13 +129,74 @@ def _iter_scripts(root: pathlib.Path):
         yield path
 
 
-def lint(root: pathlib.Path) -> int:
-    """Judge every first-party `.ps1`; returns 0 when none reads the inherited host."""
+## Paths travel as JSON so a space or quote cannot alter the command; parse errors come back
+## tab-separated so the Python side maps them to the repository-relative paths it iterates.
+PARSE_SCRIPT = (
+    "$ErrorActionPreference = 'Stop'\n"
+    "$paths = @($env:PWSH_LINT_FILES | ConvertFrom-Json)\n"
+    "$failed = $false\n"
+    "foreach ($path in $paths) {\n"
+    "  $tokens = $null; $parseErrors = $null\n"
+    "  [void][System.Management.Automation.Language.Parser]::ParseFile("
+    "$path, [ref]$tokens, [ref]$parseErrors)\n"
+    "  foreach ($parseError in $parseErrors) {\n"
+    '    Write-Output ("{0}\t{1}\t{2}\t{3}" -f $path, '
+    "$parseError.Extent.StartLineNumber, $parseError.Extent.StartColumnNumber, "
+    "$parseError.Message)\n"
+    "    $failed = $true\n"
+    "  }\n"
+    "}\n"
+    "if ($failed) { exit 1 }\n"
+)
+
+
+def find_shell() -> str:
+    """The shell whose parser judges the scripts: `pwsh` first, `powershell` where absent."""
+    return shutil.which("pwsh") or shutil.which("powershell") or ""
+
+
+def _syntax_errors(root: pathlib.Path, scripts: list[pathlib.Path]) -> list[str]:
+    """Every AST parse error across `scripts`, mapped to `rel:line: ERROR: ...`; fails closed."""
+    shell = find_shell()
+    if not shell:
+        print("PowerShell syntax parse skipped: no pwsh or powershell on PATH.")
+        return []
+    if not scripts:
+        return []
+    by_path = {str(path): path.relative_to(root).as_posix() for path in scripts}
+    environment = {**os.environ, "PWSH_LINT_FILES": json.dumps(list(by_path))}
+    completed = subprocess.run(
+        [shell, "-NoProfile", "-NonInteractive", "-Command", PARSE_SCRIPT],
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+        check=False, env=environment,
+    )
     errors: list[str] = []
-    checked = 0
-    for path in _iter_scripts(root):
+    for raw in completed.stdout.splitlines():
+        if not raw.strip():
+            continue
+        parts = raw.split("\t", 3)
+        if len(parts) != 4 or parts[0] not in by_path:
+            errors.append(f"PowerShell syntax parse produced unexpected output: {raw.strip()}")
+            continue
+        path, line_no, column, message = parts
+        errors.append(
+            f"{by_path[path]}:{line_no}: ERROR: PowerShell syntax error at column "
+            f"{column}: {message}\n  FIX: repair the syntax; a script no suite executes is "
+            "parsed here instead of failing on the day that branch runs."
+        )
+    if completed.returncode != 0 and not errors:
+        detail = (completed.stderr or completed.stdout).strip() or f"exit {completed.returncode}"
+        errors.append(f"PowerShell syntax parse failed to run: {detail}")
+    return errors
+
+
+def lint(root: pathlib.Path) -> int:
+    """Judge every first-party `.ps1`; returns 0 when all parse and none reads the inherited host."""
+    errors: list[str] = []
+    scripts = list(_iter_scripts(root))
+    checked = len(scripts)
+    for path in scripts:
         rel = path.relative_to(root).as_posix()
-        checked += 1
         for line_no, masked, literal in _iter_code_lines(path.read_text(encoding="utf-8")):
             for pattern, verb, blank_literals in RULES:
                 if not pattern.search(masked if blank_literals else literal):
@@ -140,6 +211,8 @@ def lint(root: pathlib.Path) -> int:
             "no PowerShell script was read, so the rule was never judged.\n"
             "  FIX: run from the repository root (`python Tools/pwsh_lint.py --root .`)."
         )
+
+    errors.extend(_syntax_errors(root, scripts))
 
     if errors:
         print("\n".join(errors))
