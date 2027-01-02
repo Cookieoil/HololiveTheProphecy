@@ -14,7 +14,7 @@ Constants:
 - L32 `POPUP_SCENE: PackedScene` — The surface this binding mounts: the viewer's fixed furniture lives in the scene on the shared `Scenes/HUD/HudPanelTheme.tres`, so `PileViewerPopup.gd` keeps th…
 - L34 `DECK_STAT_PATH: String` — The two top-bar widgets that open a pile, resolved from the scene root by `setup`.
 - L35 `DISCARD_STAT_PATH: String`
-- L38 `HOVER_SCALE: float = 1.06` — The lift a stat wears while the pointer is on it or its pile is open. Same 6% hop a Moxie orb gives under the pointer, so the bar has one hover language.
+- L38 `HOVER_SCALE: float = 1.06` — The lift a stat wears while the pointer is on it or its pile is open, so the top bar answers the pointer with one hover language.
 - L44 `HOVER_TINT: Color = Color(1.25, 1.25, 1.25, 1.0)` — A slight white tint while the stat is up - the same neutral lift the top-bar icon buttons wear under the pointer (BattleScene's ICON_BUTTON_HOVER_TINT). Kept as…
 - L46 `HOVER_FADE_TIME: float = 0.09` — How long the lift takes to settle in and out.
 

@@ -33,8 +33,8 @@ const POPUP_SCENE: PackedScene = preload("res://Scenes/HUD/PileViewerPopup.tscn"
 ## The two top-bar widgets that open a pile, resolved from the scene root by `setup`.
 const DECK_STAT_PATH: String = "HUD/TopBar/Margin/HBox/CenterGroup/DeckStat"
 const DISCARD_STAT_PATH: String = "HUD/TopBar/Margin/HBox/CenterGroup/DiscardStat"
-## The lift a stat wears while the pointer is on it or its pile is open. Same 6% hop a Moxie
-## orb gives under the pointer, so the bar has one hover language.
+## The lift a stat wears while the pointer is on it or its pile is open, so the top bar
+## answers the pointer with one hover language.
 const HOVER_SCALE: float = 1.06
 ## A slight white tint while the stat is up - the same neutral lift the top-bar icon buttons
 ## wear under the pointer (BattleScene's ICON_BUTTON_HOVER_TINT). Kept as a literal here

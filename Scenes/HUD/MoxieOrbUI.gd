@@ -65,12 +65,28 @@ const ENEMY_BEZEL_WARNING := Color(1.00, 0.74, 0.58)
 const BEZEL_DEFAULT_ALPHA := 0.94
 ## The plasma's own rotation speed, matching the ring shader's shipped default.
 const RING_FLOW_SPEED: float = 0.42
+## Hover springs the medallion's visuals up and tilts them toward the pointer, like a card
+## hop, so the orb responds on the first frame without resizing its hit box.
+const HOVER_LIFT: float = 5.0
+const HOVER_PRESS_LIFT: float = 1.5
+const HOVER_TILT_MAX: float = 0.12
+const HOVER_SPRING_STIFFNESS: float = 900.0
+const HOVER_SPRING_DAMPING: float = 34.0
+## How fast the ring's hover glow ramps, in blend units per second.
+const HOVER_BLEND_RATE: float = 26.0
 
 @export var ready_glow_preset: OutlineGlow.Preset = OutlineGlow.Preset.RUNETERRA_BLUE
 
 var unit: Unit
 var badge_code: String = "A1"
 var interactable: bool = true
+
+var _visual_root: Control
+var _visual_lift: float = 0.0
+var _visual_lift_vel: float = 0.0
+var _visual_angle: float = 0.0
+var _visual_ang_vel: float = 0.0
+var _pointer_local: Vector2 = Vector2.ZERO
 
 var _orb_bounds: Control
 var _glow: OutlineGlow
@@ -104,7 +120,7 @@ func _init() -> void:
 	custom_minimum_size = MEDALLION_SIZE
 	size = MEDALLION_SIZE
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	pivot_offset = MEDALLION_SIZE * 0.5
+	_build_visual_root()
 	_build_glow_node()
 	_build_portrait_node()
 	_build_ring_node()
@@ -119,12 +135,21 @@ func _ready() -> void:
 	_sync_ring_shader()
 
 
+func _build_visual_root() -> void:
+	_visual_root = Control.new()
+	_visual_root.name = "VisualRoot"
+	_visual_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_visual_root.show_behind_parent = true
+	_visual_root.size = MEDALLION_SIZE
+	add_child(_visual_root)
+
+
 func _build_glow_node() -> void:
 	_orb_bounds = Control.new()
 	_orb_bounds.name = "OrbGlowBounds"
 	_orb_bounds.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_orb_bounds.show_behind_parent = true
-	add_child(_orb_bounds)
+	_visual_root.add_child(_orb_bounds)
 
 
 func _build_portrait_node() -> void:
@@ -136,7 +161,7 @@ func _build_portrait_node() -> void:
 	_portrait_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_portrait_rect.show_behind_parent = true
 	_portrait_rect.material = _portrait_mat
-	add_child(_portrait_rect)
+	_visual_root.add_child(_portrait_rect)
 
 	set_portrait(PLACEHOLDER_PORTRAIT)
 
@@ -154,7 +179,7 @@ func _build_ring_node() -> void:
 	_ring_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ring_rect.show_behind_parent = true
 	_ring_rect.material = _ring_mat
-	add_child(_ring_rect)
+	_visual_root.add_child(_ring_rect)
 
 
 func _notification(what: int) -> void:
@@ -162,6 +187,7 @@ func _notification(what: int) -> void:
 		_layout_subrects()
 	elif what == NOTIFICATION_MOUSE_ENTER:
 		_is_hovered = true
+		_pointer_local = get_local_mouse_position()
 		_update_cursor()
 		if unit != null:
 			orb_hover_started.emit(self, unit)
@@ -176,6 +202,9 @@ func _notification(what: int) -> void:
 
 func _layout_subrects() -> void:
 	var c := size * 0.5
+	if _visual_root != null:
+		_visual_root.size = size
+		_visual_root.pivot_offset = c
 	if _orb_bounds != null:
 		_orb_bounds.position = c - Vector2(ORB_RADIUS, ORB_RADIUS)
 		_orb_bounds.size = Vector2(ORB_RADIUS * 2.0, ORB_RADIUS * 2.0)
@@ -275,6 +304,12 @@ func play_cast_burst() -> void:
 func refresh_accessibility() -> void:
 	if AccessibilityProfile.reduce_flashes:
 		_burst_timer = 0.0
+	if AccessibilityProfile.reduced_motion:
+		_visual_lift = 0.0
+		_visual_lift_vel = 0.0
+		_visual_angle = 0.0
+		_visual_ang_vel = 0.0
+		_apply_visual_transform()
 	_sync_ring_shader()
 	if _glow != null:
 		_glow.refresh_motion()
@@ -404,6 +439,10 @@ func _update_cursor() -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
+	var mm: InputEventMouseMotion = event as InputEventMouseMotion
+	if mm != null:
+		_pointer_local = mm.position
+		return
 	var mb: InputEventMouseButton = event as InputEventMouseButton
 	if mb != null and mb.button_index == MOUSE_BUTTON_LEFT:
 		if mb.pressed:
@@ -433,6 +472,7 @@ func _process(delta: float) -> void:
 		_preview_gain = 0
 
 	var moving: bool = _step_motion(delta)
+	var spring_moving: bool = _step_hover_spring(delta)
 
 	if _burst_timer > 0.0:
 		_burst_timer = maxf(0.0, _burst_timer - delta)
@@ -448,14 +488,12 @@ func _process(delta: float) -> void:
 			_portrait_mat.set_shader_parameter("saturation", 0.88)
 			_portrait_mat.set_shader_parameter("brightness", 0.94)
 
-	scale = _next_scale(delta)
-
 	_sync_glow()
-	if moving or death_changed:
+	if moving or spring_moving or death_changed:
 		_sync_ring_shader()
 
 	var enemy_threat := (not unit.is_ally) and (unit.moxie + _preview_gain >= unit.max_moxie) and not unit.is_dead
-	if unit.can_cast_ultimate or enemy_threat or _preview_gain > 0 or _burst_timer > 0.0 or moving or death_changed:
+	if unit.can_cast_ultimate or enemy_threat or _preview_gain > 0 or _burst_timer > 0.0 or moving or spring_moving or death_changed:
 		queue_redraw()
 
 
@@ -478,23 +516,80 @@ func _step_motion(delta: float) -> bool:
 	else:
 		_display_moxie = lerpf(target_moxie, _display_moxie, exp(-10.0 * delta))
 	_ready_blend = move_toward(_ready_blend, target_ready, delta * 5.5)
-	_hover_blend = move_toward(_hover_blend, target_hover, delta * 8.0)
+	_hover_blend = move_toward(_hover_blend, target_hover, delta * HOVER_BLEND_RATE)
 	return moving
 
 
-func _next_scale(delta: float) -> Vector2:
-	var target := Vector2.ONE
-	if _is_pressed:
-		target = Vector2(0.94, 0.94)
-	elif _is_hovered and not unit.is_dead:
-		target = Vector2(1.06, 1.06) if _can_click_cast() else Vector2(1.03, 1.03)
-	pivot_offset = size * 0.5
+func _step_hover_spring(delta: float) -> bool:
+	var target_lift: float = 0.0
+	var target_angle: float = 0.0
+	if _is_hovered and unit != null and not unit.is_dead:
+		target_lift = -HOVER_PRESS_LIFT if _is_pressed else -HOVER_LIFT
+		target_angle = _pointer_tilt()
+
 	if AccessibilityProfile.reduced_motion:
-		return target
-	return scale.lerp(target, clampf(delta * 14.0, 0.0, 1.0))
+		var reset_needed: bool = (
+			not is_zero_approx(_visual_lift) or not is_zero_approx(_visual_angle)
+		)
+		_visual_lift = 0.0
+		_visual_lift_vel = 0.0
+		_visual_angle = 0.0
+		_visual_ang_vel = 0.0
+		if reset_needed:
+			_apply_visual_transform()
+		return reset_needed
+
+	var settled: bool = (
+		is_zero_approx(_visual_lift - target_lift)
+		and is_zero_approx(_visual_lift_vel)
+		and is_zero_approx(_visual_angle - target_angle)
+		and is_zero_approx(_visual_ang_vel)
+	)
+	if settled:
+		return false
+
+	var dt: float = minf(delta, 1.0 / 30.0)
+	var lift_accel: float = HOVER_SPRING_STIFFNESS * (target_lift - _visual_lift) \
+		- HOVER_SPRING_DAMPING * _visual_lift_vel
+	var angle_accel: float = HOVER_SPRING_STIFFNESS * (target_angle - _visual_angle) \
+		- HOVER_SPRING_DAMPING * _visual_ang_vel
+	_visual_lift_vel += lift_accel * dt
+	_visual_lift += _visual_lift_vel * dt
+	_visual_ang_vel += angle_accel * dt
+	_visual_angle += _visual_ang_vel * dt
+
+	if absf(_visual_lift - target_lift) < 0.01 and absf(_visual_lift_vel) < 0.2:
+		_visual_lift = target_lift
+		_visual_lift_vel = 0.0
+	if absf(_visual_angle - target_angle) < 0.001 and absf(_visual_ang_vel) < 0.01:
+		_visual_angle = target_angle
+		_visual_ang_vel = 0.0
+
+	_apply_visual_transform()
+	return true
+
+
+func _pointer_tilt() -> float:
+	var pivot: Vector2 = size * 0.5
+	var dx: float = clampf((_pointer_local.x - pivot.x) / maxf(1.0, ORB_RADIUS), -1.0, 1.0)
+	return dx * HOVER_TILT_MAX
+
+
+func _apply_visual_transform() -> void:
+	if _visual_root == null:
+		return
+	_visual_root.position = Vector2(0.0, _visual_lift)
+	_visual_root.rotation = _visual_angle
+
+
+func _visual_transform() -> Transform2D:
+	var pivot: Vector2 = size * 0.5
+	var origin: Vector2 = Vector2(0.0, _visual_lift) + pivot
+	return Transform2D(_visual_angle, origin) * Transform2D(0.0, -pivot)
 
 
 func _draw() -> void:
+	draw_set_transform_matrix(_visual_transform())
 	var center: Vector2 = size * 0.5
 	var is_dead: bool = unit == null or unit.is_dead
 	var is_ally: bool = unit != null and unit.is_ally
