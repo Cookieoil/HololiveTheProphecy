@@ -905,6 +905,23 @@ harden_blocked = [
         ],
     ),
     (
+        "health_check.yml",
+        "health",
+        [
+            "github.com:443",
+            "api.github.com:443",
+            "*.githubusercontent.com:443",
+            "*.actions.githubusercontent.com:443",
+            "*.blob.core.windows.net:443",
+            "*.workers.dev:443",
+            "*.pooler.supabase.com:5432",
+            "discord.com:443",
+            "hc-ping.com:443",
+            "azure.archive.ubuntu.com:80",
+            "security.ubuntu.com:80",
+        ],
+    ),
+    (
         "release_client.yml",
         "publish",
         [
@@ -1179,9 +1196,8 @@ for workflow_name, job_name, expected_hosts in harden_blocked:
         "egress-policy: block" in harden_step and sorted(listed) == sorted(expected_hosts),
         f"expected={sorted(expected_hosts)} got={sorted(listed)}",
     )
-# AUDIT EXCEPTION: health_check webhook host; server_e2e compose DNS; Windows is audit only.
+# AUDIT EXCEPTION: server_e2e compose DNS; Windows is audit only.
 audit_exceptions = {
-    ("health_check.yml", "health"),
     ("server_e2e.yml", "e2e"),
     ("windows_nightly.yml", "suites"),
 }
