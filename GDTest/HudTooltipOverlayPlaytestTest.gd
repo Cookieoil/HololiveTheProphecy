@@ -16,6 +16,7 @@ const OVERLAY_PATH: String = "HudTooltipLayer/HudTooltipOverlay"
 ## The layer the overlay hangs off, read by path: a child must not walk up to its own parent.
 const OVERLAY_LAYER_PATH: String = "HudTooltipLayer"
 const MERGES_PATH: String = "HUD/TopBar/Margin/HBox/CenterGroup/MergesStat"
+const DISCARD_PATH: String = "HUD/TopBar/Margin/HBox/CenterGroup/DiscardStat"
 const WAVE_PATH: String = "HUD/TopBar/Margin/HBox/LeftGroup/WaveStat"
 ## A fixed seed, so the deal behind the tooltip is the same on every run.
 const SEED: int = 424242
@@ -418,6 +419,43 @@ func test_reading_an_open_slab_keeps_the_exit_grace_armed() -> void:
 	_driver.hover_at(OFF_BAR)
 	await _frames(1)
 	assert_bool(overlay.is_open()).is_true()
+
+
+## The middle/top-left stat slabs and the right-side icon button slabs share one panel; both
+## must land on whole physical pixels with anti-aliasing off so their 2 px borders match.
+func test_middle_and_right_tooltip_slabs_share_physical_pixel_snapping() -> void:
+	var scene: BattleScene = await _open()
+	var discard: Control = scene.get_node_or_null(DISCARD_PATH) as Control
+	var settings: Control = scene.get_node_or_null(SETTINGS_BUTTON_PATH) as Control
+	assert_object(discard).is_not_null()
+	assert_object(settings).is_not_null()
+	if discard == null or settings == null:
+		return
+	var overlay: HudTooltipOverlay = _overlay(scene)
+	assert_object(overlay).is_not_null()
+	if overlay == null:
+		return
+	var window: Window = scene.get_window()
+	var snap: Transform2D = window.get_final_transform() * overlay.get_global_transform_with_canvas()
+	var scale: Vector2 = snap.get_scale()
+	for anchor: Control in [discard, settings]:
+		_driver.hover_control(anchor)
+		await _frames(SETTLE_FRAMES)
+		assert_bool(overlay.is_open()).is_true()
+		var slab: PanelContainer = overlay.slab()
+		var box: StyleBoxFlat = slab.get_theme_stylebox(HudTooltipOverlay.THEME_ITEM) as StyleBoxFlat
+		assert_object(box).is_not_null()
+		if box != null:
+			assert_bool(box.anti_aliasing).is_false()
+		assert_float(_pixel_error(slab.position.x, scale.x, snap.origin.x)).is_less(0.01)
+		assert_float(_pixel_error(slab.position.y, scale.y, snap.origin.y)).is_less(0.01)
+		assert_float(_pixel_error(slab.position.x + slab.size.x, scale.x, snap.origin.x)).is_less(0.01)
+		assert_float(_pixel_error(slab.position.y + slab.size.y, scale.y, snap.origin.y)).is_less(0.01)
+
+
+func _pixel_error(canvas_coord: float, scale: float, origin: float) -> float:
+	var phys: float = origin + canvas_coord * scale
+	return absf(phys - roundf(phys))
 
 
 func _overlay(scene: BattleScene) -> HudTooltipOverlay:

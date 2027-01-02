@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/HudTooltipOverlay.gd` — `class_name HudTooltipOverlay` extends `Control`
 
-`334` lines · [back to the map](../../../CODEBASE_MAP.md)
+`373` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > Draws every hover tooltip in the game on the board's own canvas instead of inside the engine's embedded tooltip popup. `Viewport::_gui_show_tooltip()` uses a `P…
 
@@ -56,7 +56,10 @@ Private:
 - L284-292 `_build_custom`
 - L296-308 `_fade_in`
 - L312-320 `_resolve_hovered`
-- L323-332 `_place_near`
+- L323-334 `_place_near`
+- L338-345 `_snap_size`
+- L348-359 `_snap_origin`
+- L362-371 `_screen_snap`
 
 Uses: AccessibilityProfile, HudTooltip, TooltipProfile
 Used by: GDTest/ConvertButtonTest.gd, GDTest/EndTurnButtonTest.gd, GDTest/HudTooltipOverlayPlaytestTest.gd, GDTest/HudTooltipTest.gd, GDTest/InventoryModalPlaytestTest.gd, GDTest/InventoryWindowPlaytestTest.gd, GDTest/TooltipDisciplineTest.gd, GDTest/TooltipInspectionPlaytestTest.gd, GDTest/UnitHudPlaytestTest.gd, GDTest/UnitInspectorPlaytestTest.gd, Scenes/BattleScene/InventoryBinding.gd, Scenes/BattleUnit/UnitStatusStrip.gd, Scenes/HUD/InventoryBenchView.gd, Scenes/HUD/InventoryGridCanvas.gd, Scenes/HUD/InventoryPopup.gd, Scenes/HUD/InventoryStashView.gd, Scenes/HUD/SettingsRowChrome.gd, Scenes/HUD/UnitInspectorPanel.gd, Scenes/HUD/UnitInspectorVitals.gd, Tools/PlaytestRunner.gd, Tools/PlaytestTooltips.gd
