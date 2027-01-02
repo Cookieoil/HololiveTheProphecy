@@ -74,7 +74,7 @@
 | [`Core/Unit.gd`](map/Core/Unit.md) | `Unit` | 355 | Runtime instance of a unit on the board. Mutable HP/Shield s… |
 | [`Core/UnitData.gd`](map/Core/UnitData.md) | `UnitData` | 20 | Template definition for a unit type. |
 | [`Data/gameDatabase.gd`](map/Data/gameDatabase.md) | `GameDatabase` | 43 | Skill definitions keyed by skill_id (effects embedded). |
-| [`Managers/AudioManager.gd`](map/Managers/AudioManager.md) | `AudioManager` | 414 | The one node that owns sound: it applies the player's mixer… |
+| [`Managers/AudioManager.gd`](map/Managers/AudioManager.md) | `AudioManager` | 510 | The one node that owns sound: it applies the player's mixer… |
 | [`Managers/ColorUtils.gd`](map/Managers/ColorUtils.md) | `ColorUtils` | 36 | Color definitions for BBCode |
 | [`Managers/DebugCommandRunner.gd`](map/Managers/DebugCommandRunner.md) | `DebugCommandRunner` | 370 | Tester-only mutations behind the in-game Debug menu (Scenes/… |
 | [`Managers/EventBus.gd`](map/Managers/EventBus.md) | — | 30 | This is used as a global signal bus. Add as an Autoload. Use… |
@@ -221,7 +221,7 @@
 | [`GDTest/AgentReferenceLibraryTest.gd`](map/GDTest/AgentReferenceLibraryTest.md) | `AgentReferenceLibraryTest` | 316 | Locks the agent reference library: `GLOSSARY.md` and the `.a… |
 | [`GDTest/AllyKitHitTestTest.gd`](map/GDTest/AllyKitHitTestTest.md) | `AllyKitHitTestTest` | 167 | Locks down which board click opens an ally's kit: the unit u… |
 | [`GDTest/AllyKitTest.gd`](map/GDTest/AllyKitTest.md) | `AllyKitTest` | 361 | Tests for the MOBA-style pure-skill rework of all ally kits.… |
-| [`GDTest/AudioSystemTest.gd`](map/GDTest/AudioSystemTest.md) | `AudioSystemTest` | 803 | Locks the audio system end to end: - the settings model: def… |
+| [`GDTest/AudioSystemTest.gd`](map/GDTest/AudioSystemTest.md) | `AudioSystemTest` | 864 | Locks the audio system end to end: - the settings model: def… |
 | [`GDTest/BattleControllerPlaytestTest.gd`](map/GDTest/BattleControllerPlaytestTest.md) | `BattleControllerPlaytestTest` | 275 | Locks the player's own pad route through the battle scene: m… |
 | [`GDTest/BattleEndTest.gd`](map/GDTest/BattleEndTest.md) | `BattleEndTest` | 693 | Locks the end of a battle: - a unit that dies never keeps Mo… |
 | [`GDTest/BattleOverlayControllerTest.gd`](map/GDTest/BattleOverlayControllerTest.md) | `BattleOverlayControllerTest` | 171 | Locks how the overlay finds the scene it belongs to. `Battle… |

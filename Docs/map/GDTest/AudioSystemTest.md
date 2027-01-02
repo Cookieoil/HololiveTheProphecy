@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `GDTest/AudioSystemTest.gd` — `class_name AudioSystemTest` extends `GdUnitTestSuite`
 
-`803` lines · [back to the map](../../CODEBASE_MAP.md)
+`864` lines · [back to the map](../../CODEBASE_MAP.md)
 
 > Locks the audio system end to end: - the settings model: defaults, clamping, the perceptual dB curve and the three ways a bus can end up silent - the JSON recor…
 
@@ -45,21 +45,23 @@ Public API:
 - L353-365 `test_a_finished_voice_frees_its_slot() -> void`
 - L368-378 `test_pools_are_built_on_the_right_buses() -> void`
 - L381-388 `test_music_crossfades_between_two_decks() -> void`
-- L417-436 `test_the_window_builds_one_row_per_bus() -> void`
-- L441-449 `test_the_tab_has_no_duplicate_section_heading() -> void` — The tab is already titled "Sound", so the page must not print the same word again as a section heading.
-- L452-475 `test_the_window_shows_the_mix_it_is_handed() -> void`
-- L480-493 `test_a_refresh_never_echoes_back_as_a_change() -> void` — A refresh is the scene pushing state down, so it must never come back up as a player edit.
-- L496-520 `test_a_slider_drag_asks_for_the_new_volume() -> void`
-- L523-556 `test_the_mute_switches_and_restore_ask_for_their_change() -> void`
-- L559-581 `test_the_window_centres_itself_and_stays_inside_the_viewport() -> void`
-- L593-614 `test_apply_wears_an_outline_only_while_there_are_unsaved_changes() -> void` — The Apply button wears a thin outline only while there is something to save, so the player can see that a slider drag has not been committed yet.
-- L619-641 `test_the_mute_button_swaps_its_icon_and_the_readout_turns_amber() -> void` — A mute toggle is a change too, and the channel's readout turns amber so a muted bus is obvious without reading the tooltip.
-- L647-676 `test_the_shipped_bank_resolves_every_authored_cue() -> void` — The shipped bank is hand-authored data, so it is loaded and walked: a cue that points at a missing stream, or at a bus the layout does not have, would otherwise…
-- L682-714 `test_apply_saves_and_cancel_reverts() -> void` — Apply is the save button: it closes the window and clears the unsaved marker. Cancel closes it too, and the X behaves exactly like Apply. The signal order is wh…
-- L736-747 `test_the_top_bar_carries_a_settings_icon() -> void`
-- L750-766 `test_the_icon_opens_the_window_and_cancel_puts_the_mix_back() -> void`
-- L769-782 `test_okay_persists_the_mix_to_the_players_file() -> void`
-- L785-801 `test_restore_defaults_refreshes_the_window() -> void`
+- L405-432 `test_teardown_stops_playing_cues_and_drops_their_streams() -> void` — Teardown stops live playback, detaches the EventBus and drops every stream reference: a headless quit while a cue is sounding otherwise leaks its Ogg playback o…
+- L435-449 `test_teardown_cancels_scheduled_riffle_tweens() -> void`
+- L478-497 `test_the_window_builds_one_row_per_bus() -> void`
+- L502-510 `test_the_tab_has_no_duplicate_section_heading() -> void` — The tab is already titled "Sound", so the page must not print the same word again as a section heading.
+- L513-536 `test_the_window_shows_the_mix_it_is_handed() -> void`
+- L541-554 `test_a_refresh_never_echoes_back_as_a_change() -> void` — A refresh is the scene pushing state down, so it must never come back up as a player edit.
+- L557-581 `test_a_slider_drag_asks_for_the_new_volume() -> void`
+- L584-617 `test_the_mute_switches_and_restore_ask_for_their_change() -> void`
+- L620-642 `test_the_window_centres_itself_and_stays_inside_the_viewport() -> void`
+- L654-675 `test_apply_wears_an_outline_only_while_there_are_unsaved_changes() -> void` — The Apply button wears a thin outline only while there is something to save, so the player can see that a slider drag has not been committed yet.
+- L680-702 `test_the_mute_button_swaps_its_icon_and_the_readout_turns_amber() -> void` — A mute toggle is a change too, and the channel's readout turns amber so a muted bus is obvious without reading the tooltip.
+- L708-737 `test_the_shipped_bank_resolves_every_authored_cue() -> void` — The shipped bank is hand-authored data, so it is loaded and walked: a cue that points at a missing stream, or at a bus the layout does not have, would otherwise…
+- L743-775 `test_apply_saves_and_cancel_reverts() -> void` — Apply is the save button: it closes the window and clears the unsaved marker. Cancel closes it too, and the X behaves exactly like Apply. The signal order is wh…
+- L797-808 `test_the_top_bar_carries_a_settings_icon() -> void`
+- L811-827 `test_the_icon_opens_the_window_and_cancel_puts_the_mix_back() -> void`
+- L830-843 `test_okay_persists_the_mix_to_the_players_file() -> void`
+- L846-862 `test_restore_defaults_refreshes_the_window() -> void`
 
 Private:
 - L41-48 `_remove_tree`
@@ -70,11 +72,13 @@ Private:
 - L97-102 `_make_manager`
 - L105-110 `_make_popup`
 - L113-116 `_opened_popup`
-- L393-398 `_slider`
-- L401-406 `_mute_button`
-- L409-414 `_readout`
-- L584-588 `_apply_border_width`
-- L719-733 `_mount_scene`
+- L391-394 `_assert_player_stopped`
+- L397-399 `_assert_pool_stopped`
+- L454-459 `_slider`
+- L462-467 `_mute_button`
+- L470-475 `_readout`
+- L645-649 `_apply_border_width`
+- L780-794 `_mount_scene`
 
 Uses: AudioCue, AudioManager, AudioSettings, BattleScene, SettingsPopup, SoundBank, SoundTabView, TelemetrySchema
 Used by: —
