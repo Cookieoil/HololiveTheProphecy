@@ -357,7 +357,7 @@
 | [`GDTest/UnitHudPlaytestTest.gd`](map/GDTest/UnitHudPlaytestTest.md) | `UnitHudPlaytestTest` | 223 | Locks the status badge through the route a player takes: a r… |
 | [`GDTest/UnitHudReadabilityTest.gd`](map/GDTest/UnitHudReadabilityTest.md) | `UnitHudReadabilityTest` | 661 | Locks what a unit widget says without a hover: the `current/… |
 | [`GDTest/UnitInspectorPlaytestTest.gd`](map/GDTest/UnitInspectorPlaytestTest.md) | `UnitInspectorPlaytestTest` | 637 | Locks the player's own route into the unit inspector: mount… |
-| [`GDTest/UnitInspectorStyleTest.gd`](map/GDTest/UnitInspectorStyleTest.md) | `UnitInspectorStyleTest` | 389 | Locks the frame's own geometry down: one square surface acro… |
+| [`GDTest/UnitInspectorStyleTest.gd`](map/GDTest/UnitInspectorStyleTest.md) | `UnitInspectorStyleTest` | 396 | Locks the frame's own geometry down: one square surface acro… |
 | [`GDTest/UnitUIStyleTest.gd`](map/GDTest/UnitUIStyleTest.md) | `UnitUIStyleTest` | 177 | Locks the unit widget's furniture to its scene and the share… |
 | [`GDTest/VendoredPluginsSmokeTest.gd`](map/GDTest/VendoredPluginsSmokeTest.md) | `VendoredPluginsSmokeTest` | 94 | Smoke tests for the two vendored editor plugins (Controller… |
 

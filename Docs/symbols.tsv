@@ -10238,7 +10238,7 @@ test_a_shorter_panel_shrinks_the_cell_before_the_tray	func	GDTest/InventoryScree
 test_a_shot_started_mid_cut_still_aims_at_the_unit_it_names	func	GDTest/BattleStagePlaytestTest.gd:345-368	() -> void
 test_a_signed_delta_takes_the_number_ink	func	GDTest/KitProseFormatterTest.gd:102-104	() -> void
 test_a_single_line_payload_draws_one_line	func	GDTest/HudTooltipOverlayPlaytestTest.gd:320-340	() -> void
-test_a_skill_row_draws_its_terms_as_keywords	func	GDTest/UnitInspectorStyleTest.gd:380-388	() -> void
+test_a_skill_row_draws_its_terms_as_keywords	func	GDTest/UnitInspectorStyleTest.gd:387-395	() -> void
 test_a_skill_with_no_keyword_chains_nothing	func	GDTest/KeywordGlossaryTest.gd:248-252	() -> void
 test_a_skill_with_no_pick_of_its_own_still_hands_the_camera_its_target	func	GDTest/SkillCameraTargetsTest.gd:81-91	() -> void
 test_a_slab_waits_out_the_dwell_and_a_short_pass_never_opens_it	func	GDTest/HudTooltipOverlayPlaytestTest.gd:220-241	() -> void
@@ -10487,7 +10487,7 @@ test_an_open_slab_refreshes_its_text_without_blinking	func	GDTest/HudTooltipOver
 test_an_orb_callout_waits_out_its_capped_dwell	func	GDTest/TooltipInspectionPlaytestTest.gd:97-121	() -> void
 test_an_ordinary_leaf_change_does_not_claim_a_gate_change	func	GDTest/DiffReviewOwnerSummaryTest.gd:190-195	() -> void
 test_an_ordinary_pad_is_left_alone	func	GDTest/SteamInputDetectorTest.gd:118-126	() -> void
-test_an_ordinary_row_starts_on_the_frame_padding	func	GDTest/UnitInspectorStyleTest.gd:294-297	() -> void
+test_an_ordinary_row_starts_on_the_frame_padding	func	GDTest/UnitInspectorStyleTest.gd:296-299	() -> void
 test_an_origin_outside_the_monitor_is_pulled_inside	func	GDTest/DisplayModePlanTest.gd:105-111	() -> void
 test_an_overlapping_caller_is_released_at_its_lead_not_at_the_end	func	GDTest/SpinePortraitFallbackTest.gd:177-185	() -> void
 test_an_override_beats_the_rollout	func	GDTest/FeatureFlagsTest.gd:274-283	() -> void
@@ -10559,8 +10559,8 @@ test_board_clicks_behind_the_pile_viewer_leave_the_pinned_callout_alone	func	GDT
 test_bonus_before_cached_damage_still_applies	func	GDTest/EnemySkillBalanceTest.gd:215-237	() -> void
 test_boss_aoe_hit_stays_below_weakest_ally_hp	func	GDTest/EnemySkillBalanceTest.gd:99-109	() -> void
 test_both_autoloads_are_live	func	GDTest/VendoredPluginsSmokeTest.gd:47-49	() -> void
-test_both_rails_are_named_from_one_left_edge	func	GDTest/UnitInspectorStyleTest.gd:314-321	() -> void
-test_both_readouts_claim_one_right_slot	func	GDTest/UnitInspectorStyleTest.gd:343-354	() -> void
+test_both_rails_are_named_from_one_left_edge	func	GDTest/UnitInspectorStyleTest.gd:316-323	() -> void
+test_both_readouts_claim_one_right_slot	func	GDTest/UnitInspectorStyleTest.gd:345-356	() -> void
 test_both_sides_release_the_ultimate_lock_at_the_turn_start	func	GDTest/TurnLoopTest.gd:440-457	() -> void
 test_breaches_reports_each_metric_only_once_over_its_limit	func	GDTest/PlaytestMetricsTest.gd:6-15	() -> void
 test_bucketing_is_deterministic_and_in_range	func	GDTest/FeatureFlagsTest.gd:62-66	() -> void
@@ -11102,7 +11102,7 @@ test_the_chrome_is_opaque_at_rest_and_gone_at_a_full_frame	func	GDTest/Cinematic
 test_the_chrome_steps_back_while_the_frame_is_closed	func	GDTest/BattleStagePlaytestTest.gd:444-469	() -> void
 test_the_chrome_variations_sit_on_the_hud_nodes	func	GDTest/BattleSceneStyleTest.gd:54-74	() -> void
 test_the_cinema_frame_closes_during_a_cut_and_is_gone_after	func	GDTest/BattleStagePlaytestTest.gd:312-337	() -> void
-test_the_close_glyph_is_pinned_to_its_right_edge	func	GDTest/UnitInspectorStyleTest.gd:359-374	() -> void
+test_the_close_glyph_centers_inside_its_hit_box	func	GDTest/UnitInspectorStyleTest.gd:361-381	() -> void
 test_the_close_variation_is_a_bare_glyph	func	GDTest/UnitInspectorStyleTest.gd:168-189	() -> void
 test_the_compact_strip_chains_off_the_options_strip	func	GDTest/HudTabsStyleTest.gd:92-96	() -> void
 test_the_copy_count_follows_the_travel_each_depth_takes	func	GDTest/StageCameraRigTest.gd:363-375	() -> void
@@ -11166,7 +11166,7 @@ test_the_foreground_draws_over_the_board_and_under_the_hud	func	GDTest/BattleSta
 test_the_frame_ends_on_its_last_line	func	GDTest/UnitInspectorPlaytestTest.gd:409-421	() -> void
 test_the_frame_opens_beside_the_unit_and_never_over_it	func	GDTest/UnitInspectorPlaytestTest.gd:197-219	() -> void
 test_the_frame_scene_carries_every_bound_node	func	GDTest/UnitInspectorStyleTest.gd:210-243	() -> void
-test_the_frame_scene_wears_the_shared_theme	func	GDTest/UnitInspectorStyleTest.gd:248-287	() -> void
+test_the_frame_scene_wears_the_shared_theme	func	GDTest/UnitInspectorStyleTest.gd:248-289	() -> void
 test_the_frame_the_deal_lands_on_does_not_jump	func	GDTest/CardDrawAnimationTest.gd:724-747	() -> void
 test_the_gamepad_does_not_fire_while_the_bag_is_open	func	GDTest/InventoryModalPlaytestTest.gd:118-140	() -> void
 test_the_games_own_controller_settings_keeps_its_global_name	func	GDTest/VendoredPluginsSmokeTest.gd:65-72	() -> void
@@ -11203,7 +11203,7 @@ test_the_instant_stop_opens_every_tip_at_once	func	GDTest/TooltipDisciplineTest.
 test_the_intended_skill_is_tagged_with_its_resolved_value	func	GDTest/UnitInspectorPlaytestTest.gd:274-289	() -> void
 test_the_intent_badge_box_is_empty	func	GDTest/UnitUIStyleTest.gd:89-92	() -> void
 test_the_intent_keeps_its_legacy_number_without_a_run_state	func	GDTest/HookPipelineTest.gd:333-336	() -> void
-test_the_intent_row_steps_forward_with_a_stripe	func	GDTest/UnitInspectorStyleTest.gd:302-307	() -> void
+test_the_intent_row_steps_forward_with_a_stripe	func	GDTest/UnitInspectorStyleTest.gd:304-309	() -> void
 test_the_intent_sits_directly_above_the_health_bar_below_the_status_strip	func	GDTest/UnitHudReadabilityTest.gd:224-250	() -> void
 test_the_inventory_boxes_keep_their_tokens	func	GDTest/InventoryStyleTest.gd:129-191	() -> void
 test_the_inventory_button_is_one_of_the_bar_icons	func	GDTest/InventoryPlaytestTest.gd:391-402	() -> void
@@ -11441,7 +11441,7 @@ test_the_turn_cleanup_after_a_restore_unpacks_what_was_played	func	GDTest/RunSav
 test_the_two_cards_are_drawn_detached_from_the_hand_layout	func	GDTest/CardMergeAnimationTest.gd:547-553	() -> void
 test_the_two_cards_are_mounted_where_they_were_and_the_layout_never_moves	func	GDTest/CardMergeAnimationTest.gd:144-176	() -> void
 test_the_two_cards_are_never_hidden_before_the_merged_card	func	GDTest/CardMergeAnimationTest.gd:499-527	() -> void
-test_the_two_rails_share_one_left_column	func	GDTest/UnitInspectorStyleTest.gd:326-338	() -> void
+test_the_two_rails_share_one_left_column	func	GDTest/UnitInspectorStyleTest.gd:328-340	() -> void
 test_the_typed_accessors_read_the_shipped_values	func	GDTest/StatusRegistryTest.gd:16-22	() -> void
 test_the_ultimate_row_wears_its_own_badge	func	GDTest/UnitInspectorPlaytestTest.gd:339-350	() -> void
 test_the_unit_body_box_is_empty	func	GDTest/UnitUIStyleTest.gd:49-59	() -> void
