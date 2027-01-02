@@ -281,9 +281,11 @@ func test_the_frame_scene_wears_the_shared_theme() -> void:
 		"Panel/Column/Header/Titles/TitleRow/CloseButton"
 	) as Button
 	assert_bool(close.theme_type_variation == &"HudInspectorCloseButton").is_true()
-	assert_str(close.text).is_equal("×")
+	assert_str(close.text).is_empty()
 	assert_int(close.focus_mode).is_equal(Control.FOCUS_ALL)
-	assert_int(close.alignment).is_equal(HORIZONTAL_ALIGNMENT_RIGHT)
+	assert_int(close.alignment).is_equal(HORIZONTAL_ALIGNMENT_CENTER)
+	assert_int(close.size_flags_horizontal).is_equal(Control.SIZE_SHRINK_END)
+	assert_int(close.size_flags_vertical).is_equal(Control.SIZE_SHRINK_CENTER)
 	assert_float(close.custom_minimum_size.x).is_equal_approx(20.0, 0.01)
 #endregion
 
@@ -354,9 +356,9 @@ func test_both_readouts_claim_one_right_slot() -> void:
 	)
 
 
-## The close glyph is pinned to the frame's own right edge, so it shares the readout column
-## instead of floating in the middle of its hit target.
-func test_the_close_glyph_is_pinned_to_its_right_edge() -> void:
+## The close glyph is drawn at the hit box centre as a geometric mark, never a font glyph
+## whose sidebearings shift it left or whose line height stretches the box past 20x20.
+func test_the_close_glyph_centers_inside_its_hit_box() -> void:
 	var frame: Control = _frame()
 	assert_object(frame).is_not_null()
 	if frame == null:
@@ -367,11 +369,18 @@ func test_the_close_glyph_is_pinned_to_its_right_edge() -> void:
 	assert_object(button).is_not_null()
 	if button == null:
 		return
-	assert_int(button.alignment).is_equal(HORIZONTAL_ALIGNMENT_RIGHT)
-	assert_float(button.custom_minimum_size.x).is_equal_approx(20.0, 0.01)
+	assert_str(button.text).is_empty()
+	assert_int(button.alignment).is_equal(HORIZONTAL_ALIGNMENT_CENTER)
+	assert_int(button.size_flags_horizontal).is_equal(Control.SIZE_SHRINK_END)
+	assert_int(button.size_flags_vertical).is_equal(Control.SIZE_SHRINK_CENTER)
+	assert_bool(button.custom_minimum_size.is_equal_approx(Vector2(20.0, 20.0))).is_true()
+	assert_float(UnitInspectorPanel.CLOSE_GLYPH_HALF_EXTENT * 2.0).is_less(20.0)
 	var hover: StyleBoxFlat = _box("hover", "HudInspectorCloseButton")
 	assert_int(_max_radius(hover)).is_equal(0)
 	assert_float(hover.content_margin_left).is_equal_approx(0.0, 0.01)
+	assert_float(hover.content_margin_right).is_equal_approx(0.0, 0.01)
+	assert_float(hover.content_margin_top).is_equal_approx(0.0, 0.01)
+	assert_float(hover.content_margin_bottom).is_equal_approx(0.0, 0.01)
 #endregion
 
 

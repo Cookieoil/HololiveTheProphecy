@@ -57,6 +57,8 @@ var game_manager: GameManager
 #region Private Variables
 var _root: Node
 var _hotkey: String = ""
+var _hovered: bool = false
+var _hover_tween: Tween
 #endregion
 
 #region Lifecycle Methods
@@ -89,6 +91,7 @@ func open() -> bool:
 	if popup.is_open():
 		return false
 	popup.open_with(state)
+	_refresh_hover()
 	return true
 
 
@@ -107,6 +110,7 @@ func close_if_open() -> bool:
 	if popup == null or not popup.is_open():
 		return false
 	popup.close_popup()
+	_refresh_hover()
 	return true
 
 
@@ -153,6 +157,7 @@ func _build_button() -> Button:
 	added.pressed.connect(_on_button_pressed)
 	added.mouse_entered.connect(_on_button_hovered.bind(true))
 	added.mouse_exited.connect(_on_button_hovered.bind(false))
+	added.resized.connect(func() -> void: added.pivot_offset = added.size * 0.5)
 	var group: HBoxContainer = bar
 	group.add_child(added)
 	group.move_child(added, 0)
@@ -191,9 +196,23 @@ func _apply_interaction(active: bool) -> void:
 	button.disabled = not active
 	if active:
 		return
-	button.self_modulate = Color.WHITE
+	_hovered = false
+	_hover_tween = HoverPopCurve.tween_control(
+		button, false, HoverPopCurve.ICON_HOVER_SCALE, HOVER_TINT, "self_modulate",
+		_hover_tween, true
+	)
 	if popup != null and popup.is_open():
 		popup.close_popup()
+
+
+func _refresh_hover(instant: bool = false) -> void:
+	if button == null or not is_instance_valid(button):
+		return
+	var lit: bool = button.visible and (_hovered or is_open())
+	_hover_tween = HoverPopCurve.tween_control(
+		button, lit, HoverPopCurve.ICON_HOVER_SCALE, HOVER_TINT, "self_modulate",
+		_hover_tween, instant
+	)
 
 
 func _state() -> GameState:
@@ -214,7 +233,8 @@ func _on_button_hovered(hovered: bool) -> void:
 		return
 	if hovered:
 		_apply_tooltip()
-	button.self_modulate = HOVER_TINT if hovered else Color.WHITE
+	_hovered = hovered
+	_refresh_hover()
 
 
 func _on_inventory_changed() -> void:
@@ -227,5 +247,5 @@ func _on_inventory_changed() -> void:
 func _on_popup_closed() -> void:
 	if button == null or not is_instance_valid(button):
 		return
-	button.self_modulate = Color.WHITE
+	_refresh_hover()
 #endregion

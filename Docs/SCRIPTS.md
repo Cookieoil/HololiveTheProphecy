@@ -3,7 +3,7 @@
 
 [back to the codebase map](CODEBASE_MAP.md)
 
-## Game scripts at a glance (203)
+## Game scripts at a glance (204)
 
 | Script | class_name | lines | role |
 | --- | --- | --- | --- |
@@ -84,7 +84,7 @@
 | [`Managers/TelemetryUploader.gd`](map/Managers/TelemetryUploader.md) | `TelemetryUploader` | 681 | Drains the telemetry outbox to the metric server, in the bac… |
 | [`Scenes/BattleScene/BattleControllerInput.gd`](map/Scenes/BattleScene/BattleControllerInput.md) | `BattleControllerInput` | 519 | Turns a gamepad press into a battle decision, and keeps the… |
 | [`Scenes/BattleScene/BattleHotkeyController.gd`](map/Scenes/BattleScene/BattleHotkeyController.md) | `BattleHotkeyController` | 328 | Turns a key press into a battle decision, and keeps the keyb… |
-| [`Scenes/BattleScene/BattleScene.gd`](map/Scenes/BattleScene/BattleScene.md) | `BattleScene` | 879 | extends GameUI, 2 signal(s), 18 export(s), 67 function(s) |
+| [`Scenes/BattleScene/BattleScene.gd`](map/Scenes/BattleScene/BattleScene.md) | `BattleScene` | 901 | extends GameUI, 2 signal(s), 18 export(s), 69 function(s) |
 | [`Scenes/BattleScene/BattleStage.gd`](map/Scenes/BattleScene/BattleStage.md) | `BattleStage` | 666 | The multi-plane backdrop behind the battle: a far sky, the t… |
 | [`Scenes/BattleScene/CinematicChrome.gd`](map/Scenes/BattleScene/CinematicChrome.md) | `CinematicChrome` | 90 | The scene's combat chrome - the top bar, the card hand, the… |
 | [`Scenes/BattleScene/ConsentGateBinding.gd`](map/Scenes/BattleScene/ConsentGateBinding.md) | `ConsentGateBinding` | 88 | The launch-time telemetry disclosure, and the outbox uploade… |
@@ -94,9 +94,9 @@
 | [`Scenes/BattleScene/DisplayWindowBackend.gd`](map/Scenes/BattleScene/DisplayWindowBackend.md) | `DisplayWindowBackend` | 236 | Every window call one display change makes, in the one order… |
 | [`Scenes/BattleScene/GeneralOptionBinding.gd`](map/Scenes/BattleScene/GeneralOptionBinding.md) | `GeneralOptionBinding` | 288 | Owns the General page of the options window: the LanguageSet… |
 | [`Scenes/BattleScene/HudIntroFade.gd`](map/Scenes/BattleScene/HudIntroFade.md) | `HudIntroFade` | 104 | The battle chrome arriving with the run instead of blinking… |
-| [`Scenes/BattleScene/InventoryBinding.gd`](map/Scenes/BattleScene/InventoryBinding.md) | `InventoryBinding` | 232 | Opens the shared inventory from a top-bar icon button. The b… |
+| [`Scenes/BattleScene/InventoryBinding.gd`](map/Scenes/BattleScene/InventoryBinding.md) | `InventoryBinding` | 252 | Opens the shared inventory from a top-bar icon button. The b… |
 | [`Scenes/BattleScene/PauseMenuBinding.gd`](map/Scenes/BattleScene/PauseMenuBinding.md) | `PauseMenuBinding` | 144 | The pause menu behind the top bar's Settings icon and the Es… |
-| [`Scenes/BattleScene/PileViewerBinding.gd`](map/Scenes/BattleScene/PileViewerBinding.md) | `PileViewerBinding` | 284 | Opens the Deck / Discard pile viewer from the two top-bar st… |
+| [`Scenes/BattleScene/PileViewerBinding.gd`](map/Scenes/BattleScene/PileViewerBinding.md) | `PileViewerBinding` | 267 | Opens the Deck / Discard pile viewer from the two top-bar st… |
 | [`Scenes/BattleScene/RunSaveBinding.gd`](map/Scenes/BattleScene/RunSaveBinding.md) | `RunSaveBinding` | 160 | Offers a stored run at launch, and keeps the run checkpoint… |
 | [`Scenes/BattleScene/StageBinding.gd`](map/Scenes/BattleScene/StageBinding.md) | `StageBinding` | 234 | Owns the multi-plane battle backdrop for one battle: creates… |
 | [`Scenes/BattleScene/UnitInspectorBinding.gd`](map/Scenes/BattleScene/UnitInspectorBinding.md) | `UnitInspectorBinding` | 390 | Owns the unit inspector: its layer, the panel, the sibling g… |
@@ -133,8 +133,9 @@
 | [`Scenes/HUD/GeneralTabView.gd`](map/Scenes/HUD/GeneralTabView.md) | `GeneralTabView` | 365 | The General page of the options window: interface language a… |
 | [`Scenes/HUD/GraphicsTabView.gd`](map/Scenes/HUD/GraphicsTabView.md) | `GraphicsTabView` | 403 | The Graphics page of the options window: fullscreen, monitor… |
 | [`Scenes/HUD/HotkeysTabView.gd`](map/Scenes/HUD/HotkeysTabView.md) | `HotkeysTabView` | 524 | The Hotkeys page of the options window: one keycap per actio… |
+| [`Scenes/HUD/HoverPopCurve.gd`](map/Scenes/HUD/HoverPopCurve.md) | `HoverPopCurve` | 91 | The one hover pop the Moxie orb and the clickable top-bar it… |
 | [`Scenes/HUD/HudTooltip.gd`](map/Scenes/HUD/HudTooltip.md) | `HudTooltip` | 136 | Marks a top-bar widget (or the Debug button) as one that des… |
-| [`Scenes/HUD/HudTooltipOverlay.gd`](map/Scenes/HUD/HudTooltipOverlay.md) | `HudTooltipOverlay` | 334 | Draws every hover tooltip in the game on the board's own can… |
+| [`Scenes/HUD/HudTooltipOverlay.gd`](map/Scenes/HUD/HudTooltipOverlay.md) | `HudTooltipOverlay` | 373 | Draws every hover tooltip in the game on the board's own can… |
 | [`Scenes/HUD/HudValues.gd`](map/Scenes/HUD/HudValues.md) | `HudValues` | 33 | Shared HUD helpers for percent conversion and fade-in tweens… |
 | [`Scenes/HUD/InventoryBenchView.gd`](map/Scenes/HUD/InventoryBenchView.md) | `InventoryBenchView` | 260 | The crafting bench: one card per recipe, the ones the bag al… |
 | [`Scenes/HUD/InventoryBonusView.gd`](map/Scenes/HUD/InventoryBonusView.md) | `InventoryBonusView` | 81 | The squad bonus: what the items placed in the bag add to eve… |
@@ -149,7 +150,7 @@
 | [`Scenes/HUD/InventoryTooltipBuilder.gd`](map/Scenes/HUD/InventoryTooltipBuilder.md) | `InventoryTooltipBuilder` | 193 | The rich card the hover slab draws for one item - a placed t… |
 | [`Scenes/HUD/ItemShapeIcon.gd`](map/Scenes/HUD/ItemShapeIcon.md) | `ItemShapeIcon` | 141 | A polyomino silhouette at a fixed cell size: the footprint a… |
 | [`Scenes/HUD/KeywordTooltipStack.gd`](map/Scenes/HUD/KeywordTooltipStack.md) | `KeywordTooltipStack` | 378 | The glossary cards chained beside an open skill callout. One… |
-| [`Scenes/HUD/MoxieOrbUI.gd`](map/Scenes/HUD/MoxieOrbUI.md) | `MoxieOrbUI` | 586 | extends Control, 3 signal(s), 1 export(s), 30 function(s) |
+| [`Scenes/HUD/MoxieOrbUI.gd`](map/Scenes/HUD/MoxieOrbUI.md) | `MoxieOrbUI` | 664 | extends Control, 3 signal(s), 1 export(s), 33 function(s) |
 | [`Scenes/HUD/OutlineGlow.gd`](map/Scenes/HUD/OutlineGlow.md) | `OutlineGlow` | 261 | outer light border with scrolling sub-surface energy texture… |
 | [`Scenes/HUD/PauseMenuOverlay.gd`](map/Scenes/HUD/PauseMenuOverlay.md) | `PauseMenuOverlay` | 145 | The pause menu: the short stack of actions a player reaches… |
 | [`Scenes/HUD/PileViewerPopup.gd`](map/Scenes/HUD/PileViewerPopup.md) | `PileViewerPopup` | 606 | The Deck / Discard pile viewer, opened from the two top-bar… |
@@ -164,7 +165,7 @@
 | [`Scenes/HUD/TooltipInspectionState.gd`](map/Scenes/HUD/TooltipInspectionState.md) | `TooltipInspectionState` | 258 | What an open skill callout is doing, and when it belongs off… |
 | [`Scenes/HUD/UiLayers.gd`](map/Scenes/HUD/UiLayers.md) | `UiLayers` | 43 | The battle scene's `CanvasLayer` bands, low to high, as one… |
 | [`Scenes/HUD/UiPalette.gd`](map/Scenes/HUD/UiPalette.md) | `UiPalette` | 51 | The one table of colour tokens shared by the battle HUD, the… |
-| [`Scenes/HUD/UnitInspectorPanel.gd`](map/Scenes/HUD/UnitInspectorPanel.md) | `UnitInspectorPanel` | 823 | The unit frame: one panel beside the unit it reads, every sk… |
+| [`Scenes/HUD/UnitInspectorPanel.gd`](map/Scenes/HUD/UnitInspectorPanel.md) | `UnitInspectorPanel` | 842 | The unit frame: one panel beside the unit it reads, every sk… |
 | [`Scenes/HUD/UnitInspectorSkillRow.gd`](map/Scenes/HUD/UnitInspectorSkillRow.md) | `UnitInspectorSkillRow` | 137 | One skill of the kit as a hairline-separated row rather than… |
 | [`Scenes/HUD/UnitInspectorVitals.gd`](map/Scenes/HUD/UnitInspectorVitals.md) | `UnitInspectorVitals` | 314 | The HP / Shield / Moxie block of the unit frame. One slim HP… |
 | [`Scenes/HUD/UnitPortraitResolver.gd`](map/Scenes/HUD/UnitPortraitResolver.md) | `UnitPortraitResolver` | 120 | Finds the portrait a Moxie orb (or a rail badge) shows for o… |
@@ -204,14 +205,14 @@
 | [`Tools/dataBuilder.gd`](map/Tools/dataBuilder.md) | `DataBuilder` | 794 | Converts the bulk-entry workbook (res://Data/xlsx/game_data.… |
 | [`Tools/export_xlsx_to_json.gd`](map/Tools/export_xlsx_to_json.md) | — | 35 | Headless Excel -> JSON exporter for the game data pipeline.… |
 | [`Tools/gen_code_index.gd`](map/Tools/gen_code_index.md) | — | 874 | Headless symbol-index generator for this repository. Parses… |
-| [`Tools/gen_ui_theme.gd`](map/Tools/gen_ui_theme.md) | — | 140 | Writes `res://Scenes/HUD/UiTheme.tres`: the project theme, w… |
+| [`Tools/gen_ui_theme.gd`](map/Tools/gen_ui_theme.md) | — | 138 | Writes `res://Scenes/HUD/UiTheme.tres`: the project theme, w… |
 | [`Tools/review_diff.gd`](map/Tools/review_diff.md) | — | 148 | Second-pass reviewer for a branch: summarises the diff and f… |
 | [`Tools/simulate_runs.gd`](map/Tools/simulate_runs.md) | — | 239 | Replays a run seed headlessly, or sweeps a range of seeds, a… |
 | [`Tools/triage.gd`](map/Tools/triage.md) | — | 208 | Forward pressure: turns evidence into agent-ready task issue… |
 | [`Tools/validate_gameData.gd`](map/Tools/validate_gameData.md) | `GameDataValidatorRunner` | 366 | Headless, offline validator for the whole game-data pipeline… |
 | [`Tools/xlsx_reader.gd`](map/Tools/xlsx_reader.md) | `XlsxReader` | 172 | Reads an .xlsx workbook (a zip of XML parts) into { sheet_na… |
 
-## Tests at a glance (142)
+## Tests at a glance (144)
 
 | Script | class_name | lines | role |
 | --- | --- | --- | --- |
@@ -279,8 +280,8 @@
 | [`GDTest/HotkeySettingsTest.gd`](map/GDTest/HotkeySettingsTest.md) | `HotkeySettingsTest` | 286 | Locks the keyboard-bindings model (Core/Input/HotkeySettings… |
 | [`GDTest/HudIntroFadeTest.gd`](map/GDTest/HudIntroFadeTest.md) | `HudIntroFadeTest` | 95 | Locks the opening fade (Scenes/BattleScene/HudIntroFade.gd):… |
 | [`GDTest/HudTabsStyleTest.gd`](map/GDTest/HudTabsStyleTest.md) | `HudTabsStyleTest` | 124 | Locks both tab strips to `HudPanelTheme.tres`: the options w… |
-| [`GDTest/HudTooltipOverlayPlaytestTest.gd`](map/GDTest/HudTooltipOverlayPlaytestTest.md) | `HudTooltipOverlayPlaytestTest` | 566 | Locks where a hovered top-bar widget's tooltip is drawn, thr… |
-| [`GDTest/HudTooltipTest.gd`](map/GDTest/HudTooltipTest.md) | `HudTooltipTest` | 844 | Locks the top-bar hover tooltips (HudTooltip) and the slab t… |
+| [`GDTest/HudTooltipOverlayPlaytestTest.gd`](map/GDTest/HudTooltipOverlayPlaytestTest.md) | `HudTooltipOverlayPlaytestTest` | 604 | Locks where a hovered top-bar widget's tooltip is drawn, thr… |
+| [`GDTest/HudTooltipTest.gd`](map/GDTest/HudTooltipTest.md) | `HudTooltipTest` | 868 | Locks the top-bar hover tooltips (HudTooltip) and the slab t… |
 | [`GDTest/ImpactPolicyTest.gd`](map/GDTest/ImpactPolicyTest.md) | `ImpactPolicyTest` | 116 | Locks what a landed hit is worth to the camera (Core/Stage/I… |
 | [`GDTest/InventoryDragPlaytestTest.gd`](map/GDTest/InventoryDragPlaytestTest.md) | `InventoryDragPlaytestTest` | 317 | Locks the bag's drag gestures through real input: a piece li… |
 | [`GDTest/InventoryGuardPlaytestTest.gd`](map/GDTest/InventoryGuardPlaytestTest.md) | `InventoryGuardPlaytestTest` | 873 | Locks the bag window's guard rails through real input: a loc… |
@@ -303,6 +304,7 @@
 | [`GDTest/LanguageSettingsTest.gd`](map/GDTest/LanguageSettingsTest.md) | `LanguageSettingsTest` | 149 | Locks the language record: the ten shipped locales, the samp… |
 | [`GDTest/MergeDuringSkillPlaytestTest.gd`](map/GDTest/MergeDuringSkillPlaytestTest.md) | `MergeDuringSkillPlaytestTest` | 230 | A merge the player drops while an ally's skill or ultimate i… |
 | [`GDTest/MessageLogTest.gd`](map/GDTest/MessageLogTest.md) | `MessageLogTest` | 48 | Locks the battle message log: the game authors it in BBCode… |
+| [`GDTest/MoxieOrbHoverTest.gd`](map/GDTest/MoxieOrbHoverTest.md) | `MoxieOrbHoverTest` | 186 | Locks the Moxie orb's hover pop: a real pointer scales the m… |
 | [`GDTest/OneWayDoorReviewTest.gd`](map/GDTest/OneWayDoorReviewTest.md) | `OneWayDoorReviewTest` | 186 | Fixture tests for the reversibility axis of Tools/review_dif… |
 | [`GDTest/PauseMenuPlaytestTest.gd`](map/GDTest/PauseMenuPlaytestTest.md) | `PauseMenuPlaytestTest` | 284 | Locks the player's own route through the pause menu: the top… |
 | [`GDTest/PileSummaryTest.gd`](map/GDTest/PileSummaryTest.md) | `PileSummaryTest` | 126 | Locks the read-only views the pile viewer renders (Core/Pile… |
@@ -342,6 +344,7 @@
 | [`GDTest/TooltipInspectionPlaytestTest.gd`](map/GDTest/TooltipInspectionPlaytestTest.md) | `TooltipInspectionPlaytestTest` | 546 | Drives the player's own route through the shipped scene for… |
 | [`GDTest/TooltipInspectionStateTest.gd`](map/GDTest/TooltipInspectionStateTest.md) | `TooltipInspectionStateTest` | 261 | Locks the tooltip's lifecycle down: when a hovered callout m… |
 | [`GDTest/TooltipSettingsTest.gd`](map/GDTest/TooltipSettingsTest.md) | `TooltipSettingsTest` | 98 | Locks the TooltipSettings record and the TooltipProfile mirr… |
+| [`GDTest/TopBarHoverPopTest.gd`](map/GDTest/TopBarHoverPopTest.md) | `TopBarHoverPopTest` | 327 | Locks the top bar's one hover language: the four items that… |
 | [`GDTest/TranslationLoaderTest.gd`](map/GDTest/TranslationLoaderTest.md) | `TranslationLoaderTest` | 179 | Locks the runtime translation loader: the `.po` parser, the… |
 | [`GDTest/TriageParserTest.gd`](map/GDTest/TriageParserTest.md) | `TriageParserTest` | 191 | Locks the task-intake rules (Tools/TriageParser.gd): every t… |
 | [`GDTest/TurnLoopTest.gd`](map/GDTest/TurnLoopTest.md) | `TurnLoopTest` | 696 | Locks the turn machine in Managers/GameManager.gd: the eight… |
@@ -353,8 +356,8 @@
 | [`GDTest/UnitHealthBarTest.gd`](map/GDTest/UnitHealthBarTest.md) | `UnitHealthBarTest` | 787 | Locks the HP / shield bar down before and after it moved out… |
 | [`GDTest/UnitHudPlaytestTest.gd`](map/GDTest/UnitHudPlaytestTest.md) | `UnitHudPlaytestTest` | 223 | Locks the status badge through the route a player takes: a r… |
 | [`GDTest/UnitHudReadabilityTest.gd`](map/GDTest/UnitHudReadabilityTest.md) | `UnitHudReadabilityTest` | 661 | Locks what a unit widget says without a hover: the `current/… |
-| [`GDTest/UnitInspectorPlaytestTest.gd`](map/GDTest/UnitInspectorPlaytestTest.md) | `UnitInspectorPlaytestTest` | 637 | Locks the player's own route into the unit inspector: mount… |
-| [`GDTest/UnitInspectorStyleTest.gd`](map/GDTest/UnitInspectorStyleTest.md) | `UnitInspectorStyleTest` | 389 | Locks the frame's own geometry down: one square surface acro… |
+| [`GDTest/UnitInspectorPlaytestTest.gd`](map/GDTest/UnitInspectorPlaytestTest.md) | `UnitInspectorPlaytestTest` | 638 | Locks the player's own route into the unit inspector: mount… |
+| [`GDTest/UnitInspectorStyleTest.gd`](map/GDTest/UnitInspectorStyleTest.md) | `UnitInspectorStyleTest` | 398 | Locks the frame's own geometry down: one square surface acro… |
 | [`GDTest/UnitUIStyleTest.gd`](map/GDTest/UnitUIStyleTest.md) | `UnitUIStyleTest` | 177 | Locks the unit widget's furniture to its scene and the share… |
 | [`GDTest/VendoredPluginsSmokeTest.gd`](map/GDTest/VendoredPluginsSmokeTest.md) | `VendoredPluginsSmokeTest` | 94 | Smoke tests for the two vendored editor plugins (Controller… |
 

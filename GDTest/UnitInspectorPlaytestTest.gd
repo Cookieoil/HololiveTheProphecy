@@ -402,6 +402,7 @@ func test_the_header_is_one_grid() -> void:
 	assert_float(absf(
 		close.get_global_rect().end.x - vitals.moxie_value.get_global_rect().end.x
 	)).is_less_equal(2.0)
+	assert_bool(close.draw.is_connected(panel._on_close_button_draw)).is_true()
 
 
 ## The frame ends on its last line instead of on a dead strip: the gap under the Ultimate is the

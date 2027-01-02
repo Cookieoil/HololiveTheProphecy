@@ -264,6 +264,7 @@ func test_slab_reuses_the_debug_menu_background() -> void:
 	assert_int(int(box.content_margin_top)).is_equal(DebugMenuPopup.PADDING)
 	assert_int(int(box.content_margin_right)).is_equal(DebugMenuPopup.PADDING)
 	assert_int(int(box.content_margin_bottom)).is_equal(DebugMenuPopup.PADDING)
+	assert_bool(box.anti_aliasing).is_false()
 
 
 ## The leak itself: an expand margin grows the background past the slab's own border, so
@@ -312,6 +313,29 @@ func test_the_overlay_paints_the_project_tooltip_panel() -> void:
 	assert_bool(box.bg_color.is_equal_approx(DebugMenuPopup.PANEL_BG)).is_true()
 	assert_int(int(box.content_margin_left)).is_equal(DebugMenuPopup.PADDING)
 	assert_int(box.border_width_top).is_equal(DebugMenuPopup.BORDER_WIDTH)
+	assert_bool(box.anti_aliasing).is_false()
+
+
+## PIXEL: every slab edge must land on a whole physical pixel at any viewport stretch scale, so
+## the 2 px outline rasterizes at one thickness on all four sides across all top-bar tooltips.
+func test_the_slab_edges_snap_to_physical_pixels() -> void:
+	var overlay: HudTooltipOverlay = auto_free(HudTooltipOverlay.new())
+	add_child(overlay)
+	var identity := Transform2D.IDENTITY
+	var snapped_id_origin: Vector2 = overlay._snap_origin(Vector2(100.4, 47.6), identity)
+	assert_bool(snapped_id_origin.is_equal_approx(Vector2(100.0, 48.0))).is_true()
+	var snapped_id_size: Vector2 = overlay._snap_size(Vector2(100.4, 47.6), identity)
+	assert_bool(snapped_id_size.is_equal_approx(Vector2(101.0, 48.0))).is_true()
+
+	var half_scale := Transform2D(0.0, Vector2(1.5, 1.5), 0.0, Vector2.ZERO)
+	var snapped_origin: Vector2 = overlay._snap_origin(Vector2(100.5, 47.4), half_scale)
+	assert_float(snapped_origin.x * 1.5).is_equal_approx(roundf(snapped_origin.x * 1.5), 0.001)
+	assert_float(snapped_origin.y * 1.5).is_equal_approx(roundf(snapped_origin.y * 1.5), 0.001)
+	var snapped_size: Vector2 = overlay._snap_size(Vector2(100.4, 47.4), half_scale)
+	assert_float(snapped_size.x * 1.5).is_equal_approx(ceilf(snapped_size.x * 1.5), 0.001)
+	assert_float(snapped_size.y * 1.5).is_equal_approx(ceilf(snapped_size.y * 1.5), 0.001)
+	assert_float(snapped_size.x * 1.5).is_equal_approx(roundf(snapped_size.x * 1.5), 0.001)
+	assert_float(snapped_size.y * 1.5).is_equal_approx(roundf(snapped_size.y * 1.5), 0.001)
 
 
 ## The engine's own tooltip popup must never be built: it would paint a second, soft slab over the

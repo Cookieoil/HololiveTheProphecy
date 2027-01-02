@@ -131,9 +131,7 @@ func _tooltip_panel() -> StyleBoxFlat:
 	box.border_color = TOOLTIP_BORDER
 	box.set_border_width_all(TOOLTIP_BORDER_WIDTH)
 	box.set_corner_radius_all(0)
-	box.content_margin_left = TOOLTIP_PADDING
-	box.content_margin_top = TOOLTIP_PADDING
-	box.content_margin_right = TOOLTIP_PADDING
-	box.content_margin_bottom = TOOLTIP_PADDING
+	box.anti_aliasing = false
+	box.set_content_margin_all(TOOLTIP_PADDING)
 	return box
 #endregion

@@ -65,12 +65,30 @@ const ENEMY_BEZEL_WARNING := Color(1.00, 0.74, 0.58)
 const BEZEL_DEFAULT_ALPHA := 0.94
 ## The plasma's own rotation speed, matching the ring shader's shipped default.
 const RING_FLOW_SPEED: float = 0.42
+## Hover pops the medallion's visuals to a larger scale around their centre; the orb's own
+## rect and scale never move, so the pointer hit box stays put under the cursor.
+const HOVER_READY_SCALE: float = 1.10
+const HOVER_SCALE: float = 1.07
+const PRESS_SCALE: float = 0.94
+## The medallion pops in HoverPopCurve's two phases (a fast snap, then a slow glide), the
+## same pop the clickable top bar wears; only the press dip and exit are the orb's own.
+const HOVER_SNAP_DURATION: float = HoverPopCurve.SNAP_DURATION
+const HOVER_PRESS_DURATION: float = HoverPopCurve.PRESS_DURATION
+const HOVER_EXIT_DURATION: float = HoverPopCurve.EXIT_DURATION
+## How fast the ring's hover glow ramps, in blend units per second.
+const HOVER_BLEND_RATE: float = 26.0
 
 @export var ready_glow_preset: OutlineGlow.Preset = OutlineGlow.Preset.RUNETERRA_BLUE
 
 var unit: Unit
 var badge_code: String = "A1"
 var interactable: bool = true
+
+var _visual_root: Control
+var _visual_scale: float = 1.0
+var _hover_anim: float = 0.0
+var _hover_time: float = 0.0
+var _press_anim: float = 0.0
 
 var _orb_bounds: Control
 var _glow: OutlineGlow
@@ -104,7 +122,7 @@ func _init() -> void:
 	custom_minimum_size = MEDALLION_SIZE
 	size = MEDALLION_SIZE
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	pivot_offset = MEDALLION_SIZE * 0.5
+	_build_visual_root()
 	_build_glow_node()
 	_build_portrait_node()
 	_build_ring_node()
@@ -119,12 +137,21 @@ func _ready() -> void:
 	_sync_ring_shader()
 
 
+func _build_visual_root() -> void:
+	_visual_root = Control.new()
+	_visual_root.name = "VisualRoot"
+	_visual_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_visual_root.show_behind_parent = true
+	_visual_root.size = MEDALLION_SIZE
+	add_child(_visual_root)
+
+
 func _build_glow_node() -> void:
 	_orb_bounds = Control.new()
 	_orb_bounds.name = "OrbGlowBounds"
 	_orb_bounds.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_orb_bounds.show_behind_parent = true
-	add_child(_orb_bounds)
+	_visual_root.add_child(_orb_bounds)
 
 
 func _build_portrait_node() -> void:
@@ -136,7 +163,7 @@ func _build_portrait_node() -> void:
 	_portrait_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_portrait_rect.show_behind_parent = true
 	_portrait_rect.material = _portrait_mat
-	add_child(_portrait_rect)
+	_visual_root.add_child(_portrait_rect)
 
 	set_portrait(PLACEHOLDER_PORTRAIT)
 
@@ -154,7 +181,7 @@ func _build_ring_node() -> void:
 	_ring_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ring_rect.show_behind_parent = true
 	_ring_rect.material = _ring_mat
-	add_child(_ring_rect)
+	_visual_root.add_child(_ring_rect)
 
 
 func _notification(what: int) -> void:
@@ -176,6 +203,9 @@ func _notification(what: int) -> void:
 
 func _layout_subrects() -> void:
 	var c := size * 0.5
+	if _visual_root != null:
+		_visual_root.size = size
+		_visual_root.pivot_offset = c
 	if _orb_bounds != null:
 		_orb_bounds.position = c - Vector2(ORB_RADIUS, ORB_RADIUS)
 		_orb_bounds.size = Vector2(ORB_RADIUS * 2.0, ORB_RADIUS * 2.0)
@@ -275,6 +305,12 @@ func play_cast_burst() -> void:
 func refresh_accessibility() -> void:
 	if AccessibilityProfile.reduce_flashes:
 		_burst_timer = 0.0
+	if AccessibilityProfile.reduced_motion:
+		_hover_anim = 0.0
+		_hover_time = 0.0
+		_press_anim = 0.0
+		_visual_scale = 1.0
+		_apply_visual_transform()
 	_sync_ring_shader()
 	if _glow != null:
 		_glow.refresh_motion()
@@ -433,6 +469,7 @@ func _process(delta: float) -> void:
 		_preview_gain = 0
 
 	var moving: bool = _step_motion(delta)
+	var scale_moving: bool = _step_hover_scale(delta)
 
 	if _burst_timer > 0.0:
 		_burst_timer = maxf(0.0, _burst_timer - delta)
@@ -448,14 +485,12 @@ func _process(delta: float) -> void:
 			_portrait_mat.set_shader_parameter("saturation", 0.88)
 			_portrait_mat.set_shader_parameter("brightness", 0.94)
 
-	scale = _next_scale(delta)
-
 	_sync_glow()
-	if moving or death_changed:
+	if moving or scale_moving or death_changed:
 		_sync_ring_shader()
 
 	var enemy_threat := (not unit.is_ally) and (unit.moxie + _preview_gain >= unit.max_moxie) and not unit.is_dead
-	if unit.can_cast_ultimate or enemy_threat or _preview_gain > 0 or _burst_timer > 0.0 or moving or death_changed:
+	if unit.can_cast_ultimate or enemy_threat or _preview_gain > 0 or _burst_timer > 0.0 or moving or scale_moving or death_changed:
 		queue_redraw()
 
 
@@ -478,23 +513,66 @@ func _step_motion(delta: float) -> bool:
 	else:
 		_display_moxie = lerpf(target_moxie, _display_moxie, exp(-10.0 * delta))
 	_ready_blend = move_toward(_ready_blend, target_ready, delta * 5.5)
-	_hover_blend = move_toward(_hover_blend, target_hover, delta * 8.0)
+	_hover_blend = move_toward(_hover_blend, target_hover, delta * HOVER_BLEND_RATE)
 	return moving
 
 
-func _next_scale(delta: float) -> Vector2:
-	var target := Vector2.ONE
-	if _is_pressed:
-		target = Vector2(0.94, 0.94)
-	elif _is_hovered and not unit.is_dead:
-		target = Vector2(1.06, 1.06) if _can_click_cast() else Vector2(1.03, 1.03)
-	pivot_offset = size * 0.5
+func _step_hover_scale(delta: float) -> bool:
 	if AccessibilityProfile.reduced_motion:
-		return target
-	return scale.lerp(target, clampf(delta * 14.0, 0.0, 1.0))
+		var reset_needed: bool = (
+			not is_zero_approx(_hover_anim)
+			or not is_zero_approx(_press_anim)
+			or not is_equal_approx(_visual_scale, 1.0)
+		)
+		_hover_anim = 0.0
+		_hover_time = 0.0
+		_press_anim = 0.0
+		_visual_scale = 1.0
+		if reset_needed:
+			_apply_visual_transform()
+		return reset_needed
+
+	# SYNC: the orb steps the same BattleSpeedProfile clock the top bar's motion_duration uses.
+	var step: float = BattleSpeedProfile.scale_duration(delta)
+	var wants_hover: bool = _is_hovered and unit != null and not unit.is_dead
+	if wants_hover:
+		_hover_time += step
+		_hover_anim = maxf(_hover_anim, HoverPopCurve.sample(_hover_time))
+	else:
+		_hover_time = 0.0
+		_hover_anim = move_toward(_hover_anim, 0.0, step / HOVER_EXIT_DURATION)
+
+	var pressing: bool = wants_hover and _is_pressed and _can_click_cast()
+	_press_anim = move_toward(
+		_press_anim, 1.0 if pressing else 0.0, step / HOVER_PRESS_DURATION
+	)
+
+	var target: float = HOVER_READY_SCALE if _can_click_cast() else HOVER_SCALE
+	var next_scale: float = lerpf(
+		lerpf(1.0, target, _hover_anim), PRESS_SCALE, _press_anim
+	)
+	if is_equal_approx(next_scale, _visual_scale):
+		return false
+	_visual_scale = next_scale
+	_apply_visual_transform()
+	return true
+
+
+func _apply_visual_transform() -> void:
+	if _visual_root == null:
+		return
+	var s: float = _visual_scale
+	_visual_root.scale = Vector2(s, s)
+
+
+func _visual_transform() -> Transform2D:
+	var pivot: Vector2 = size * 0.5
+	var s: float = _visual_scale
+	return Transform2D(Vector2(s, 0.0), Vector2(0.0, s), pivot - pivot * s)
 
 
 func _draw() -> void:
+	draw_set_transform_matrix(_visual_transform())
 	var center: Vector2 = size * 0.5
 	var is_dead: bool = unit == null or unit.is_dead
 	var is_ally: bool = unit != null and unit.is_ally

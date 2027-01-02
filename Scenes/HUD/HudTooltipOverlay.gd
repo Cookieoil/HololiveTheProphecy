@@ -322,12 +322,51 @@ func _resolve_hovered() -> Control:
 
 func _place_near(anchor_rect: Rect2) -> void:
 	_slab.reset_size()
-	var slab_size: Vector2 = _slab.size
+	var snap: Transform2D = _screen_snap()
+	var slab_size: Vector2 = _snap_size(_slab.size, snap)
+	_slab.size = slab_size
 	var area: Vector2 = get_viewport_rect().size
 	var origin := Vector2(_pointer.x, anchor_rect.end.y + ANCHOR_GAP)
 	if origin.y + slab_size.y + SCREEN_MARGIN > area.y:
 		origin.y = anchor_rect.position.y - slab_size.y - ANCHOR_GAP
 	origin.x = clampf(origin.x, SCREEN_MARGIN, maxf(SCREEN_MARGIN, area.x - slab_size.x - SCREEN_MARGIN))
 	origin.y = clampf(origin.y, SCREEN_MARGIN, maxf(SCREEN_MARGIN, area.y - slab_size.y - SCREEN_MARGIN))
-	_slab.position = origin
+	_slab.position = _snap_origin(origin, snap)
+
+
+# PIXEL: snap slab edges to physical pixels so the 2px border rasterizes evenly on all four sides.
+func _snap_size(raw_size: Vector2, snap: Transform2D) -> Vector2:
+	var snap_scale: Vector2 = snap.get_scale()
+	if snap_scale.x <= 0.0 or snap_scale.y <= 0.0:
+		return Vector2(ceilf(raw_size.x - 1e-4), ceilf(raw_size.y - 1e-4))
+	return Vector2(
+		ceilf(raw_size.x * snap_scale.x - 1e-4) / snap_scale.x,
+		ceilf(raw_size.y * snap_scale.y - 1e-4) / snap_scale.y
+	)
+
+
+func _snap_origin(origin: Vector2, snap: Transform2D) -> Vector2:
+	var snap_scale: Vector2 = snap.get_scale()
+	if snap_scale.x <= 0.0 or snap_scale.y <= 0.0:
+		return origin.round()
+	var phys := Vector2(
+		roundf(snap.origin.x + origin.x * snap_scale.x),
+		roundf(snap.origin.y + origin.y * snap_scale.y)
+	)
+	return Vector2(
+		(phys.x - snap.origin.x) / snap_scale.x,
+		(phys.y - snap.origin.y) / snap_scale.y
+	)
+
+
+func _screen_snap() -> Transform2D:
+	if not is_inside_tree():
+		return Transform2D.IDENTITY
+	var xform: Transform2D = get_global_transform_with_canvas()
+	var host_window: Window = get_window()
+	if host_window != null:
+		xform = host_window.get_final_transform() * xform
+	if xform.get_scale().x <= 0.0 or xform.get_scale().y <= 0.0:
+		return Transform2D.IDENTITY
+	return xform
 #endregion

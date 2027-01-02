@@ -1,9 +1,9 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/MoxieOrbUI.gd` — `class_name MoxieOrbUI` extends `Control`
 
-`586` lines · [back to the map](../../../CODEBASE_MAP.md)
+`664` lines · [back to the map](../../../CODEBASE_MAP.md)
 
-> extends Control, 3 signal(s), 1 export(s), 30 function(s)
+> extends Control, 3 signal(s), 1 export(s), 33 function(s)
 
 Sections: Helper Methods
 
@@ -54,73 +54,88 @@ Constants:
 - L63 `ENEMY_BEZEL_WARNING = Color(1.00, 0.74, 0.58)`
 - L65 `BEZEL_DEFAULT_ALPHA = 0.94`
 - L67 `RING_FLOW_SPEED: float = 0.42` — The plasma's own rotation speed, matching the ring shader's shipped default.
+- L70 `HOVER_READY_SCALE: float = 1.10` — Hover pops the medallion's visuals to a larger scale around their centre; the orb's own rect and scale never move, so the pointer hit box stays put under the cu…
+- L71 `HOVER_SCALE: float = 1.07`
+- L72 `PRESS_SCALE: float = 0.94`
+- L75 `HOVER_SNAP_DURATION: float = HoverPopCurve.SNAP_DURATION` — The medallion pops in HoverPopCurve's two phases (a fast snap, then a slow glide), the same pop the clickable top bar wears; only the press dip and exit are the…
+- L76 `HOVER_PRESS_DURATION: float = HoverPopCurve.PRESS_DURATION`
+- L77 `HOVER_EXIT_DURATION: float = HoverPopCurve.EXIT_DURATION`
+- L79 `HOVER_BLEND_RATE: float = 26.0` — How fast the ring's hover glow ramps, in blend units per second.
 
 Exports:
-- L69 `ready_glow_preset: OutlineGlow.Preset = OutlineGlow.Preset.RUNETERRA_BLUE`
+- L81 `ready_glow_preset: OutlineGlow.Preset = OutlineGlow.Preset.RUNETERRA_BLUE`
 
 State:
-- L71 `unit: Unit`
-- L72 `badge_code: String = "A1"`
-- L73 `interactable: bool = true`
-- L75 `_orb_bounds: Control`
-- L76 `_glow: OutlineGlow`
-- L77 `_glow_active: bool = false`
-- L78 `_glow_is_ally: bool = true`
-- L79 `_has_cached_ally_colors: bool = false`
-- L80 `_enemy_colors_applied: bool = false`
-- L81 `_ally_glow_core: Color`
-- L82 `_ally_glow_mid: Color`
-- L83 `_ally_glow_deep: Color`
-- L85 `_portrait_rect: ColorRect`
-- L86 `_portrait_mat: ShaderMaterial`
-- L87 `_has_portrait: bool = false`
-- L89 `_ring_rect: ColorRect`
-- L90 `_ring_mat: ShaderMaterial`
-- L92 `_display_moxie: float = 0.0`
-- L93 `_ready_blend: float = 0.0`
-- L94 `_hover_blend: float = 0.0`
-- L95 `_preview_gain: int = 0`
-- L96 `_was_dead: bool = false`
-- L97 `_is_hovered: bool = false`
-- L98 `_is_pressed: bool = false`
-- L99 `_burst_timer: float = 0.0`
-- L100 `_anim_time: float = 0.0`
+- L83 `unit: Unit`
+- L84 `badge_code: String = "A1"`
+- L85 `interactable: bool = true`
+- L87 `_visual_root: Control`
+- L88 `_visual_scale: float = 1.0`
+- L89 `_hover_anim: float = 0.0`
+- L90 `_hover_time: float = 0.0`
+- L91 `_press_anim: float = 0.0`
+- L93 `_orb_bounds: Control`
+- L94 `_glow: OutlineGlow`
+- L95 `_glow_active: bool = false`
+- L96 `_glow_is_ally: bool = true`
+- L97 `_has_cached_ally_colors: bool = false`
+- L98 `_enemy_colors_applied: bool = false`
+- L99 `_ally_glow_core: Color`
+- L100 `_ally_glow_mid: Color`
+- L101 `_ally_glow_deep: Color`
+- L103 `_portrait_rect: ColorRect`
+- L104 `_portrait_mat: ShaderMaterial`
+- L105 `_has_portrait: bool = false`
+- L107 `_ring_rect: ColorRect`
+- L108 `_ring_mat: ShaderMaterial`
+- L110 `_display_moxie: float = 0.0`
+- L111 `_ready_blend: float = 0.0`
+- L112 `_hover_blend: float = 0.0`
+- L113 `_preview_gain: int = 0`
+- L114 `_was_dead: bool = false`
+- L115 `_is_hovered: bool = false`
+- L116 `_is_pressed: bool = false`
+- L117 `_burst_timer: float = 0.0`
+- L118 `_anim_time: float = 0.0`
 
 Public API:
-- L193-216 `bind_unit(p_unit: Unit, p_badge_code: String, p_portrait: Texture2D = null) -> void`
-- L219-246 `set_portrait(tex: Texture2D = null) -> void`
-- L249-255 `set_preview_gain(amount: int) -> void`
-- L258-262 `set_interactable(enabled: bool) -> void`
-- L265-269 `play_cast_burst() -> void`
-- L275-281 `refresh_accessibility() -> void` — Repaints the motion this orb owns from the accessibility profile: a reduced-motion player gets a still ring and no cast ripple, so a gauge that fills on screen…
+- L223-246 `bind_unit(p_unit: Unit, p_badge_code: String, p_portrait: Texture2D = null) -> void`
+- L249-276 `set_portrait(tex: Texture2D = null) -> void`
+- L279-285 `set_preview_gain(amount: int) -> void`
+- L288-292 `set_interactable(enabled: bool) -> void`
+- L295-299 `play_cast_burst() -> void`
+- L305-317 `refresh_accessibility() -> void` — Repaints the motion this orb owns from the accessibility profile: a reduced-motion player gets a still ring and no cast ripple, so a gauge that fills on screen…
 
 Private:
-- L103-112 `_init`
-- L115-119 `_ready`
-- L122-127 `_build_glow_node`
-- L130-141 `_build_portrait_node`
-- L144-157 `_build_ring_node`
-- L160-174 `_notification`
-- L177-190 `_layout_subrects`
-- L284-291 `_on_unit_moxie_changed`
-- L294-295 `_can_click_cast`
-- L298-304 `_should_show_glow`
-- L307-362 `_sync_ring_shader`
-- L365-399 `_sync_glow`
-- L402-403 `_update_cursor`
-- L406-421 `_gui_input`
-- L424-459 `_process`
-- L462-482 `_step_motion`
-- L485-494 `_next_scale`
-- L497-520 `_draw`
-- L523-535 `_draw_cast_ripple`
-- L537-548 `_draw_monogram_fallback`
-- L550-559 `_draw_bezels`
-- L562-573 `_bezel_color`
-- L576-579 `_bezel_alpha`
-- L583-584 `_tint`
+- L121-130 `_init`
+- L133-137 `_ready`
+- L140-146 `_build_visual_root`
+- L149-154 `_build_glow_node`
+- L157-168 `_build_portrait_node`
+- L171-184 `_build_ring_node`
+- L187-201 `_notification`
+- L204-220 `_layout_subrects`
+- L320-327 `_on_unit_moxie_changed`
+- L330-331 `_can_click_cast`
+- L334-340 `_should_show_glow`
+- L343-398 `_sync_ring_shader`
+- L401-435 `_sync_glow`
+- L438-439 `_update_cursor`
+- L442-457 `_gui_input`
+- L460-494 `_process`
+- L497-517 `_step_motion`
+- L520-558 `_step_hover_scale`
+- L561-565 `_apply_visual_transform`
+- L568-571 `_visual_transform`
+- L574-598 `_draw`
+- L601-613 `_draw_cast_ripple`
+- L615-626 `_draw_monogram_fallback`
+- L628-637 `_draw_bezels`
+- L640-651 `_bezel_color`
+- L654-657 `_bezel_alpha`
+- L661-662 `_tint`
 
-Uses: AccessibilityProfile, OutlineGlow, Unit
-Used by: GDTest/AccessibilityProfileCoverageTest.gd, GDTest/BattleEndTest.gd, GDTest/BattleOverlayControllerTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/EnemyUltAuraTest.gd, GDTest/MergeDuringSkillPlaytestTest.gd, GDTest/TooltipInspectionPlaytestTest.gd, Scenes/HUD/BattleOverlayController.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd, Tools/UiInteractionDriver.gd
+Uses: AccessibilityProfile, BattleSpeedProfile, HoverPopCurve, OutlineGlow, Unit
+Used by: GDTest/AccessibilityProfileCoverageTest.gd, GDTest/BattleEndTest.gd, GDTest/BattleOverlayControllerTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/EnemyUltAuraTest.gd, GDTest/MergeDuringSkillPlaytestTest.gd, GDTest/MoxieOrbHoverTest.gd, GDTest/TooltipInspectionPlaytestTest.gd, Scenes/HUD/BattleOverlayController.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd, Tools/UiInteractionDriver.gd
 Loads: res://Scenes/HUD/MoxieOrbPortrait.gdshader, res://Scenes/HUD/MoxieOrbRing.gdshader, res://Scenes/BattleScene/Assets/icon.svg
 
