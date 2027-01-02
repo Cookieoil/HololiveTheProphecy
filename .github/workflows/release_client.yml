@@ -66,9 +66,9 @@ on:
 permissions:
   contents: read
 
-# Never cancel a release part-way: a half-uploaded release is worse than a slow one.
+# Never cancel a release part-way; only PRs share a group, every other event gets its own run id.
 concurrency:
-  group: release-client-${{ github.ref }}
+  group: release-client-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: false
 
 jobs:
