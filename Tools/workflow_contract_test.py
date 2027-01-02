@@ -1206,24 +1206,29 @@ for workflow_name, job_name in sorted(audit_exceptions):
     )
 # SYNC: an alert job and its recover job must select the issue by the same title prefix.
 filtered_alerts = (
-    ("codeql.yml", "CodeQL scan failed"),
-    ("scorecard.yml", "OpenSSF Scorecard failed"),
-    ("triage.yml", "Task intake failed"),
-    ("sync_localization.yml", "Sync Localization failed"),
-    ("update_pr_branches.yml", "Update PR Branches failed"),
-    ("windows_nightly.yml", "Windows nightly CI failed"),
-    ("balance_sim.yml", "Nightly balance fuzz failed"),
-    ("release_client.yml", "Nightly release rehearsal failed"),
-    ("update_pinned_tools.yml", "Pinned tool bump failed"),
+    ("codeql.yml", "alert", "recover", "CodeQL scan failed"),
+    ("scorecard.yml", "alert", "recover", "OpenSSF Scorecard failed"),
+    ("triage.yml", "intake-alert", "intake-recover", "Task intake failed"),
+    ("sync_localization.yml", "sync-alert", "sync-recover", "Sync Localization failed"),
+    ("update_pr_branches.yml", "update-alert", "update-recover", "Update PR Branches failed"),
+    ("windows_nightly.yml", "nightly-alert", "nightly-recover", "Windows nightly CI failed"),
+    ("balance_sim.yml", "nightly-alert", "nightly-recover", "Nightly balance fuzz failed"),
+    ("release_client.yml", "nightly-alert", "nightly-recover", "Nightly release rehearsal failed"),
+    ("update_pinned_tools.yml", "update-alert", "update-recover", "Pinned tool bump failed"),
 )
-for workflow_name, issue_prefix in filtered_alerts:
-    alert_text = "\n".join(non_comment_lines(read_workflow(workflow_name)))
+for workflow_name, alert_job, recover_job, issue_prefix in filtered_alerts:
+    workflow_text = read_workflow(workflow_name)
+    alert_text = "\n".join(non_comment_lines(job_block(workflow_text, alert_job)))
+    recover_text = "\n".join(non_comment_lines(job_block(workflow_text, recover_job)))
+    exact_filter = (
+        f"'{issue_prefix} in:title' --json number,title --jq "
+        f"'[.[] | select(.title | startswith(\"{issue_prefix} on \"))][0].number // \"\"'"
+    )
     check(
         f"{workflow_name} selects its alert issue by title prefix, not the first fuzzy hit",
-        f"'{issue_prefix} in:title' --json number,title --jq "
-        f"'[.[] | select(.title | startswith(\"{issue_prefix} on \"))][0].number // \"\"'" in alert_text
-        and alert_text.count('select(.title | startswith(') >= 2
-        and f"--search '{issue_prefix} in:title' --json number --jq" not in alert_text,
+        exact_filter in alert_text
+        and exact_filter in recover_text
+        and f"--search '{issue_prefix} in:title' --json number --jq" not in workflow_text,
         f"{workflow_name}: {issue_prefix}",
     )
 
@@ -1392,10 +1397,16 @@ check(
 health_steps = dict(step_blocks(job_block(health_check, "health")))
 health_issue_step = health_steps.get("Open or update the health issue", "")
 health_close_step = health_steps.get("Close the health issue when no critical check fires", "")
+health_issue_filter = (
+    "gh issue list --state open --search 'Telemetry health check firing in:title' "
+    "--json number,title --jq '[.[] | select(.title | startswith(\"Telemetry health check firing\"))]"
+    "[0].number // \"\"'"
+)
 check(
     "health_check files one tracking issue for a failed probe, poll or critical finding even when ALERT_WEBHOOK_URL is unset",
     "    permissions:\n      contents: read\n      issues: write\n" in job_block(health_check, "health")
     and "Telemetry health check firing in:title" in health_issue_step
+    and health_issue_filter in health_issue_step
     and 'gh issue create --title "Telemetry health check firing: ${subject}"' in health_issue_step
     and 'gh issue comment "$EXISTING" --body "$BODY"' in health_issue_step
     and "${GITHUB_SHA}" in health_issue_step
@@ -1407,6 +1418,7 @@ check(
 check(
     "health_check closes the tracking issue once the probe, poll and critical checks are quiet",
     "Telemetry health check firing in:title" in health_close_step
+    and health_issue_filter in health_close_step
     and "steps.probe.outcome == 'success'" in health_close_step
     and "steps.poll.outcome == 'success'" in health_close_step
     and "steps.verdict.outputs.critical == '0'" in health_close_step
@@ -1866,6 +1878,10 @@ for workflow_name, issue_prefix in deploy_alert_cases:
     deploy_alert_issue = dict(step_blocks(deploy_alert_job)).get(
         "Open or update the failure issue", ""
     )
+    alert_issue_filter = (
+        f"gh issue list --state open --search '{issue_prefix} in:title' --json number,title "
+        f"--jq '[.[] | select(.title | startswith(\"{issue_prefix} on \"))][0].number // \"\"'"
+    )
     check(
         f"{workflow_name}'s deploy-alert job files one issue for a failed or cancelled deploy, with its own issues: write",
         "    needs: [staging, production]" in deploy_alert_job
@@ -1874,6 +1890,7 @@ for workflow_name, issue_prefix in deploy_alert_cases:
         " || needs.production.result == 'cancelled') }}" in deploy_alert_job
         and "    permissions:\n      contents: read\n      issues: write\n" in deploy_alert_job
         and f"'{issue_prefix} in:title'" in deploy_alert_issue
+        and alert_issue_filter in deploy_alert_issue
         and f'gh issue create --title "{issue_prefix} on ${{GITHUB_SHA}}"' in deploy_alert_issue
         and 'gh issue comment "$EXISTING" --body "$BODY"' in deploy_alert_issue
         and "STAGING_RESULT: ${{ needs.staging.result }}" in deploy_alert_issue
@@ -1924,7 +1941,7 @@ recover_cases = (
     ("triage.yml", "intake-alert", "intake-recover", "Task intake failed"),
     ("update_pr_branches.yml", "update-alert", "update-recover", "Update PR Branches failed"),
 )
-EVENT_GUARD = re.compile(r"github\.event_name\s*(?:==|!=)\s*'(\w+)'")
+EVENT_GUARD = re.compile(r"github\.event_name\s*(==|!=)\s*'(\w+)'")
 for workflow_name, alert_job, recover_job, issue_prefix in recover_cases:
     alert_block = job_block(read_workflow(workflow_name), alert_job)
     recover_block = job_block(read_workflow(workflow_name), recover_job)
@@ -2138,9 +2155,14 @@ audit_issue_step = dependency_audit_steps.get("Open or update the advisory issue
 audit_close_step = dependency_audit_steps.get(
     "Close the advisory issue when the lockfiles scan clean", ""
 )
+audit_issue_filter = (
+    "gh issue list --state open --search 'Dependency advisory sweep in:title' --json number,title "
+    "--jq '[.[] | select(.title | startswith(\"Dependency advisory sweep\"))][0].number // \"\"'"
+)
 check(
     "dependency_audit opens or comments on one issue and fails the run when the scan is not clean",
     "Dependency advisory sweep in:title" in audit_issue_step
+    and audit_issue_filter in audit_issue_step
     and "gh issue create --title" in audit_issue_step
     and 'gh issue comment "$EXISTING"' in audit_issue_step
     and "exit 1" in audit_issue_step
@@ -2154,6 +2176,7 @@ check(
 check(
     "dependency_audit closes the advisory issue once the lockfiles scan clean",
     "Dependency advisory sweep in:title" in audit_close_step
+    and audit_issue_filter in audit_close_step
     and 'gh issue close "$EXISTING"' in audit_close_step
     and "if: ${{ !cancelled() && steps.scan.outcome == 'success' && steps.scan.outputs.status == '0' }}"
     in audit_close_step,
@@ -2182,10 +2205,16 @@ check(
     and 'echo "verdict=failing" >> "$GITHUB_OUTPUT"' in ensure_check_step,
     ensure_check_step[-400:],
 )
+ensure_issue_filter = (
+    "gh issue list --state open --search 'Validate Game Data failed on main in:title' "
+    "--json number,title --jq '[.[] | select(.title | startswith(\"Validate Game Data failed on main \"))]"
+    "[0].number // \"\"'"
+)
 check(
     "ensure_main_validated's failure issue body carries the per-head marker and the lookup reads it too",
     'MARKER="<!-- ensure-main-validated:${HEAD_SHA} -->"' in ensure_issue_step
     and 'BODY="${MARKER}"' in ensure_issue_step
+    and ensure_issue_filter in ensure_issue_step
     and "--json body,comments" in ensure_issue_step
     and "[.body, (.comments[].body)] | map(select(contains(" in ensure_issue_step
     and 'gh issue create --title "Validate Game Data failed on main ${HEAD_SHA}" --body "$BODY"'
@@ -2196,6 +2225,7 @@ check(
 check(
     "ensure_main_validated closes the failure issue once the head passes",
     "if: steps.check.outputs.verdict == 'passed'" in ensure_close_step
+    and ensure_issue_filter in ensure_close_step
     and 'gh issue close "$EXISTING"' in ensure_close_step,
 )
 
