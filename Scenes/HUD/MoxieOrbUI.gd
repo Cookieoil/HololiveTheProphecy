@@ -532,17 +532,19 @@ func _step_hover_scale(delta: float) -> bool:
 			_apply_visual_transform()
 		return reset_needed
 
+	# SYNC: the orb steps the same BattleSpeedProfile clock the top bar's motion_duration uses.
+	var step: float = BattleSpeedProfile.scale_duration(delta)
 	var wants_hover: bool = _is_hovered and unit != null and not unit.is_dead
 	if wants_hover:
-		_hover_time += delta
+		_hover_time += step
 		_hover_anim = maxf(_hover_anim, HoverPopCurve.sample(_hover_time))
 	else:
 		_hover_time = 0.0
-		_hover_anim = move_toward(_hover_anim, 0.0, delta / HOVER_EXIT_DURATION)
+		_hover_anim = move_toward(_hover_anim, 0.0, step / HOVER_EXIT_DURATION)
 
 	var pressing: bool = wants_hover and _is_pressed and _can_click_cast()
 	_press_anim = move_toward(
-		_press_anim, 1.0 if pressing else 0.0, delta / HOVER_PRESS_DURATION
+		_press_anim, 1.0 if pressing else 0.0, step / HOVER_PRESS_DURATION
 	)
 
 	var target: float = HOVER_READY_SCALE if _can_click_cast() else HOVER_SCALE

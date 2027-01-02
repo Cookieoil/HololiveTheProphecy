@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/HoverPopCurve.gd` — `class_name HoverPopCurve` extends `RefCounted`
 
-`82` lines · [back to the map](../../../CODEBASE_MAP.md)
+`91` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > The one hover pop the Moxie orb and the clickable top-bar items share: the first phase snaps most of the growth in a few frames, the second glides the rest of t…
 
@@ -17,7 +17,7 @@ Constants:
 
 Public API:
 - L31-41 `static sample(t: float) -> float` — Growth fraction, 0..1, `t` seconds into a hover: a fast snap to SNAP_SHARE, then a slow glide to 1.0.
-- L51-80 `static tween_control(target: Control, lit: bool, hover_scale: float, hover_tint: Color, tint_property: String, existing: Tween, instant: bool = false) -> Tween` — Pops a widget up and tints it (`hover_tint` on `tint_property`), or settles it back down and clears the tint, replacing `existing`; `instant` and reduced motion…
+- L51-89 `static tween_control(target: Control, lit: bool, hover_scale: float, hover_tint: Color, tint_property: String, existing: Tween, instant: bool = false) -> Tween` — Pops a widget up and tints it (`hover_tint` on `tint_property`), or settles it back down and clears the tint, replacing `existing`; `instant` jumps to that end…
 
 Uses: AccessibilityProfile
 Used by: GDTest/TopBarHoverPopTest.gd, Scenes/BattleScene/BattleScene.gd, Scenes/BattleScene/InventoryBinding.gd, Scenes/BattleScene/PileViewerBinding.gd, Scenes/HUD/MoxieOrbUI.gd

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE: do not edit by hand. Produced by Tools/gen_code_index.gd. -->
 # `Scenes/HUD/MoxieOrbUI.gd` — `class_name MoxieOrbUI` extends `Control`
 
-`662` lines · [back to the map](../../../CODEBASE_MAP.md)
+`664` lines · [back to the map](../../../CODEBASE_MAP.md)
 
 > extends Control, 3 signal(s), 1 export(s), 33 function(s)
 
@@ -124,18 +124,18 @@ Private:
 - L442-457 `_gui_input`
 - L460-494 `_process`
 - L497-517 `_step_motion`
-- L520-556 `_step_hover_scale`
-- L559-563 `_apply_visual_transform`
-- L566-569 `_visual_transform`
-- L572-596 `_draw`
-- L599-611 `_draw_cast_ripple`
-- L613-624 `_draw_monogram_fallback`
-- L626-635 `_draw_bezels`
-- L638-649 `_bezel_color`
-- L652-655 `_bezel_alpha`
-- L659-660 `_tint`
+- L520-558 `_step_hover_scale`
+- L561-565 `_apply_visual_transform`
+- L568-571 `_visual_transform`
+- L574-598 `_draw`
+- L601-613 `_draw_cast_ripple`
+- L615-626 `_draw_monogram_fallback`
+- L628-637 `_draw_bezels`
+- L640-651 `_bezel_color`
+- L654-657 `_bezel_alpha`
+- L661-662 `_tint`
 
-Uses: AccessibilityProfile, HoverPopCurve, OutlineGlow, Unit
+Uses: AccessibilityProfile, BattleSpeedProfile, HoverPopCurve, OutlineGlow, Unit
 Used by: GDTest/AccessibilityProfileCoverageTest.gd, GDTest/BattleEndTest.gd, GDTest/BattleOverlayControllerTest.gd, GDTest/BattleScenePlaytestTest.gd, GDTest/EnemyUltAuraTest.gd, GDTest/MergeDuringSkillPlaytestTest.gd, GDTest/MoxieOrbHoverTest.gd, GDTest/TooltipInspectionPlaytestTest.gd, Scenes/HUD/BattleOverlayController.gd, Tools/PlaytestRunner.gd, Tools/SnapshotRunner.gd, Tools/UiInteractionDriver.gd
 Loads: res://Scenes/HUD/MoxieOrbPortrait.gdshader, res://Scenes/HUD/MoxieOrbRing.gdshader, res://Scenes/BattleScene/Assets/icon.svg
 

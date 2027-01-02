@@ -42,12 +42,12 @@ static func sample(t: float) -> float:
 
 
 ## Pops a widget up and tints it (`hover_tint` on `tint_property`), or settles it back down and
-## clears the tint, replacing `existing`; `instant` and reduced motion apply the end state
-## without tweening. The tint lands at once, only the scale is tweened in the curve's phases.
+## clears the tint, replacing `existing`; `instant` jumps to that end state, reduced motion
+## keeps the rest scale, and a widget already up the curve never walks back down it.
 ## @param target - the widget that scales about its own centre
 ## @param lit - true to pop it up and tint it, false to settle it back
 ## @param hover_scale - the scale a lit widget wears
-## @return the running tween, or null when only the end state was applied
+## @return the running tween, or null when the target is already where it was asked to be
 static func tween_control(target: Control, lit: bool, hover_scale: float, hover_tint: Color,
 		tint_property: String, existing: Tween, instant: bool = false) -> Tween:
 	if target == null or not is_instance_valid(target):
@@ -56,25 +56,34 @@ static func tween_control(target: Control, lit: bool, hover_scale: float, hover_
 		existing.kill()
 	target.pivot_offset = target.size * 0.5
 	target.set(tint_property, hover_tint if lit else Color.WHITE)
-	if instant or AccessibilityProfile.reduced_motion:
+	var full_scale: Vector2 = Vector2.ONE * hover_scale
+	if AccessibilityProfile.reduced_motion:
 		target.scale = Vector2.ONE
 		return null
-
-	if lit and is_equal_approx(hover_scale, 1.0):
+	if instant:
+		target.scale = full_scale if lit else Vector2.ONE
 		return null
-	var tween: Tween = target.create_tween()
+
 	if not lit:
-		tween.tween_property(
+		if target.scale.is_equal_approx(Vector2.ONE):
+			return null
+		var exit_tween: Tween = target.create_tween()
+		exit_tween.tween_property(
 			target, "scale", Vector2.ONE,
 			AccessibilityProfile.motion_duration(EXIT_DURATION)
 		).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		return tween
+		return exit_tween
+	if is_equal_approx(hover_scale, 1.0) or target.scale.x >= full_scale.x:
+		return null
+	var snap_scale: Vector2 = Vector2.ONE * lerpf(1.0, hover_scale, SNAP_SHARE)
+	var tween: Tween = target.create_tween()
+	if target.scale.x < snap_scale.x:
+		tween.tween_property(
+			target, "scale", snap_scale,
+			AccessibilityProfile.motion_duration(SNAP_DURATION)
+		).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tween.tween_property(
-		target, "scale", Vector2.ONE * lerpf(1.0, hover_scale, SNAP_SHARE),
-		AccessibilityProfile.motion_duration(SNAP_DURATION)
-	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tween.tween_property(
-		target, "scale", Vector2.ONE * hover_scale,
+		target, "scale", full_scale,
 		AccessibilityProfile.motion_duration(SETTLE_DURATION)
 	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	return tween

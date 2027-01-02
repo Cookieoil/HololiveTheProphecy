@@ -302,6 +302,8 @@ func _setup_icon_button_hover(button: Button) -> void:
 
 
 func _on_icon_button_resized(button: Button) -> void:
+	if button == null or not is_instance_valid(button):
+		return
 	button.pivot_offset = button.size * 0.5
 
 
