@@ -386,6 +386,67 @@ func test_music_crossfades_between_two_decks() -> void:
 	manager.play_music(_make_stream())
 	assert_bool(manager._music_live_is_a).is_true()
 	assert_object(manager._music_a.stream).is_not_null()
+
+
+func _assert_player_stopped(player: AudioStreamPlayer) -> void:
+	assert_bool(player.playing).is_false()
+	assert_bool(player.has_stream_playback()).is_false()
+	assert_bool(player.stream == null).is_true()
+
+
+func _assert_pool_stopped(pool: Array[AudioStreamPlayer]) -> void:
+	for player: AudioStreamPlayer in pool:
+		_assert_player_stopped(player)
+
+
+## Teardown stops live playback, detaches the EventBus and drops every stream
+## reference: a headless quit while a cue is sounding otherwise leaks its Ogg
+## playback objects at exit.
+func test_teardown_stops_playing_cues_and_drops_their_streams() -> void:
+	var manager: AudioManager = _make_manager()
+	var bank: SoundBank = load(BANK_PATH) as SoundBank
+	assert_object(bank).is_not_null()
+	if bank == null:
+		return
+	manager.configure_bank(bank)
+	var bgm: AudioCue = bank.cue_for(SoundBank.BATTLE_BGM)
+	assert_object(bgm).is_not_null()
+	if bgm == null:
+		return
+	assert_bool(EventBus.wave_started.is_connected(manager._on_wave_started)).is_true()
+	manager.play_cue(SoundBank.WAVE_START)
+	manager.play_cue(SoundBank.TURN_START)
+	manager.play_music(bgm.pick_stream(manager._rng))
+	assert_int(manager._active_count(SoundBank.WAVE_START)).is_equal(1)
+	assert_int(manager._active_count(SoundBank.TURN_START)).is_equal(1)
+
+	remove_child(manager)
+	assert_object(AudioManager.instance()).is_null()
+	assert_bool(EventBus.wave_started.is_connected(manager._on_wave_started)).is_false()
+	assert_int(manager._active_count(SoundBank.WAVE_START)).is_equal(0)
+	assert_int(manager._active_count(SoundBank.TURN_START)).is_equal(0)
+	_assert_player_stopped(manager._music_a)
+	_assert_player_stopped(manager._music_b)
+	_assert_pool_stopped(manager._sfx_pool)
+	_assert_pool_stopped(manager._ui_pool)
+	_assert_pool_stopped(manager._voice_pool)
+
+
+func test_teardown_cancels_scheduled_riffle_tweens() -> void:
+	var manager: AudioManager = _make_manager()
+	var bank := SoundBank.new()
+	bank.cues = {SoundBank.CARD_DRAW: _make_riffle_cue()}
+	manager.configure_bank(bank)
+	for i: int in 3:
+		manager._on_card_drawn(null)
+	assert_int(manager._active_count(SoundBank.CARD_DRAW)).is_equal(1)
+
+	remove_child(manager)
+	assert_int(manager._active_count(SoundBank.CARD_DRAW)).is_equal(0)
+	_assert_pool_stopped(manager._sfx_pool)
+	await await_millis(400)
+	assert_int(manager._active_count(SoundBank.CARD_DRAW)).is_equal(0)
+	_assert_pool_stopped(manager._sfx_pool)
 #endregion
 
 

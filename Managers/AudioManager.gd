@@ -40,6 +40,10 @@ const RIFFLE_MAX_STEPS: int = 6
 ## draws, not the deal's length, so it only has to outlast the widest one inside a
 ## deal - the stagger above, plus a frame or two of slack.
 const RIFFLE_WINDOW_MS: int = 400
+## Exit flush wait: one audio mix step plus a scheduling margin, capped so a stalled
+## driver can never hang shutdown.
+const EXIT_MIX_MARGIN_MS: int = 20
+const EXIT_MIX_WAIT_MAX_MS: int = 500
 #endregion
 
 #region Public Variables
@@ -56,6 +60,7 @@ var _music_a: AudioStreamPlayer
 var _music_b: AudioStreamPlayer
 var _music_live_is_a: bool = true
 var _music_tween: Tween
+var _cue_tweens: Array[Tween] = []
 var _sfx_pool: Array[AudioStreamPlayer] = []
 var _ui_pool: Array[AudioStreamPlayer] = []
 var _voice_pool: Array[AudioStreamPlayer] = []
@@ -68,6 +73,7 @@ var _last_played: Dictionary = {}
 var _riffle_count: int = 0
 var _riffle_last_ms: int = -1_000_000
 var _app_focused: bool = true
+var _connected: bool = false
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 #endregion
 
@@ -83,6 +89,11 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	_disconnect_event_bus()
+	var had_playback: bool = _has_live_playback()
+	stop_all()
+	if had_playback:
+		_wait_for_exit_mix()
 	if _instance == self:
 		_instance = null
 
@@ -197,6 +208,23 @@ func set_app_focused(focused: bool) -> void:
 		return
 	_app_focused = focused
 	apply_settings()
+
+
+## Stops every pooled player, clears its stream reference and cancels pending cue
+## or crossfade tweens, so a tree teardown leaves no playback alive at exit.
+func stop_all() -> void:
+	_kill_music_tween()
+	_kill_cue_tweens()
+	_stop_player(_music_a)
+	_stop_player(_music_b)
+	for player: AudioStreamPlayer in _sfx_pool:
+		_stop_player(player)
+	for player: AudioStreamPlayer in _ui_pool:
+		_stop_player(player)
+	for player: AudioStreamPlayer in _voice_pool:
+		_stop_player(player)
+	_voice_owner.clear()
+	_active_by_cue.clear()
 #endregion
 
 
@@ -275,8 +303,48 @@ func _schedule_cue(id: StringName, delay_sec: float, pitch_scale: float) -> void
 		play_cue(id, pitch_scale)
 		return
 	var timer: Tween = create_tween()
+	_cue_tweens.append(timer)
+	timer.finished.connect(_on_cue_tween_finished.bind(timer))
 	timer.tween_interval(delay_sec)
 	timer.tween_callback(play_cue.bind(id, pitch_scale))
+
+
+func _kill_cue_tweens() -> void:
+	for timer: Tween in _cue_tweens:
+		if timer != null and timer.is_valid():
+			timer.kill()
+	_cue_tweens.clear()
+
+
+func _stop_player(player: AudioStreamPlayer) -> void:
+	if not is_instance_valid(player):
+		return
+	player.stop()
+	player.stream = null
+
+
+func _has_live_playback() -> bool:
+	if _player_has_playback(_music_a) or _player_has_playback(_music_b):
+		return true
+	return _pool_has_playback(_sfx_pool) or _pool_has_playback(_ui_pool) or _pool_has_playback(_voice_pool)
+
+
+func _pool_has_playback(pool: Array[AudioStreamPlayer]) -> bool:
+	for player: AudioStreamPlayer in pool:
+		if _player_has_playback(player):
+			return true
+	return false
+
+
+func _player_has_playback(player: AudioStreamPlayer) -> bool:
+	return is_instance_valid(player) and player.has_stream_playback()
+
+
+func _wait_for_exit_mix() -> void:
+	# GODOT: 4.8 AudioServer::finish() only cleans mixed-out playbacks; wait for one mix after stop.
+	var remaining_ms: float = maxf(AudioServer.get_time_to_next_mix(), 0.0) * 1000.0
+	var wait_ms: int = mini(int(ceilf(remaining_ms)) + EXIT_MIX_MARGIN_MS, EXIT_MIX_WAIT_MAX_MS)
+	OS.delay_msec(wait_ms)
 
 
 func _cooldown_elapsed(id: StringName, cue: AudioCue) -> bool:
@@ -352,6 +420,30 @@ func _connect_event_bus() -> void:
 	EventBus.turn_started.connect(_on_turn_started)
 	EventBus.wave_started.connect(_on_wave_started)
 	EventBus.game_over.connect(_on_game_over)
+	_connected = true
+
+
+func _disconnect_event_bus() -> void:
+	if not _connected:
+		return
+	_detach_signal(EventBus.card_played, _on_card_played)
+	_detach_signal(EventBus.card_drawn, _on_card_drawn)
+	_detach_signal(EventBus.card_discarded, _on_card_discarded)
+	_detach_signal(EventBus.damage_dealt, _on_damage_dealt)
+	_detach_signal(EventBus.shield_gained, _on_shield_gained)
+	_detach_signal(EventBus.shield_reduced, _on_shield_reduced)
+	_detach_signal(EventBus.unit_healed, _on_unit_healed)
+	_detach_signal(EventBus.unit_died, _on_unit_died)
+	_detach_signal(EventBus.ultimate_cast, _on_ultimate_cast)
+	_detach_signal(EventBus.turn_started, _on_turn_started)
+	_detach_signal(EventBus.wave_started, _on_wave_started)
+	_detach_signal(EventBus.game_over, _on_game_over)
+	_connected = false
+
+
+func _detach_signal(sig: Signal, handler: Callable) -> void:
+	if sig.is_connected(handler):
+		sig.disconnect(handler)
 #endregion
 
 
@@ -410,4 +502,8 @@ func _on_wave_started(_wave_index: int) -> void:
 
 func _on_game_over(victory: bool) -> void:
 	play_cue(SoundBank.VICTORY if victory else SoundBank.DEFEAT)
+
+
+func _on_cue_tween_finished(timer: Tween) -> void:
+	_cue_tweens.erase(timer)
 #endregion
