@@ -1812,10 +1812,21 @@ check(
     < update_open.index('git push --force --set-upstream origin "$branch"'),
     update_open[-500:],
 )
+disarm_block = (
+    '          armed="$(GH_TOKEN="$BOT_TOKEN" gh pr list --head "$branch" --state open --json '
+    "autoMergeRequest --jq 'any(.[]; .autoMergeRequest != null)')\"\n"
+    '          if [ "$armed" = "true" ]; then\n'
+    '            GH_TOKEN="$BOT_TOKEN" gh pr merge "$branch" --disable-auto\n'
+    "          fi\n"
+)
 check(
     "Update Pinned Tools fails the run when the armed check or the disarm itself fails",
     "set -euo pipefail" in update_open
+    and disarm_block in update_open
+    and "if gh pr merge" not in update_open
+    and "set +e" not in update_open
     and "|| true" not in update_open
+    and "|| :" not in update_open
     and "2>/dev/null" not in update_open
     and "continue-on-error" not in update_open,
     update_open[-400:],
@@ -1865,6 +1876,19 @@ check(
     "Tools/make_release_sbom_test.py \\" in python_tooling_runs
     and "Tools/make_release_sbom_test.py" in preflight_text,
     f"{python_tooling_runs[-6:]}",
+)
+pwsh_lint_step = dict(step_blocks(validate_static)).get("PowerShell tooling lint", "")
+pwsh_lint_step_runs = [
+    line.strip() for line in non_comment_lines(pwsh_lint_step) if line.strip()
+]
+check(
+    "pwsh_lint.py runs as a validate static gate and its suite is registered in CI and preflight",
+    "run: python3 Tools/pwsh_lint.py" in pwsh_lint_step_runs
+    and "Tools/pwsh_lint_test.py \\" in python_tooling_runs
+    and "Invoke-Gate -Name 'PowerShell lint' -FilePath $python.Source -Arguments @('Tools/pwsh_lint.py')"
+    in preflight_text
+    and "@{ Name = 'PowerShell host rules'; Script = 'Tools/pwsh_lint_test.py' }" in preflight_text,
+    pwsh_lint_step_runs[-4:],
 )
 check(
     "Update Pinned Tools pins its actions, blocks egress and keeps the top-level token read-only",
@@ -2616,6 +2640,17 @@ check(
     and "python $suite" in windows_suites_code
     and 'if ($LASTEXITCODE -ne 0) { throw "suite failed: $suite' in windows_suites_code,
     windows_suites_code[:400],
+)
+windows_triggers = trigger_block(windows_nightly)
+windows_trigger_keys = {
+    line.strip()[:-1] for line in windows_triggers.splitlines() if re.fullmatch(r"  [A-Za-z_]+:\s*", line)
+}
+check(
+    "windows_nightly runs nightly on a schedule and by dispatch, with a read-only workflow token",
+    windows_trigger_keys == {"schedule", "workflow_dispatch"}
+    and '- cron: "20 3 * * *"' in windows_triggers
+    and "\npermissions:\n  contents: read\n" in windows_nightly,
+    windows_triggers,
 )
 validate_suite_names = set(
     re.findall(
