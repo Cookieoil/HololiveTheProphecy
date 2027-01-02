@@ -20,8 +20,9 @@ on:
 permissions:
   contents: read
 
+# ORDER: Scorecard has no PR trigger, so each run gets its own group and none is dropped.
 concurrency:
-  group: scorecard-${{ github.ref }}
+  group: scorecard-${{ github.run_id }}
   cancel-in-progress: false
 
 jobs:
